@@ -39,17 +39,28 @@ while IFS= read -r entry; do
     exit 0
 done < <(git status --porcelain=v1 --untracked-files=all)
 
+TARGET_BRANCH="${GITHUB_REF_NAME:-main}"
+if ! git check-ref-format --branch "$TARGET_BRANCH" >/dev/null 2>&1; then
+    echo "Недопустимое имя целевой ветки: $TARGET_BRANCH" >&2
+    exit 1
+fi
+
 BRANCH="$(git branch --show-current)"
-if [[ "$BRANCH" != "main" ]]; then
-    echo "Текущая ветка '$BRANCH'. Не переключаю рабочую ветку автоматически."
-    echo "Обновлю только remote-tracking ref origin/main."
-    git fetch --prune origin main
+if [[ "$BRANCH" != "$TARGET_BRANCH" ]]; then
+    echo "Локальная ветка '$BRANCH', push пришёл в '$TARGET_BRANCH'."
+    echo "Рабочую ветку не переключаю; обновляю только origin/$TARGET_BRANCH."
+    git fetch --prune origin "$TARGET_BRANCH"
     exit 0
 fi
 
 BEFORE="$(git rev-parse HEAD)"
-git fetch --prune origin main
-REMOTE_SHA="$(git rev-parse origin/main)"
+git fetch --prune origin "$TARGET_BRANCH"
+REMOTE_SHA="$(git rev-parse "origin/$TARGET_BRANCH")"
+
+if [[ -n "${GITHUB_SHA:-}" && "$REMOTE_SHA" != "$GITHUB_SHA" ]]; then
+    echo "Пропускаю устаревшую синхронизацию: workflow=$GITHUB_SHA, origin/$TARGET_BRANCH=$REMOTE_SHA"
+    exit 0
+fi
 
 if [[ "$BEFORE" == "$REMOTE_SHA" ]]; then
     echo "Локальный main уже актуален: $BEFORE"
@@ -72,4 +83,4 @@ if grep -qxE 'package\.json|package-lock\.json' <<< "$CHANGED"; then
     npm run build
 fi
 
-echo "LOCAL SYNC SUCCESS: $BEFORE -> $REMOTE_SHA"
+echo "LOCAL SYNC SUCCESS ($TARGET_BRANCH): $BEFORE -> $REMOTE_SHA"
