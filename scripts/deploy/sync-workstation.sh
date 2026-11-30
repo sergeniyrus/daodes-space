@@ -48,7 +48,7 @@ if ! git ls-remote --exit-code "$PUBLIC_REPO_URL" "refs/heads/$TARGET_BRANCH" >/
     echo "Удалённая ветка origin/$TARGET_BRANCH пока отсутствует; локальную ветку не меняю."
     exit 0
 fi
-git fetch --prune "$PUBLIC_REPO_URL" "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
+git fetch "$PUBLIC_REPO_URL" "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
 
 REMOTE_REF="refs/remotes/origin/$TARGET_BRANCH"
 if ! git show-ref --verify --quiet "$REMOTE_REF"; then
