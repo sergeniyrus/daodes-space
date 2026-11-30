@@ -77,8 +77,12 @@ SHORT_SHA="${EXPECTED_SHA:0:12}"
 BACKUP_FILE="$BACKUP_DIR/daodes_predeploy_$STAMP-$SHORT_SHA.sql.gz"
 DB_DEFAULTS_FILE="$(mktemp)"
 
+BACKUP_VALID=0
 cleanup() {
     rm -f "$DB_DEFAULTS_FILE"
+    if [[ "$BACKUP_VALID" -ne 1 && -n "${BACKUP_FILE:-}" && -f "$BACKUP_FILE" ]]; then
+        rm -f "$BACKUP_FILE"
+    fi
 }
 trap cleanup EXIT
 
@@ -150,6 +154,7 @@ if [[ "$BACKUP_SIZE" -lt 1024 ]]; then
     exit 1
 fi
 chmod 600 "$BACKUP_FILE"
+BACKUP_VALID=1
 umask "$ORIGINAL_UMASK"
 echo "Backup проверен: $BACKUP_SIZE bytes"
 
