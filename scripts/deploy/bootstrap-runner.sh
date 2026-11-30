@@ -84,6 +84,7 @@ fi
 
 if [[ ! -f "$RUNNER_ROOT/.runner" ]]; then
     mkdir -p "$RUNNER_ROOT"
+    RUNNER_CREATED=1
     echo "Получаю одноразовый токен регистрации GitHub Actions runner..."
     REG_TOKEN="$(gh api --method POST "repos/$REPO/actions/runners/registration-token" --jq .token)"
     [[ -n "$REG_TOKEN" ]] || {
