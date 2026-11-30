@@ -173,7 +173,6 @@ gh secret set PRODUCTION_KNOWN_HOSTS --repo "$REPO" < "$KNOWN_HOSTS_FILE"
 gh secret set PRODUCTION_HOST --repo "$REPO" --body "$SSH_HOST"
 gh secret set PRODUCTION_USER --repo "$REPO" --body "$SSH_USER"
 gh secret set PRODUCTION_PORT --repo "$REPO" --body "$SSH_PORT"
-gh variable set PRODUCTION_DEPLOY_ENABLED --repo "$REPO" --body "true"
 
 echo "Настраиваю защиту main: только PR, обязательные CI checks, без force-push..."
 gh api --method PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
@@ -192,6 +191,7 @@ gh api --method PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
   "allow_deletions": false
 }
 JSON
+gh variable set PRODUCTION_DEPLOY_ENABLED --repo "$REPO" --body "true"
 
 LOG_DIR="$HOME/.local/state/daodes"
 mkdir -p "$LOG_DIR"
