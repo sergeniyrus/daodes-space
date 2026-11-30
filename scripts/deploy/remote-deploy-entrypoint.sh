@@ -20,7 +20,7 @@ else
 fi
 
 cd "$APP_PATH"
-git fetch --prune origin main
+git fetch --prune https://github.com/sergeniyrus/daodes-space.git +refs/heads/main:refs/remotes/origin/main
 REMOTE_SHA="$(git rev-parse origin/main)"
 
 if [[ "$REMOTE_SHA" != "$EXPECTED_SHA" ]]; then
