@@ -70,6 +70,7 @@ CURRENT_BRANCH="$(git branch --show-current)"
 
 # Резервная копия БД создаётся до переключения кода и до миграций.
 mkdir -p "$BACKUP_DIR"
+ORIGINAL_UMASK="$(umask)"
 umask 077
 STAMP="$(date +%Y%m%d-%H%M%S)"
 SHORT_SHA="${EXPECTED_SHA:0:12}"
@@ -149,6 +150,7 @@ if [[ "$BACKUP_SIZE" -lt 1024 ]]; then
     exit 1
 fi
 chmod 600 "$BACKUP_FILE"
+umask "$ORIGINAL_UMASK"
 echo "Backup проверен: $BACKUP_SIZE bytes"
 
 # Переключение на main разрешено только после проверки чистоты checkout и backup.
