@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-REPO_PATH="${DAODES_LOCAL_REPO:-}"
-[[ -n "$REPO_PATH" && -d "$REPO_PATH/.git" ]] || {
-    echo "DAODES_LOCAL_REPO не указывает на Git checkout." >&2
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_PATH="${DAODES_LOCAL_REPO:-$(cd "$SCRIPT_DIR/../.." && pwd -P)}"
+
+[[ -d "$REPO_PATH/.git" ]] || {
+    echo "Local DAODES Git checkout not found: $REPO_PATH" >&2
     exit 1
 }
 
-exec 9>/tmp/daodes-workstation-sync.lock
-flock -n 9 || {
-    echo "Синхронизация локального репозитория уже выполняется." >&2
-    exit 1
-}
+exec 9>/tmp/daodes-workstation-sync-"$(id -u)".lock
+flock -n 9 || exit 0
 
 cd "$REPO_PATH"
-REPO_PATH="$(pwd -P)"
 ORIGIN="$(git remote get-url origin)"
 case "$ORIGIN" in
     *github.com:sergeniyrus/daodes-space.git|*github.com/sergeniyrus/daodes-space.git) ;;
@@ -34,41 +32,33 @@ while IFS= read -r entry; do
         esac
     fi
 
-    echo "Локальные изменения сохранены, синхронизация пропущена: $entry"
-    echo "Репозиторий: $REPO_PATH"
+    echo "Локальные изменения сохранены, автоматическая синхронизация пропущена: $entry"
     exit 0
 done < <(git status --porcelain=v1 --untracked-files=all)
 
-TARGET_BRANCH="${GITHUB_REF_NAME:-main}"
-if ! git check-ref-format --branch "$TARGET_BRANCH" >/dev/null 2>&1; then
-    echo "Недопустимое имя целевой ветки: $TARGET_BRANCH" >&2
-    exit 1
-fi
-
-BRANCH="$(git branch --show-current)"
-if [[ "$BRANCH" != "$TARGET_BRANCH" ]]; then
-    echo "Локальная ветка '$BRANCH', push пришёл в '$TARGET_BRANCH'."
-    echo "Рабочую ветку не переключаю; обновляю только origin/$TARGET_BRANCH."
-    git fetch --prune origin "$TARGET_BRANCH"
+TARGET_BRANCH="$(git branch --show-current)"
+if [[ -z "$TARGET_BRANCH" ]] || ! git check-ref-format --branch "$TARGET_BRANCH" >/dev/null 2>&1; then
+    echo "Не удалось определить активную локальную ветку; синхронизация пропущена."
     exit 0
 fi
 
 BEFORE="$(git rev-parse HEAD)"
 git fetch --prune origin "$TARGET_BRANCH"
-REMOTE_SHA="$(git rev-parse "origin/$TARGET_BRANCH")"
 
-if [[ -n "${GITHUB_SHA:-}" && "$REMOTE_SHA" != "$GITHUB_SHA" ]]; then
-    echo "Пропускаю устаревшую синхронизацию: workflow=$GITHUB_SHA, origin/$TARGET_BRANCH=$REMOTE_SHA"
+REMOTE_REF="refs/remotes/origin/$TARGET_BRANCH"
+if ! git show-ref --verify --quiet "$REMOTE_REF"; then
+    echo "Ветка origin/$TARGET_BRANCH отсутствует; локальную ветку не меняю."
     exit 0
 fi
 
+REMOTE_SHA="$(git rev-parse "$REMOTE_REF")"
 if [[ "$BEFORE" == "$REMOTE_SHA" ]]; then
-    echo "Локальный main уже актуален: $BEFORE"
+    echo "Локальная ветка $TARGET_BRANCH уже актуальна: $BEFORE"
     exit 0
 fi
 
 if ! git merge-base --is-ancestor "$BEFORE" "$REMOTE_SHA"; then
-    echo "Локальный main разошёлся с origin/main. Ничего не перезаписываю." >&2
+    echo "Локальная ветка $TARGET_BRANCH разошлась с origin/$TARGET_BRANCH. Ничего не перезаписываю." >&2
     exit 1
 fi
 
@@ -76,11 +66,10 @@ git merge --ff-only "$REMOTE_SHA"
 
 CHANGED="$(git diff --name-only "$BEFORE" "$REMOTE_SHA")"
 if grep -qxE 'composer\.json|composer\.lock' <<< "$CHANGED"; then
-    composer install --no-interaction --prefer-dist
+    echo "Изменились Composer dependencies. Код синхронизирован; зависимости не запускаю автоматически."
 fi
 if grep -qxE 'package\.json|package-lock\.json' <<< "$CHANGED"; then
-    npm ci
-    npm run build
+    echo "Изменились NPM dependencies. Код синхронизирован; npm install/build не запускаю автоматически."
 fi
 
-echo "LOCAL SYNC SUCCESS ($TARGET_BRANCH): $BEFORE -> $REMOTE_SHA"
+echo "LOCAL SYNC SUCCESS: $TARGET_BRANCH $BEFORE -> $REMOTE_SHA"
