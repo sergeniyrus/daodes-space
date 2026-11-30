@@ -20,12 +20,18 @@ DUMP_BIN="$(command -v mysqldump || command -v mariadb-dump || true)"
     echo "Не найден mysqldump/mariadb-dump. Деплой остановлен до изменения файлов." >&2
     exit 1
 }
-for bin in gzip flock curl php composer npm stat; do
+for bin in gzip flock curl php composer npm node stat; do
     command -v "$bin" >/dev/null 2>&1 || {
         echo "Не найдена команда $bin. Деплой остановлен до изменения файлов." >&2
         exit 1
     }
 done
+
+NODE_VERSION="$(node -p 'process.versions.node')"
+if ! node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 24 || (major === 24 && minor >= 12) ? 0 : 1)'; then
+    echo "Production Node.js $NODE_VERSION is too old; требуется Node.js >= 24.12.0." >&2
+    exit 1
+fi
 
 exec 9>/tmp/daodes-production-deploy.lock
 flock -n 9 || {
