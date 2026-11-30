@@ -14,7 +14,7 @@ case "$REMOTE_URL" in
         ;;
 esac
 
-for bin in git gh ssh ssh-keygen base64 crontab; do
+for bin in git gh ssh ssh-keygen base64 crontab flock grep; do
     command -v "$bin" >/dev/null 2>&1 || {
         echo "Не найдена команда: $bin" >&2
         exit 1
@@ -106,6 +106,8 @@ node -e 'const [major, minor] = process.versions.node.split(".").map(Number); pr
 command -v gzip >/dev/null 2>&1
 command -v flock >/dev/null 2>&1
 command -v curl >/dev/null 2>&1
+command -v tar >/dev/null 2>&1
+command -v stat >/dev/null 2>&1
 command -v mysqldump >/dev/null 2>&1 || command -v mariadb-dump >/dev/null 2>&1
 REMOTE_CHECK
 
