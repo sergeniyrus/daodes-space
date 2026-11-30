@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Console\\Commands\\ConfigureOrganizationTwoTopTvScreens;
-use PHPUnit\\Framework\\Attributes\\CoversClass;
+use App\Console\Commands\ConfigureOrganizationTwoTopTvScreens;
+use PHPUnit\Framework\Attributes\CoversClass;
 use ReflectionClass;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 #[CoversClass(ConfigureOrganizationTwoTopTvScreens::class)]
 class ConfigureOrganizationTwoTopTvScreensTest extends TestCase
