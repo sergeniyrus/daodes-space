@@ -46,6 +46,14 @@ if [[ "$ROLE" == "production" ]]; then
         exit 1
     }
     TARGET_PATH="$(cd "$TARGET_PATH" && pwd -P)"
+    TARGET_REMOTE="$(git -C "$TARGET_PATH" remote get-url origin)"
+    case "$TARGET_REMOTE" in
+        *github.com:sergeniyrus/daodes-space.git|*github.com/sergeniyrus/daodes-space.git) ;;
+        *)
+            echo "Production origin не соответствует $REPO: $TARGET_REMOTE" >&2
+            exit 1
+            ;;
+    esac
     LABEL="daodes-production"
 else
     TARGET_PATH="$SCRIPT_ROOT"
@@ -59,6 +67,14 @@ WRAPPER="$HOME/.local/bin/daodes-runner-$ROLE"
 
 mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" "$CONFIG_DIR"
 chmod 700 "$CONFIG_DIR"
+
+RUNNER_CREATED=0
+cleanup_partial_runner() {
+    if [[ "$RUNNER_CREATED" -eq 1 && ! -f "$RUNNER_ROOT/.runner" ]]; then
+        rm -rf -- "$RUNNER_ROOT"
+    fi
+}
+trap cleanup_partial_runner EXIT
 
 if [[ -e "$RUNNER_ROOT" && ! -f "$RUNNER_ROOT/.runner" ]]; then
     echo "Каталог runner уже существует, но не настроен: $RUNNER_ROOT" >&2
@@ -95,6 +111,7 @@ if [[ ! -f "$RUNNER_ROOT/.runner" ]]; then
         --unattended
 
     unset REG_TOKEN
+    RUNNER_CREATED=0
 else
     echo "Runner уже зарегистрирован: $RUNNER_ROOT"
 fi
@@ -146,6 +163,11 @@ TMP_CRON="$(mktemp)"
 printf '%s\n' "$CRON_LINE" >> "$TMP_CRON"
 crontab "$TMP_CRON"
 rm -f "$TMP_CRON"
+
+if command -v service >/dev/null 2>&1 && ! service cron status >/dev/null 2>&1; then
+    echo "Служба cron не запущена. Запускаю через service..."
+    sudo service cron start
+fi
 
 if pgrep -f "$RUNNER_ROOT/bin/Runner.Listener" >/dev/null 2>&1; then
     echo "Runner уже запущен."
