@@ -212,14 +212,25 @@ JSON
 gh variable set PRODUCTION_DEPLOY_ENABLED --repo "$REPO" --body "true"
 
 LOG_DIR="$HOME/.local/state/daodes"
-mkdir -p "$LOG_DIR"
+SYNC_LIB="$HOME/.local/lib/daodes"
+mkdir -p "$LOG_DIR" "$SYNC_LIB" "$HOME/.local/bin"
 LOG_FILE="$LOG_DIR/workstation-sync.log"
-SYNC_SCRIPT="$SCRIPT_ROOT/scripts/deploy/sync-workstation.sh"
-SYNC_CMD="$(printf '%q' "$SYNC_SCRIPT")"
+SYNC_SCRIPT="$SYNC_LIB/sync-workstation.sh"
+SYNC_WRAPPER="$HOME/.local/bin/daodes-workstation-sync"
+
+# Ставим sync-скрипт из origin/main отдельно от рабочей копии пользователя.
+git -C "$SCRIPT_ROOT" show origin/main:scripts/deploy/sync-workstation.sh > "$SYNC_SCRIPT"
+chmod 700 "$SYNC_SCRIPT"
+
+printf '#!/usr/bin/env bash\nset -Eeuo pipefail\nexport DAODES_LOCAL_REPO=%q\nexec /bin/bash %q\n' \
+    "$SCRIPT_ROOT" "$SYNC_SCRIPT" > "$SYNC_WRAPPER"
+chmod 700 "$SYNC_WRAPPER"
+
+SYNC_CMD="$(printf '%q' "$SYNC_WRAPPER")"
 LOG_PATH="$(printf '%q' "$LOG_FILE")"
 CRON_MARKER="DAODES_WORKSTATION_SYNC"
-CRON_LINE="*/3 * * * * /bin/bash $SYNC_CMD >> $LOG_PATH 2>&1 # $CRON_MARKER"
-REBOOT_LINE="@reboot sleep 35; /bin/bash $SYNC_CMD >> $LOG_PATH 2>&1 # ${CRON_MARKER}_BOOT"
+CRON_LINE="*/3 * * * * $SYNC_CMD >> $LOG_PATH 2>&1 # $CRON_MARKER"
+REBOOT_LINE="@reboot sleep 35; $SYNC_CMD >> $LOG_PATH 2>&1 # ${CRON_MARKER}_BOOT"
 TMP_CRON="$(mktemp)"
 (crontab -l 2>/dev/null || true) | grep -v "$CRON_MARKER" > "$TMP_CRON" || true
 printf '%s\n%s\n' "$CRON_LINE" "$REBOOT_LINE" >> "$TMP_CRON"
@@ -232,7 +243,7 @@ if command -v service >/dev/null 2>&1 && ! service cron status >/dev/null 2>&1; 
 fi
 
 echo "Запускаю первую синхронизацию локального checkout..."
-bash "$SYNC_SCRIPT" || true
+bash "$SYNC_WRAPPER" || true
 
 echo "Запускаю первичный проверенный workflow и production deployment..."
 gh workflow run daodes-deploy.yml --repo "$REPO" --ref main
