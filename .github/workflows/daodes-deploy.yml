@@ -23,12 +23,16 @@ permissions:
 
 concurrency:
   group: daodes-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 
 jobs:
   verify:
     name: verify
+    if: github.event_name != 'push' || github.actor == 'sergeniyrus'
     runs-on: ubuntu-latest
+    concurrency:
+      group: daodes-verify-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -84,6 +88,9 @@ jobs:
   deploy-production:
     name: deploy-production
     needs: verify
+    concurrency:
+      group: daodes-production-deploy
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production))
     runs-on: [self-hosted, linux, x64, daodes-production]
     environment: production
@@ -103,6 +110,9 @@ jobs:
   sync-workstation:
     name: sync-workstation
     needs: verify
+    concurrency:
+      group: daodes-workstation-sync-${{ github.ref }}
+      cancel-in-progress: true
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sync_workstation))
     runs-on: [self-hosted, linux, x64, daodes-workstation]
     timeout-minutes: 20
