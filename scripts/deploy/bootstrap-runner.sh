@@ -109,6 +109,27 @@ fi
 } > "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 
+# Защищаем main обязательными проверками и запретом прямого push.
+if [[ "$ROLE" == "workstation" ]]; then
+    echo "Настраиваю защиту main: только PR и обязательные CI checks..."
+    gh api --method PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["php-quality", "messenger-quality", "mobile-api", "verify"]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": {
+    "required_approving_review_count": 0,
+    "dismiss_stale_reviews": true
+  },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+JSON
+fi
+
 cat > "$WRAPPER" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
