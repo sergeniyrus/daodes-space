@@ -2,8 +2,6 @@ name: DAODES verified deployment
 
 on:
   push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
