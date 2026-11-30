@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#07130f">
-    <title>{{ $organization->name }} — {{ $screenName }}</title>
+    <title>{{ $screen === 4 ? $screenName : $organization->name . ' — ' . $screenName }}</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; min-height: 100%; margin: 0; }
@@ -33,6 +33,7 @@
             box-shadow: 0 12px 35px rgba(0,0,0,.35);
         }
         .tv-brand { color: #f5d58a; font-size: clamp(24px, 3vw, 48px); font-weight: 900; letter-spacing: 1px; }
+        .tv-heading--screen-only { justify-content: center; }
         .tv-number {
             flex: 0 0 auto; padding: 12px 22px; border: 1px solid #4ecdc4;
             border-radius: 30px; color: #4ecdc4; font-weight: 900;
@@ -91,8 +92,10 @@
 </head>
 <body>
     <main class="tv-page">
-        <header class="tv-heading">
-            <div class="tv-brand">{{ $organization->name }}</div>
+        <header class="tv-heading {{ $screen === 4 ? 'tv-heading--screen-only' : '' }}">
+            @if ($screen !== 4)
+                <div class="tv-brand">{{ $organization->name }}</div>
+            @endif
             <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
         </header>
 
