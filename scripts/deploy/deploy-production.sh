@@ -80,8 +80,9 @@ trap cleanup EXIT
 
 DB_NAME="$(DAODES_DB_DEFAULTS_FILE="$DB_DEFAULTS_FILE" php <<'PHP'
 <?php
-require __DIR__ . '/vendor/autoload.php';
-$app = require __DIR__ . '/bootstrap/app.php';
+$basePath = getcwd();
+require $basePath . '/vendor/autoload.php';
+$app = require $basePath . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $connectionName = config('database.default');
