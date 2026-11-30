@@ -24,8 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: daodes-main-deployment
-  cancel-in-progress: false
+  group: daodes-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
