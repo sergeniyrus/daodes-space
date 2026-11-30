@@ -91,6 +91,11 @@ esac
 command -v php >/dev/null 2>&1
 command -v composer >/dev/null 2>&1
 command -v npm >/dev/null 2>&1
+command -v node >/dev/null 2>&1
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 24 || (major === 24 && minor >= 12) ? 0 : 1)' || {
+    echo "На production требуется Node.js >= 24.12.0." >&2
+    exit 1
+}
 command -v gzip >/dev/null 2>&1
 command -v flock >/dev/null 2>&1
 command -v curl >/dev/null 2>&1
