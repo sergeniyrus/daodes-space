@@ -86,7 +86,7 @@ jobs:
   deploy-production:
     name: deploy-production
     needs: verify
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production))
     runs-on: [self-hosted, linux, x64, daodes-production]
     environment: production
     timeout-minutes: 45
@@ -105,7 +105,7 @@ jobs:
   sync-workstation:
     name: sync-workstation
     needs: verify
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sync_workstation)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sync_workstation))
     runs-on: [self-hosted, linux, x64, daodes-workstation]
     timeout-minutes: 20
     steps:
