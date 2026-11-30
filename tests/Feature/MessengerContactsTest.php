@@ -46,7 +46,7 @@ class MessengerContactsTest extends TestCase
             'status' => 'accepted',
         ]);
 
-        $this->withoutMiddleware(\\App\\Http\\Middleware\\RedirectMessengerToDedicatedHost::class);
+        $this->withoutMiddleware(\App\Http\Middleware\RedirectMessengerToDedicatedHost::class);
 
         $this->actingAs($alice)
             ->get('/contacts')
