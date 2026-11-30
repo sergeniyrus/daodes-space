@@ -2,37 +2,24 @@ name: DAODES verified deployment
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      deploy_production:
-        description: Deploy production after all checks
-        required: true
-        default: true
-        type: boolean
-      sync_workstation:
-        description: Synchronize the registered local workstation
-        required: true
-        default: true
-        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
   group: daodes-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     name: verify
-    if: github.event_name != 'push' || github.actor == 'sergeniyrus'
     runs-on: ubuntu-latest
-    concurrency:
-      group: daodes-verify-${{ github.event_name }}-${{ github.ref }}
-      cancel-in-progress: true
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -80,7 +67,7 @@ jobs:
         run: php artisan view:cache
 
       - name: Validate deployment shell scripts
-        run: bash -n scripts/deploy/bootstrap-runner.sh scripts/deploy/deploy-production.sh scripts/deploy/sync-workstation.sh
+        run: bash -n scripts/deploy/setup-automation.sh scripts/deploy/deploy-production.sh scripts/deploy/remote-deploy-entrypoint.sh scripts/deploy/sync-workstation.sh
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit
@@ -88,37 +75,42 @@ jobs:
   deploy-production:
     name: deploy-production
     needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
     concurrency:
       group: daodes-production-deploy
       cancel-in-progress: false
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production))
-    runs-on: [self-hosted, linux, x64, daodes-production]
-    environment: production
-    timeout-minutes: 45
     steps:
-      - name: Checkout deployment scripts
-        uses: actions/checkout@v4
-
-      - name: Deploy production safely
+      - name: Deploy over restricted SSH
         env:
           GITHUB_SHA: ${{ github.sha }}
-          DAODES_PRODUCTION_PATH: ${{ vars.DAODES_PRODUCTION_PATH }}
-          DAODES_BACKUP_DIR: ${{ vars.DAODES_BACKUP_DIR }}
-          DAODES_HEALTH_URL: ${{ vars.DAODES_HEALTH_URL }}
-        run: bash scripts/deploy/deploy-production.sh
+          PRODUCTION_SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          PRODUCTION_KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
+          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
+          PRODUCTION_PORT: ${{ secrets.PRODUCTION_PORT }}
+        run: |
+          set -Eeuo pipefail
+          for name in PRODUCTION_SSH_KEY PRODUCTION_KNOWN_HOSTS PRODUCTION_HOST PRODUCTION_USER PRODUCTION_PORT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "GitHub secret $name is not configured." >&2
+              exit 1
+            fi
+          done
 
-  sync-workstation:
-    name: sync-workstation
-    needs: verify
-    concurrency:
-      group: daodes-workstation-sync-${{ github.ref }}
-      cancel-in-progress: true
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sync_workstation))
-    runs-on: [self-hosted, linux, x64, daodes-workstation]
-    timeout-minutes: 20
-    steps:
-      - name: Checkout synchronization script
-        uses: actions/checkout@v4
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$PRODUCTION_SSH_KEY" > "$HOME/.ssh/daodes_deploy_key"
+          printf '%s\n' "$PRODUCTION_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/daodes_deploy_key" "$HOME/.ssh/known_hosts"
 
-      - name: Synchronize local development checkout
-        run: bash scripts/deploy/sync-workstation.sh
+          ssh \
+            -i "$HOME/.ssh/daodes_deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            -p "$PRODUCTION_PORT" \
+            "$PRODUCTION_USER@$PRODUCTION_HOST" \
+            "deploy $GITHUB_SHA"
