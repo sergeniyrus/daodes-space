@@ -10,6 +10,13 @@ CONFIG_FILE="$HOME/.config/daodes/deploy.env"
 source "$CONFIG_FILE"
 
 APP_PATH="${DAODES_PRODUCTION_PATH:-/home/sergeniyrus/www/daodes}"
+
+if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
+    # GitHub SSH session не зависит от интерактивного .bashrc.
+    source "$HOME/.nvm/nvm.sh"
+    nvm use 24.12.0 >/dev/null
+fi
+
 ORIGINAL_COMMAND="${SSH_ORIGINAL_COMMAND:-}"
 
 if [[ "$ORIGINAL_COMMAND" =~ ^deploy[[:space:]]([0-9a-f]{40})$ ]]; then
