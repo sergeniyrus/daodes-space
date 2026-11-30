@@ -43,7 +43,7 @@ if [[ -z "$TARGET_BRANCH" ]] || ! git check-ref-format --branch "$TARGET_BRANCH"
 fi
 
 BEFORE="$(git rev-parse HEAD)"
-git fetch --prune origin "$TARGET_BRANCH"
+git fetch --prune origin "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
 
 REMOTE_REF="refs/remotes/origin/$TARGET_BRANCH"
 if ! git show-ref --verify --quiet "$REMOTE_REF"; then
@@ -65,10 +65,10 @@ fi
 git merge --ff-only "$REMOTE_SHA"
 
 CHANGED="$(git diff --name-only "$BEFORE" "$REMOTE_SHA")"
-if grep -qxE 'composer\.json|composer\.lock' <<< "$CHANGED"; then
-    echo "Изменились Composer dependencies. Код синхронизирован; зависимости не запускаю автоматически."
+if grep -qxE 'composer\\.json|composer\\.lock' <<< "$CHANGED"; then
+    echo "Изменились Composer dependencies. Код синхронизирован; composer install не запускаю автоматически."
 fi
-if grep -qxE 'package\.json|package-lock\.json' <<< "$CHANGED"; then
+if grep -qxE 'package\\.json|package-lock\\.json' <<< "$CHANGED"; then
     echo "Изменились NPM dependencies. Код синхронизирован; npm install/build не запускаю автоматически."
 fi
 
