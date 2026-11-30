@@ -25,7 +25,7 @@
 bash scripts/deploy/bootstrap-runner.sh workstation
 ```
 
-Runner будет иметь метку `daodes-workstation`. Путь к локальному checkout сохраняется в пользовательском конфиге runner.
+Runner будет иметь метку `daodes-workstation`. Путь к локальному checkout сохраняется в пользовательском конфиге runner. На этом этапе также включается защита `main`: прямые push и force-push запрещаются, слияние PR требует успешных `php-quality`, `messenger-quality`, `mobile-api` и `verify`.
 
 ### На production-сервере
 
