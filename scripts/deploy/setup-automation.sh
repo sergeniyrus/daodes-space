@@ -48,10 +48,14 @@ fi
 
 SSH_USER="${SSH_TARGET%@*}"
 SSH_HOST="${SSH_TARGET#*@}"
+[[ "$SSH_USER" =~ ^[a-zA-Z0-9._-]+$ && "$SSH_HOST" =~ ^[a-zA-Z0-9.:-]+$ ]] || {
+    echo "SSH target содержит недопустимые символы. Укажи обычный user@hostname или IP." >&2
+    exit 1
+}
 SSH_PORT="${DAODES_SSH_PORT:-22}"
 APP_PATH="${DAODES_PRODUCTION_PATH:-$DEFAULT_APP_PATH}"
 
-[[ "$SSH_PORT" =~ ^[0-9]+$ ]] || {
+[[ "$SSH_PORT" =~ ^[0-9]+$ ]] && (( SSH_PORT >= 1 && SSH_PORT <= 65535 )) || {
     echo "Некорректный SSH-порт: $SSH_PORT" >&2
     exit 1
 }
