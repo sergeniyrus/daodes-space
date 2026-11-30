@@ -43,6 +43,10 @@ if [[ -z "$TARGET_BRANCH" ]] || ! git check-ref-format --branch "$TARGET_BRANCH"
 fi
 
 BEFORE="$(git rev-parse HEAD)"
+if ! git ls-remote --exit-code origin "refs/heads/$TARGET_BRANCH" >/dev/null 2>&1; then
+    echo "Удалённая ветка origin/$TARGET_BRANCH пока отсутствует; локальную ветку не меняю."
+    exit 0
+fi
 git fetch --prune origin "+refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
 
 REMOTE_REF="refs/remotes/origin/$TARGET_BRANCH"
@@ -65,10 +69,10 @@ fi
 git merge --ff-only "$REMOTE_SHA"
 
 CHANGED="$(git diff --name-only "$BEFORE" "$REMOTE_SHA")"
-if grep -qxE 'composer\\.json|composer\\.lock' <<< "$CHANGED"; then
+if grep -qxE 'composer\.json|composer\.lock' <<< "$CHANGED"; then
     echo "Изменились Composer dependencies. Код синхронизирован; composer install не запускаю автоматически."
 fi
-if grep -qxE 'package\\.json|package-lock\\.json' <<< "$CHANGED"; then
+if grep -qxE 'package\.json|package-lock\.json' <<< "$CHANGED"; then
     echo "Изменились NPM dependencies. Код синхронизирован; npm install/build не запускаю автоматически."
 fi
 
