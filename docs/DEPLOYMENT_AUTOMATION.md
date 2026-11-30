@@ -47,7 +47,7 @@ bash scripts/deploy/setup-automation.sh
 - `PRODUCTION_USER`
 - `PRODUCTION_PORT`
 
-Никакие приватные ключи или пароли не хранятся в Git.
+Также создаётся Actions variable `PRODUCTION_DEPLOY_ENABLED=true`; без неё deploy job остаётся выключенным. Никакие приватные ключи или пароли не хранятся в Git.
 
 ## Безопасность и ограничения
 
