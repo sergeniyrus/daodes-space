@@ -1,0 +1,110 @@
+name: DAODES verified deployment
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: Deploy production after all checks
+        required: true
+        default: true
+        type: boolean
+      sync_workstation:
+        description: Synchronize the registered local workstation
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daodes-main-deployment
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo, pdo_mysql, pdo_sqlite, tokenizer, xml, zip
+          coverage: none
+
+      - name: Prepare Laravel environment
+        run: cp .env.example .env
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Generate application key
+        run: php artisan key:generate --force
+
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
+
+      - name: Check PHP syntax
+        run: |
+          find app bootstrap config database routes tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Validate Laravel routes
+        run: php artisan route:list --except-vendor
+
+      - name: Compile Blade templates
+        run: php artisan view:cache
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit
+
+  deploy-production:
+    name: deploy-production
+    needs: verify
+    if: github.event_name == 'push' || inputs.deploy_production
+    runs-on: [self-hosted, linux, x64, daodes-production]
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Checkout deployment scripts
+        uses: actions/checkout@v4
+
+      - name: Deploy production safely
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          DAODES_PRODUCTION_PATH: ${{ vars.DAODES_PRODUCTION_PATH }}
+          DAODES_BACKUP_DIR: ${{ vars.DAODES_BACKUP_DIR }}
+          DAODES_HEALTH_URL: ${{ vars.DAODES_HEALTH_URL }}
+        run: bash scripts/deploy/deploy-production.sh
+
+  sync-workstation:
+    name: sync-workstation
+    needs: verify
+    if: github.event_name == 'push' || inputs.sync_workstation
+    runs-on: [self-hosted, linux, x64, daodes-workstation]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout synchronization script
+        uses: actions/checkout@v4
+
+      - name: Synchronize local development checkout
+        run: bash scripts/deploy/sync-workstation.sh
