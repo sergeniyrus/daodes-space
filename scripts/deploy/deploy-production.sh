@@ -15,13 +15,17 @@ REPO="sergeniyrus/daodes-space"
     echo "Не найден production Git checkout: $APP_PATH" >&2
     exit 1
 }
-command -v mysqldump >/dev/null 2>&1 || {
-    echo "mysqldump не установлен. Деплой остановлен до изменения файлов." >&2
+DUMP_BIN="$(command -v mysqldump || command -v mariadb-dump || true)"
+[[ -n "$DUMP_BIN" ]] || {
+    echo "Не найден mysqldump/mariadb-dump. Деплой остановлен до изменения файлов." >&2
     exit 1
 }
-command -v gzip >/dev/null 2>&1
-command -v flock >/dev/null 2>&1
-command -v curl >/dev/null 2>&1
+for bin in gzip flock curl php composer npm stat; do
+    command -v "$bin" >/dev/null 2>&1 || {
+        echo "Не найдена команда $bin. Деплой остановлен до изменения файлов." >&2
+        exit 1
+    }
+done
 
 exec 9>/tmp/daodes-production-deploy.lock
 flock -n 9 || {
@@ -134,7 +138,7 @@ PHP
 }
 
 echo "Создаю резервную копию БД: $BACKUP_FILE"
-mysqldump --defaults-extra-file="$DB_DEFAULTS_FILE" \
+"$DUMP_BIN" --defaults-extra-file="$DB_DEFAULTS_FILE" \
     --single-transaction --routines --triggers --hex-blob \
     --default-character-set=utf8mb4 "$DB_NAME" | gzip -c > "$BACKUP_FILE"
 
