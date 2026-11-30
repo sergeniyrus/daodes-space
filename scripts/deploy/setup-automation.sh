@@ -126,7 +126,7 @@ ENTRYPOINT="$(printf '%s' "$ENTRYPOINT_B64" | base64 -d)"
 }
 
 mkdir -p "$HOME/.ssh" "$HOME/.local/bin" "$HOME/.config/daodes"
-chmod 700 "$HOME/.ssh" "$HOME/.local" "$HOME/.local/bin" "$HOME/.config" "$HOME/.config/daodes"
+chmod 700 "$HOME/.ssh"
 
 ENTRYPOINT_PATH="$HOME/.local/bin/daodes-deploy-entrypoint"
 printf '%s\n' "$ENTRYPOINT" > "$ENTRYPOINT_PATH"
@@ -173,6 +173,7 @@ gh secret set PRODUCTION_KNOWN_HOSTS --repo "$REPO" < "$KNOWN_HOSTS_FILE"
 gh secret set PRODUCTION_HOST --repo "$REPO" --body "$SSH_HOST"
 gh secret set PRODUCTION_USER --repo "$REPO" --body "$SSH_USER"
 gh secret set PRODUCTION_PORT --repo "$REPO" --body "$SSH_PORT"
+gh variable set PRODUCTION_DEPLOY_ENABLED --repo "$REPO" --body "true"
 
 echo "Настраиваю защиту main: только PR, обязательные CI checks, без force-push..."
 gh api --method PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
