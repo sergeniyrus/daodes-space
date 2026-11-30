@@ -62,7 +62,6 @@ if [[ "$REMOTE_SHA" != "$EXPECTED_SHA" ]]; then
     exit 0
 fi
 
-PREVIOUS_SHA="$(git rev-parse HEAD)"
 CURRENT_BRANCH="$(git branch --show-current)"
 
 # Резервная копия БД создаётся до переключения кода и до миграций.
@@ -157,6 +156,7 @@ if [[ "$CURRENT_BRANCH" != "main" ]]; then
     fi
 fi
 
+PREVIOUS_SHA="$(git rev-parse HEAD)"
 git merge --ff-only "$EXPECTED_SHA"
 
 echo "Устанавливаю PHP-зависимости..."
