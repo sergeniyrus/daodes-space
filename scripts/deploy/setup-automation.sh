@@ -90,8 +90,6 @@ case "$REMOTE_URL" in
 esac
 command -v php >/dev/null 2>&1
 command -v composer >/dev/null 2>&1
-command -v npm >/dev/null 2>&1
-command -v node >/dev/null 2>&1
 if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
     # Обновляем Node только в пользовательском NVM, без изменения системного Node.
     source "$HOME/.nvm/nvm.sh"
@@ -99,6 +97,8 @@ if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
     nvm alias default 24.12.0
     nvm use 24.12.0 >/dev/null
 fi
+command -v node >/dev/null 2>&1
+command -v npm >/dev/null 2>&1
 node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 24 || (major === 24 && minor >= 12) ? 0 : 1)' || {
     echo "На production требуется Node.js >= 24.12.0. NVM не найден или обновление не выполнено." >&2
     exit 1
