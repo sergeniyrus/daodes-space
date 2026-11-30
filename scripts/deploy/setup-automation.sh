@@ -31,7 +31,7 @@ if [[ "$(id -u)" -eq 0 ]]; then
     exit 1
 fi
 
-git -C "$SCRIPT_ROOT" fetch origin main
+git -C "$SCRIPT_ROOT" fetch https://github.com/sergeniyrus/daodes-space.git +refs/heads/main:refs/remotes/origin/main
 
 git -C "$SCRIPT_ROOT" show origin/main:scripts/deploy/remote-deploy-entrypoint.sh >/dev/null
 git -C "$SCRIPT_ROOT" show origin/main:scripts/deploy/deploy-production.sh >/dev/null
