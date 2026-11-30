@@ -317,3 +317,36 @@ Database is only an index layer.
 ---
 
 END OF DOCUMENT
+
+---
+
+# MENU CATALOG PRESERVATION
+
+Menu items are business records and MUST NOT be deleted merely to hide them, remove them from a TV screen, put them on a stop-list, or reduce the visible assortment.
+
+Use the existing state fields according to their separate meanings:
+
+- `is_active` controls whether the item is included in the active menu/output.
+- `is_available` controls whether the item can currently be ordered.
+- Do not conflate inactive items with unavailable items.
+
+Before modifying menu data:
+
+1. Inspect the live schema and current records.
+2. Compare with verified historical backups and Git history.
+3. Inspect order references, foreign keys, and activity logs.
+4. Create and validate a non-empty backup.
+5. Produce a dry-run plan and rollback path.
+
+Restoration rules:
+
+- Never reuse or reassign existing menu item IDs.
+- Never overwrite a current record just because a historical record has the same ID.
+- Match records using name, weight, unit, price, description, and section context; review renamed and ambiguous records manually.
+- Restore only records confirmed missing, using new IDs and verified current section IDs.
+- Preserve descriptions, images, sort order, prices, weights, units, availability and fulfillment flags where known.
+- Preserve TV1–TV3 and existing order relationships.
+- Never run menu seeders, destructive menu configuration commands, or broad UPDATE/DELETE statements during catalog recovery.
+- Verify item counts, order references, active/inactive states and TV output after restoration.
+
+A catalog recovery task is complete only after the restored records are verified in the database and the relevant menu screens are checked.
