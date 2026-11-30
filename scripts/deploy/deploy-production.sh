@@ -73,6 +73,13 @@ if [[ "$REMOTE_SHA" != "$EXPECTED_SHA" ]]; then
 fi
 
 CURRENT_BRANCH="$(git branch --show-current)"
+PREVIOUS_SHA="$(git rev-parse HEAD)"
+
+if ! git merge-base --is-ancestor "$PREVIOUS_SHA" "$EXPECTED_SHA"; then
+    echo "Production HEAD $PREVIOUS_SHA содержит коммиты вне целевого main $EXPECTED_SHA." >&2
+    echo "Автоматическое переключение могло бы убрать production-код. Деплой остановлен." >&2
+    exit 1
+fi
 
 # Резервная копия БД создаётся до переключения кода и до миграций.
 mkdir -p "$BACKUP_DIR"
@@ -173,7 +180,6 @@ if [[ "$CURRENT_BRANCH" != "main" ]]; then
     fi
 fi
 
-PREVIOUS_SHA="$(git rev-parse HEAD)"
 git merge --ff-only "$EXPECTED_SHA"
 
 echo "Устанавливаю PHP-зависимости..."
