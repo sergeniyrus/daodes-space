@@ -2,65 +2,59 @@
 
 ## Как работает
 
-- Pull Request: существующие GitHub Actions и отдельные проверки выполняются на GitHub-hosted runners.
-- Push в любую ветку: workflow `.github/workflows/daodes-deploy.yml` сначала выполняет полный набор проверок.
-- Только после успешного `verify` запускаются подходящие задания:
-  - `deploy-production` — только для `main`, на self-hosted runner production-сервера;
-  - `sync-workstation` — для push владельца репозитория, на self-hosted runner локального ПК; обновляется только совпадающая активная ветка.
-- Ветки PR не разворачиваются в production.
-- Production-деплой проверяет чистоту checkout, сверяет точный SHA запуска, создаёт и проверяет gzip backup БД, затем fast-forward обновляет `main`, устанавливает зависимости, выполняет миграции и проверяет `/health`.
-- Если backup не создан/не прошёл проверку, есть неизвестные локальные изменения или Git расходится — деплой останавливается без сброса файлов.
-- `public/.well-known/` и временные `*.bak-*` файлы сохраняются и не удаляются.
-- Локальная синхронизация не переключает активную ветку, синхронизирует только ветку, в которую пришёл push, и не перезаписывает незакоммиченные изменения.
+- Pull Request в `main`: GitHub-hosted Actions запускает сборку, PHP-проверки, маршруты, Blade и PHPUnit.
+- Push в `main`: тот же `verify` выполняется до деплоя.
+- Только после успешного `verify` GitHub-hosted runner подключается к production по SSH и отправляет команду `deploy <SHA>`.
+- Production SSH-ключ ограничен forced-command: он не открывает shell, forwarding или TTY. Он может только развернуть точный текущий SHA ветки `main`.
+- На production удалённый entrypoint сам сверяет SHA с `origin/main`, извлекает deployment script из этого коммита и запускает его.
+- Deployment script проверяет чистоту Git checkout, создаёт и проверяет gzip backup БД, затем fast-forward обновляет `main`, устанавливает Composer/NPM dependencies, выполняет миграции и проверяет `/health`.
+- Если backup не создан/не прошёл проверку, есть неизвестные локальные изменения, Git расходится или не хватает системных команд — деплой останавливается.
+- `public/.well-known/` и известные `*.bak-*` файлы сохраняются.
+- На локальном ПК пользовательский cron раз в 3 минуты проверяет активную Git-ветку и fast-forward синхронизирует её с соответствующей `origin/<ветка>`, только если рабочее дерево чистое. При выключенном ПК синхронизация произойдёт после включения.
+- Локальная синхронизация не запускает автоматически Composer/NPM scripts и не перезаписывает незакоммиченные файлы.
 
-## Однократная установка runner
+## Однократная установка
 
-Требуется Linux x86_64, Git, GitHub CLI (`gh`), curl, tar, jq, crontab и авторизация GitHub CLI с правом управления Actions runners в репозитории.
-
-### На локальном ПК
-
-Из корня локального клона DAODES:
+Запускается **одна команда на локальном ПК**, из корня локального клона DAODES:
 
 ```bash
-bash scripts/deploy/bootstrap-runner.sh workstation
+bash scripts/deploy/setup-automation.sh
 ```
 
-Runner будет иметь метку `daodes-workstation`. Путь к локальному checkout сохраняется в пользовательском конфиге runner. На этом этапе также включается защита `main`: прямые push и force-push запрещаются, слияние PR требует успешных `php-quality`, `messenger-quality`, `mobile-api` и `verify`.
+Установщик:
+1. Проверяет GitHub CLI и SSH-доступ к серверу.
+2. Просит ввести SSH target в формате `user@host` (или использует `DAODES_SSH_TARGET`).
+3. Создаёт отдельный Ed25519 deploy key.
+4. Устанавливает на production публичный ключ с forced-command ограничением; произвольный SSH shell не предоставляется.
+5. Сохраняет приватный ключ и pinned host key в GitHub Secrets — приватный ключ не выводится в терминал и не передаётся в чат.
+6. Включает защиту `main`: merge только через PR, обязательные проверки `php-quality`, `messenger-quality`, `mobile-api`, `verify`; force-push и удаление ветки запрещены.
+7. Добавляет cron для локальной синхронизации и запускает первичный workflow.
 
-### На production-сервере
+Перед запуском должны быть доступны:
+- GitHub CLI `gh`, авторизация `gh auth login` с правами администратора репозитория;
+- SSH-доступ с локального ПК к production-пользователю;
+- `ssh-keygen`, `ssh`, `base64`, `crontab`;
+- на production: PHP, Composer, Node/NPM, Git, mysqldump или mariadb-dump, gzip, curl, flock.
 
-Под тем же Unix-пользователем, который владеет checkout приложения, из корня production-клона:
+При первом SSH-подключении проверь fingerprint сервера и подтверди его только если он соответствует твоему серверу.
 
-```bash
-bash scripts/deploy/bootstrap-runner.sh production
-```
+## GitHub Secrets
 
-По умолчанию путь приложения: `/home/sergeniyrus/www/daodes`. Runner не запускается от root. В crontab добавляется только отдельная строка автозапуска; остальные задания сохраняются.
+Установщик создаёт:
+- `PRODUCTION_SSH_KEY`
+- `PRODUCTION_KNOWN_HOSTS`
+- `PRODUCTION_HOST`
+- `PRODUCTION_USER`
+- `PRODUCTION_PORT`
 
-### Проверка runners
+Никакие приватные ключи или пароли не хранятся в Git.
 
-```bash
-gh api repos/sergeniyrus/daodes-space/actions/runners --jq '.runners[] | {name,status,labels: [.labels[].name]}'
-```
+## Безопасность и ограничения
 
-Ожидаются метки `daodes-production` и `daodes-workstation`, статус `online`.
-
-## Настройки GitHub
-
-В репозитории Settings → Environments создай environment `production`. При необходимости добавь required reviewers — тогда production job будет ждать ручного подтверждения.
-
-В Settings → Secrets and variables → Actions → Variables можно задать:
-- `DAODES_PRODUCTION_PATH` = `/home/sergeniyrus/www/daodes`
-- `DAODES_BACKUP_DIR` = `/home/sergeniyrus/backups/daodes`
-- `DAODES_HEALTH_URL` = `https://daodes.space/health`
-
-Все три переменные имеют безопасные значения по умолчанию и не содержат секретов.
-
-## Важные ограничения
-
-- Не выдавай runner root-доступ и не запускай runner от root.
-- Не запускай production runner для событий `pull_request`; deploy workflow запускает его только после push в `main` или ручного запуска workflow.
-- Не передавай секреты в чат и не сохраняй токены runner в репозитории.
-- Не выполнять автоматический rollback БД: после неудачной миграции backup сохраняется для контролируемого восстановления, чтобы не потерять новые заказы.
-- Не использовать `systemctl`; автозапуск runner добавляется в пользовательский crontab.
-- Если локальный checkout находится на другой ветке или содержит изменения, runner не переключает ветку и не перезаписывает файлы; он только обновляет соответствующий `origin/<ветка>`.
+- Self-hosted runners не используются: репозиторий публичный, поэтому постоянный runner на сервере/ПК создавал бы лишний риск выполнения недоверенного кода из PR.
+- Production deploy запускается только после успешных проверок и только для `main`.
+- SSH deploy key ограничен одной командой и одним точным SHA текущего `origin/main`.
+- Автоматический rollback БД не выполняется: backup сохраняется для контролируемого восстановления, чтобы не потерять новые заказы.
+- Не использовать `systemctl`; cron запускается через `service cron`.
+- Не менять права production-файлов массово. Deployment script восстанавливает обычный umask после создания приватного backup.
+- Если локальный checkout содержит незакоммиченные изменения, cron ничего не перезаписывает; он повторит попытку позже.
