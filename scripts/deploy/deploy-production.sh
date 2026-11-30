@@ -65,7 +65,7 @@ while IFS= read -r entry; do
     exit 1
 done < <(git status --porcelain=v1 --untracked-files=all)
 
-git fetch --prune origin main
+git fetch --prune https://github.com/sergeniyrus/daodes-space.git +refs/heads/main:refs/remotes/origin/main
 REMOTE_SHA="$(git rev-parse origin/main)"
 if [[ "$REMOTE_SHA" != "$EXPECTED_SHA" ]]; then
     echo "Пропускаю устаревший запуск: workflow=$EXPECTED_SHA, origin/main=$REMOTE_SHA"
