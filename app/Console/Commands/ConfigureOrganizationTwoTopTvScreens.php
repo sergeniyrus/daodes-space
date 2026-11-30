@@ -118,7 +118,7 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                     $name = $definition['name'];
                     $matches = $sourceItems->filter(fn (MenuItem $item) =>
                         $this->normalizeName($item->name) === $this->normalizeName($name)
-                        && (string) $item->weight === (string) $definition['weight']
+                        && (float) $item->weight === (float) $definition['weight']
                         && $this->normalizeName((string) $item->unit) === $this->normalizeName($definition['unit'])
                     );
 
@@ -197,7 +197,7 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                     $name = $definition['name'];
                     $existingItems = $targetItems->filter(fn (MenuItem $item) =>
                         $this->normalizeName($item->name) === $this->normalizeName($name)
-                        && (string) $item->weight === (string) $definition['weight']
+                        && (float) $item->weight === (float) $definition['weight']
                         && $this->normalizeName((string) $item->unit) === $this->normalizeName($definition['unit'])
                     );
 
@@ -216,7 +216,7 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                     $sourceEntry = collect($matched[$screen][$sectionName] ?? [])
                         ->first(fn (array $entry) =>
                             $this->normalizeName($entry['name']) === $this->normalizeName($name)
-                            && (string) $entry['weight'] === (string) $definition['weight']
+                            && (float) $entry['weight'] === (float) $definition['weight']
                             && $this->normalizeName((string) $entry['unit']) === $this->normalizeName($definition['unit'])
                         );
 
@@ -334,7 +334,7 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                             ->get()
                             ->first(fn (MenuItem $item) =>
                                 $this->normalizeName($item->name) === $this->normalizeName($entry['name'])
-                                && (string) $item->weight === (string) $entry['weight']
+                                && (float) $item->weight === (float) $entry['weight']
                                 && $this->normalizeName((string) $item->unit) === $this->normalizeName($entry['unit'])
                             );
 
