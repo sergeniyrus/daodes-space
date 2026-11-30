@@ -23,27 +23,24 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
             'name' => 'Хиты кухни',
             'sections' => [
                 'Шаурма и донер' => [
-                    'ШАУРМА КЛАССИКА С КУРИЦЕЙ СТ 370г',
-                    'ШАУРМА ДЕРЕВЕНСКАЯ С КУРИЦЕЙ СТ 370г',
-                    'ШАУРМА ЦЕЗАРЬ 370г',
-                    'ШАУРМА КЛАССИКА С КУРИЦЕЙ Б/М 410г',
-                    'ДЕНЕР БОКС 360г',
-                    'ШАУРМА СЫРНАЯ С КУРИЦЕЙ СТ 360г',
+                    ['name' => 'Классическая', 'weight' => 370, 'unit' => 'г'],
+                    ['name' => 'Деревенская', 'weight' => 370, 'unit' => 'г'],
+                    ['name' => 'Шаурма Цезарь', 'weight' => 370, 'unit' => 'г'],
+                    ['name' => 'Классическая (больше мяса)', 'weight' => 410, 'unit' => 'г'],
+                    ['name' => 'Денер бокс', 'weight' => 360, 'unit' => 'г'],
                 ],
                 'Горячее и закуски' => [
-                    'КАРТОФЕЛЬ ФРИ 180г',
-                    'КАРТОФЕЛЬ ФРИ 100г',
-                    'НАГГЕТСЫ КУРИНЫЕ 5ШТ 100г',
-                    'НАГГЕТСЫ КУРИНЫЕ 9ШТ 180г',
-                    'СЫРНЫЕ ПАЛОЧКИ 100г',
-                    'ГРЕНКИ С ЧЕСНОЧНЫМ СОУСОМ 100/30',
-                    'СЭНДВИЧ С КУРИЦЕЙ 200г',
-                    'ЛАПША ВОК ТЕРИЯКИ 300г',
-                    'СТРИПСЫ КУРИНЫЕ 5ШТ 160г',
-                    'СЭНДВИЧ С ВЕТЧИНОЙ И СЫРОМ 200г',
-                    'ПАСТА С КУРИЦЕЙ И ГРИБАМИ 300г',
-                    'ПАСТА КАРБОНАРА 300г',
-                    'КОМБО детское 1-30.11',
+                    ['name' => 'Картофель фри', 'weight' => 180, 'unit' => 'г'],
+                    ['name' => 'Картофель фри', 'weight' => 100, 'unit' => 'г'],
+                    ['name' => 'Наггетсы куриные 5 шт', 'weight' => 100, 'unit' => 'г'],
+                    ['name' => 'Наггетсы куриные 9 шт', 'weight' => 180, 'unit' => 'г'],
+                    ['name' => 'Сырные палочки 5 шт', 'weight' => 100, 'unit' => 'г'],
+                    ['name' => 'Сэндвич с курицей', 'weight' => 200, 'unit' => 'г'],
+                    ['name' => 'Терияки', 'weight' => 300, 'unit' => 'г'],
+                    ['name' => 'Стрипсы куриные 5 шт', 'weight' => 160, 'unit' => 'г'],
+                    ['name' => 'Сэндвич с ветчиной и сыром', 'weight' => 200, 'unit' => 'г'],
+                    ['name' => 'С курицей и грибами', 'weight' => 330, 'unit' => 'г'],
+                    ['name' => 'Карбонара', 'weight' => 330, 'unit' => 'г'],
                 ],
             ],
         ],
@@ -51,30 +48,28 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
             'name' => 'Напитки и десерты',
             'sections' => [
                 'Напитки' => [
-                    'МОРС БРУСНИЧНЫЙ 500мл',
-                    'ЧАЙ ПАКЕТИРОВАННЫЙ 1шт',
-                    'ЛИМОНАД 500мл',
-                    'КОФЕ КАПУЧИНО 300мл',
-                    'КОМПОТ ИЗ СУХОФРУКТОВ 500мл',
-                    'НАПИТОК ИЗ ШИПОВНИКА 500мл',
-                    'БОНАКВА Б/Г 0.5л',
-                    'ДОБРЫЙ КОЛА 0.5л',
+                    ['name' => 'Морс брусничный', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Лимонад', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Капучино', 'weight' => 300, 'unit' => 'мл'],
+                    ['name' => 'Компот из сухофруктов', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Напиток из шиповника', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Бон Аква без газов', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Добрый Кола', 'weight' => 500, 'unit' => 'мл'],
                 ],
                 'Молочные коктейли' => [
-                    'МОЛ. КОКТ. КЛУБНИЧНЫЙ 300мл',
-                    'МОЛ. КОКТ. КЛАССИЧЕСКИЙ 300мл',
-                    'МОЛ. КОКТ. КЛУБНИЧНЫЙ 500мл',
-                    'МОЛ. КОКТ. КЛАССИЧЕСКИЙ 500мл',
+                    ['name' => 'Молочный коктейль клубничный', 'weight' => 300, 'unit' => 'мл'],
+                    ['name' => 'Молочный коктейль', 'weight' => 300, 'unit' => 'мл'],
+                    ['name' => 'Молочный коктейль клубничный', 'weight' => 500, 'unit' => 'мл'],
+                    ['name' => 'Молочный коктейль', 'weight' => 500, 'unit' => 'мл'],
                 ],
                 'Десерты' => [
-                    'МОРОЖЕНОЕ В РОЖКЕ 100г',
-                    'МОРОЖЕНОЕ В РОЖКЕ 100г АКЦИЯ 50%',
-                    'МЕРЕНГИ 25г',
+                    ['name' => 'Мороженое в рожке 🍦', 'weight' => 100, 'unit' => 'г'],
+                    ['name' => 'Меренги', 'weight' => 25, 'unit' => 'г'],
                 ],
                 'Соусы и добавки' => [
-                    'СОУС СЫРНЫЙ 25г',
-                    'КЕТЧУП 25г',
-                    'СОУС ЧЕСНОЧНЫЙ 25г',
+                    ['name' => 'Соус сырный', 'weight' => 25, 'unit' => 'г'],
+                    ['name' => 'Соус кетчуп', 'weight' => 25, 'unit' => 'г'],
+                    ['name' => 'Соус чесночный', 'weight' => 25, 'unit' => 'г'],
                 ],
             ],
         ],
@@ -110,7 +105,6 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
             ->orderBy('id')
             ->get();
 
-        $sourceByName = $sourceItems->groupBy(fn (MenuItem $item) => $this->normalizeName($item->name));
         $ambiguous = [];
 
         foreach (self::SCREENS as $screen => $screenData) {
@@ -120,8 +114,13 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
             foreach ($screenData['sections'] as $sectionName => $names) {
                 $this->line('  ' . $sectionName . ':');
 
-                foreach ($names as $name) {
-                    $matches = $sourceByName->get($this->normalizeName($name), collect());
+                foreach ($names as $definition) {
+                    $name = $definition['name'];
+                    $matches = $sourceItems->filter(fn (MenuItem $item) =>
+                        $this->normalizeName($item->name) === $this->normalizeName($name)
+                        && (float) $item->weight === (float) $definition['weight']
+                        && $this->normalizeName((string) $item->unit) === $this->normalizeName($definition['unit'])
+                    );
 
                     if ($matches->isEmpty()) {
                         $missing[] = $name;
@@ -155,6 +154,8 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
 
                     $matched[$screen][$sectionName][] = [
                         'name' => $name,
+                        'weight' => $definition['weight'],
+                        'unit' => $definition['unit'],
                         'source_id' => $source->id,
                     ];
 
@@ -192,9 +193,12 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
 
                 $targetItems = $targetSection->items()->get();
 
-                foreach ($names as $name) {
-                    $existingItems = $targetItems->filter(
-                        fn (MenuItem $item) => $this->normalizeName($item->name) === $this->normalizeName($name)
+                foreach ($names as $definition) {
+                    $name = $definition['name'];
+                    $existingItems = $targetItems->filter(fn (MenuItem $item) =>
+                        $this->normalizeName($item->name) === $this->normalizeName($name)
+                        && (float) $item->weight === (float) $definition['weight']
+                        && $this->normalizeName((string) $item->unit) === $this->normalizeName($definition['unit'])
                     );
 
                     if ($existingItems->isEmpty()) {
@@ -210,7 +214,11 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                     }
 
                     $sourceEntry = collect($matched[$screen][$sectionName] ?? [])
-                        ->first(fn (array $entry) => $this->normalizeName($entry['name']) === $this->normalizeName($name));
+                        ->first(fn (array $entry) =>
+                            $this->normalizeName($entry['name']) === $this->normalizeName($name)
+                            && (float) $entry['weight'] === (float) $definition['weight']
+                            && $this->normalizeName((string) $entry['unit']) === $this->normalizeName($definition['unit'])
+                        );
 
                     if (!$sourceEntry) {
                         continue;
@@ -324,7 +332,11 @@ class ConfigureOrganizationTwoTopTvScreens extends Command
                         $source = MenuItem::query()->findOrFail($entry['source_id']);
                         $alreadyThere = $section->items()
                             ->get()
-                            ->first(fn (MenuItem $item) => $this->normalizeName($item->name) === $this->normalizeName($entry['name']));
+                            ->first(fn (MenuItem $item) =>
+                                $this->normalizeName($item->name) === $this->normalizeName($entry['name'])
+                                && (float) $item->weight === (float) $entry['weight']
+                                && $this->normalizeName((string) $item->unit) === $this->normalizeName($entry['unit'])
+                            );
 
                         if ($alreadyThere) {
                             $existingItems++;
