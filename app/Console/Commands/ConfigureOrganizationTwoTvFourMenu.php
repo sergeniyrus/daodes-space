@@ -8,6 +8,7 @@ use App\Models\Organization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 class ConfigureOrganizationTwoTvFourMenu extends Command
 {
@@ -43,6 +44,14 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
 
         $menu = $this->menuDefinition();
 
+        try {
+            $shawarmaItems = $this->loadShawarmaItems();
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
         foreach ($menu as $sectionName => $items) {
             $this->line($sectionName . ':');
 
@@ -56,6 +65,17 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
             }
         }
 
+        $this->line('Шаурма и донер:');
+        foreach ($shawarmaItems as $item) {
+            $this->line(sprintf(
+                '  • %s — %s ₽ / %s %s',
+                $item->name,
+                number_format((float) $item->price, 0, ',', ' '),
+                rtrim(rtrim((string) $item->weight, '0'), '.'),
+                $item->unit
+            ));
+        }
+
         if (!$this->option('apply')) {
             $this->newLine();
             $this->warn('Режим проверки: база данных не изменена.');
@@ -64,7 +84,7 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
             return self::SUCCESS;
         }
 
-        $result = DB::transaction(function () use ($menu): array {
+        $result = DB::transaction(function () use ($menu, $shawarmaItems): array {
             $lockedOrganization = Organization::query()
                 ->whereKey(self::ORGANIZATION_ID)
                 ->lockForUpdate()
@@ -153,6 +173,62 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                 }
             }
 
+            $shawarmaSection = MenuSection::query()
+                ->where('organization_id', self::ORGANIZATION_ID)
+                ->where('tv_screen', self::SCREEN_NUMBER)
+                ->where('name', 'Шаурма и донер')
+                ->first();
+
+            if (!$shawarmaSection) {
+                $maxSortOrder = $lockedOrganization->menuSections()->max('sort_order');
+
+                $shawarmaSection = $lockedOrganization->menuSections()->create([
+                    'name' => 'Шаурма и донер',
+                    'sort_order' => ($maxSortOrder ?? 0) + 1,
+                    'tv_screen' => self::SCREEN_NUMBER,
+                    'is_active' => true,
+                    'delivery_enabled' => true,
+                    'pickup_enabled' => true,
+                    'dine_in_enabled' => true,
+                ]);
+
+                $createdSections++;
+            }
+
+            foreach ($shawarmaItems as $sourceItem) {
+                $existingItem = MenuItem::query()
+                    ->where('menu_section_id', $shawarmaSection->id)
+                    ->where('name', $sourceItem->name)
+                    ->where('weight', $sourceItem->weight)
+                    ->where('unit', $sourceItem->unit)
+                    ->first();
+
+                if ($existingItem) {
+                    $existingItems++;
+
+                    continue;
+                }
+
+                $shawarmaSection->items()->create([
+                    'name' => $sourceItem->name,
+                    'weight' => $sourceItem->weight,
+                    'unit' => $sourceItem->unit,
+                    'price' => $sourceItem->price,
+                    'description' => $sourceItem->description,
+                    'sort_order' => $sourceItem->sort_order,
+                    'is_active' => $sourceItem->is_active,
+                    'is_available' => $sourceItem->is_available,
+                    'unavailable_reason' => $sourceItem->unavailable_reason,
+                    'image_path' => $sourceItem->image_path,
+                    'image_cid' => $sourceItem->image_cid,
+                    'delivery_enabled' => $sourceItem->delivery_enabled,
+                    'pickup_enabled' => $sourceItem->pickup_enabled,
+                    'dine_in_enabled' => $sourceItem->dine_in_enabled,
+                ]);
+
+                $createdItems++;
+            }
+
             return [
                 'screen_count' => (int) $lockedOrganization->tv_screens_count,
                 'created_sections' => $createdSections,
@@ -199,12 +275,78 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                 'description',
                 'sort_order',
                 'is_active',
+                'is_available',
+                'unavailable_reason',
                 'image_path',
                 'image_cid',
                 'delivery_enabled',
                 'pickup_enabled',
                 'dine_in_enabled',
             ]);
+    }
+
+    /**
+     * Загружает ровно шесть подтверждённых вариантов шаурмы с TV1.
+     * Данные копируются из реальных записей, включая описания, цены и изображения.
+     */
+    private function loadShawarmaItems(): array
+    {
+        $expectedItems = [
+            ['name' => 'Классическая', 'weight' => 370, 'unit' => 'г'],
+            ['name' => 'Классическая (больше мяса)', 'weight' => 410, 'unit' => 'г'],
+            ['name' => 'Деревенская', 'weight' => 370, 'unit' => 'г'],
+            ['name' => 'Сырная', 'weight' => 350, 'unit' => 'г'],
+            ['name' => 'Шаурма Цезарь', 'weight' => 370, 'unit' => 'г'],
+            ['name' => 'Денер бокс', 'weight' => 360, 'unit' => 'г'],
+        ];
+
+        $names = array_column($expectedItems, 'name');
+
+        $sourceSections = MenuSection::query()
+            ->where('organization_id', self::ORGANIZATION_ID)
+            ->where('tv_screen', 1)
+            ->where('is_active', true)
+            ->whereHas('items', function ($query) use ($names) {
+                $query->whereIn('name', $names)
+                    ->where('is_active', true)
+                    ->where('is_available', true);
+            })
+            ->with(['items' => function ($query) use ($names) {
+                $query->whereIn('name', $names)
+                    ->where('is_active', true)
+                    ->where('is_available', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('id');
+            }])
+            ->get();
+
+        $sourceItems = $sourceSections->flatMap(function (MenuSection $section) {
+            return $section->items;
+        });
+
+        $resolvedItems = [];
+
+        foreach ($expectedItems as $definition) {
+            $matches = $sourceItems->filter(function (MenuItem $item) use ($definition) {
+                return $item->name === $definition['name']
+                    && (float) $item->weight === (float) $definition['weight']
+                    && $item->unit === $definition['unit'];
+            })->values();
+
+            if ($matches->count() !== 1) {
+                throw new RuntimeException(sprintf(
+                    'Для TV4 требуется ровно одна активная и доступная позиция TV1: %s, %s %s. Найдено: %d. Ничего не применено.',
+                    $definition['name'],
+                    $definition['weight'],
+                    $definition['unit'],
+                    $matches->count()
+                ));
+            }
+
+            $resolvedItems[] = $matches->first();
+        }
+
+        return $resolvedItems;
     }
 
     private function menuDefinition(): array
