@@ -47,6 +47,7 @@ class MessengerContactsTest extends TestCase
         ]);
 
         $this->actingAs($alice)
+            ->withServerVariables(['HTTP_HOST' => config('messenger.host', 'deschat.daodes.space')])
             ->get('/contacts')
             ->assertOk()
             ->assertSee($bob->name);
