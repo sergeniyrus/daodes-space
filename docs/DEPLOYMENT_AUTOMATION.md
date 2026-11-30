@@ -34,7 +34,7 @@ bash scripts/deploy/setup-automation.sh
 - GitHub CLI `gh`, авторизация `gh auth login` с правами администратора репозитория;
 - SSH-доступ с локального ПК к production-пользователю;
 - `ssh-keygen`, `ssh`, `base64`, `crontab`;
-- на production: PHP, Composer, Node/NPM, Git, mysqldump или mariadb-dump, gzip, curl, flock.
+- на production: PHP, Composer, Node.js `>=24.12.0`, NPM, Git, mysqldump или mariadb-dump, gzip, curl, tar, stat, flock. Если установлен NVM, установщик обновит Node в пользовательском NVM без изменения системного Node.
 
 При первом SSH-подключении проверь fingerprint сервера и подтверди его только если он соответствует твоему серверу.
 
