@@ -53,7 +53,7 @@ git -C "$REPO_ROOT" fetch origin "+refs/heads/main:refs/remotes/origin/main" "+r
 } > "$TMP/report.txt"
 
 echo "Создаю отдельную временную рабочую копию от origin/main..."
-LOCAL_BRANCH="daodes-diagnostic-report-$"
+LOCAL_BRANCH="daodes-diagnostic-report-${BASHPID}"
 git -C "$REPO_ROOT" worktree add -b "$LOCAL_BRANCH" "$WORKTREE" "origin/$BRANCH"
 
 mkdir -p "$WORKTREE/diagnostics/reports"
