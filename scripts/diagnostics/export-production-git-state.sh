@@ -25,9 +25,6 @@ git -C "$REPO_ROOT" fetch origin main
   echo "===== STATUS ====="
   git -C "$REPO_ROOT" status --short --branch
   echo
-  echo "===== REMOTES ====="
-  git -C "$REPO_ROOT" remote -v
-  echo
   echo "===== GRAPH (last 50) ====="
   git -C "$REPO_ROOT" log --graph --decorate --oneline --all -50
   echo
