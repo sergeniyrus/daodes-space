@@ -48,10 +48,26 @@ git -C "$WORKSPACE" show origin/main:scripts/deploy/sync-workstation.sh > "$LIB/
 git -C "$WORKSPACE" show origin/main:scripts/deploy/watch-and-deploy.sh > "$LIB/watch-and-deploy.sh"
 chmod 700 "$LIB/sync-workstation.sh" "$LIB/watch-and-deploy.sh"
 
-printf '#!/usr/bin/env bash\nset -Eeuo pipefail\nexport DAODES_LOCAL_REPO=%q\nexec /bin/bash %q\n' \
-    "$WORKSPACE" "$LIB/sync-workstation.sh" > "$BIN/daodes-workstation-sync"
-printf '#!/usr/bin/env bash\nset -Eeuo pipefail\nexport DAODES_PRODUCTION_PATH=%q\nexec /bin/bash %q\n' \
-    "$PRODUCTION_PATH" "$LIB/watch-and-deploy.sh" > "$BIN/daodes-production-watch"
+{
+    printf '#!/usr/bin/env bash\nset -Eeuo pipefail\n'
+    printf 'export PATH="$HOME/.local/bin:$HOME/.composer/vendor/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n'
+    printf 'if [[ -s "$HOME/.nvm/nvm.sh" ]]; then\n'
+    printf '    source "$HOME/.nvm/nvm.sh"\n'
+    printf '    nvm use default >/dev/null 2>&1 || true\n'
+    printf 'fi\n'
+    printf 'export DAODES_LOCAL_REPO=%q\nexec /bin/bash %q\n' \
+        "$WORKSPACE" "$LIB/sync-workstation.sh"
+} > "$BIN/daodes-workstation-sync"
+{
+    printf '#!/usr/bin/env bash\nset -Eeuo pipefail\n'
+    printf 'export PATH="$HOME/.local/bin:$HOME/.composer/vendor/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n'
+    printf 'if [[ -s "$HOME/.nvm/nvm.sh" ]]; then\n'
+    printf '    source "$HOME/.nvm/nvm.sh"\n'
+    printf '    nvm use default >/dev/null 2>&1 || true\n'
+    printf 'fi\n'
+    printf 'export DAODES_PRODUCTION_PATH=%q\nexec /bin/bash %q\n' \
+        "$PRODUCTION_PATH" "$LIB/watch-and-deploy.sh"
+} > "$BIN/daodes-production-watch"
 chmod 700 "$BIN/daodes-workstation-sync" "$BIN/daodes-production-watch"
 
 SYNC_CMD="$(printf '%q' "$BIN/daodes-workstation-sync")"
