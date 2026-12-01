@@ -56,13 +56,14 @@ git -C "$REPO_ROOT" fetch origin main
 } > "$TMP/report.txt"
 
 echo "Создаю отдельную временную рабочую копию от origin/main..."
-git -C "$REPO_ROOT" worktree add -b "$BRANCH" "$WORKTREE" origin/main
+LOCAL_BRANCH="daodes-diagnostic-report-$"
+git -C "$REPO_ROOT" worktree add -b "$LOCAL_BRANCH" "$WORKTREE" "origin/$BRANCH"
 
 mkdir -p "$WORKTREE/diagnostics/reports"
 cp "$TMP/report.txt" "$WORKTREE/$REPORT"
 git -C "$WORKTREE" add "$REPORT"
 git -C "$WORKTREE" -c user.name="DAODES Diagnostics" -c user.email="diagnostics@users.noreply.github.com" commit -m "Add production Git state diagnostic report"
-git -C "$WORKTREE" push -u origin "$BRANCH"
+git -C "$WORKTREE" push origin "HEAD:refs/heads/$BRANCH"
 
 echo
 echo "ОТЧЁТ ОТПРАВЛЕН:"
