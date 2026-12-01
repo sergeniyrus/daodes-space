@@ -1,0 +1,132 @@
+DAODES PRODUCTION GIT DIAGNOSTIC
+Generated: 2026-12-01T18:55:47+07:00
+Production path: /home/sergeniyrus/www/daodes
+
+===== STATUS =====
+## main...origin/main [впереди 3, позади 5]
+
+===== GRAPH (last 50) =====
+* d0ffe992 (origin/diagnostics/production-git-state-2026-12-01) Fix unique temporary diagnostic worktree branch name
+* 720071b9 Fetch diagnostic branch explicitly before report commit
+* a2397cf4 Avoid exposing remote URLs in diagnostic report
+* e3cbd996 Fix diagnostic report branch update workflow
+* dc80b808 Add safe production Git diagnostic exporter
+* 62bc7cb8 (origin/main, origin/HEAD) Preserve Node and PATH environment for cron deployment (#25)
+* ad01d4c6 Replace inbound SSH deploy with local verified-CI watcher
+* e5913f42 Install local sync agent outside the working tree for one-command bootstrap
+* cbfa035b Add safe deployment and workstation automation
+| * 83204d19 (origin/infra/github-actions-deploy-automation-2026-11-30) Document production ancestry guard against accidental code loss
+| * 4315d739 Refuse production deploy if current commit is not contained in main
+| * 847ba341 Fetch only the requested branch without pruning other remote refs
+| * 49a3f5a6 Fetch only the requested branch without pruning other remote refs
+| * f047f894 Fetch only the requested branch without pruning other remote refs
+| * e3eb24e1 Use public HTTPS fetch for unattended local synchronization
+| * 41e8d22f Fetch public main without depending on local SSH agent
+| * dbb5cb85 Document production runtime requirements
+| * e85f9388 Check all local and remote automation prerequisites
+| * 98b341c5 Check Node and NPM after loading the user's NVM runtime
+| * 91a33bb6 Load pinned Node version in non-interactive SSH deployment
+| * d1d1853f Upgrade production Node in user NVM when available
+| * fbedf721 Fetch public main directly without requiring server GitHub credentials
+| * 1e135543 Fetch public main directly without requiring server GitHub credentials
+| * 79056835 Include task completion and menu preservation rules
+| * 73ed43fa Include task completion and menu preservation rules
+| * 8e197b45 Fix fully qualified middleware class reference in test
+| * d7f21317 Test contacts controller separately from messenger host redirect
+| * 4f529993 Check production Node version before enabling automated deployment
+| * 4f5dc833 Require Node 24.12 before production frontend build
+| * 247cb400 Use Node 24 for current Firebase dependency engine requirements
+| * 191ae754 Document production deployment activation variable
+| * d059e88d Validate SSH host, user, and port inputs
+| * e0b5d7ca Enable deploy only after main branch protection is installed
+| * ba9c2f88 Remove incomplete backup artifacts on failed dump
+| * 9fe88328 Handle missing remote branches and correct dependency change checks
+| * e62abee2 Validate every deployment shell script in CI
+| * 7a076ae0 Use explicit branch refspec and keep local sync code-only
+| * 4c3df74f Enable production deploy only after SSH setup is complete
+| * f011f7b9 Gate production deployment until SSH secrets are provisioned
+| * 2402a937 Remove public-repository self-hosted runner bootstrap
+| * 32ba170d Document SSH deployment and local sync automation
+| * df228aac Use safe cron-based local branch synchronization
+| * 261b6c48 Add restricted remote deployment entrypoint
+| * cc995804 Add one-command SSH deploy and local sync setup
+| * 156ed875 Use GitHub-hosted CI and restricted SSH deployment
+| * 35c72f08 Restore normal file creation umask after private database backup
+| * 52af2eb1 Serialize production deploys and cancel stale branch sync runs
+| * d8304655 Document safe per-branch workstation synchronization
+| * 109ff76f Sync the matching local branch without switching worktrees
+| * beb31dc5 Verify every pushed branch before syncing local checkout
+
+===== LOCAL COMMITS NOT IN origin/main =====
+COMMIT: 98b65d4906bffb9c22354bc9e23ad812da9b1c11
+PARENTS: 3cce0e900fe35e5910b1837ae41760d16066fb8f
+DATE: 2026-11-30T13:28:20+07:00
+SUBJECT: Add full menu catalog and activity diagnostics
+COMMIT: d84560e85735d3173b68267b32ec1b78df0afee7
+PARENTS: 98b65d4906bffb9c22354bc9e23ad812da9b1c11
+DATE: 2026-11-30T13:28:48+07:00
+SUBJECT: Add full menu catalog and activity diagnostics
+COMMIT: 58de346be718c1d872768720698b702783fd1a72
+PARENTS: d84560e85735d3173b68267b32ec1b78df0afee7
+DATE: 2026-11-30T13:30:24+07:00
+SUBJECT: Add full menu catalog and activity diagnostics
+
+===== origin/main COMMITS NOT IN PRODUCTION HEAD =====
+afac54cc3c001b8741af15bafe521a6d550907d1 Add menu catalog audit findings
+cbfa035bd77431a847372a2c50452b54572b7625 Add safe deployment and workstation automation
+e5913f42631f99494d58532bd32e0bc6ccd0deff Install local sync agent outside the working tree for one-command bootstrap
+ad01d4c62ee5481597b18c30e2b865929cbc445b Replace inbound SSH deploy with local verified-CI watcher
+62bc7cb8d5d2fa4afc7f1ef67c63eb0174c3ba4d Preserve Node and PATH environment for cron deployment (#25)
+
+===== MERGE BASE =====
+3cce0e900fe35e5910b1837ae41760d16066fb8f
+
+===== LOCAL-ONLY CHANGE SUMMARY =====
+ .../menu_catalog_full_20261130_132820.json         | 4313 +++++++++++++++++++
+ .../menu_catalog_full_20261130_132848.json         | 4313 +++++++++++++++++++
+ .../menu_catalog_full_20261130_133023.json         | 4329 ++++++++++++++++++++
+ 3 files changed, 12955 insertions(+)
+
+===== LOCAL-ONLY CHANGED PATHS =====
+A	database/diagnostics/menu_catalog_full_20261130_132820.json
+A	database/diagnostics/menu_catalog_full_20261130_132848.json
+A	database/diagnostics/menu_catalog_full_20261130_133023.json
+
+===== LOCAL COMMIT SUMMARIES =====
+commit 98b65d4906bffb9c22354bc9e23ad812da9b1c11
+Author:     sergeniyrus <sergeniyrus@gmail.com>
+AuthorDate: Mon Nov 30 13:28:20 2026 +0700
+Commit:     sergeniyrus <sergeniyrus@gmail.com>
+CommitDate: Mon Nov 30 13:28:20 2026 +0700
+
+    Add full menu catalog and activity diagnostics
+
+ .../menu_catalog_full_20261130_132820.json         | 4313 ++++++++++++++++++++
+ 1 file changed, 4313 insertions(+)
+ create mode 100644 database/diagnostics/menu_catalog_full_20261130_132820.json
+
+commit d84560e85735d3173b68267b32ec1b78df0afee7
+Author:     sergeniyrus <sergeniyrus@gmail.com>
+AuthorDate: Mon Nov 30 13:28:48 2026 +0700
+Commit:     sergeniyrus <sergeniyrus@gmail.com>
+CommitDate: Mon Nov 30 13:28:48 2026 +0700
+
+    Add full menu catalog and activity diagnostics
+
+ .../menu_catalog_full_20261130_132848.json         | 4313 ++++++++++++++++++++
+ 1 file changed, 4313 insertions(+)
+ create mode 100644 database/diagnostics/menu_catalog_full_20261130_132848.json
+
+commit 58de346be718c1d872768720698b702783fd1a72
+Author:     sergeniyrus <sergeniyrus@gmail.com>
+AuthorDate: Mon Nov 30 13:30:24 2026 +0700
+Commit:     sergeniyrus <sergeniyrus@gmail.com>
+CommitDate: Mon Nov 30 13:30:24 2026 +0700
+
+    Add full menu catalog and activity diagnostics
+
+ .../menu_catalog_full_20261130_133023.json         | 4329 ++++++++++++++++++++
+ 1 file changed, 4329 insertions(+)
+ create mode 100644 database/diagnostics/menu_catalog_full_20261130_133023.json
+
+===== END =====
