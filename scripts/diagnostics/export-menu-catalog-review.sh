@@ -34,6 +34,7 @@ def walk(value, path="$"):
         for k,v in value.items():
             yield from walk(v, path+"."+str(k))
     elif isinstance(value, list):
+        yield path, value
         for i,v in enumerate(value):
             yield from walk(v, f"{path}[{i}]")
 
