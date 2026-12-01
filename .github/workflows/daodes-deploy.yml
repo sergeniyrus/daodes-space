@@ -1,4 +1,4 @@
-name: DAODES verified deployment
+name: DAODES verified CI
 
 on:
   push:
@@ -71,46 +71,3 @@ jobs:
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit
-
-  deploy-production:
-    name: deploy-production
-    needs: verify
-    if: vars.PRODUCTION_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 45
-    concurrency:
-      group: daodes-production-deploy
-      cancel-in-progress: false
-    steps:
-      - name: Deploy over restricted SSH
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          PRODUCTION_SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
-          PRODUCTION_KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
-          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
-          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
-          PRODUCTION_PORT: ${{ secrets.PRODUCTION_PORT }}
-        run: |
-          set -Eeuo pipefail
-          for name in PRODUCTION_SSH_KEY PRODUCTION_KNOWN_HOSTS PRODUCTION_HOST PRODUCTION_USER PRODUCTION_PORT; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "GitHub secret $name is not configured." >&2
-              exit 1
-            fi
-          done
-
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$PRODUCTION_SSH_KEY" > "$HOME/.ssh/daodes_deploy_key"
-          printf '%s\n' "$PRODUCTION_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/daodes_deploy_key" "$HOME/.ssh/known_hosts"
-
-          ssh \
-            -i "$HOME/.ssh/daodes_deploy_key" \
-            -o IdentitiesOnly=yes \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o ConnectTimeout=15 \
-            -p "$PRODUCTION_PORT" \
-            "$PRODUCTION_USER@$PRODUCTION_HOST" \
-            "deploy $GITHUB_SHA"
