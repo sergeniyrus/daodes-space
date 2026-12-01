@@ -15,21 +15,25 @@
 
 Каталог разработки и production checkout должны быть разными каталогами. Один Git checkout нельзя одновременно автоматически держать на feature-ветке для разработки и переключать на `main` для production-деплоя.
 
-Пример:
-- рабочая копия: `$HOME/src/daodes-space`
+Структура на домашнем ПК:
+- рабочая копия: `/home/sergeniyrus/www/src/daodes-space`
 - production checkout: `/home/sergeniyrus/www/daodes`
 
-Production checkout остаётся в каталоге, который уже использует веб-сервер. Не переносить и не переименовывать его.
+Обе копии находятся внутри `www`, но являются независимыми Git-каталогами. Production checkout остаётся в каталоге, который уже использует веб-сервер. Не переносить и не переименовывать его.
 
 ## Однократная установка
 
 1. Создать отдельную рабочую копию репозитория (если её ещё нет):
    ```bash
-   mkdir -p "$HOME/src"
-   git clone https://github.com/sergeniyrus/daodes-space.git "$HOME/src/daodes-space"
+   mkdir -p "$HOME/www/src"
+   git clone https://github.com/sergeniyrus/daodes-space.git "$HOME/www/src/daodes-space"
    ```
    Если каталог уже существует, не клонировать поверх него; проверить его состояние и origin.
-2. Перейти в отдельную рабочую копию и обновить `main` после слияния этого PR.
+2. Перейти в отдельную рабочую копию:
+   ```bash
+   cd "$HOME/www/src/daodes-space"
+   ```
+   Обновить `main` после слияния этого PR, предварительно убедившись, что в рабочем дереве нет незакоммиченных изменений.
 3. Авторизовать GitHub CLI от обычного пользователя:
    ```bash
    gh auth login
