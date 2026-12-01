@@ -15,7 +15,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Обновляю ссылки origin..."
-git -C "$REPO_ROOT" fetch origin main
+git -C "$REPO_ROOT" fetch origin "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 
 {
   echo "DAODES PRODUCTION GIT DIAGNOSTIC"
