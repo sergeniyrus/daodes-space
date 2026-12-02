@@ -10,7 +10,7 @@ use Tests\TestCase;
 #[CoversClass(ConfigureOrganizationTwoTvFourMenu::class)]
 class ConfigureOrganizationTwoTvFourMenuTest extends TestCase
 {
-    public function test_menu_definition_contains_the_six_confirmed_items_and_prices(): void
+    public function test_menu_definition_contains_only_the_four_confirmed_wok_items(): void
     {
         $command = app(ConfigureOrganizationTwoTvFourMenu::class);
 
@@ -19,10 +19,9 @@ class ConfigureOrganizationTwoTvFourMenuTest extends TestCase
 
         $menu = $method->invoke($command);
 
-        $this->assertSame(['Лапша WOK', 'Паста'], array_keys($menu));
+        $this->assertSame(['Лапша WOK'], array_keys($menu));
         $this->assertCount(4, $menu['Лапша WOK']);
-        $this->assertCount(2, $menu['Паста']);
-
+        
         $items = collect($menu)->collapse()->keyBy('name');
 
         $this->assertSame(350, $items['Манго чили']['price']);
@@ -37,9 +36,29 @@ class ConfigureOrganizationTwoTvFourMenuTest extends TestCase
         $this->assertStringContainsString('креветки', $items['С креветками Терияки']['description']);
         $this->assertStringNotContainsString('жареная курица', $items['С креветками Терияки']['description']);
 
-        $this->assertSame(350, $items['Карбонара']['price']);
-        $this->assertSame(330, $items['Карбонара']['weight']);
-        $this->assertSame(350, $items['С курицей и грибами']['price']);
-        $this->assertSame(330, $items['С курицей и грибами']['weight']);
+    }
+
+    public function test_tv4_includes_all_eleven_shawarma_variants_from_tv1(): void
+    {
+        $command = app(ConfigureOrganizationTwoTvFourMenu::class);
+        $method = new ReflectionMethod($command, 'expectedShawarmaItems');
+        $method->setAccessible(true);
+
+        $items = $method->invoke($command);
+
+        $this->assertCount(11, $items);
+        $this->assertSame([
+            'Классическая',
+            'Классическая (больше мяса)',
+            'Томатос',
+            'Томатос (больше мяса)',
+            'Деревенская',
+            'Деревенская (больше мяса)',
+            'Сырная',
+            'Сырная (больше мяса)',
+            'Вегетарианская',
+            'Шаурма Цезарь',
+            'Денер бокс',
+        ], array_column($items, 'name'));
     }
 }
