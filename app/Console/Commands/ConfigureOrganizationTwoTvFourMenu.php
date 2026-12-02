@@ -14,13 +14,13 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
 {
     protected $signature = 'menu:configure-org2-tv4 {--apply : Apply the changes to organization 2}';
 
-    protected $description = 'Prepare the WOK and pasta menu on organization 2 TV4';
+    protected $description = 'Prepare the shawarma and WOK menu on organization 2 TV4';
 
     private const ORGANIZATION_ID = 2;
 
     private const SCREEN_NUMBER = 4;
 
-    private const SCREEN_NAME = 'Шаурма воки 2';
+    private const SCREEN_NAME = 'Шаурма и WOK';
 
     public function handle(): int
     {
@@ -289,16 +289,30 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
      * Загружает ровно шесть подтверждённых вариантов шаурмы с TV1.
      * Данные копируются из реальных записей, включая описания, цены и изображения.
      */
-    private function loadShawarmaItems(): array
+    /**
+     * Все 11 подтверждённых активных позиций шаурмы TV1.
+     * Их актуальные цены, описания и медиа копируются из БД, а не задаются повторно.
+     */
+    private function expectedShawarmaItems(): array
     {
-        $expectedItems = [
+        return [
             ['name' => 'Классическая', 'weight' => 370, 'unit' => 'г'],
             ['name' => 'Классическая (больше мяса)', 'weight' => 410, 'unit' => 'г'],
+            ['name' => 'Томатос', 'weight' => 360, 'unit' => 'г'],
+            ['name' => 'Томатос (больше мяса)', 'weight' => 400, 'unit' => 'г'],
             ['name' => 'Деревенская', 'weight' => 370, 'unit' => 'г'],
+            ['name' => 'Деревенская (больше мяса)', 'weight' => 410, 'unit' => 'г'],
             ['name' => 'Сырная', 'weight' => 350, 'unit' => 'г'],
+            ['name' => 'Сырная (больше мяса)', 'weight' => 390, 'unit' => 'г'],
+            ['name' => 'Вегетарианская', 'weight' => 350, 'unit' => 'г'],
             ['name' => 'Шаурма Цезарь', 'weight' => 370, 'unit' => 'г'],
             ['name' => 'Денер бокс', 'weight' => 360, 'unit' => 'г'],
         ];
+    }
+
+    private function loadShawarmaItems(): array
+    {
+        $expectedItems = $this->expectedShawarmaItems();
 
         $names = array_column($expectedItems, 'name');
 
@@ -376,20 +390,6 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     'weight' => 300,
                     'price' => 380,
                     'description' => 'Лапша удон, креветки, болгарский перец, красный лук, морковь, соус терияки, зелёный лук, кунжут.',
-                ],
-            ],
-            'Паста' => [
-                [
-                    'name' => 'Карбонара',
-                    'weight' => 330,
-                    'price' => 350,
-                    'description' => 'Феттучини, бекон, красный лук, сливки, моцарелла, пармезан, желток.',
-                ],
-                [
-                    'name' => 'С курицей и грибами',
-                    'weight' => 330,
-                    'price' => 350,
-                    'description' => 'Феттучини, жареная курица, шампиньоны, репчатый лук, сливки, моцарелла, зелёный лук.',
                 ],
             ],
         ];
