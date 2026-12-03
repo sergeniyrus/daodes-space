@@ -45,6 +45,7 @@
             display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
             align-items: start; gap: 20px;
         }
+        .tv-sections--tv4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .tv-section {
             min-width: 0; padding: 18px; border: 1px solid rgba(78,205,196,.48);
             border-radius: 16px; background: rgba(5,18,14,.86);
@@ -104,8 +105,9 @@
             </header>
         @endif
 
-        <div class="tv-sections">
+        <div class="tv-sections {{ $screen === 4 ? 'tv-sections--tv4' : '' }}">
             @forelse ($sections as $section)
+                @continue($screen === 4 && !in_array($section->name, ['Лапша WOK', 'Шаурма и донер'], true))
                 <section class="tv-section">
                     @if (!($screen === 4 && $section->name === 'Лапша WOK'))
                         <h2 class="tv-section-title">{{ $section->name }}</h2>
