@@ -51,7 +51,7 @@
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
         .tv-section--wok, .tv-section--pasta { grid-column: 1; }
-        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 20; align-self: start; }
+        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
