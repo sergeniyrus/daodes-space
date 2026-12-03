@@ -19,8 +19,16 @@ class ConfigureOrganizationTwoTvFourMenuTest extends TestCase
 
         $menu = $method->invoke($command);
 
-        $this->assertSame(['Лапша WOK'], array_keys($menu));
+        $this->assertSame(['Лапша WOK', 'Паста'], array_keys($menu));
         $this->assertCount(4, $menu['Лапша WOK']);
+        $this->assertCount(2, $menu['Паста']);
+        $this->assertSame(['Карбонара', 'С курицей и грибами'], array_column($menu['Паста'], 'name'));
+
+        $pasta = collect($menu['Паста'])->keyBy('name');
+        $this->assertSame(350, $pasta['Карбонара']['price']);
+        $this->assertSame(330, $pasta['Карбонара']['weight']);
+        $this->assertSame(350, $pasta['С курицей и грибами']['price']);
+        $this->assertSame(330, $pasta['С курицей и грибами']['weight']);
         
         $items = collect($menu)->collapse()->keyBy('name');
 
