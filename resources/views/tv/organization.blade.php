@@ -59,9 +59,59 @@
             text-transform: uppercase; letter-spacing: .7px;
         }
         .tv-items { display: grid; gap: 10px; }
-        .tv-section--shawarma .tv-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .tv-section--shawarma .tv-item { min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: space-between; }
-        .tv-section--shawarma .tv-item-meta { flex-direction: row; align-items: baseline; justify-content: space-between; }
+        .tv-section--shawarma .tv-items { display: grid; grid-template-columns: 1fr; gap: 7px; }
+        .tv-shawarma-head,
+        .tv-shawarma-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 68px 88px 68px 88px;
+            align-items: center;
+            column-gap: 10px;
+        }
+        .tv-shawarma-head {
+            padding: 0 14px 5px;
+            color: #f5d58a;
+            font-size: clamp(11px, .8vw, 15px);
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+        .tv-shawarma-head span:first-child { text-align: left; }
+        .tv-shawarma-head span:nth-child(2) { grid-column: 2 / 4; }
+        .tv-shawarma-head span:nth-child(3) { grid-column: 4 / 6; }
+        .tv-shawarma-row {
+            min-width: 0;
+            min-height: 76px;
+            padding: 8px 14px;
+            border: 1px solid rgba(218,183,111,.35);
+            border-radius: 10px;
+            background: rgba(13,34,26,.86);
+        }
+        .tv-shawarma-info { min-width: 0; }
+        .tv-shawarma-name {
+            color: #f5d58a;
+            font-size: clamp(16px, 1.25vw, 22px);
+            font-weight: 900;
+            line-height: 1.1;
+        }
+        .tv-shawarma-description {
+            margin-top: 4px;
+            color: #e4e4dc;
+            font-size: clamp(11px, .82vw, 15px);
+            line-height: 1.15;
+        }
+        .tv-shawarma-weight {
+            color: #9caa9f;
+            font-size: clamp(12px, .9vw, 16px);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .tv-shawarma-price {
+            color: #ffd700;
+            font-size: clamp(17px, 1.45vw, 25px);
+            font-weight: 900;
+            text-align: center;
+            white-space: nowrap;
+        }
         .tv-item {
             display: grid; grid-template-columns: minmax(0, 1fr) auto;
             align-items: center; gap: 10px; padding: 12px 14px;
@@ -109,24 +159,78 @@
                 <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && in_array($section->name, ['Шаурма и донер', 'Шаурма'], true) ? 'tv-section--shawarma' : '' }}">
                     <h2 class="tv-section-title">{{ $section->name }}</h2>
                     <div class="tv-items">
-                        @forelse ($section->items as $item)
-                            <article class="tv-item">
-                                <div>
-                                    <div class="tv-item-name">{{ $item->name }}</div>
-                                    @if ($item->description)
-                                        <div class="tv-item-description">{{ $item->description }}</div>
-                                    @endif
+                        @if ($screen === 4 && in_array($section->name, ['Шаурма и донер', 'Шаурма'], true))
+                            @php
+                                $shawarmaRows = collect();
+                                foreach ($section->items as $shawarmaItem) {
+                                    if (preg_match('/\\s*\\(больше мяса\\)\\s*$/iu', $shawarmaItem->name)) {
+                                        continue;
+                                    }
+
+                                    $moreMeatName = $shawarmaItem->name . ' (больше мяса)';
+                                    $moreMeatItem = $section->items->first(
+                                        fn ($candidate) => $candidate->name === $moreMeatName
+                                    );
+
+                                    $shawarmaRows->push([
+                                        'standard' => $shawarmaItem,
+                                        'more' => $moreMeatItem,
+                                    ]);
+                                }
+                            @endphp
+
+                            @if ($shawarmaRows->isNotEmpty())
+                                <div class="tv-shawarma-head">
+                                    <span></span>
+                                    <span>СТАНДАРТ</span>
+                                    <span>БОЛЬШЕ МЯСА</span>
                                 </div>
-                                <div class="tv-item-meta">
-                                    @if ($item->weight !== null || $item->unit)
-                                        <span class="tv-item-weight">{{ $item->weight }} {{ $item->unit }}</span>
-                                    @endif
-                                    <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
-                                </div>
-                            </article>
-                        @empty
-                            <div class="tv-item-description">Скоро в меню</div>
-                        @endforelse
+                                @foreach ($shawarmaRows as $shawarmaRow)
+                                    @php
+                                        $standardItem = $shawarmaRow['standard'];
+                                        $moreMeatItem = $shawarmaRow['more'];
+                                    @endphp
+                                    <article class="tv-shawarma-row">
+                                        <div class="tv-shawarma-info">
+                                            <div class="tv-shawarma-name">{{ $standardItem->name }}</div>
+                                            @if ($standardItem->description)
+                                                <div class="tv-shawarma-description">{{ $standardItem->description }}</div>
+                                            @endif
+                                        </div>
+                                        <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
+                                        <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                        @if ($moreMeatItem)
+                                            <span class="tv-shawarma-weight">{{ $moreMeatItem->weight }} {{ $moreMeatItem->unit }}</span>
+                                            <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
+                                        @else
+                                            <span></span>
+                                            <span></span>
+                                        @endif
+                                    </article>
+                                @endforeach
+                            @else
+                                <div class="tv-item-description">Скоро в меню</div>
+                            @endif
+                        @else
+                            @forelse ($section->items as $item)
+                                <article class="tv-item">
+                                    <div>
+                                        <div class="tv-item-name">{{ $item->name }}</div>
+                                        @if ($item->description)
+                                            <div class="tv-item-description">{{ $item->description }}</div>
+                                        @endif
+                                    </div>
+                                    <div class="tv-item-meta">
+                                        @if ($item->weight !== null || $item->unit)
+                                            <span class="tv-item-weight">{{ $item->weight }} {{ $item->unit }}</span>
+                                        @endif
+                                        <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                    </div>
+                                </article>
+                            @empty
+                                <div class="tv-item-description">Скоро в меню</div>
+                            @endforelse
+                        @endif
                     </div>
                 </section>
             @empty
