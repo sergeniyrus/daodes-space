@@ -92,12 +92,12 @@
 </head>
 <body>
     <main class="tv-page">
-        <header class="tv-heading {{ $screen === 4 ? 'tv-heading--screen-only' : '' }}">
-            @if ($screen !== 4)
+        @if ($screen !== 4)
+            <header class="tv-heading">
                 <div class="tv-brand">{{ $organization->name }}</div>
-            @endif
-            <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
-        </header>
+                <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
+            </header>
+        @endif
 
         <div class="tv-sections">
             @forelse ($sections as $section)

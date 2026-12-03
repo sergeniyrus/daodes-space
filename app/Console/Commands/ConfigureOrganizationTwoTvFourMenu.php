@@ -14,13 +14,13 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
 {
     protected $signature = 'menu:configure-org2-tv4 {--apply : Apply the changes to organization 2}';
 
-    protected $description = 'Prepare the shawarma and WOK menu on organization 2 TV4';
+    protected $description = 'Prepare the WOK, pasta and TV1 shawarma menu on organization 2 TV4';
 
     private const ORGANIZATION_ID = 2;
 
     private const SCREEN_NUMBER = 4;
 
-    private const SCREEN_NAME = 'Шаурма и WOK';
+    private const SCREEN_NAME = 'Лапша WOK';
 
     public function handle(): int
     {
@@ -366,7 +366,7 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
     private function menuDefinition(): array
     {
         return [
-            'WOK и паста' => [
+            'Лапша WOK' => [
                 [
                     'name' => 'Манго чили',
                     'weight' => 300,
@@ -391,6 +391,8 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     'price' => 380,
                     'description' => 'Лапша удон, креветки, болгарский перец, красный лук, морковь, соус терияки, зелёный лук, кунжут.',
                 ],
+            ],
+            'Паста' => [
                 [
                     'name' => 'Карбонара',
                     'weight' => 330,
