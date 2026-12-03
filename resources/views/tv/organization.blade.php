@@ -42,7 +42,7 @@
         }
         .tv-sections {
             max-width: 1900px; margin: 0 auto;
-            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
             align-items: start; gap: 20px;
         }
         .tv-section {
@@ -50,6 +50,8 @@
             border-radius: 16px; background: rgba(5,18,14,.86);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
+        .tv-section--wok, .tv-section--pasta { grid-column: 1; }
+        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 20; align-self: start; }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
@@ -106,7 +108,7 @@
 
         <div class="tv-sections">
             @forelse ($sections as $section)
-                <section class="tv-section">
+                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && in_array($section->name, ['Шаурма и донер', 'Шаурма'], true) ? 'tv-section--shawarma' : '' }}">
                     @if (!($screen === 4 && $section->name === 'Лапша WOK'))
                         <h2 class="tv-section-title">{{ $section->name }}</h2>
                     @endif
