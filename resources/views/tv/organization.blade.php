@@ -59,6 +59,9 @@
             text-transform: uppercase; letter-spacing: .7px;
         }
         .tv-items { display: grid; gap: 10px; }
+        .tv-section--shawarma .tv-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tv-section--shawarma .tv-item { min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: space-between; }
+        .tv-section--shawarma .tv-item-meta { flex-direction: row; align-items: baseline; justify-content: space-between; }
         .tv-item {
             display: grid; grid-template-columns: minmax(0, 1fr) auto;
             align-items: center; gap: 10px; padding: 12px 14px;
@@ -94,12 +97,7 @@
 </head>
 <body>
     <main class="tv-page">
-        @if ($screen === 4)
-            <header class="tv-heading tv-heading--screen-only">
-                <div class="tv-brand">{{ $screenName }}</div>
-                <div class="tv-number">МЕНЮ · TV4</div>
-            </header>
-        @else
+        @if ($screen !== 4)
             <header class="tv-heading">
                 <div class="tv-brand">{{ $organization->name }}</div>
                 <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
@@ -109,9 +107,7 @@
         <div class="tv-sections">
             @forelse ($sections as $section)
                 <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && in_array($section->name, ['Шаурма и донер', 'Шаурма'], true) ? 'tv-section--shawarma' : '' }}">
-                    @if (!($screen === 4 && $section->name === 'Лапша WOK'))
-                        <h2 class="tv-section-title">{{ $section->name }}</h2>
-                    @endif
+                    <h2 class="tv-section-title">{{ $section->name }}</h2>
                     <div class="tv-items">
                         @forelse ($section->items as $item)
                             <article class="tv-item">
