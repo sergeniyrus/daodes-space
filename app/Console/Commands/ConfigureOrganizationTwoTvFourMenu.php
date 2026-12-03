@@ -406,7 +406,6 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     'description' => 'Феттучини, жареная курица, шампиньоны, репчатый лук, сливки, моцарелла, зелёный лук.',
                 ],
             ],
-            ],
         ];
     }
 }
