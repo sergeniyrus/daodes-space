@@ -145,8 +145,16 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                         ->first();
 
                     if ($existingItem) {
-                        // Не перезаписываем существующие блюда: их цена, состав,
-                        // активность и доступность могли быть изменены владельцем.
+                        $existingItem->fill([
+                            'weight' => $itemData['weight'],
+                            'unit' => 'г',
+                            'price' => $itemData['price'],
+                            'description' => $itemData['description'],
+                            'sort_order' => array_search($itemData['name'], array_column($items, 'name'), true) + 1,
+                            'is_active' => true,
+                            'is_available' => true,
+                        ])->save();
+
                         $existingItems++;
 
                         continue;
@@ -203,13 +211,7 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     ->where('unit', $sourceItem->unit)
                     ->first();
 
-                if ($existingItem) {
-                    $existingItems++;
-
-                    continue;
-                }
-
-                $shawarmaSection->items()->create([
+                $sourceAttributes = [
                     'name' => $sourceItem->name,
                     'weight' => $sourceItem->weight,
                     'unit' => $sourceItem->unit,
@@ -224,9 +226,43 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     'delivery_enabled' => $sourceItem->delivery_enabled,
                     'pickup_enabled' => $sourceItem->pickup_enabled,
                     'dine_in_enabled' => $sourceItem->dine_in_enabled,
-                ]);
+                ];
 
-                $createdItems++;
+                if ($existingItem) {
+                    $existingItem->fill($sourceAttributes)->save();
+                    $existingItems++;
+
+                    continue;
+                }
+
+                $shawarmaSection->items()->create($sourceAttributes);
+            }
+
+            // Убираем из активного меню TV4 устаревшие позиции, которых уже нет в TV1.
+            $expectedShawarmaNames = array_column($this->expectedShawarmaItems(), 'name');
+            $shawarmaSection->items()
+                ->where('is_active', true)
+                ->whereNotIn('name', $expectedShawarmaNames)
+                ->update(['is_active' => false]);
+
+            // Фиксируем порядок разделов TV4: WOK, затем паста, затем шаурма.
+            $priority = ['Лапша WOK', 'Паста', 'Шаурма и донер'];
+            $tv4Sections = MenuSection::query()
+                ->where('organization_id', self::ORGANIZATION_ID)
+                ->where('tv_screen', self::SCREEN_NUMBER)
+                ->get()
+                ->sortBy(function (MenuSection $section) use ($priority) {
+                    $position = array_search($section->name, $priority, true);
+
+                    return $position === false
+                        ? count($priority) + (int) $section->sort_order
+                        : $position;
+                })
+                ->values();
+
+            foreach ($tv4Sections as $index => $section) {
+                $section->sort_order = $index + 1;
+                $section->save();
             }
 
             return [
