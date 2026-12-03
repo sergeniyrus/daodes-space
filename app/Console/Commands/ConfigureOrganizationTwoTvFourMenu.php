@@ -366,7 +366,7 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
     private function menuDefinition(): array
     {
         return [
-            'Лапша WOK' => [
+            'WOK и паста' => [
                 [
                     'name' => 'Манго чили',
                     'weight' => 300,
@@ -390,6 +390,18 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                     'weight' => 300,
                     'price' => 380,
                     'description' => 'Лапша удон, креветки, болгарский перец, красный лук, морковь, соус терияки, зелёный лук, кунжут.',
+                ],
+                [
+                    'name' => 'Карбонара',
+                    'weight' => 330,
+                    'price' => 350,
+                    'description' => 'Феттучини, бекон, красный лук, сливки, моцарелла, пармезан, желток.',
+                ],
+                [
+                    'name' => 'С курицей и грибами',
+                    'weight' => 330,
+                    'price' => 350,
+                    'description' => 'Феттучини, жареная курица, шампиньоны, репчатый лук, сливки, моцарелла, зелёный лук.',
                 ],
             ],
         ];
