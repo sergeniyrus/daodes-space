@@ -236,8 +236,14 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                 }
 
                 $shawarmaSection->items()->create($sourceAttributes);
-
             }
+
+            // Убираем из активного меню TV4 устаревшие позиции, которых уже нет в TV1.
+            $expectedShawarmaNames = array_column($this->expectedShawarmaItems(), 'name');
+            $shawarmaSection->items()
+                ->where('is_active', true)
+                ->whereNotIn('name', $expectedShawarmaNames)
+                ->update(['is_active' => false]);
 
             // Фиксируем порядок разделов TV4: WOK, затем паста, затем шаурма.
             $priority = ['Лапша WOK', 'Паста', 'Шаурма и донер'];
