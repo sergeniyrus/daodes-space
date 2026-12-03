@@ -237,24 +237,6 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
 
                 $shawarmaSection->items()->create($sourceAttributes);
 
-                /*
-                    'name' => $sourceItem->name,
-                    'weight' => $sourceItem->weight,
-                    'unit' => $sourceItem->unit,
-                    'price' => $sourceItem->price,
-                    'description' => $sourceItem->description,
-                    'sort_order' => $sourceItem->sort_order,
-                    'is_active' => $sourceItem->is_active,
-                    'is_available' => $sourceItem->is_available,
-                    'unavailable_reason' => $sourceItem->unavailable_reason,
-                    'image_path' => $sourceItem->image_path,
-                    'image_cid' => $sourceItem->image_cid,
-                    'delivery_enabled' => $sourceItem->delivery_enabled,
-                    'pickup_enabled' => $sourceItem->pickup_enabled,
-                    'dine_in_enabled' => $sourceItem->dine_in_enabled,
-                ]);
-
-                $createdItems++;
             }
 
             // Фиксируем порядок разделов TV4: WOK, затем паста, затем шаурма.
