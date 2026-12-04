@@ -173,7 +173,7 @@
                             @php
                                 $shawarmaRows = collect();
                                 foreach ($section->items as $shawarmaItem) {
-                                    if (preg_match('/\\s*\\(больше мяса\\)\\s*$/iu', $shawarmaItem->name)) {
+                                    if (str_ends_with(mb_strtolower(trim($shawarmaItem->name)), '(больше мяса)')) {
                                         continue;
                                     }
 
