@@ -65,9 +65,9 @@
         .tv-shawarma-head,
         .tv-shawarma-row {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 68px 88px 68px 88px;
+            grid-template-columns: minmax(0, 1fr) minmax(145px, .42fr) minmax(145px, .42fr);
             align-items: center;
-            column-gap: 10px;
+            column-gap: 12px;
         }
         .tv-shawarma-head {
             padding: 0 14px 5px;
@@ -78,11 +78,11 @@
             text-align: center;
         }
         .tv-shawarma-head span:first-child { text-align: left; }
-        .tv-shawarma-head span:nth-child(2) { grid-column: 2 / 4; }
-        .tv-shawarma-head span:nth-child(3) { grid-column: 4 / 6; }
+        .tv-shawarma-head span:nth-child(2) { grid-column: 2; }
+        .tv-shawarma-head span:nth-child(3) { grid-column: 3; }
         .tv-shawarma-row {
             min-width: 0;
-            min-height: 76px;
+            min-height: 66px;
             padding: 8px 14px;
             border: 1px solid rgba(218,183,111,.35);
             border-radius: 10px;
@@ -101,18 +101,22 @@
             font-size: clamp(11px, .82vw, 15px);
             line-height: 1.15;
         }
+        .tv-shawarma-option {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 8px;
+            min-width: 0;
+            white-space: nowrap;
+        }
         .tv-shawarma-weight {
             color: #9caa9f;
             font-size: clamp(12px, .9vw, 16px);
-            text-align: center;
-            white-space: nowrap;
         }
         .tv-shawarma-price {
             color: #ffd700;
             font-size: clamp(17px, 1.45vw, 25px);
             font-weight: 900;
-            text-align: center;
-            white-space: nowrap;
         }
         .tv-item {
             display: grid; grid-template-columns: minmax(0, 1fr) auto;
@@ -203,14 +207,17 @@
                                                 <div class="tv-shawarma-description">{{ $standardItem->description }}</div>
                                             @endif
                                         </div>
-                                        <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
-                                        <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                        <div class="tv-shawarma-option">
+                                            <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
+                                            <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                        </div>
                                         @if ($moreMeatItem)
-                                            <span class="tv-shawarma-weight">{{ $moreMeatItem->weight }} {{ $moreMeatItem->unit }}</span>
-                                            <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
+                                            <div class="tv-shawarma-option">
+                                                <span class="tv-shawarma-weight">{{ $moreMeatItem->weight }} {{ $moreMeatItem->unit }}</span>
+                                                <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
+                                            </div>
                                         @else
-                                            <span></span>
-                                            <span></span>
+                                            <div></div>
                                         @endif
                                     </article>
                                 @endforeach
