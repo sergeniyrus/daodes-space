@@ -50,10 +50,11 @@
             border-radius: 16px; background: rgba(5,18,14,.86);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
-        /* TV4 fixed layout: WOK then pasta on the left; shawarma starts at the top on the right. */
+        /* TV4: WOK and pasta on the left; shawarma, then hot dogs below it on the right. */
         .tv-section--wok { grid-column: 1; grid-row: 1; }
         .tv-section--pasta { grid-column: 1; grid-row: 2; }
         .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+        .tv-section--hotdogs { grid-column: 2; grid-row: 3; align-self: start; }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
@@ -142,7 +143,7 @@
             .tv-brand { font-size: clamp(18px, 5vw, 27px); }
             .tv-number { padding: 9px 12px; font-size: 12px; letter-spacing: 1px; }
             .tv-sections { grid-template-columns: 1fr; gap: 12px; }
-            .tv-section--wok, .tv-section--pasta, .tv-section--shawarma {
+            .tv-section--wok, .tv-section--pasta, .tv-section--shawarma, .tv-section--hotdogs {
                 grid-column: 1;
                 grid-row: auto;
             }
@@ -166,7 +167,7 @@
 
         <div class="tv-sections">
             @forelse ($sections as $section)
-                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }}">
+                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
                     <h2 class="tv-section-title">{{ $section->name }}</h2>
                     <div class="tv-items">
                         @if ($screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма'))
