@@ -53,8 +53,8 @@
         /* TV4: WOK and pasta on the left; shawarma, then hot dogs below it on the right. */
         .tv-section--wok { grid-column: 1; grid-row: 1; }
         .tv-section--pasta { grid-column: 1; grid-row: 2; }
-        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
-        .tv-section--hotdogs { grid-column: 2; grid-row: 3; align-self: start; }
+        .tv-section--shawarma { grid-column: 2; grid-row: 1; align-self: start; }
+        .tv-section--hotdogs { grid-column: 2; grid-row: 2; align-self: start; }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
