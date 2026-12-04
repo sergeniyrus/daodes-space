@@ -50,24 +50,10 @@
             border-radius: 16px; background: rgba(5,18,14,.86);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
-        /* TV4: independent columns prevent the tall shawarma block from pushing pasta down. */
-        .tv-sections:has(.tv-section--shawarma) {
-            position: relative;
-            display: block;
-            min-height: 100%;
-        }
-        .tv-sections:has(.tv-section--shawarma) .tv-section--wok,
-        .tv-sections:has(.tv-section--shawarma) .tv-section--pasta {
-            width: calc(50% - 10px);
-            margin-bottom: 20px;
-        }
-        .tv-sections:has(.tv-section--shawarma) .tv-section--shawarma {
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: calc(50% - 10px);
-            margin: 0;
-        }
+        /* TV4 fixed layout: WOK then pasta on the left; shawarma starts at the top on the right. */
+        .tv-section--wok { grid-column: 1; grid-row: 1; }
+        .tv-section--pasta { grid-column: 1; grid-row: 2; }
+        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
@@ -152,6 +138,10 @@
             .tv-brand { font-size: clamp(18px, 5vw, 27px); }
             .tv-number { padding: 9px 12px; font-size: 12px; letter-spacing: 1px; }
             .tv-sections { grid-template-columns: 1fr; gap: 12px; }
+            .tv-section--wok, .tv-section--pasta, .tv-section--shawarma {
+                grid-column: 1;
+                grid-row: auto;
+            }
             .tv-section { padding: 13px; }
             .tv-section-title { font-size: 21px; }
             .tv-item { padding: 10px; }
