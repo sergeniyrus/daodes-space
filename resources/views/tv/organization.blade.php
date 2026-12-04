@@ -222,13 +222,13 @@
                                         </div>
                                         <div class="tv-shawarma-option">
                                             @if ($standardItem)
-                                                <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
+                                                <span class="tv-shawarma-weight">{{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '' }} {{ $standardItem->unit }}</span>
                                                 <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
                                             @endif
                                         </div>
                                         <div class="tv-shawarma-option">
                                             @if ($moreMeatItem)
-                                                <span class="tv-shawarma-weight">{{ $moreMeatItem->weight }} {{ $moreMeatItem->unit }}</span>
+                                                <span class="tv-shawarma-weight">{{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '' }} {{ $moreMeatItem->unit }}</span>
                                                 <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
                                             @endif
                                         </div>
@@ -248,7 +248,7 @@
                                     </div>
                                     <div class="tv-item-meta">
                                         @if ($item->weight !== null || $item->unit)
-                                            <span class="tv-item-weight">{{ $item->weight }} {{ $item->unit }}</span>
+                                            <span class="tv-item-weight">{{ $item->weight !== null ? number_format((float) $item->weight, 0, ',', ' ') : '' }} {{ $item->unit }}</span>
                                         @endif
                                         <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
                                     </div>
