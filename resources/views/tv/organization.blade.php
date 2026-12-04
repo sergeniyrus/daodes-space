@@ -50,8 +50,24 @@
             border-radius: 16px; background: rgba(5,18,14,.86);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
-        .tv-section--wok, .tv-section--pasta { grid-column: 1; }
-        .tv-section--shawarma { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+        /* TV4: independent columns prevent the tall shawarma block from pushing pasta down. */
+        .tv-sections:has(.tv-section--shawarma) {
+            position: relative;
+            display: block;
+            min-height: 100%;
+        }
+        .tv-sections:has(.tv-section--shawarma) .tv-section--wok,
+        .tv-sections:has(.tv-section--shawarma) .tv-section--pasta {
+            width: calc(50% - 10px);
+            margin-bottom: 20px;
+        }
+        .tv-sections:has(.tv-section--shawarma) .tv-section--shawarma {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: calc(50% - 10px);
+            margin: 0;
+        }
         .tv-section-title {
             margin: 0 0 14px; padding: 0 0 12px;
             color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
