@@ -171,21 +171,32 @@
                     <div class="tv-items">
                         @if ($screen === 4 && in_array(str_replace('ё', 'е', mb_strtolower($section->name)), ['шаурма и донер', 'шаурма'], true))
                             @php
+                                // Группировка по той же схеме, что и на TV1:
+                                // стандарт и «больше мяса» отображаются в одной строке.
                                 $shawarmaRows = collect();
-                                foreach ($section->items as $shawarmaItem) {
-                                    if (str_ends_with(mb_strtolower(trim($shawarmaItem->name)), '(больше мяса)')) {
-                                        continue;
-                                    }
 
-                                    $moreMeatName = $shawarmaItem->name . ' (больше мяса)';
-                                    $moreMeatItem = $section->items->first(
-                                        fn ($candidate) => $candidate->name === $moreMeatName
+                                foreach ($section->items as $shawarmaItem) {
+                                    $isMoreMeat = str_ends_with(
+                                        mb_strtolower(trim($shawarmaItem->name)),
+                                        '(больше мяса)'
                                     );
 
-                                    $shawarmaRows->push([
-                                        'standard' => $shawarmaItem,
-                                        'more' => $moreMeatItem,
-                                    ]);
+                                    $baseName = trim(preg_replace(
+                                        '/\\s*\\(больше мяса\\)\\s*$/iu',
+                                        '',
+                                        $shawarmaItem->name
+                                    ));
+
+                                    if (!$shawarmaRows->has($baseName)) {
+                                        $shawarmaRows->put($baseName, [
+                                            'standard' => null,
+                                            'more' => null,
+                                        ]);
+                                    }
+
+                                    $row = $shawarmaRows->get($baseName);
+                                    $row[$isMoreMeat ? 'more' : 'standard'] = $shawarmaItem;
+                                    $shawarmaRows->put($baseName, $row);
                                 }
                             @endphp
 
@@ -195,30 +206,31 @@
                                     <span>СТАНДАРТ</span>
                                     <span>БОЛЬШЕ МЯСА</span>
                                 </div>
-                                @foreach ($shawarmaRows as $shawarmaRow)
+                                @foreach ($shawarmaRows as $baseName => $shawarmaRow)
                                     @php
                                         $standardItem = $shawarmaRow['standard'];
                                         $moreMeatItem = $shawarmaRow['more'];
+                                        $sourceItem = $standardItem ?? $moreMeatItem;
                                     @endphp
                                     <article class="tv-shawarma-row">
                                         <div class="tv-shawarma-info">
-                                            <div class="tv-shawarma-name">{{ $standardItem->name }}</div>
-                                            @if ($standardItem->description)
-                                                <div class="tv-shawarma-description">{{ $standardItem->description }}</div>
+                                            <div class="tv-shawarma-name">{{ $baseName }}</div>
+                                            @if ($sourceItem && $sourceItem->description)
+                                                <div class="tv-shawarma-description">{{ $sourceItem->description }}</div>
                                             @endif
                                         </div>
                                         <div class="tv-shawarma-option">
-                                            <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
-                                            <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                            @if ($standardItem)
+                                                <span class="tv-shawarma-weight">{{ $standardItem->weight }} {{ $standardItem->unit }}</span>
+                                                <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                            @endif
                                         </div>
-                                        @if ($moreMeatItem)
-                                            <div class="tv-shawarma-option">
+                                        <div class="tv-shawarma-option">
+                                            @if ($moreMeatItem)
                                                 <span class="tv-shawarma-weight">{{ $moreMeatItem->weight }} {{ $moreMeatItem->unit }}</span>
                                                 <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
-                                            </div>
-                                        @else
-                                            <div></div>
-                                        @endif
+                                            @endif
+                                        </div>
                                     </article>
                                 @endforeach
                             @else
