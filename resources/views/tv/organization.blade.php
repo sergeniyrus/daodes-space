@@ -166,10 +166,10 @@
 
         <div class="tv-sections">
             @forelse ($sections as $section)
-                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && in_array(str_replace('ё', 'е', mb_strtolower($section->name)), ['шаурма и донер', 'шаурма'], true) ? 'tv-section--shawarma' : '' }}">
+                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }}">
                     <h2 class="tv-section-title">{{ $section->name }}</h2>
                     <div class="tv-items">
-                        @if ($screen === 4 && in_array(str_replace('ё', 'е', mb_strtolower($section->name)), ['шаурма и донер', 'шаурма'], true))
+                        @if ($screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма'))
                             @php
                                 // Группировка по той же схеме, что и на TV1:
                                 // стандарт и «больше мяса» отображаются в одной строке.
