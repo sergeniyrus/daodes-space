@@ -170,13 +170,15 @@
 
         <div class="tv-sections">
             @php
-                $isLeftSection = fn ($section) =>
+                $isLeftSection = fn ($section) => $screen === 4 && (
                     str_contains(mb_strtolower($section->name), 'шаурма')
-                    || $section->name === 'Паста';
+                    || $section->name === 'Паста'
+                );
 
-                $isRightSection = fn ($section) =>
+                $isRightSection = fn ($section) => $screen === 4 && (
                     str_contains(mb_strtolower($section->name), 'хот-дог')
-                    || $section->name === 'Лапша WOK';
+                    || $section->name === 'Лапша WOK'
+                );
 
                 $leftSections = $sections->filter($isLeftSection);
                 $rightSections = $sections->filter($isRightSection);
