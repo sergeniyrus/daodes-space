@@ -38,6 +38,29 @@
             background: url('/images/org/2/tv-backgrounds/tv2.png?v=2') center / cover no-repeat;
         }
 
+        /* FIRM LOGO — DESKTOP TV2 ONLY */
+        @media (min-width: 801px) {
+            .tv-brand-logo {
+                position: absolute;
+                right: 28px;
+                bottom: 20px;
+                z-index: 20;
+
+                width: clamp(150px, 12vw, 230px);
+                max-height: 100px;
+                height: auto;
+
+                object-fit: contain;
+                object-position: right bottom;
+
+                opacity: 0.96;
+                filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+
+                pointer-events: none;
+                user-select: none;
+            }
+        }
+
         .tv-content {
             width: 100%;
             height: 100%;
@@ -902,6 +925,12 @@
             </main>
 
         </div>
+
+        <img
+            class="tv-brand-logo"
+            src="{{ asset('images/org/2/Золотой логотип «Ёлки и иголки»(2).png') }}"
+            alt="Ёлки и иголки"
+        />
 
     </div>
 
