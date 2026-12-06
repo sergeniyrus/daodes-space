@@ -292,6 +292,13 @@
     -webkit-line-clamp: 3;
 }
 
+/* TV2 — HOT SNACKS DESCRIPTION: MATCH OTHER TV2 DESCRIPTIONS */
+.middle-column .menu-section:first-child .item-description {
+    font-size: clamp(15px, 1.05vw, 20px);
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+}
+
 /* TV2 — SANDWICHES DESCRIPTION */
 .right-column .menu-section:last-child .item-description {
     font-size: clamp(15px, 1.05vw, 20px);
@@ -381,7 +388,20 @@
             flex-shrink: 0;
         }
 
-        /* SAUCES — COMPACT */
+        /* TV2 — SANDWICH CARDS: STANDARD CARD SPACING AND ALIGNMENT */
+.right-column .menu-section:last-child .menu-card.compact-card {
+    padding: 9px 12px;
+}
+
+.right-column .menu-section:last-child .menu-card.compact-card .item-info {
+    justify-content: flex-start;
+}
+
+.right-column .menu-section:last-child .menu-card.compact-card .item-heading {
+    margin-bottom: 5px;
+}
+
+/* SAUCES — COMPACT */
 
         .middle-column .menu-section:last-child .section-header {
             margin-bottom: 8px;
