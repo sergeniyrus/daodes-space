@@ -147,8 +147,8 @@
         .section-header {
             flex-shrink: 0;
 
-            margin-bottom: 14px;
-            padding: 5px 5px 12px;
+            margin-bottom: 5px;
+            padding: 3px 5px 5px;
 
             border-bottom: none;
         }
@@ -161,7 +161,7 @@
 
             font-weight: 900;
 
-            color: #ffd27a;
+            color: #c99a3c;
             text-transform: uppercase;
         }
 
@@ -263,7 +263,7 @@
             font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
-            color: #ffd27a;
+            color: #c99a3c;
             white-space: nowrap;
         }
 
@@ -338,7 +338,7 @@
             font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
-            color: #ffd27a;
+            color: #c99a3c;
 
             white-space: nowrap;
         }
