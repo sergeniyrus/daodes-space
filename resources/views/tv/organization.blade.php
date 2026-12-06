@@ -176,7 +176,9 @@
                     || $section->name === 'Лапша WOK'
                 );
 
-                $leftSections = $sections->filter($isLeftSection);
+                $leftSections = $sections->filter($isLeftSection)->sortBy(
+                    fn ($section) => str_contains(mb_strtolower($section->name), 'шаурма') ? 0 : 1
+                );
                 $rightSections = $sections->filter($isRightSection);
                 $otherSections = $sections->reject(fn ($section) => $isLeftSection($section) || $isRightSection($section));
             @endphp
