@@ -1,0 +1,92 @@
+    <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
+        <h2 class="tv-section-title">{{ $section->name }}</h2>
+        <div class="tv-items">
+            @if ($screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма'))
+                @php
+                    // Группировка по той же схеме, что и на TV1:
+                    // стандарт и «больше мяса» отображаются в одной строке.
+                    $shawarmaRows = collect();
+
+                    foreach ($section->items as $shawarmaItem) {
+                        $isMoreMeat = str_ends_with(
+                            mb_strtolower(trim($shawarmaItem->name)),
+                            '(больше мяса)'
+                        );
+
+                        $baseName = trim(preg_replace(
+                            '/\\s*\\(больше мяса\\)\\s*$/iu',
+                            '',
+                            $shawarmaItem->name
+                        ));
+
+                        if (!$shawarmaRows->has($baseName)) {
+                            $shawarmaRows->put($baseName, [
+                                'standard' => null,
+                                'more' => null,
+                            ]);
+                        }
+
+                        $row = $shawarmaRows->get($baseName);
+                        $row[$isMoreMeat ? 'more' : 'standard'] = $shawarmaItem;
+                        $shawarmaRows->put($baseName, $row);
+                    }
+                @endphp
+
+                @if ($shawarmaRows->isNotEmpty())
+                    <div class="tv-shawarma-head">
+                        <span></span>
+                        <span>СТАНДАРТ</span>
+                        <span>БОЛЬШЕ МЯСА</span>
+                    </div>
+                    @foreach ($shawarmaRows as $baseName => $shawarmaRow)
+                        @php
+                            $standardItem = $shawarmaRow['standard'];
+                            $moreMeatItem = $shawarmaRow['more'];
+                            $sourceItem = $standardItem ?? $moreMeatItem;
+                        @endphp
+                        <article class="tv-shawarma-row">
+                            <div class="tv-shawarma-info">
+                                <div class="tv-shawarma-name">{{ $baseName }}</div>
+                                @if ($sourceItem && $sourceItem->description)
+                                    <div class="tv-shawarma-description">{{ $sourceItem->description }}</div>
+                                @endif
+                            </div>
+                            <div class="tv-shawarma-option">
+                                @if ($standardItem)
+                                    <span class="tv-shawarma-weight">{{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '' }} {{ $standardItem->unit }}</span>
+                                    <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                @endif
+                            </div>
+                            <div class="tv-shawarma-option">
+                                @if ($moreMeatItem)
+                                    <span class="tv-shawarma-weight">{{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '' }} {{ $moreMeatItem->unit }}</span>
+                                    <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
+                                @endif
+                            </div>
+                        </article>
+                    @endforeach
+                @else
+                    <div class="tv-item-description">Скоро в меню</div>
+                @endif
+            @else
+                @forelse ($section->items as $item)
+                    <article class="tv-item">
+                        <div>
+                            <div class="tv-item-name">{{ $item->name }}</div>
+                            @if ($item->description)
+                                <div class="tv-item-description">{{ $item->description }}</div>
+                            @endif
+                        </div>
+                        <div class="tv-item-meta">
+                            @if ($item->weight !== null || $item->unit)
+                                <span class="tv-item-weight">{{ $item->weight !== null ? number_format((float) $item->weight, 0, ',', ' ') : '' }} {{ $item->unit }}</span>
+                            @endif
+                            <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                        </div>
+                    </article>
+                @empty
+                    <div class="tv-item-description">Скоро в меню</div>
+                @endforelse
+            @endif
+        </div>
+    </section>
