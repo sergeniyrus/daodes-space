@@ -70,7 +70,7 @@
         }
         .tv-shawarma-head {
             padding: 0 14px 5px;
-            color: #f5d58a;
+            color: gold;
             font-size: clamp(11px, .8vw, 15px);
             font-weight: 900;
             letter-spacing: 1px;
@@ -83,20 +83,20 @@
             min-width: 0;
             min-height: 66px;
             padding: 8px 14px;
-            border: 1px solid rgba(218,183,111,.35);
-            border-radius: 10px;
-            background: rgba(13,34,26,.86);
+            border: 1px solid rgba(218,183,111,.55);
+            border-radius: 12px;
+            background: rgba(8,22,17,.72);
         }
         .tv-shawarma-info { min-width: 0; }
         .tv-shawarma-name {
-            color: #f5d58a;
+            color: gold;
             font-size: clamp(16px, 1.25vw, 22px);
             font-weight: 900;
             line-height: 1.1;
         }
         .tv-shawarma-description {
             margin-top: 4px;
-            color: #e4e4dc;
+            color: #fff;
             font-size: clamp(11px, .82vw, 15px);
             line-height: 1.15;
         }
