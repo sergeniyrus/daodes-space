@@ -55,7 +55,7 @@
                 object-fit: contain;
                 object-position: center;
 
-                margin: 42px auto 0 0;
+                margin: 25px auto 0 0;
                 opacity: 0.96;
                 filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
 
@@ -130,7 +130,7 @@
             display: flex;
             flex-direction: column;
 
-            padding: 14px;
+            padding: 10px;
 
             border: 1px solid rgba(218, 183, 111, 0.35);
             border-radius: 15px;
@@ -147,7 +147,7 @@
         .section-header {
             flex-shrink: 0;
 
-            margin-bottom: 5px;
+            /* margin-bottom: 5px; */
             padding: 3px 5px 5px;
 
             border-bottom: none;
@@ -161,7 +161,7 @@
 
             font-weight: 900;
 
-            color: #c99a3c;
+            color: #ffaa00;
             text-transform: uppercase;
         }
 
@@ -191,7 +191,7 @@
             display: flex;
             align-items: stretch;
 
-            padding: 9px 12px;
+            padding: 5px 12px;
 
             border: 1px solid rgba(218, 183, 111, 0.22);
             border-radius: 10px;
@@ -251,7 +251,7 @@
             font-size: clamp(15px, 1vw, 19px);
             font-weight: 700;
 
-            color: #a8cfc2;
+            color: #00ff15;
             white-space: nowrap;
         }
 
@@ -263,7 +263,7 @@
             font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
-            color: #c99a3c;
+            color: #ffaa00;
             white-space: nowrap;
         }
 
@@ -275,8 +275,8 @@
             font-size: clamp(12px, 0.78vw, 15px);
             line-height: 1.35;
 
-            color: #f1ead8;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+            /* color: #f1ead8;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); */
 
             overflow: hidden;
 
@@ -289,15 +289,6 @@
 .left-column .item-description {
     font-size: clamp(15px, 1.05vw, 20px);
     line-height: 1.4;
-    -webkit-line-clamp: 3;
-}
-
-/* TV2 — HOT SNACKS DESCRIPTION: SAME LIGHT COLOR AS OTHER TV2 DESCRIPTIONS */
-.middle-column .menu-section:first-child .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
-    line-height: 1.4;
-    color: #f1ead8;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
     -webkit-line-clamp: 3;
 }
 
@@ -347,7 +338,7 @@
             font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
-            color: #c99a3c;
+            color: #ffaa00;
 
             white-space: nowrap;
         }
@@ -390,24 +381,7 @@
             flex-shrink: 0;
         }
 
-        /* TV2 — SANDWICH CARDS: MATCH STANDARD TV2 CARDS */
-.right-column .menu-section:last-child .menu-card.compact-card {
-    padding: 9px 12px;
-    border: 1px solid rgba(218, 183, 111, 0.22);
-    border-radius: 10px;
-    background: rgba(42, 55, 48, 0.62);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-}
-
-.right-column .menu-section:last-child .menu-card.compact-card .item-info {
-    justify-content: flex-start;
-}
-
-.right-column .menu-section:last-child .menu-card.compact-card .item-heading {
-    margin-bottom: 5px;
-}
-
-/* SAUCES — COMPACT */
+        /* SAUCES — COMPACT */
 
         .middle-column .menu-section:last-child .section-header {
             margin-bottom: 8px;
