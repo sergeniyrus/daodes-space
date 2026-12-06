@@ -55,7 +55,7 @@
                 object-fit: contain;
                 object-position: center;
 
-                margin: 27px 0 0 auto;
+                margin: 42px auto 0 0;
                 opacity: 0.96;
                 filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
 
@@ -275,7 +275,8 @@
             font-size: clamp(12px, 0.78vw, 15px);
             line-height: 1.35;
 
-            color: #b8c9c0;
+            color: #f1ead8;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 
             overflow: hidden;
 
