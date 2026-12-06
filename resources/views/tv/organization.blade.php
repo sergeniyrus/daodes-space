@@ -12,19 +12,14 @@
             min-height: 100vh;
             color: #fff;
             font-family: Arial, Helvetica, sans-serif;
-            background:
-                radial-gradient(circle at 15% 10%, rgba(0, 229, 212, .15), transparent 35%),
-                radial-gradient(circle at 85% 85%, rgba(212, 175, 55, .13), transparent 35%),
-                #07130f;
+            background-color: #0a1a1a;
             background-image: @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
-                radial-gradient(circle at 15% 10%, rgba(0, 229, 212, .15), transparent 35%),
-                radial-gradient(circle at 85% 85%, rgba(212, 175, 55, .13), transparent 35%),
-                linear-gradient(135deg, #07130f, #101a18 55%, #07130f);
-            background-size: @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif cover, cover, cover;
+                linear-gradient(135deg, #0a1a1a, #101a18 55%, #0a1a1a);
+            background-size: @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif cover;
             background-position: center;
             background-attachment: fixed;
         }
-        .tv-page { min-height: 100vh; padding: clamp(18px, 2.4vw, 46px); }
+        .tv-page { min-height: 100vh; padding: clamp(7px, 1vw, 18px); }
         .tv-heading {
             display: flex; align-items: center; justify-content: space-between;
             gap: 20px; margin: 0 auto 28px; max-width: 1900px;
@@ -45,9 +40,16 @@
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
             align-items: start; gap: 20px;
         }
+        .tv-column {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
         .tv-section {
-            min-width: 0; padding: 18px; border: 1px solid rgba(78,205,196,.48);
-            border-radius: 16px; background: rgba(5,18,14,.86);
+            min-width: 0; padding: 14px;
+            border: 1px solid rgba(218,183,111,.55);
+            border-radius: 12px; background: rgba(8,22,17,.72);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
         /* TV4: шаурма и паста слева; хот-доги и WOK справа. */
@@ -56,10 +58,11 @@
         .tv-section--hotdogs { grid-column: 2; grid-row: 1; align-self: start; }
         .tv-section--wok { grid-column: 2; grid-row: 2; }
         .tv-section-title {
-            margin: 0 0 14px; padding: 0 0 12px;
-            color: #f5d58a; border-bottom: 2px solid rgba(212,175,55,.55);
+            margin: 0 0 10px; padding: 0;
+            color: gold; border: 0;
             font-size: clamp(22px, 2vw, 34px); line-height: 1.15;
             text-transform: uppercase; letter-spacing: .7px;
+            text-shadow: 0 2px 3px rgba(0,0,0,.9), 0 0 10px rgba(212,175,55,.25);
         }
         .tv-items { display: grid; gap: 10px; }
         .tv-section--shawarma .tv-items { display: grid; grid-template-columns: 1fr; gap: 7px; }
@@ -125,10 +128,10 @@
             border: 1px solid rgba(218,183,111,.35); border-radius: 11px;
             background: rgba(13,34,26,.86);
         }
-        .tv-item-name { color: #f5d58a; font-size: clamp(17px, 1.35vw, 24px); font-weight: 800; line-height: 1.2; }
+        .tv-item-name { color: gold; font-size: clamp(17px, 1.35vw, 24px); font-weight: 800; line-height: 1.2; }
         .tv-item-description { margin-top: 5px; color: #e4e4dc; font-size: clamp(13px, 1vw, 17px); line-height: 1.25; }
         .tv-item-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
-        .tv-item-weight { color: #9caa9f; font-size: clamp(13px, 1vw, 17px); }
+        .tv-item-weight { color: #928e86; font-size: clamp(13px, 1vw, 17px); }
         .tv-item-price { color: #ffd700; font-size: clamp(20px, 1.65vw, 29px); font-weight: 900; }
         .tv-empty {
             grid-column: 1 / -1; padding: 40px 20px; text-align: center;
@@ -142,7 +145,7 @@
             .tv-heading { margin-bottom: 12px; padding: 14px; border-radius: 12px; }
             .tv-brand { font-size: clamp(18px, 5vw, 27px); }
             .tv-number { padding: 9px 12px; font-size: 12px; letter-spacing: 1px; }
-            .tv-sections { grid-template-columns: 1fr; gap: 12px; }
+            .tv-sections { grid-template-columns: 1fr; gap: 12px; }\n            .tv-column { gap: 12px; }
             .tv-section--wok, .tv-section--pasta, .tv-section--shawarma, .tv-section--hotdogs {
                 grid-column: 1;
                 grid-row: auto;
@@ -166,102 +169,39 @@
         @endif
 
         <div class="tv-sections">
-            @forelse ($sections as $section)
-                <section class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
-                    <h2 class="tv-section-title">{{ $section->name }}</h2>
-                    <div class="tv-items">
-                        @if ($screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма'))
-                            @php
-                                // Группировка по той же схеме, что и на TV1:
-                                // стандарт и «больше мяса» отображаются в одной строке.
-                                $shawarmaRows = collect();
+            @php
+                $isLeftSection = fn ($section) =>
+                    str_contains(mb_strtolower($section->name), 'шаурма')
+                    || $section->name === 'Паста';
 
-                                foreach ($section->items as $shawarmaItem) {
-                                    $isMoreMeat = str_ends_with(
-                                        mb_strtolower(trim($shawarmaItem->name)),
-                                        '(больше мяса)'
-                                    );
+                $isRightSection = fn ($section) =>
+                    str_contains(mb_strtolower($section->name), 'хот-дог')
+                    || $section->name === 'Лапша WOK';
 
-                                    $baseName = trim(preg_replace(
-                                        '/\\s*\\(больше мяса\\)\\s*$/iu',
-                                        '',
-                                        $shawarmaItem->name
-                                    ));
+                $leftSections = $sections->filter($isLeftSection);
+                $rightSections = $sections->filter($isRightSection);
+                $otherSections = $sections->reject(fn ($section) => $isLeftSection($section) || $isRightSection($section));
+            @endphp
 
-                                    if (!$shawarmaRows->has($baseName)) {
-                                        $shawarmaRows->put($baseName, [
-                                            'standard' => null,
-                                            'more' => null,
-                                        ]);
-                                    }
+            <div class="tv-column">
+                @forelse ($leftSections as $section)
+                    @include('tv.partials.organization-section')
+                @empty
+                    @if ($rightSections->isEmpty() && $otherSections->isEmpty())
+                        <div class="tv-empty">Для этого экрана пока не назначены разделы меню.</div>
+                    @endif
+                @endforelse
+            </div>
 
-                                    $row = $shawarmaRows->get($baseName);
-                                    $row[$isMoreMeat ? 'more' : 'standard'] = $shawarmaItem;
-                                    $shawarmaRows->put($baseName, $row);
-                                }
-                            @endphp
+            <div class="tv-column">
+                @foreach ($rightSections as $section)
+                    @include('tv.partials.organization-section')
+                @endforeach
+            </div>
 
-                            @if ($shawarmaRows->isNotEmpty())
-                                <div class="tv-shawarma-head">
-                                    <span></span>
-                                    <span>СТАНДАРТ</span>
-                                    <span>БОЛЬШЕ МЯСА</span>
-                                </div>
-                                @foreach ($shawarmaRows as $baseName => $shawarmaRow)
-                                    @php
-                                        $standardItem = $shawarmaRow['standard'];
-                                        $moreMeatItem = $shawarmaRow['more'];
-                                        $sourceItem = $standardItem ?? $moreMeatItem;
-                                    @endphp
-                                    <article class="tv-shawarma-row">
-                                        <div class="tv-shawarma-info">
-                                            <div class="tv-shawarma-name">{{ $baseName }}</div>
-                                            @if ($sourceItem && $sourceItem->description)
-                                                <div class="tv-shawarma-description">{{ $sourceItem->description }}</div>
-                                            @endif
-                                        </div>
-                                        <div class="tv-shawarma-option">
-                                            @if ($standardItem)
-                                                <span class="tv-shawarma-weight">{{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '' }} {{ $standardItem->unit }}</span>
-                                                <span class="tv-shawarma-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
-                                            @endif
-                                        </div>
-                                        <div class="tv-shawarma-option">
-                                            @if ($moreMeatItem)
-                                                <span class="tv-shawarma-weight">{{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '' }} {{ $moreMeatItem->unit }}</span>
-                                                <span class="tv-shawarma-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
-                                            @endif
-                                        </div>
-                                    </article>
-                                @endforeach
-                            @else
-                                <div class="tv-item-description">Скоро в меню</div>
-                            @endif
-                        @else
-                            @forelse ($section->items as $item)
-                                <article class="tv-item">
-                                    <div>
-                                        <div class="tv-item-name">{{ $item->name }}</div>
-                                        @if ($item->description)
-                                            <div class="tv-item-description">{{ $item->description }}</div>
-                                        @endif
-                                    </div>
-                                    <div class="tv-item-meta">
-                                        @if ($item->weight !== null || $item->unit)
-                                            <span class="tv-item-weight">{{ $item->weight !== null ? number_format((float) $item->weight, 0, ',', ' ') : '' }} {{ $item->unit }}</span>
-                                        @endif
-                                        <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
-                                    </div>
-                                </article>
-                            @empty
-                                <div class="tv-item-description">Скоро в меню</div>
-                            @endforelse
-                        @endif
-                    </div>
-                </section>
-            @empty
-                <div class="tv-empty">Для этого экрана пока не назначены разделы меню.</div>
-            @endforelse
+            @foreach ($otherSections as $section)
+                @include('tv.partials.organization-section')
+            @endforeach
         </div>
     </main>
     @if($rotationSeconds > 0 && $screenCount > 1)
