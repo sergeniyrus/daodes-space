@@ -928,7 +928,7 @@
 
         <img
             class="tv-brand-logo"
-            src="{{ asset('images/org/2/Золотой логотип «Ёлки и иголки»(2).png') }}"
+            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
             alt="Ёлки и иголки"
         />
 
