@@ -38,23 +38,22 @@
             background: url('/images/org/2/tv-backgrounds/tv2.png?v=2') center / cover no-repeat;
         }
 
-        /* FIRM LOGO — DESKTOP TV2 ONLY */
+        /* FIRM LOGO — BELOW LEFT TV2 COLUMN, DESKTOP ONLY */
         @media (min-width: 801px) {
-            .tv-brand-logo {
-                position: absolute;
-                right: 28px;
-                bottom: 20px;
-                z-index: 20;
+            .left-column .tv-brand-logo {
+                display: block;
+                position: static;
 
-                width: clamp(150px, 12vw, 230px);
-                max-height: 100px;
+                width: clamp(180px, 16vw, 300px);
+                max-height: 125px;
                 height: auto;
 
                 object-fit: contain;
-                object-position: right bottom;
+                object-position: center;
 
+                margin: 18px auto 0;
                 opacity: 0.96;
-                filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+                filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
 
                 pointer-events: none;
                 user-select: none;
@@ -922,15 +921,18 @@
 
                 @endforeach
 
+                    @if ($column['class'] === 'left-column')
+                        <img
+                            class="tv-brand-logo"
+                            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                            alt="Ёлки и иголки"
+                        />
+                    @endif
+
             </main>
 
         </div>
 
-        <img
-            class="tv-brand-logo"
-            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
-            alt="Ёлки и иголки"
-        />
 
     </div>
 
