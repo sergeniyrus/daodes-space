@@ -202,7 +202,7 @@
         .item-name {
             min-width: 0;
 
-            font-size: clamp(15px, 1.05vw, 22px);
+            font-size: clamp(17px, 1.2vw, 26px);
             line-height: 1.2;
             font-weight: 900;
 
@@ -257,6 +257,20 @@
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
         }
+
+        /* TV2 — DESCRIPTION IN SETS AND SNACKS */
+.left-column .item-description {
+    font-size: clamp(15px, 1.05vw, 20px);
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+}
+
+/* TV2 — SANDWICHES DESCRIPTION */
+.right-column .menu-section:last-child .item-description {
+    font-size: clamp(15px, 1.05vw, 20px);
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+}
 
         /* VARIANTS */
 
@@ -434,7 +448,7 @@
             }
 
             .item-name {
-                font-size: 15px;
+                font-size: 17px;
             }
 
             .item-price,
