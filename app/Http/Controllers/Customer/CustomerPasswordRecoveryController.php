@@ -27,20 +27,20 @@ class CustomerPasswordRecoveryController extends Controller
             'name' => ['nullable', 'string', 'max:100'],
         ]);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput($request->only(['phone', 'name']));
+            return redirect()->route('customer.password.request')->withErrors($validator)->withInput($request->only(['phone', 'name']));
         }
         try {
             $phone = EmployeePhone::normalize($validator->validated()['phone']);
         } catch (InvalidArgumentException $exception) {
-            return back()->withErrors(['phone' => $exception->getMessage()])->withInput($request->only(['phone', 'name']));
+            return redirect()->route('customer.password.request')->withErrors(['phone' => $exception->getMessage()])->withInput($request->only(['phone', 'name']));
         }
         try {
             $recovery->request('customer', $phone, $validator->validated()['name'] ?? null);
         } catch (CustomerOtpRateLimitException|SmsTransportException $exception) {
-            return back()->withErrors(['phone' => $exception->getMessage()])
+            return redirect()->route('customer.password.request')->withErrors(['phone' => $exception->getMessage()])
                 ->withInput(['phone' => $phone, 'name' => $validator->validated()['name'] ?? null]);
         }
-        return back()->with('status', 'Код подтверждения отправлен. Он действует 10 минут.')
+        return redirect()->route('customer.password.request')->with('status', 'Код принят SMS.RU к отправке. Если оператор не доставил сообщение, используйте код из истории SMS.RU. Код действует 10 минут.')
             ->with('recovery_step', 'verify')
             ->with('recovery_phone', $phone)
             ->withInput(['phone' => $phone, 'name' => $validator->validated()['name'] ?? null]);
@@ -54,17 +54,17 @@ class CustomerPasswordRecoveryController extends Controller
             'password' => ['required', 'string', 'min:12', 'max:255'],
         ]);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput($request->except(['code', 'password', 'password_confirmation']))
+            return redirect()->route('customer.password.request')->withErrors($validator)->withInput($request->except(['code', 'password', 'password_confirmation']))
                 ->with('recovery_step', 'verify')
                 ->with('recovery_phone', $request->input('phone'));
         }
         try {
             $phone = EmployeePhone::normalize($validator->validated()['phone']);
         } catch (InvalidArgumentException $exception) {
-            return back()->withErrors(['phone' => $exception->getMessage()]);
+            return redirect()->route('customer.password.request')->withErrors(['phone' => $exception->getMessage()]);
         }
         if (!$recovery->reset('customer', $phone, $validator->validated()['code'], $validator->validated()['password'])) {
-            return back()->withErrors(['code' => 'Код неверен, истёк или уже использован. Запросите новый код.'])
+            return redirect()->route('customer.password.request')->withErrors(['code' => 'Код неверен, истёк или уже использован. Запросите новый код.'])
                 ->withInput(['phone' => $phone])
                 ->with('recovery_step', 'verify')
                 ->with('recovery_phone', $phone);
