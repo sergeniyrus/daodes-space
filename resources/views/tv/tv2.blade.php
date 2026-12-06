@@ -292,10 +292,12 @@
     -webkit-line-clamp: 3;
 }
 
-/* TV2 — HOT SNACKS DESCRIPTION: MATCH OTHER TV2 DESCRIPTIONS */
+/* TV2 — HOT SNACKS DESCRIPTION: SAME LIGHT COLOR AS OTHER TV2 DESCRIPTIONS */
 .middle-column .menu-section:first-child .item-description {
     font-size: clamp(15px, 1.05vw, 20px);
     line-height: 1.4;
+    color: #f1ead8;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
     -webkit-line-clamp: 3;
 }
 
@@ -388,9 +390,13 @@
             flex-shrink: 0;
         }
 
-        /* TV2 — SANDWICH CARDS: STANDARD CARD SPACING AND ALIGNMENT */
+        /* TV2 — SANDWICH CARDS: MATCH STANDARD TV2 CARDS */
 .right-column .menu-section:last-child .menu-card.compact-card {
     padding: 9px 12px;
+    border: 1px solid rgba(218, 183, 111, 0.22);
+    border-radius: 10px;
+    background: rgba(42, 55, 48, 0.62);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 }
 
 .right-column .menu-section:last-child .menu-card.compact-card .item-info {
