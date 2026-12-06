@@ -14,6 +14,7 @@ class SmsRuTransportTest extends TestCase
     {
         config(['services.sms_ru.api_id' => 'test-api-id']);
         config(['services.sms_ru.from' => null]);
+        $this->app['request']->server->set('REMOTE_ADDR', '8.8.8.8');
 
         Http::fake([
             'sms.ru/sms/send' => Http::response([
@@ -40,8 +41,29 @@ class SmsRuTransportTest extends TestCase
                 && $request['api_id'] === 'test-api-id'
                 && $request['to'] === '436601234567'
                 && $request['msg'] === 'DAODES: код подтверждения 123456.'
-                && (string) $request['json'] === '1';
+                && (string) $request['json'] === '1'
+                && $request['ip'] === '8.8.8.8';
         });
+    }
+
+    public function test_it_does_not_send_private_client_ip_to_sms_ru(): void
+    {
+        config(['services.sms_ru.api_id' => 'test-api-id']);
+        $this->app['request']->server->set('REMOTE_ADDR', '192.168.1.25');
+
+        Http::fake([
+            'sms.ru/sms/send' => Http::response([
+                'status' => 'OK',
+                'status_code' => 100,
+                'sms' => [
+                    '79991234567' => ['status' => 'OK', 'status_code' => 100],
+                ],
+            ], 200),
+        ]);
+
+        app(SmsRuTransport::class)->send('+79991234567', 'Test message');
+
+        Http::assertSent(fn ($request): bool => !isset($request['ip']));
     }
 
     public function test_it_uses_an_approved_sender_when_configured(): void

@@ -26,7 +26,7 @@
 
     @if (session('recovery_step') === 'verify')
         <div class="step">
-            <p>Введите код из SMS и придумайте пароль. Повторно вводить пароль не нужно.</p>
+            <p>Введите шестизначный код. Если оператор не доставил SMS, возьмите код из истории отправок SMS.RU: при принятом запросе он действует 10 минут и при статусе «Не доставлено».</p>
             <form method="POST" action="{{ route('customer.password.update') }}">
                 @csrf
                 <input type="hidden" name="phone" value="{{ old('phone', session('recovery_phone')) }}">

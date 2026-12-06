@@ -38,6 +38,20 @@ class SmsRuTransport implements SmsTransport
             $payload['from'] = trim($sender);
         }
 
+        // SMS.RU recommends the end-user's public IP for authorization SMS.
+        // Never send private, reserved, or malformed addresses.
+        $clientIp = request()->ip();
+        if (
+            is_string($clientIp)
+            && filter_var(
+                $clientIp,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            ) !== false
+        ) {
+            $payload['ip'] = $clientIp;
+        }
+
         try {
             $response = Http::asForm()
                 ->acceptJson()
@@ -66,8 +80,10 @@ class SmsRuTransport implements SmsTransport
         if (($result['status'] ?? null) !== 'OK') {
             $code = isset($result['status_code']) ? (string) $result['status_code'] : 'unknown';
 
+            $details = is_string($result['status_text'] ?? null) ? ': ' . $result['status_text'] : '';
+
             throw new SmsTransportException(
-                'SMS.RU отклонил запрос (код ' . $code . '). Проверьте настройки аккаунта и отправителя.'
+                'SMS.RU отклонил запрос (код ' . $code . ')' . $details
             );
         }
 
@@ -76,8 +92,10 @@ class SmsRuTransport implements SmsTransport
         if (!is_array($smsResult) || ($smsResult['status'] ?? null) !== 'OK') {
             $code = isset($smsResult['status_code']) ? (string) $smsResult['status_code'] : 'unknown';
 
+            $details = is_string($smsResult['status_text'] ?? null) ? ': ' . $smsResult['status_text'] : '';
+
             throw new SmsTransportException(
-                'SMS.RU не принял сообщение на указанный номер (код ' . $code . ').'
+                'SMS.RU не принял сообщение на указанный номер (код ' . $code . ')' . $details
             );
         }
     }
