@@ -55,7 +55,7 @@
                 object-fit: contain;
                 object-position: center;
 
-                margin: 18px auto 0;
+                margin: 42px 0 0 auto;
                 opacity: 0.96;
                 filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
 
