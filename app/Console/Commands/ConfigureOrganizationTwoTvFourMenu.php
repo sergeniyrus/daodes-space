@@ -245,8 +245,8 @@ class ConfigureOrganizationTwoTvFourMenu extends Command
                 ->whereNotIn('name', $expectedShawarmaNames)
                 ->update(['is_active' => false]);
 
-            // Фиксируем порядок разделов TV4: WOK, затем паста, затем шаурма.
-            $priority = ['Лапша WOK', 'Паста', 'Шаурма и донер'];
+            // Фиксируем порядок разделов TV4: хот-доги перед WOK, затем паста и шаурма.
+            $priority = ['Хот-доги', 'Хот доги', 'Хотдоги', 'Лапша WOK', 'Паста', 'Шаурма и донер'];
             $tv4Sections = MenuSection::query()
                 ->where('organization_id', self::ORGANIZATION_ID)
                 ->where('tv_screen', self::SCREEN_NUMBER)
