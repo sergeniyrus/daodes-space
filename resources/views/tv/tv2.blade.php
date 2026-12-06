@@ -135,7 +135,7 @@
             border: 1px solid rgba(218, 183, 111, 0.35);
             border-radius: 15px;
 
-            background: rgba(8, 22, 17, 0.72);
+            background: rgba(35, 47, 40, 0.52);
 
             box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
 
@@ -196,7 +196,7 @@
             border: 1px solid rgba(218, 183, 111, 0.22);
             border-radius: 10px;
 
-            background: rgba(15, 28, 23, 0.92);
+            background: rgba(42, 55, 48, 0.62);
 
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 
