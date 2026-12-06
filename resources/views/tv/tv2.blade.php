@@ -38,7 +38,11 @@
             background: url('/images/org/2/tv-backgrounds/tv2.png?v=2') center / cover no-repeat;
         }
 
-        /* FIRM LOGO — BELOW LEFT TV2 COLUMN, DESKTOP ONLY */
+        /* FIRM LOGO — HIDDEN ON MOBILE, BELOW LEFT TV2 COLUMN ON DESKTOP */
+        .tv-brand-logo {
+            display: none;
+        }
+
         @media (min-width: 801px) {
             .left-column .tv-brand-logo {
                 display: block;
@@ -917,10 +921,6 @@
 
                         @endforeach
 
-                    </div>
-
-                @endforeach
-
                     @if ($column['class'] === 'left-column')
                         <img
                             class="tv-brand-logo"
@@ -928,6 +928,10 @@
                             alt="Ёлки и иголки"
                         />
                     @endif
+
+                    </div>
+
+                @endforeach
 
             </main>
 
