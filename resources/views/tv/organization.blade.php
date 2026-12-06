@@ -52,11 +52,6 @@
             border-radius: 12px; background: rgba(8,22,17,.72);
             box-shadow: 0 8px 28px rgba(0,0,0,.28);
         }
-        /* TV4: шаурма и паста слева; хот-доги и WOK справа. */
-        .tv-section--shawarma { grid-column: 1; grid-row: 1; align-self: start; }
-        .tv-section--pasta { grid-column: 1; grid-row: 2; }
-        .tv-section--hotdogs { grid-column: 2; grid-row: 1; align-self: start; }
-        .tv-section--wok { grid-column: 2; grid-row: 2; }
         .tv-section-title {
             margin: 0 0 10px; padding: 0;
             color: gold; border: 0;
@@ -145,7 +140,8 @@
             .tv-heading { margin-bottom: 12px; padding: 14px; border-radius: 12px; }
             .tv-brand { font-size: clamp(18px, 5vw, 27px); }
             .tv-number { padding: 9px 12px; font-size: 12px; letter-spacing: 1px; }
-            .tv-sections { grid-template-columns: 1fr; gap: 12px; }\n            .tv-column { gap: 12px; }
+            .tv-sections { grid-template-columns: 1fr; gap: 12px; }
+            .tv-column { gap: 12px; }
             .tv-section--wok, .tv-section--pasta, .tv-section--shawarma, .tv-section--hotdogs {
                 grid-column: 1;
                 grid-row: auto;
