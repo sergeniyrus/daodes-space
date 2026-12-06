@@ -124,7 +124,7 @@
             margin-bottom: 14px;
             padding: 5px 5px 12px;
 
-            border-bottom: 1px solid rgba(218, 183, 111, 0.4);
+            border-bottom: none;
         }
 
         .section-title {
@@ -222,7 +222,7 @@
         .item-inline-weight {
             flex-shrink: 0;
 
-            font-size: clamp(12px, 0.78vw, 15px);
+            font-size: clamp(15px, 1vw, 19px);
             font-weight: 700;
 
             color: #a8cfc2;
@@ -234,7 +234,7 @@
         .item-inline-price {
             flex-shrink: 0;
 
-            font-size: clamp(16px, 1.1vw, 23px);
+            font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
             color: #ffd27a;
@@ -295,7 +295,7 @@
         .item-weight {
             min-width: 0;
 
-            font-size: clamp(12px, 0.78vw, 15px);
+            font-size: clamp(15px, 1vw, 19px);
             font-weight: 700;
 
             color: #a8cfc2;
@@ -308,7 +308,7 @@
         .item-price {
             flex-shrink: 0;
 
-            font-size: clamp(16px, 1.1vw, 23px);
+            font-size: clamp(19px, 1.35vw, 28px);
             font-weight: 900;
 
             color: #ffd27a;
@@ -379,7 +379,7 @@
 
         .middle-column .menu-section:last-child .item-inline-price,
         .middle-column .menu-section:last-child .item-price {
-            font-size: clamp(14px, 0.95vw, 19px);
+            font-size: clamp(17px, 1.15vw, 23px);
         }
 
         /* COMBINED SAUCES — TWO LINES */
@@ -453,12 +453,12 @@
 
             .item-price,
             .item-inline-price {
-                font-size: 16px;
+                font-size: 18px;
             }
 
             .item-inline-weight,
             .item-weight {
-                font-size: 12px;
+                font-size: 14px;
             }
         }
 
