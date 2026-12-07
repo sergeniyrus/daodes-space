@@ -278,11 +278,15 @@ Route::middleware('auth')->group(function () {
     )->name('profile.public-key');
 
 
-    // Проверка seed-фразы
+    // Одноразовый challenge для доказательства владения приватным ключом.
+    Route::post('/setup-keys/challenge', [SeedSetupController::class, 'challenge'])
+        ->middleware('throttle:10,1')->name('setup-keys.challenge');
+
+    // Проверка seed-фразы через расшифрованный клиентом challenge.
     Route::post(
         '/setup-keys/verify',
         [SeedSetupController::class, 'verifySeedPhrase']
-    )->name('setup-keys.verify');
+    )->middleware('throttle:10,1')->name('setup-keys.verify');
 
     // Зашифрованные ключи и реестр устройств Messenger.
     Route::get('/messenger/devices', [ChatDeviceController::class, 'index'])
