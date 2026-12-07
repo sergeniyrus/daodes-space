@@ -300,10 +300,12 @@ class ChatStoriesController extends Controller
         abort_unless($deviceId !== '', 403, 'Messenger device is not registered.');
 
         $device = DB::table('chat_devices')
-            ->where('device_uuid', $deviceId)
-            ->where('user_id', Auth::id())
-            ->whereNull('revoked_at')
-            ->first();
+            ->join('user_profiles', 'user_profiles.user_id', '=', 'chat_devices.user_id')
+            ->where('chat_devices.device_uuid', $deviceId)
+            ->where('chat_devices.user_id', Auth::id())
+            ->where('user_profiles.seed_version', 2)
+            ->whereNull('chat_devices.revoked_at')
+            ->first(['chat_devices.*']);
 
         abort_unless($device && $device->public_key, 403, 'Messenger device is not active.');
         return $device;
