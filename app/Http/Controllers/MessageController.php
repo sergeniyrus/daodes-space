@@ -501,7 +501,7 @@ class MessageController extends Controller
                     'topic_id' => $topicId,
                     'message_type' => $messageType,
                     'view_once' => (bool) ($validated['view_once'] ?? false),
-                    'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : null,
+                    'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : ((bool) ($validated['view_once'] ?? false) ? now()->addDays(7) : null),
                 ]);
 
                 if ($messageType === 'poll') {
