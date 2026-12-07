@@ -179,7 +179,7 @@ class ChatScheduledMessageController extends Controller
             $currentEpoch = (int) ($epoch->current_epoch ?? 1);
 
             if ($epoch?->rotation_required) return ['write_blocked' => 'rotation'];
-            if ($currentEpoch !== (int) $validated['key_epoch']) return ['write_blocked' => 'stale_epoch'];
+            if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) return ['write_blocked' => 'stale_epoch'];
 
             return DB::table('chat_scheduled_messages')
                 ->where('id', $scheduledMessage)
