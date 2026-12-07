@@ -255,6 +255,57 @@ class MessengerChatSecurityTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_my_key_returns_the_current_epoch_without_overwriting_historical_envelopes(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Key epoch test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $deviceUuid = (string) Str::uuid();
+        $deviceId = $this->createDevice($member, $deviceUuid);
+        $senderPublicKey = base64_encode(random_bytes(32));
+        $now = now();
+
+        foreach ([1, 2] as $epoch) {
+            DB::table('chat_device_keys')->insert([
+                'chat_id' => $chat->id,
+                'key_epoch' => $epoch,
+                'user_id' => $member->id,
+                'device_id' => $deviceId,
+                'encrypted_key' => base64_encode(random_bytes(48)),
+                'nonce' => base64_encode(random_bytes(24)),
+                'sender_public_key' => $senderPublicKey,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 2,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $currentEnvelope = DB::table('chat_device_keys')
+            ->where('chat_id', $chat->id)
+            ->where('device_id', $deviceId)
+            ->where('key_epoch', 2)
+            ->value('encrypted_key');
+
+        $this->actingAs($member)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertOk()
+            ->assertJsonPath('key_scope', 'device')
+            ->assertJsonPath('key_epoch', 2)
+            ->assertJsonPath('encrypted_key', $currentEnvelope);
+
+        $this->assertDatabaseCount('chat_device_keys', 2);
+    }
+
     private function createDevice(User $user, ?string $uuid = null): int
     {
         return (int) DB::table('chat_devices')->insertGetId([
