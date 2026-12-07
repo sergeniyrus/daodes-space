@@ -3310,9 +3310,9 @@ body.chat-page .telegram-chat-layout .chat-container {
                     <button type="button" data-mute-duration="43200">{{ __('chats.mute_30_days') }}</button>
                     <button type="button" data-mute-duration="">{{ __('chats.mute_off') }}</button>
                 </div>
-                <span class="chat-mute-status" id="chatMuteStatus" aria-live="polite" @if (!$mutedUntil || !\\Illuminate\\Support\\Carbon::parse($mutedUntil)->isFuture()) hidden @endif>
-                    @if ($mutedUntil && \\Illuminate\\Support\\Carbon::parse($mutedUntil)->isFuture())
-                        {{ __('chats.muted_until', ['date' => \\Illuminate\\Support\\Carbon::parse($mutedUntil)->format('d.m.Y H:i')]) }}
+                <span class="chat-mute-status" id="chatMuteStatus" aria-live="polite" @if (!$mutedUntil || !\Illuminate\Support\Carbon::parse($mutedUntil)->isFuture()) hidden @endif>
+                    @if ($mutedUntil && \Illuminate\Support\Carbon::parse($mutedUntil)->isFuture())
+                        {{ __('chats.muted_until', ['date' => \Illuminate\Support\Carbon::parse($mutedUntil)->format('d.m.Y H:i')]) }}
                     @endif
                 </span>
             </div>
