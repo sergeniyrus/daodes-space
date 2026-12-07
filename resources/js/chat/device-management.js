@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl';
-import { ensureCurrentDevice, verifyAccountKeyPossession } from './device-keys.js';
+import { ensureCurrentDevice, verifyCurrentDevicePossession } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
 import { loadAccountPrivateKey } from './account-key-storage.js';
 
@@ -160,11 +160,8 @@ if (root) {
 
             try {
                 // Capture the active browser key before the target device is revoked.
-                const currentDevice = isCurrent
-                    ? null
-                    : await ensureCurrentDevice({ userId, csrfToken }, nacl);
-
-                await verifyAccountKeyPossession({ userId, csrfToken }, nacl);
+                const currentDevice = await ensureCurrentDevice({ userId, csrfToken }, nacl);
+                await verifyCurrentDevicePossession({ userId, csrfToken }, currentDevice, nacl);
                 const data = await requestJson(`/messenger/devices/${deviceId}`, {
                     method: 'DELETE',
                 });
