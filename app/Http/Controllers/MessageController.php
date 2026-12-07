@@ -357,7 +357,6 @@ class MessageController extends Controller
             'message' => 'required|string',
             'nonce'   => 'required|string',
             'key_epoch' => 'nullable|integer|min:1',
-            'key_epoch' => 'required|integer|min:1',
             'reply_to_message_id' => 'nullable|integer|exists:messages,id',
             'topic_id' => 'nullable|integer|exists:chat_topics,id',
             'message_type' => 'nullable|string|in:text,voice,media,file,poll,video_note',
@@ -963,9 +962,10 @@ class MessageController extends Controller
      */
     public function update(Request $request, Message $message)
     {
-        $request->validate([
+        $validated = $request->validate([
             'message' => 'required|string',
             'nonce'   => 'required|string',
+            'key_epoch' => 'nullable|integer|min:1',
         ]);
 
         if (($message->expires_at && $message->expires_at->isPast()) || !$message->chat || !$message->chat->users()->where('user_id', Auth::id())->exists()) {
