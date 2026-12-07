@@ -49,6 +49,7 @@ class SeedSetupController extends Controller
         $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $senderRecipientKeypair);
 
         $request->session()->put('messenger_seed_challenge', base64_encode($challenge));
+        $request->session()->put('messenger_seed_challenge_public_key', $validated['public_key']);
         $request->session()->put('messenger_seed_challenge_expires_at', now()->addMinutes(5)->timestamp);
 
         return response()->json([
@@ -118,14 +119,18 @@ public function verifySeedPhrase(Request $request)
     ]);
 
     $expectedChallenge = $request->session()->get('messenger_seed_challenge');
+    $challengePublicKey = $request->session()->get('messenger_seed_challenge_public_key');
     $challengeExpiresAt = (int) $request->session()->get('messenger_seed_challenge_expires_at', 0);
     $request->session()->forget([
         'messenger_seed_challenge',
+        'messenger_seed_challenge_public_key',
         'messenger_seed_challenge_expires_at',
     ]);
 
     if (
         !$expectedChallenge
+        || !$challengePublicKey
+        || !hash_equals($challengePublicKey, $request->public_key)
         || $challengeExpiresAt < now()->timestamp
         || !hash_equals($expectedChallenge, $request->challenge_response)
     ) {
