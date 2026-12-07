@@ -4,6 +4,7 @@ window.nacl = nacl;
 
 import { loadChatConfig } from './config.js';
 import { ChatCrypto } from './crypto.js';
+import { ChatDrafts } from './drafts.js';
 import { ChatUI } from './ui.js';
 import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
@@ -331,7 +332,9 @@ const initializeChatPage = async () => {
     const ui = new ChatUI(config);
     const sender = new MessageSender(config, ui, crypto);
     const poller = new MessagePoller(config, crypto, ui);
+    let chatDrafts = null;
     window.__daodesChatPageCleanup = () => {
+        chatDrafts?.flush();
         pageAbortController.abort();
         poller.stopPolling();
         window.__daodesChatRealtimeCleanup?.();
@@ -1120,6 +1123,35 @@ const initializeChatPage = async () => {
         if (!crypto.chatKey) {
             console.error('Ключ чата не получен');
             return;
+        }
+
+        // Черновики хранятся только в зашифрованном виде и привязаны к пользователю,
+        // чату и теме. Восстанавливаем их только после получения ключа чата.
+        if (input && !input.disabled) {
+            chatDrafts = new ChatDrafts({
+                userId: config.userId,
+                chatId: config.chatId,
+                topicId: config.topicId || null,
+                chatKey: crypto.chatKey,
+            });
+
+            if (!input.value && !ui.editingMessageId) {
+                const savedDraft = chatDrafts.restore();
+                if (savedDraft) {
+                    input.value = savedDraft;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.setSelectionRange(input.value.length, input.value.length);
+                }
+            }
+
+            input.addEventListener('input', () => {
+                if (!ui.editingMessageId) chatDrafts?.save(input.value);
+            }, { signal: pageAbortController.signal });
+            input.addEventListener('blur', () => chatDrafts?.flush(), { signal: pageAbortController.signal });
+            chatDrafts.save(input.value);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') chatDrafts?.flush();
+            }, { signal: pageAbortController.signal });
         }
 
         ui.forwardMessage = async (messageText, messageEl = null) => {
