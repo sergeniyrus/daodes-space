@@ -102,6 +102,28 @@ class MessengerGroupRolesAndMentionsTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_removing_a_participant_requires_key_rotation_before_more_messages(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = $this->createGroup($owner, $member);
+
+        $this->actingAs($owner)
+            ->deleteJson("/chats/{$chat->id}/participants/{$member->id}")
+            ->assertOk()
+            ->assertJsonPath('rotation_required', true);
+
+        $this->assertDatabaseMissing('chat_user', [
+            'chat_id' => $chat->id,
+            'user_id' => $member->id,
+        ]);
+        $this->assertDatabaseHas('chat_key_epochs', [
+            'chat_id' => $chat->id,
+            'current_epoch' => 1,
+            'rotation_required' => true,
+        ]);
+    }
+
     private function createGroup(User ...$users): Chat
     {
         $chat = Chat::create([
