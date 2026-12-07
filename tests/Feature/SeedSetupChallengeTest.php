@@ -42,6 +42,7 @@ class SeedSetupChallengeTest extends TestCase
             ->postJson('/setup-keys/verify', [
                 'public_key' => $publicKeyB64,
                 'challenge_response' => base64_encode($challenge),
+                'current_password' => 'test-password',
             ])
             ->assertOk()
             ->assertJsonPath('status', 'success')
