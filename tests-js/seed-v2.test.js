@@ -40,9 +40,9 @@ test('BIP-39 PBKDF2 seed matches the published TREZOR vector', async () => {
 
 test('recovery passphrase requires six distinct words from the BIP-39 list', () => {
     assert.throws(() => validateRecoveryPassphrase('correct horse battery staple'));
-    assert.throws(() => validateRecoveryPassphrase('amber amber velvet maple canyon forest'));
-    assert.throws(() => validateRecoveryPassphrase('amber orbit velvet maple canyon notaword'));
-    assert.equal(validateRecoveryPassphrase('amber orbit velvet maple canyon forest').split(' ').length, 6);
+    assert.throws(() => validateRecoveryPassphrase('ability ability velvet maple canyon forest'));
+    assert.throws(() => validateRecoveryPassphrase('ability orbit velvet maple canyon notaword'));
+    assert.equal(validateRecoveryPassphrase('ability orbit velvet maple canyon forest').split(' ').length, 6);
 });
 
 test('generated recovery passphrase contains six distinct words selected from the BIP-39 list', () => {
@@ -53,10 +53,10 @@ test('generated recovery passphrase contains six distinct words selected from th
 
 test('DAODES account key derivation is deterministic and passphrase-sensitive', async () => {
     const mnemonic = Array(23).fill('abandon').concat('art').join(' ');
-    const passphrase = 'amber orbit velvet maple canyon forest';
+    const passphrase = 'ability orbit velvet maple canyon forest';
     const first = await deriveAccountKeyPair(mnemonic, passphrase, nacl);
     const second = await deriveAccountKeyPair(mnemonic, passphrase, nacl);
-    const changed = await deriveAccountKeyPair(mnemonic, 'amber orbit velvet maple canyon meadow', nacl);
+    const changed = await deriveAccountKeyPair(mnemonic, 'ability orbit velvet maple canyon meadow', nacl);
 
     assert.equal(first.public_key, second.public_key);
     assert.deepEqual(first.secret_key, second.secret_key);
