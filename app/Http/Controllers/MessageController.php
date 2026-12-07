@@ -293,6 +293,7 @@ class MessageController extends Controller
                 'reply_to_message_id' => $msg->reply_to_message_id,
                 'topic_id' => $msg->topic_id,
                 'message_type' => $msg->message_type ?? 'text',
+                'view_once' => (bool) $msg->view_once,
                 'attachments' => $msg->attachments->map(fn($attachment) => [
                     'id' => $attachment->id,
                     'media_type' => $attachment->media_type,
