@@ -1515,8 +1515,9 @@ const initializeChatPage = async () => {
 
             confirmAddParticipant.disabled = true;
             try {
-                const keyResponse = await fetch('/users/public-keys', {
+                const keyResponse = await fetch('/users/device-public-keys', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'X-CSRF-TOKEN': config.csrfToken,
                         'Content-Type': 'application/json',
@@ -1524,17 +1525,23 @@ const initializeChatPage = async () => {
                     },
                     body: JSON.stringify({ user_ids: [userId] }),
                 });
-                if (!keyResponse.ok) throw new Error('Could not retrieve public key');
+                const deviceKeyResponse = await keyResponse.json();
+                if (!keyResponse.ok) throw new Error(deviceKeyResponse.message || 'Не удалось получить устройства участника');
 
-                const publicKeys = await keyResponse.json();
-                const publicKeyB64 = publicKeys[userId];
-                if (!publicKeyB64) throw new Error('У пользователя нет публичного ключа');
-
-                const publicKey = Uint8Array.from(atob(publicKeyB64), char => char.charCodeAt(0));
+                const devices = deviceKeyResponse[userId] || [];
+                if (!devices.length) throw new Error('У участника нет зарегистрированных устройств. Попросите его открыть Messenger.');
                 const privateKey = Uint8Array.from(atob(privKeyB64), char => char.charCodeAt(0));
-                const nonce = nacl.randomBytes(nacl.box.nonceLength);
-                const encryptedKey = nacl.box(crypto.chatKey, nonce, publicKey, privateKey);
-                if (!encryptedKey) throw new Error('Не удалось зашифровать ключ чата');
+                const encryptedDeviceKeys = devices.map(device => {
+                    const publicKey = Uint8Array.from(atob(device.public_key), char => char.charCodeAt(0));
+                    const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                    const encryptedKey = nacl.box(crypto.chatKey, nonce, publicKey, privateKey);
+                    if (!encryptedKey) throw new Error('Не удалось зашифровать ключ чата для устройства');
+                    return {
+                        device_id: device.id,
+                        encrypted_key: u8ToB64(encryptedKey),
+                        nonce: u8ToB64(nonce),
+                    };
+                });
 
                 const addResponse = await fetch(`/chats/${config.chatId}/participants`, {
                     method: 'POST',
@@ -1545,8 +1552,7 @@ const initializeChatPage = async () => {
                     },
                     body: JSON.stringify({
                         user_id: userId,
-                        encrypted_key: u8ToB64(encryptedKey),
-                        nonce: u8ToB64(nonce),
+                        encrypted_device_keys: encryptedDeviceKeys,
                     }),
                 });
                 const result = await addResponse.json();
