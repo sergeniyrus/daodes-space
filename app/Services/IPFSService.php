@@ -14,8 +14,8 @@ class IPFSService
     public function __construct()
     {
         $this->ipfs = new IPFS(
-            env('IPFS_HOST', 'localhost'),
-            env('IPFS_PORT', 5001)
+            config('services.ipfs.host', 'localhost'),
+            config('services.ipfs.port', 5001)
         );
     }
 
@@ -72,17 +72,11 @@ class IPFSService
          */
 
         $host =
-            env(
-                'IPFS_HOST',
-                'localhost'
-            );
+            config('services.ipfs.host', 'localhost');
 
 
         $port =
-            env(
-                'IPFS_PORT',
-                5001
-            );
+            config('services.ipfs.port', 5001);
 
 
         $url =
@@ -518,10 +512,7 @@ class IPFSService
 
         $gateway =
             rtrim(
-                env(
-                    'IPFS_GATEWAY',
-                    'https://daodes.space'
-                ),
+                config('services.ipfs.gateway', 'https://daodes.space'),
                 '/'
             );
 
@@ -645,17 +636,11 @@ class IPFSService
 
 
         $host =
-            env(
-                'IPFS_HOST',
-                'localhost'
-            );
+            config('services.ipfs.host', 'localhost');
 
 
         $port =
-            env(
-                'IPFS_PORT',
-                5001
-            );
+            config('services.ipfs.port', 5001);
 
 
         $url =
@@ -780,8 +765,8 @@ class IPFSService
             throw new RuntimeException('IPFS CID не указан.');
         }
 
-        $host = env('IPFS_HOST', '127.0.0.1');
-        $port = env('IPFS_PORT', 5001);
+        $host = config('services.ipfs.host', 'localhost');
+        $port = config('services.ipfs.port', 5001);
         $url = 'http://' . $host . ':' . $port
             . '/api/v0/pin/rm?arg=' . rawurlencode($cid) . '&recursive=true';
 
