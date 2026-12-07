@@ -1203,9 +1203,14 @@ Route::middleware('guest')
         )->name('index');
 
         Route::post(
+            '/challenge',
+            [SeedController::class, 'challenge']
+        )->middleware('throttle:10,1')->name('challenge');
+
+        Route::post(
             '/save',
             [SeedController::class, 'saveSeed']
-        )->name('save');
+        )->middleware('throttle:10,1')->name('save');
     });
 
 
