@@ -19,6 +19,37 @@ class SeedController extends Controller
         return view('seed');
     }
 
+    public function challenge(Request $request)
+    {
+        $validated = $request->validate([
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+
+        $publicKey = base64_decode($validated['public_key'], true);
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        $challenge = random_bytes(32);
+        $nonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $serverKeypair = sodium_crypto_box_keypair();
+        $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
+        $senderRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            sodium_crypto_box_secretkey($serverKeypair),
+            $publicKey
+        );
+        $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $senderRecipientKeypair);
+
+        $request->session()->put('seed_registration_challenge', base64_encode($challenge));
+        $request->session()->put('seed_registration_challenge_public_key', $validated['public_key']);
+        $request->session()->put('seed_registration_challenge_expires_at', now()->addMinutes(5)->timestamp);
+
+        return response()->json([
+            'encrypted_challenge' => base64_encode($encryptedChallenge),
+            'nonce' => base64_encode($nonce),
+            'server_public_key' => base64_encode($serverPublicKey),
+        ]);
+    }
+
     public function saveSeed(Request $request, EncryptionService $encryptionService)
     {
         if (!$request->session()->has('pending_user')) {
@@ -30,7 +61,21 @@ class SeedController extends Controller
         ]);
 
         $publicKey = base64_decode($validated['public_key'], true);
-        abort_unless($publicKey !== false && strlen($publicKey) === 32, 422, 'Некорректный публичный ключ Seed v2.');
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422, 'Некорректный публичный ключ Seed v2.');
+
+        $expectedChallenge = $request->session()->pull('seed_registration_challenge');
+        $challengePublicKey = $request->session()->pull('seed_registration_challenge_public_key');
+        $challengeExpiresAt = (int) $request->session()->pull('seed_registration_challenge_expires_at', 0);
+
+        abort_unless(
+            $expectedChallenge
+            && $challengePublicKey
+            && hash_equals($challengePublicKey, $validated['public_key'])
+            && $challengeExpiresAt >= now()->timestamp
+            && hash_equals($expectedChallenge, $validated['challenge_response']),
+            400,
+            'Не удалось подтвердить владение приватным ключом Seed v2.'
+        );
 
         $pendingUser = $request->session()->get('pending_user');
         abort_unless(
