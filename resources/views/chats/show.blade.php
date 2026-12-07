@@ -3339,6 +3339,7 @@ body.chat-page .telegram-chat-layout .chat-container {
         </div>
 
     </div>
+    <div id="chatUpcomingMeetingSlot" class="chat-upcoming-meeting-slot" hidden></div>
 
 
     @if (in_array($chat->type, ['group', 'channel'], true))
@@ -3698,17 +3699,9 @@ body.chat-page .telegram-chat-layout .chat-container {
                         <option value="120">2 часа</option>
                     </select>
                     <output id="chatMeetingDurationSummary" class="chat-meeting-duration-summary" aria-live="polite">Длительность: 30 мин.</output>
-                    <label>Пригласить участников</label>
-                    <div class="chat-meeting-invitees">
-                        @foreach ($chat->users as $meetingParticipant)
-                            @if ((int) $meetingParticipant->id !== (int) auth()->id())
-                                <label>
-                                    <input type="checkbox" name="participant_ids" value="{{ $meetingParticipant->id }}" checked>
-                                    {{ $meetingParticipant->name }}
-                                </label>
-                            @endif
-                        @endforeach
-                    </div>
+                    <p class="chat-meeting-participants-note">
+                        Уведомление о встрече автоматически появится у всех участников этого чата.
+                    </p>
                     <div class="scheduled-message-actions">
                         <button type="button" id="closeChatMeetings">Закрыть</button>
                         <button type="submit">Создать встречу</button>
