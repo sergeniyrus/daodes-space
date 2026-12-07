@@ -1628,64 +1628,24 @@ function u8ToB64(u8) {
    ПОЛУЧЕНИЕ ПУБЛИЧНЫХ КЛЮЧЕЙ
    ========================================================= */
 
-async function fetchPublicKeys(userIds) {
-
-    console.log(
-        "📡 Запрашиваем публичные ключи для:",
-        userIds
-    );
-
-
-    const res = await fetch(
-        '/users/public-keys',
-        {
-            method: 'POST',
-
-            credentials: 'include',
-
-            headers: {
-                'Content-Type': 'application/json',
-
-                'X-CSRF-TOKEN':
-                    document
-                        .querySelector(
-                            'meta[name="csrf-token"]'
-                        )
-                        .content
-            },
-
-            body: JSON.stringify({
-                user_ids: userIds
-            })
-        }
-    );
-
-
-    console.log(
-        "📡 Статус ответа public-keys:",
-        res.status
-    );
-
+async function fetchDevicePublicKeys(userIds) {
+    const res = await fetch('/users/device-public-keys', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ user_ids: userIds })
+    });
 
     if (!res.ok) {
-
-        throw new Error(
-            `Ошибка загрузки ключей: ${res.status}`
-        );
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || `Ошибка загрузки устройств: ${res.status}`);
     }
 
-
-    const data =
-        await res.json();
-
-
-    console.log(
-        "📡 Публичные ключи получены:",
-        data
-    );
-
-
-    return data;
+    return await res.json();
 }
 
 
@@ -1831,26 +1791,11 @@ document.addEventListener(
 
                 try {
 
-                    const publicKeys =
-                        await fetchPublicKeys(
-                            allUserIds
-                        );
+                    const deviceKeys = await fetchDevicePublicKeys(allUserIds);
 
-
-                    for (
-                        const uid of allUserIds
-                    ) {
-
-                        if (!publicKeys[uid]) {
-
-                            console.error(
-                                `❌ У UID=${uid} нет публичного ключа`
-                            );
-
-                            alert(
-                                `У пользователя ID=${uid} нет публичного ключа`
-                            );
-
+                    for (const uid of allUserIds) {
+                        if (!Array.isArray(deviceKeys[uid]) || deviceKeys[uid].length === 0) {
+                            alert(`У пользователя ID=${uid} нет зарегистрированных устройств. Попросите его открыть Messenger хотя бы один раз и повторить создание чата.`);
                             return;
                         }
                     }
@@ -1889,125 +1834,41 @@ document.addEventListener(
                         );
 
 
-                    const encryptedKeys = {};
+                    const encryptedDeviceKeys = [];
+
+                    for (const uid of allUserIds) {
+                        for (const device of deviceKeys[uid]) {
+                            const recipientPublicKey = b64ToU8(device.public_key);
+                            const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                            const encrypted = nacl.box(chatKey, nonce, recipientPublicKey, myPrivKey);
+                            if (!encrypted) throw new Error(`Не удалось зашифровать ключ для устройства ${device.device_name || device.id}`);
+
+                            encryptedDeviceKeys.push({
+                                device_id: device.id,
+                                encrypted_key: u8ToB64(encrypted),
+                                nonce: u8ToB64(nonce)
+                            });
+                        }
+                    }
 
 
-                    for (
-                        const uid of allUserIds
-                    ) {
+                    document.querySelectorAll('input[name^="encrypted_device_keys"]').forEach(el => el.remove());
 
-                        const pubKey =
-                            b64ToU8(
-                                publicKeys[uid]
-                            );
-
-
-                        const nonce =
-                            nacl.randomBytes(
-                                nacl.box.nonceLength
-                            );
-
-
-                        const encrypted =
-                            nacl.box(
-                                chatKey,
-                                nonce,
-                                pubKey,
-                                myPrivKey
-                            );
-
-
-                        encryptedKeys[uid] = {
-
-                            encrypted_key:
-                                u8ToB64(
-                                    encrypted
-                                ),
-
-                            nonce:
-                                u8ToB64(
-                                    nonce
-                                )
+                    encryptedDeviceKeys.forEach((keyData, index) => {
+                        const fields = {
+                            device_id: keyData.device_id,
+                            encrypted_key: keyData.encrypted_key,
+                            nonce: keyData.nonce
                         };
-                    }
 
-
-                    console.log(
-                        "📦 encryptedKeys готов:",
-                        encryptedKeys
-                    );
-
-
-                    /* =====================================
-                       УДАЛЯЕМ СТАРЫЕ HIDDEN
-                       ===================================== */
-
-                    document
-                        .querySelectorAll(
-                            'input[name^="encrypted_keys"]'
-                        )
-                        .forEach(
-                            el => el.remove()
-                        );
-
-
-                    /* =====================================
-                       ДОБАВЛЯЕМ ЗАШИФРОВАННЫЕ КЛЮЧИ
-                       ===================================== */
-
-                    for (
-                        const uid in encryptedKeys
-                    ) {
-
-                        const ek =
-                            encryptedKeys[uid];
-
-
-                        let keyInput =
-                            document.createElement(
-                                'input'
-                            );
-
-
-                        keyInput.type =
-                            'hidden';
-
-
-                        keyInput.name =
-                            `encrypted_keys[${uid}][encrypted_key]`;
-
-
-                        keyInput.value =
-                            ek.encrypted_key;
-
-
-                        form.appendChild(
-                            keyInput
-                        );
-
-
-                        let nonceInput =
-                            document.createElement(
-                                'input'
-                            );
-
-
-                        nonceInput.type =
-                            'hidden';
-
-
-                        nonceInput.name =
-                            `encrypted_keys[${uid}][nonce]`;
-
-
-                        nonceInput.value =
-                            ek.nonce;
-
-
-                        form.appendChild(
-                            nonceInput
-                        );
-                    }
+                        Object.entries(fields).forEach(([field, value]) => {
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = `encrypted_device_keys[${index}][${field}]`;
+                            hidden.value = String(value);
+                            form.appendChild(hidden);
+                        });
+                    });
 
 
                     console.log(
