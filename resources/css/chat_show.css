@@ -1774,6 +1774,7 @@
 
 
 /* Final messenger refinements: taller reaction grid, pinned meeting and mute text. */
+.reaction-picker[hidden] { display: none !important; }
 .reaction-picker {
     min-height: 132px !important;
     max-height: min(60vh, 480px) !important;
