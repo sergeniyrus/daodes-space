@@ -20,7 +20,7 @@ class ChatScheduledMessageController extends Controller
             ->whereIn('status', ['pending', 'failed'])
             ->orderBy('scheduled_for')
             ->get([
-                'id', 'encrypted_message', 'nonce', 'topic_id', 'scheduled_for', 'status', 'last_error',
+                'id', 'encrypted_message', 'nonce', 'key_epoch', 'topic_id', 'scheduled_for', 'status', 'last_error',
             ]);
 
         return response()->json($messages);
@@ -29,6 +29,12 @@ class ChatScheduledMessageController extends Controller
     public function store(Request $request, Chat $chat)
     {
         $membership = $this->ensureMember($chat);
+
+        abort_if(
+            DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists(),
+            423,
+            'Ключи чата обновляются. Повторите планирование после завершения ротации.'
+        );
 
         abort_if(
             $chat->type === 'channel'
@@ -70,6 +76,7 @@ class ChatScheduledMessageController extends Controller
             'reply_to_message_id' => $replyToId,
             'encrypted_message' => $validated['encrypted_message'],
             'nonce' => $validated['nonce'],
+            'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
             'scheduled_for' => $scheduledFor,
             'status' => 'pending',
             'created_at' => now(),
@@ -89,6 +96,12 @@ class ChatScheduledMessageController extends Controller
     public function update(Request $request, Chat $chat, int $scheduledMessage)
     {
         $membership = $this->ensureMember($chat);
+
+        abort_if(
+            DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists(),
+            423,
+            'Ключи чата обновляются. Повторите изменение после завершения ротации.'
+        );
 
         abort_if(
             $chat->type === 'channel'
@@ -116,6 +129,7 @@ class ChatScheduledMessageController extends Controller
         $changes = [
             'encrypted_message' => $validated['encrypted_message'],
             'nonce' => $validated['nonce'],
+            'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
             'scheduled_for' => $scheduledFor,
             'status' => 'pending',
             'last_error' => null,
