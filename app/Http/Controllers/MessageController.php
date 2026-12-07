@@ -215,8 +215,7 @@ class MessageController extends Controller
             : DB::table('message_attachment_views')
                 ->where('user_id', Auth::id())
                 ->whereIn('attachment_id', $attachmentIds)
-                ->pluck('attachment_id')
-                ->flip();
+                ->pluck('attachment_id');
 
         // Получаем отсутствующие IPFS payload параллельно, ограничивая нагрузку
         // на gateway десятью одновременными запросами.
@@ -300,7 +299,7 @@ class MessageController extends Controller
                     'byte_size' => $attachment->byte_size,
                     'position' => $attachment->position,
                     'view_once' => (bool) $msg->view_once,
-                    'viewed_by_me' => (bool) ($viewedAttachmentIds[$attachment->id] ?? false),
+                    'viewed_by_me' => $viewedAttachmentIds->contains($attachment->id),
                 ])->values(),
                 'reactions' => $msg->reactions->map(fn($reaction) => [
                     'user_id' => $reaction->user_id,
@@ -864,7 +863,7 @@ class MessageController extends Controller
 
             if ((bool) $message->view_once) {
                 if (!in_array($attachment->media_type, ['image', 'video'], true)) {
-                    abort(404);
+                    return response()->json(['status' => 'error', 'message' => 'Attachment unavailable'], 404);
                 }
 
                 $claimed = DB::table('message_attachment_views')->insertOrIgnore([
