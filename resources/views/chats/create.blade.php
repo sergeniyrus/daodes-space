@@ -1795,7 +1795,7 @@ document.addEventListener(
                     if (typeof window.ensureCurrentDevice !== 'function') {
                         throw new Error('Не удалось загрузить модуль безопасности устройств. Обновите страницу.');
                     }
-                    await window.ensureCurrentDevice({
+                    const currentDevice = await window.ensureCurrentDevice({
                         userId: currentUserId,
                         csrfToken: document.querySelector('meta[name="csrf-token"]').content
                     });
@@ -1821,26 +1821,7 @@ document.addEventListener(
                         );
 
 
-                    const CURRENT_USER_ID =
-                        {{ auth()->id() }};
-
-
-                    const myPrivKeyString =
-                        localStorage.getItem(
-                            `userPrivateKey_${CURRENT_USER_ID}`
-                        );
-
-
-                    console.log(
-                        "🔐 Приватный ключ из localStorage:",
-                        myPrivKeyString
-                    );
-
-
-                    const myPrivKey =
-                        b64ToU8(
-                            myPrivKeyString
-                        );
+                    const myPrivKey = currentDevice.devicePrivateKey;
 
 
                     const encryptedDeviceKeys = [];
@@ -1862,6 +1843,12 @@ document.addEventListener(
 
 
                     document.querySelectorAll('input[name^="encrypted_device_keys"]').forEach(el => el.remove());
+
+                    const senderDeviceInput = document.createElement('input');
+                    senderDeviceInput.type = 'hidden';
+                    senderDeviceInput.name = 'sender_device_id';
+                    senderDeviceInput.value = currentDevice.deviceId;
+                    form.appendChild(senderDeviceInput);
 
                     encryptedDeviceKeys.forEach((keyData, index) => {
                         const fields = {
