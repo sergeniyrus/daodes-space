@@ -85,10 +85,20 @@ class ChatController extends Controller
 
         $uniqueChats = $this->getUnreadMessagesCount($groupChats->getCollection()->merge($privateChats->getCollection()));
 
+        $displayedChatIds = $groupChats->getCollection()->merge($privateChats->getCollection())
+            ->pluck('id')->unique()->values();
+        $chatPreferences = $displayedChatIds->isEmpty() ? [] : DB::table('chat_user')
+            ->where('user_id', $user->id)
+            ->whereIn('chat_id', $displayedChatIds)
+            ->pluck('is_favorite', 'chat_id')
+            ->map(fn ($value) => (bool) $value)
+            ->all();
+
         return view('chats.index', compact(
             'groupChats',
             'privateChats',
             'uniqueChats',
+            'chatPreferences',
             'search',
             'filter',
             'showGroupChats',
