@@ -12,6 +12,19 @@ use Illuminate\Support\Facades\Schema;
 
 class ChatChannelStoriesController extends Controller
 {
+    private function currentDevice(Request $request): object
+    {
+        $deviceId = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        abort_unless($deviceId !== '', 403, 'Messenger device is not registered.');
+        $device = DB::table('chat_devices')
+            ->where('device_uuid', $deviceId)
+            ->where('user_id', Auth::id())
+            ->whereNull('revoked_at')
+            ->first();
+        abort_unless($device && $device->public_key, 403, 'Messenger device is not active.');
+        return $device;
+    }
+
     private function membership(Chat $chat): object
     {
         abort_unless($chat->type === 'channel', 404);
@@ -43,11 +56,11 @@ class ChatChannelStoriesController extends Controller
             || ($role === 'moderator' && (bool) $chat->allow_moderator_photo);
     }
 
-    public function index(Chat $chat)
+    public function index(Chat $chat, Request $request)
     {
         $membership = $this->membership($chat);
+        $device = $this->currentDevice($request);
         $userId = (int) Auth::id();
-
         $hasReactionsTable = Schema::hasTable('chat_channel_story_reactions');
 
         $stories = DB::table('chat_channel_stories as stories')
@@ -55,39 +68,27 @@ class ChatChannelStoriesController extends Controller
             ->join('users as publishers', 'publishers.id', '=', 'stories.published_by')
             ->leftJoin('user_profiles as profiles', 'profiles.user_id', '=', 'publishers.id')
             ->leftJoin('chat_channel_story_views as views', function ($join) use ($userId) {
-                $join->on('views.story_id', '=', 'stories.id')
-                    ->where('views.user_id', '=', $userId);
+                $join->on('views.story_id', '=', 'stories.id')->where('views.user_id', '=', $userId);
             })
             ->where('stories.chat_id', $chat->id)
             ->where('story_keys.user_id', $userId)
+            ->where('story_keys.recipient_device_uuid', $device->device_uuid)
             ->when($hasReactionsTable, function ($query) use ($userId) {
                 $query->leftJoin('chat_channel_story_reactions as reactions', function ($join) use ($userId) {
-                    $join->on('reactions.story_id', '=', 'stories.id')
-                        ->where('reactions.user_id', '=', $userId);
+                    $join->on('reactions.story_id', '=', 'stories.id')->where('reactions.user_id', '=', $userId);
                 });
             })
             ->where('stories.expires_at', '>', now())
-            ->orderByDesc('stories.created_at')
-            ->limit(100)
+            ->orderByDesc('stories.created_at')->limit(100)
             ->get([
-                'stories.id',
-                'stories.published_by',
-                'publishers.name as publisher_name',
-                'profiles.avatar_url',
-                'stories.media_type',
-                'stories.mime_type',
-                'stories.file_nonce',
-                'stories.created_at',
-                'stories.expires_at',
-                'views.id as viewed_id',
-                DB::raw('(SELECT direct_chats.id
-                FROM chats AS direct_chats
-                INNER JOIN chat_user AS publisher_members ON publisher_members.chat_id = direct_chats.id
-                INNER JOIN chat_user AS viewer_members ON viewer_members.chat_id = direct_chats.id
-                WHERE direct_chats.type = "personal"
-                  AND publisher_members.user_id = stories.published_by
-                  AND viewer_members.user_id = ' . (int) $userId . '
-                LIMIT 1) AS direct_chat_id'),
+                'stories.id', 'stories.published_by', 'publishers.name as publisher_name', 'profiles.avatar_url',
+                'stories.media_type', 'stories.mime_type', 'stories.file_nonce', 'stories.created_at',
+                'stories.expires_at', 'views.id as viewed_id',
+                DB::raw('(SELECT direct_chats.id FROM chats AS direct_chats
+                    INNER JOIN chat_user AS publisher_members ON publisher_members.chat_id = direct_chats.id
+                    INNER JOIN chat_user AS viewer_members ON viewer_members.chat_id = direct_chats.id
+                    WHERE direct_chats.type = "personal" AND publisher_members.user_id = stories.published_by
+                    AND viewer_members.user_id = ' . $userId . ' LIMIT 1) AS direct_chat_id'),
                 $hasReactionsTable ? 'reactions.reaction as my_reaction' : DB::raw('NULL as my_reaction'),
             ])
             ->map(fn ($story) => [
@@ -106,32 +107,41 @@ class ChatChannelStoriesController extends Controller
                 'my_reaction' => $story->my_reaction,
                 'is_own' => (int) $story->published_by === $userId,
                 'is_channel' => true,
-                'can_manage' => ($membership->role ?? 'member') === 'owner'
-                    || (int) $story->published_by === $userId,
-            ])
-            ->values();
+                'can_manage' => ($membership->role ?? 'member') === 'owner' || (int) $story->published_by === $userId,
+            ])->values();
 
         return response()->json($stories);
     }
 
-    public function contacts(Chat $chat)
+    public function contacts(Chat $chat, Request $request)
     {
         $membership = $this->membership($chat);
         abort_unless($this->canPublish($chat, $membership), 403);
+        $this->currentDevice($request);
 
-        $contacts = User::with('profile')
-            ->whereIn('id', DB::table('chat_user')->where('chat_id', $chat->id)->pluck('user_id'))
-            ->get(['id', 'name'])
-            ->map(fn ($user) => [
-                'id' => (int) $user->id,
-                'name' => $user->name,
-                'avatar_url' => $user->profile?->avatar_url,
-                'public_key' => $user->profile?->public_key,
-                'is_self' => (int) $user->id === (int) Auth::id(),
+        $memberIds = DB::table('chat_user')->where('chat_id', $chat->id)->pluck('user_id');
+        $devices = DB::table('chat_devices as devices')
+            ->join('users', 'users.id', '=', 'devices.user_id')
+            ->join('user_profiles as profiles', 'profiles.user_id', '=', 'devices.user_id')
+            ->whereIn('devices.user_id', $memberIds)
+            ->whereNull('devices.revoked_at')
+            ->where('profiles.seed_version', 2)
+            ->whereNotNull('devices.public_key')
+            ->orderBy('devices.user_id')->orderBy('devices.device_uuid')
+            ->get([
+                'devices.user_id', 'devices.device_uuid', 'devices.public_key',
+                'users.name', 'profiles.avatar_url',
             ])
-            ->values();
+            ->map(fn ($device) => [
+                'user_id' => (int) $device->user_id,
+                'device_id' => $device->device_uuid,
+                'public_key' => $device->public_key,
+                'name' => $device->name,
+                'avatar_url' => $device->avatar_url,
+                'is_self' => (int) $device->user_id === (int) Auth::id(),
+            ])->values();
 
-        return response()->json($contacts);
+        return response()->json($devices);
     }
 
     public function store(Request $request, Chat $chat, IPFSService $ipfs)
@@ -147,35 +157,35 @@ class ChatChannelStoriesController extends Controller
             'encrypted' => 'required|accepted',
             'expires_hours' => 'required|integer|in:24,48',
             'keys' => 'required|array|min:1|max:500',
-            'keys.*.user_id' => 'required|integer|distinct|exists:users,id',
+            'keys.*.device_id' => 'required|string|max:64|distinct',
             'keys.*.encrypted_key' => 'required|string|max:255',
             'keys.*.nonce' => 'required|string|max:255',
         ]);
 
         $user = Auth::user();
-        $senderPublicKey = $user->profile?->public_key;
-        if (!$senderPublicKey) {
-            return response()->json(['status' => 'error', 'message' => 'Public encryption key is not configured'], 422);
+        $senderDevice = $this->currentDevice($request);
+        $memberIds = DB::table('chat_user')->where('chat_id', $chat->id)->pluck('user_id')->all();
+        $expectedDevices = DB::table('chat_devices as devices')
+            ->join('user_profiles as profiles', 'profiles.user_id', '=', 'devices.user_id')
+            ->whereIn('devices.user_id', $memberIds)
+            ->whereNull('devices.revoked_at')
+            ->where('profiles.seed_version', 2)
+            ->whereNotNull('devices.public_key')
+            ->pluck('devices.device_uuid')->sort()->values()->all();
+
+        $keys = collect($validated['keys'])->keyBy('device_id');
+        if ($keys->keys()->sort()->values()->all() !== $expectedDevices) {
+            return response()->json(['status' => 'error', 'message' => 'An encrypted key for every active Seed v2 channel-member device is required'], 422);
         }
 
-        $memberIds = DB::table('chat_user')
-            ->where('chat_id', $chat->id)
-            ->pluck('user_id')
-            ->map(fn ($id) => (int) $id)
-            ->sort()
-            ->values();
-
-        $keys = collect($validated['keys'])->keyBy(fn ($item) => (int) $item['user_id']);
-        if (!$keys->has((int) $user->id) || $keys->keys()->map(fn ($id) => (int) $id)->sort()->values()->all() !== $memberIds->all()) {
-            return response()->json(['status' => 'error', 'message' => 'An encrypted key for every current channel member is required'], 422);
-        }
+        $deviceOwners = DB::table('chat_devices')
+            ->whereIn('device_uuid', $expectedDevices)
+            ->pluck('user_id', 'device_uuid');
 
         $cid = null;
-
         try {
             $cid = $ipfs->uploadFile($request->file('file'));
-
-            $storyId = DB::transaction(function () use ($validated, $keys, $senderPublicKey, $user, $cid, $chat) {
+            $storyId = DB::transaction(function () use ($validated, $keys, $deviceOwners, $senderDevice, $user, $cid, $chat) {
                 $storyId = DB::table('chat_channel_stories')->insertGetId([
                     'chat_id' => $chat->id,
                     'published_by' => $user->id,
@@ -188,13 +198,15 @@ class ChatChannelStoriesController extends Controller
                     'updated_at' => now(),
                 ]);
 
-                foreach ($keys as $recipientId => $envelope) {
+                foreach ($keys as $deviceId => $envelope) {
                     DB::table('chat_channel_story_keys')->insert([
                         'story_id' => $storyId,
-                        'user_id' => (int) $recipientId,
+                        'user_id' => (int) $deviceOwners[$deviceId],
+                        'recipient_device_uuid' => $deviceId,
+                        'sender_device_uuid' => $senderDevice->device_uuid,
                         'encrypted_key' => $envelope['encrypted_key'],
                         'nonce' => $envelope['nonce'],
-                        'sender_public_key' => $senderPublicKey,
+                        'sender_public_key' => $senderDevice->public_key,
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
@@ -206,42 +218,33 @@ class ChatChannelStoriesController extends Controller
             return response()->json(['status' => 'success', 'story_id' => $storyId], 201);
         } catch (\Throwable $exception) {
             if ($cid) {
-                try {
-                    $ipfs->unpinFile($cid);
-                } catch (\Throwable $cleanupException) {
-                    report($cleanupException);
-                }
+                try { $ipfs->unpinFile($cid); } catch (\Throwable $cleanupException) { report($cleanupException); }
             }
             report($exception);
             return response()->json(['status' => 'error', 'message' => 'Channel story upload failed'], 503);
         }
     }
 
-    private function accessibleStory(Chat $chat, int $storyId): object
+    private function accessibleStory(Chat $chat, int $storyId, Request $request): object
     {
         $this->membership($chat);
+        $device = $this->currentDevice($request);
         $story = DB::table('chat_channel_stories')
-            ->where('id', $storyId)
-            ->where('chat_id', $chat->id)
-            ->where('expires_at', '>', now())
-            ->first();
+            ->where('id', $storyId)->where('chat_id', $chat->id)->where('expires_at', '>', now())->first();
         abort_unless($story, 404);
 
-        abort_unless(DB::table('chat_channel_story_keys')
-            ->where('story_id', $storyId)
-            ->where('user_id', Auth::id())
-            ->exists(), 404);
+        abort_unless(DB::table('chat_channel_story_keys')->where('story_id', $storyId)
+            ->where('user_id', Auth::id())->where('recipient_device_uuid', $device->device_uuid)->exists(), 404);
 
         return $story;
     }
 
-    public function key(Chat $chat, int $story)
+    public function key(Chat $chat, int $story, Request $request)
     {
-        $record = $this->accessibleStory($chat, $story);
-        $envelope = DB::table('chat_channel_story_keys')
-            ->where('story_id', $record->id)
-            ->where('user_id', Auth::id())
-            ->first();
+        $record = $this->accessibleStory($chat, $story, $request);
+        $device = $this->currentDevice($request);
+        $envelope = DB::table('chat_channel_story_keys')->where('story_id', $record->id)
+            ->where('user_id', Auth::id())->where('recipient_device_uuid', $device->device_uuid)->first();
 
         return response()->json([
             'encrypted_key' => $envelope->encrypted_key,
@@ -253,9 +256,9 @@ class ChatChannelStoriesController extends Controller
         ]);
     }
 
-    public function media(Chat $chat, int $story, IPFSService $ipfs)
+    public function media(Chat $chat, int $story, Request $request, IPFSService $ipfs)
     {
-        $record = $this->accessibleStory($chat, $story);
+        $record = $this->accessibleStory($chat, $story, $request);
         try {
             return response($ipfs->downloadFile($record->ipfs_cid), 200, [
                 'Content-Type' => 'application/octet-stream',
@@ -268,15 +271,12 @@ class ChatChannelStoriesController extends Controller
         }
     }
 
-    public function view(Chat $chat, int $story)
+    public function view(Chat $chat, int $story, Request $request)
     {
-        $record = $this->accessibleStory($chat, $story);
+        $record = $this->accessibleStory($chat, $story, $request);
         DB::table('chat_channel_story_views')->insertOrIgnore([
-            'story_id' => $record->id,
-            'user_id' => Auth::id(),
-            'viewed_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
+            'story_id' => $record->id, 'user_id' => Auth::id(), 'viewed_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
         ]);
         return response()->json(['status' => 'success']);
     }
@@ -284,21 +284,13 @@ class ChatChannelStoriesController extends Controller
     public function toggleReaction(Request $request, Chat $chat, int $story)
     {
         if (!Schema::hasTable('chat_channel_story_reactions')) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Для реакций на истории канала требуется применить миграцию DAODES.',
-            ], 503);
+            return response()->json(['status' => 'error', 'message' => 'Для реакций на истории канала требуется применить миграцию DAODES.'], 503);
         }
 
-        $record = $this->accessibleStory($chat, $story);
-        $validated = $request->validate([
-            'reaction' => 'required|string|in:❤️,🔥,😂,😮,👏,😢',
-        ]);
-
-        $existing = DB::table('chat_channel_story_reactions')
-            ->where('story_id', $record->id)
-            ->where('user_id', Auth::id())
-            ->first();
+        $record = $this->accessibleStory($chat, $story, $request);
+        $validated = $request->validate(['reaction' => 'required|string|in:❤️,🔥,😂,😮,👏,😢']);
+        $existing = DB::table('chat_channel_story_reactions')->where('story_id', $record->id)
+            ->where('user_id', Auth::id())->first();
 
         if ($existing && $existing->reaction === $validated['reaction']) {
             DB::table('chat_channel_story_reactions')->where('id', $existing->id)->delete();
