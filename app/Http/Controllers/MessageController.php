@@ -936,8 +936,13 @@ class MessageController extends Controller
             $newPayload = $request->nonce . '|' . $request->message;
             $newCid = (new Message())->uploadMessageToIPFS($newPayload);
 
+            $currentEpoch = (int) (DB::table('chat_key_epochs')
+                ->where('chat_id', $message->chat_id)
+                ->value('current_epoch') ?: 1);
+
             $message->update([
                 'ipfs_cid' => $newCid,
+                'key_epoch' => $currentEpoch,
                 'edited_at' => 1,
             ]);
 
