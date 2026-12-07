@@ -1,7 +1,7 @@
 import nacl from 'tweetnacl';
 import { b64ToU8 } from './utils.js';
 
-export function renderEncryptedAttachment(container, encryptedPayload, messageId, attachmentId, config, crypto, messageType = 'media') {
+export function renderEncryptedAttachment(container, encryptedPayload, messageId, attachmentId, config, crypto, messageType = 'media', viewOnce = false) {
     let payload;
 
     try {
@@ -22,7 +22,7 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'chat-media-load';
-    button.textContent = payload.media_type === 'image'
+    button.textContent = viewOnce ? 'Открыть один раз' : payload.media_type === 'image'
         ? 'Показать изображение'
         : payload.media_type === 'video'
             ? (messageType === 'video_note' ? 'Воспроизвести видеосообщение' : 'Воспроизвести видео')
@@ -53,6 +53,11 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
                 }
             );
 
+            if (response.status === 410) {
+                button.textContent = 'Просмотр уже использован';
+                button.disabled = true;
+                return;
+            }
             if (!response.ok) throw new Error('Attachment unavailable');
 
             const encryptedBytes = new Uint8Array(await response.arrayBuffer());
@@ -87,14 +92,32 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
                 });
                 wrapper.appendChild(image);
 
-                const downloadLink = document.createElement('a');
-                downloadLink.className = 'chat-media-download chat-media-image-download';
-                downloadLink.href = objectUrl;
-                downloadLink.download = payload.file_name || 'daodes-image';
-                downloadLink.textContent = '↓ ' + (config.translations.mediaDownload || 'Скачать изображение');
-                wrapper.appendChild(downloadLink);
+                if (!viewOnce) {
+                    const downloadLink = document.createElement('a');
+                    downloadLink.className = 'chat-media-download chat-media-image-download';
+                    downloadLink.href = objectUrl;
+                    downloadLink.download = payload.file_name || 'daodes-image';
+                    downloadLink.textContent = '↓ ' + (config.translations.mediaDownload || 'Скачать изображение');
+                    wrapper.appendChild(downloadLink);
+                }
 
-                button.remove();
+                if (viewOnce) {
+                    button.remove();
+                    const closeButton = document.createElement('button');
+                    closeButton.type = 'button';
+                    closeButton.className = 'chat-media-load';
+                    closeButton.textContent = 'Завершить просмотр';
+                    closeButton.addEventListener('click', () => {
+                        image.remove();
+                        URL.revokeObjectURL(objectUrl);
+                        objectUrl = null;
+                        closeButton.remove();
+                        details.textContent = 'Просмотр завершён';
+                    });
+                    wrapper.appendChild(closeButton);
+                } else {
+                    button.remove();
+                }
             } else if (payload.media_type === 'video') {
                 const video = document.createElement('video');
                 video.className = messageType === 'video_note' ? 'chat-video-note-player' : 'chat-media-video';
@@ -106,7 +129,26 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
                     if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
                 });
                 wrapper.appendChild(video);
-                button.remove();
+                if (viewOnce) {
+                    button.remove();
+                    const closeButton = document.createElement('button');
+                    closeButton.type = 'button';
+                    closeButton.className = 'chat-media-load';
+                    closeButton.textContent = 'Завершить просмотр';
+                    closeButton.addEventListener('click', () => {
+                        video.pause();
+                        video.removeAttribute('src');
+                        video.load();
+                        URL.revokeObjectURL(objectUrl);
+                        objectUrl = null;
+                        video.remove();
+                        closeButton.remove();
+                        details.textContent = 'Просмотр завершён';
+                    });
+                    wrapper.appendChild(closeButton);
+                } else {
+                    button.remove();
+                }
             } else if (payload.media_type === 'audio') {
                 const audio = document.createElement('audio');
                 audio.className = 'chat-media-audio';
@@ -163,7 +205,7 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
         }
     });
 
-    if (payload.media_type === 'image' && 'IntersectionObserver' in window) {
+    if (!viewOnce && payload.media_type === 'image' && 'IntersectionObserver' in window) {
         const previewObserver = new IntersectionObserver(entries => {
             if (entries.some(entry => entry.isIntersecting)) {
                 previewObserver.disconnect();
