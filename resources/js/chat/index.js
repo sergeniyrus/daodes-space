@@ -1145,11 +1145,14 @@ const initializeChatPage = async () => {
             }];
 
         keyEpochs.forEach(envelope => {
+            const envelopePrivateKey = envelope.key_scope === 'account'
+                ? new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)))
+                : recipientPrivateKey;
             const epochKey = nacl.box.open(
                 decodeKey(envelope.encrypted_key),
                 decodeKey(envelope.nonce),
                 decodeKey(envelope.initiator_public_key),
-                recipientPrivateKey
+                envelopePrivateKey
             );
             if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
         });
@@ -1250,7 +1253,7 @@ const initializeChatPage = async () => {
                 if (!targetChatKey) throw new Error('Не удалось расшифровать ключ целевого чата');
 
                 let outgoingPayload = rawPayload;
-                const body = { message_type: messageType };
+                const body = { message_type: messageType, key_epoch: Number(keyData.key_epoch || 1) };
 
                 if (messageType === 'poll') {
                     const pollResponse = await fetch('/messages/' + messageId + '/poll-results', {
@@ -1582,6 +1585,7 @@ const initializeChatPage = async () => {
                     },
                     body: JSON.stringify({
                         user_id: userId,
+                        key_epoch: crypto.currentEpoch || 1,
                         encrypted_device_keys: encryptedDeviceKeys,
                     }),
                 });
@@ -1645,6 +1649,7 @@ const initializeChatPage = async () => {
                     throw new Error(result.message || 'Не удалось исключить участника');
                 }
                 button.closest('.chat-member')?.remove();
+                window.alert(result.message || 'Участник удалён. Завершите ротацию ключей на странице управления устройствами.');
             } catch (error) {
                 console.error('Removing chat participant failed:', error);
                 window.alert(error.message || 'Не удалось исключить участника');
@@ -1807,6 +1812,7 @@ const initializeChatPage = async () => {
                             message: u8ToB64(encryptedMessage),
                             nonce: u8ToB64(messageNonce),
                             message_type: 'voice',
+                            key_epoch: crypto.currentEpoch || 1,
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
                         const voiceExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
@@ -1992,6 +1998,7 @@ const initializeChatPage = async () => {
                             message: u8ToB64(encryptedMessage),
                             nonce: u8ToB64(messageNonce),
                             message_type: 'video_note',
+                            key_epoch: crypto.currentEpoch || 1,
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
                         const videoNoteExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
@@ -2119,6 +2126,7 @@ const initializeChatPage = async () => {
                     message: u8ToB64(encryptedMessage),
                     nonce: u8ToB64(messageNonce),
                     message_type: ['image', 'video'].includes(mediaType) ? 'media' : 'file',
+                    key_epoch: crypto.currentEpoch || 1,
                     attachment_upload_ids: [uploadResult.upload_id],
                     view_once: ['image', 'video'].includes(mediaType) && Boolean(document.getElementById('messageViewOnce')?.checked),
                 };

@@ -24,6 +24,7 @@
 
     <div data-messenger-devices data-user-id="{{ auth()->id() }}" data-csrf="{{ csrf_token() }}">
         <p data-device-status role="status" aria-live="polite" style="min-height:24px;color:#6b7280;"></p>
+        <button type="button" data-rotate-pending hidden style="margin:0 0 16px;border:1px solid #0d9488;color:#0d9488;background:transparent;border-radius:8px;padding:10px 14px;cursor:pointer;">Завершить ротацию ключей чатов</button>
 
         @forelse ($devices as $device)
             <article style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px;border:1px solid #d1d5db;border-radius:12px;margin-bottom:12px;">

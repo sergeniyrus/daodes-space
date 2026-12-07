@@ -673,7 +673,33 @@ class ChatController extends Controller
                     'encrypted_key' => $key->encrypted_key,
                     'nonce' => $key->nonce,
                     'initiator_public_key' => $key->sender_public_key,
+                    'key_scope' => 'device',
                 ])->values();
+
+                // Legacy epoch-one envelopes remain account-key encrypted. Keep
+                // them available to new browsers after a device-key rotation.
+                if (!$keyEpochs->contains(fn ($key) => (int) $key['key_epoch'] === 1)) {
+                    $legacyKey = DB::table('chat_member_keys')
+                        ->where('chat_id', $chatId)
+                        ->where('user_id', $userId)
+                        ->first();
+
+                    if ($legacyKey) {
+                        $chat->loadMissing('initiator.profile');
+                        $legacySenderPublicKey = $legacyKey->sender_public_key
+                            ?: $chat->initiator?->profile?->public_key;
+
+                        if ($legacySenderPublicKey) {
+                            $keyEpochs->prepend([
+                                'key_epoch' => 1,
+                                'encrypted_key' => $legacyKey->encrypted_key,
+                                'nonce' => $legacyKey->nonce,
+                                'initiator_public_key' => $legacySenderPublicKey,
+                                'key_scope' => 'account',
+                            ]);
+                        }
+                    }
+                }
 
                 return response()->json([
                     'encrypted_key' => $deviceKey->encrypted_key,
@@ -727,8 +753,15 @@ class ChatController extends Controller
 
     public function addParticipant(Request $request, Chat $chat)
     {
+        abort_if(
+            DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists(),
+            423,
+            'Сначала завершите ротацию ключей чата.'
+        );
+
         $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
+            'key_epoch' => 'nullable|integer|min:1',
             'encrypted_device_keys' => 'required|array|min:1',
             'encrypted_device_keys.*.device_id' => 'required|integer|distinct|exists:chat_devices,id',
             'encrypted_device_keys.*.encrypted_key' => 'required|string|max:255',
@@ -787,7 +820,25 @@ class ChatController extends Controller
             }
         }
 
-        DB::transaction(function () use ($chat, $userId, $validated, $devices, $senderPublicKey) {
+        $result = DB::transaction(function () use ($chat, $userId, $validated, $devices, $senderPublicKey) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
+
+            if (!$epoch) {
+                DB::table('chat_key_epochs')->insert([
+                    'chat_id' => $chat->id,
+                    'current_epoch' => 1,
+                    'rotation_required' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $epoch = (object) ['current_epoch' => 1, 'rotation_required' => false];
+            }
+
+            $currentEpoch = (int) $epoch->current_epoch;
+            if ($epoch->rotation_required) return ['write_blocked' => 'rotation'];
+            if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) return ['write_blocked' => 'stale_epoch'];
+
             $chat->users()->attach($userId, ['role' => 'member', 'joined_at' => now()]);
             $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
 
@@ -795,7 +846,7 @@ class ChatController extends Controller
                 $keyData = $payloadByDevice->get((int) $device->id);
                 ChatDeviceKey::create([
                     'chat_id' => $chat->id,
-                    'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
+                    'key_epoch' => $currentEpoch,
                     'user_id' => $userId,
                     'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],
@@ -803,7 +854,19 @@ class ChatController extends Controller
                     'sender_public_key' => $senderPublicKey,
                 ]);
             }
+
+            return null;
         });
+
+        if (is_array($result) && isset($result['write_blocked'])) {
+            $rotationPending = $result['write_blocked'] === 'rotation';
+            return response()->json([
+                'status' => 'error',
+                'message' => $rotationPending
+                    ? 'Сначала завершите ротацию ключей чата.'
+                    : 'Версия ключа чата изменилась. Обновите страницу и повторите добавление участника.',
+            ], $rotationPending ? 423 : 409);
+        }
 
         return response()->json(['status' => 'success']);
     }
@@ -841,6 +904,24 @@ class ChatController extends Controller
         }
 
         DB::transaction(function () use ($chat, $user) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
+
+            if (!$epoch) {
+                DB::table('chat_key_epochs')->insert([
+                    'chat_id' => $chat->id,
+                    'current_epoch' => 1,
+                    'rotation_required' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('chat_key_epochs')->where('chat_id', $chat->id)->update([
+                    'rotation_required' => true,
+                    'updated_at' => now(),
+                ]);
+            }
+
             ChatMemberKey::where('chat_id', $chat->id)
                 ->where('user_id', $user->id)
                 ->delete();
@@ -852,7 +933,11 @@ class ChatController extends Controller
             $chat->users()->detach($user->id);
         });
 
-        return response()->json(['status' => 'success']);
+        return response()->json([
+            'status' => 'success',
+            'rotation_required' => true,
+            'message' => 'Участник удалён. Обновите ключи чата на странице управления устройствами перед следующей отправкой.',
+        ]);
     }
 
     /**

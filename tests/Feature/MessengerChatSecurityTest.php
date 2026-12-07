@@ -309,6 +309,86 @@ class MessengerChatSecurityTest extends TestCase
         $this->assertDatabaseCount('chat_device_keys', 2);
     }
 
+    public function test_new_messages_are_blocked_until_device_revocation_rotation_finishes(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Rotation send lock test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 1,
+            'rotation_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->postJson("/chats/{$chat->id}/messages", [])
+            ->assertStatus(423);
+
+        $this->assertDatabaseCount('messages', 0);
+    }
+
+    public function test_rotated_legacy_chat_returns_account_envelope_for_old_history_and_device_envelope_for_current_epoch(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Legacy history after rotation', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $deviceUuid = (string) Str::uuid();
+        $deviceId = $this->createDevice($member, $deviceUuid);
+        $legacyCiphertext = base64_encode(random_bytes(48));
+        $legacyNonce = base64_encode(random_bytes(24));
+        $legacySenderKey = base64_encode(random_bytes(32));
+        $deviceCiphertext = base64_encode(random_bytes(48));
+        $deviceNonce = base64_encode(random_bytes(24));
+        $deviceSenderKey = base64_encode(random_bytes(32));
+
+        ChatMemberKey::create([
+            'chat_id' => $chat->id,
+            'user_id' => $member->id,
+            'encrypted_key' => $legacyCiphertext,
+            'nonce' => $legacyNonce,
+            'sender_public_key' => $legacySenderKey,
+        ]);
+
+        ChatDeviceKey::create([
+            'chat_id' => $chat->id,
+            'key_epoch' => 2,
+            'user_id' => $member->id,
+            'device_id' => $deviceId,
+            'encrypted_key' => $deviceCiphertext,
+            'nonce' => $deviceNonce,
+            'sender_public_key' => $deviceSenderKey,
+        ]);
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 2,
+            'rotation_required' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertOk()
+            ->assertJsonPath('key_epoch', 2)
+            ->assertJsonCount(2, 'key_epochs')
+            ->assertJsonPath('key_epochs.0.key_epoch', 1)
+            ->assertJsonPath('key_epochs.0.key_scope', 'account')
+            ->assertJsonPath('key_epochs.0.encrypted_key', $legacyCiphertext)
+            ->assertJsonPath('key_epochs.1.key_epoch', 2)
+            ->assertJsonPath('key_epochs.1.key_scope', 'device')
+            ->assertJsonPath('key_epochs.1.encrypted_key', $deviceCiphertext);
+    }
+
     private function createDevice(User $user, ?string $uuid = null): int
     {
         return (int) DB::table('chat_devices')->insertGetId([

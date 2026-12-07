@@ -13,12 +13,38 @@ class MessengerChatKeyRotationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_rotation_context_returns_only_active_chat_devices(): void
+    {
+        [$owner, $member, $chat, $ownerDevice, $memberDevice] = $this->chatWithDevices();
+
+        $this->actingAs($owner)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $ownerDevice['uuid']])
+            ->getJson("/chats/{$chat->id}/keys/rotation-context")
+            ->assertOk()
+            ->assertJsonPath('current_epoch', 1)
+            ->assertJsonCount(2, 'devices')
+            ->assertJsonPath('devices.0.id', $ownerDevice['id'])
+            ->assertJsonPath('devices.1.id', $memberDevice['id']);
+    }
+
     public function test_rotation_publishes_a_complete_new_epoch_and_preserves_history(): void
     {
         [$owner, $member, $chat, $ownerDevice, $memberDevice] = $this->chatWithDevices();
         $this->createEpochOneEnvelopes($chat, [
             [$owner, $ownerDevice],
             [$member, $memberDevice],
+        ]);
+        DB::table('chat_key_epochs')->where('chat_id', $chat->id)->update(['rotation_required' => true]);
+        $scheduledId = DB::table('chat_scheduled_messages')->insertGetId([
+            'chat_id' => $chat->id,
+            'sender_id' => $owner->id,
+            'encrypted_message' => base64_encode('scheduled-ciphertext'),
+            'nonce' => base64_encode(random_bytes(24)),
+            'key_epoch' => 1,
+            'scheduled_for' => now()->addHour(),
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         $response = $this->actingAs($owner)
@@ -39,7 +65,12 @@ class MessengerChatKeyRotationTest extends TestCase
             'chat_id' => $chat->id,
             'current_epoch' => 2,
         ]);
+        $this->assertDatabaseHas('chat_key_epochs', ['chat_id' => $chat->id, 'rotation_required' => false]);
         $this->assertDatabaseCount('chat_device_keys', 4);
+        $this->assertDatabaseHas('chat_scheduled_messages', [
+            'id' => $scheduledId,
+            'status' => 'failed',
+        ]);
         $this->assertDatabaseHas('chat_device_keys', [
             'chat_id' => $chat->id,
             'device_id' => $ownerDevice['id'],

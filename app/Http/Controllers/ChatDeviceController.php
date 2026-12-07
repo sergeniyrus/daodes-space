@@ -35,6 +35,28 @@ class ChatDeviceController extends Controller
     /**
      * Browser page for managing enrolled Messenger devices.
      */
+    public function pendingRotations()
+    {
+        $chats = DB::table('chat_key_epochs as epochs')
+            ->join('chats', 'chats.id', '=', 'epochs.chat_id')
+            ->join('chat_user', 'chat_user.chat_id', '=', 'chats.id')
+            ->where('chat_user.user_id', auth()->id())
+            ->where('epochs.rotation_required', true)
+            ->orderBy('chats.name')
+            ->get([
+                'chats.id',
+                'chats.name',
+                'epochs.current_epoch',
+            ])
+            ->unique('id')
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'chats' => $chats,
+        ]);
+    }
+
     public function manage()
     {
         $devices = DB::table('chat_devices')
@@ -66,7 +88,32 @@ class ChatDeviceController extends Controller
             'Повторно подтвердите владение ключом аккаунта.'
         );
 
-        $result = DB::transaction(function () use ($device) {
+        $candidate = DB::table('chat_devices')
+            ->where('id', $device)
+            ->where('user_id', auth()->id())
+            ->first();
+
+        abort_unless($candidate, 404, 'Устройство не найдено.');
+        abort_if($candidate->revoked_at, 409, 'Устройство уже отозвано.');
+
+        // Lock chat rows before the device row. Key rotation uses the same order,
+        // preventing a revoke/rotation deadlock while both operations are active.
+        $affectedChatIds = DB::table('chat_user')
+            ->where('user_id', $candidate->user_id)
+            ->orderBy('chat_id')
+            ->pluck('chat_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        $result = DB::transaction(function () use ($device, $affectedChatIds) {
+            if ($affectedChatIds->isNotEmpty()) {
+                DB::table('chats')
+                    ->whereIn('id', $affectedChatIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get(['id']);
+            }
+
             $record = DB::table('chat_devices')
                 ->where('id', $device)
                 ->where('user_id', auth()->id())
@@ -76,11 +123,36 @@ class ChatDeviceController extends Controller
             abort_unless($record, 404, 'Устройство не найдено.');
             abort_if($record->revoked_at, 409, 'Устройство уже отозвано.');
 
+            $now = now();
+            foreach ($affectedChatIds as $chatId) {
+                $epoch = DB::table('chat_key_epochs')
+                    ->where('chat_id', $chatId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$epoch) {
+                    DB::table('chat_key_epochs')->insert([
+                        'chat_id' => $chatId,
+                        'current_epoch' => 1,
+                        'rotation_required' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                } else {
+                    DB::table('chat_key_epochs')
+                        ->where('chat_id', $chatId)
+                        ->update([
+                            'rotation_required' => true,
+                            'updated_at' => $now,
+                        ]);
+                }
+            }
+
             DB::table('chat_devices')
                 ->where('id', $record->id)
                 ->update([
-                    'revoked_at' => now(),
-                    'updated_at' => now(),
+                    'revoked_at' => $now,
+                    'updated_at' => $now,
                 ]);
 
             $deletedEnvelopes = DB::table('chat_device_keys')
@@ -90,6 +162,7 @@ class ChatDeviceController extends Controller
             return [
                 'device_name' => $record->device_name ?: 'DAODES Web',
                 'deleted_envelopes' => $deletedEnvelopes,
+                'affected_chat_ids' => $affectedChatIds->all(),
             ];
         });
 
@@ -97,8 +170,9 @@ class ChatDeviceController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Устройство отозвано. Серверные ключи этого устройства удалены.',
+            'message' => 'Устройство отозвано. В затронутых чатах требуется обновить ключи перед следующей отправкой.',
             'deleted_envelopes' => $result['deleted_envelopes'],
+            'affected_chat_ids' => $result['affected_chat_ids'],
         ]);
     }
 

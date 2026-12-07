@@ -61,6 +61,7 @@ export class MessageSender {
                 message: u8ToB64(encrypted),
                 nonce: nonceB64,
                 message_type: isEditing ? (this.ui.editingMessageType || 'text') : 'text',
+                key_epoch: this.crypto.currentEpoch || 1,
             };
 
             if (this.config.topicId && !isEditing) {
@@ -153,6 +154,7 @@ export class MessageSender {
                 message: u8ToB64(encrypted),
                 nonce: u8ToB64(nonce),
                 message_type: 'poll',
+                key_epoch: this.crypto.currentEpoch || 1,
                 poll_is_anonymous: Boolean(isAnonymous),
                 poll_allows_multiple: Boolean(allowsMultiple),
                 poll_option_count: options.length,

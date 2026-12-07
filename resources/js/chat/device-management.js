@@ -1,5 +1,6 @@
 import nacl from 'tweetnacl';
-import { verifyAccountKeyPossession } from './device-keys.js';
+import { ensureCurrentDevice, verifyAccountKeyPossession } from './device-keys.js';
+import { b64ToU8, u8ToB64 } from './utils.js';
 
 const root = document.querySelector('[data-messenger-devices]');
 if (root) {
@@ -7,6 +8,135 @@ if (root) {
     const csrfToken = root.dataset.csrf;
     const currentDeviceId = localStorage.getItem(`messengerDeviceId_${userId}`);
     const status = root.querySelector('[data-device-status]');
+    const pendingButton = root.querySelector('[data-rotate-pending]');
+
+    const requestJson = async (url, options = {}) => {
+        const response = await fetch(url, {
+            ...options,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+                ...(options.headers || {}),
+            },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || data.error || `Ошибка запроса: ${response.status}`);
+        return data;
+    };
+
+    const rotateChatKeys = async (chatId, deviceContext) => {
+        const deviceHeaders = { 'X-DAODES-DEVICE-ID': deviceContext.deviceId };
+        const keyData = await requestJson(`/chats/${chatId}/my-key`, { headers: deviceHeaders });
+        const context = await requestJson(`/chats/${chatId}/keys/rotation-context`, { headers: deviceHeaders });
+        const currentEpoch = Number(context.current_epoch || 1);
+
+        if (Number(keyData.key_epoch || 1) !== currentEpoch) {
+            throw new Error(`Чат #${chatId}: версия ключа изменилась во время подготовки.`);
+        }
+
+        const envelopes = Array.isArray(keyData.key_epochs) && keyData.key_epochs.length
+            ? keyData.key_epochs
+            : [{
+                key_epoch: keyData.key_epoch || 1,
+                encrypted_key: keyData.encrypted_key,
+                nonce: keyData.nonce,
+                initiator_public_key: keyData.initiator_public_key,
+            }];
+        const currentEnvelope = envelopes.find(item => Number(item.key_epoch || 1) === currentEpoch);
+        if (!currentEnvelope) {
+            throw new Error(`Чат #${chatId}: на этом устройстве нет текущего ключа.`);
+        }
+
+        let recipientPrivateKey = deviceContext.devicePrivateKey;
+        if (keyData.key_scope !== 'device') {
+            const accountKey = localStorage.getItem(`userPrivateKey_${userId}`);
+            if (!accountKey) throw new Error('Не найден приватный ключ аккаунта для старого чата.');
+            recipientPrivateKey = b64ToU8(accountKey);
+        }
+
+        const currentChatKey = nacl.box.open(
+            b64ToU8(currentEnvelope.encrypted_key),
+            b64ToU8(currentEnvelope.nonce),
+            b64ToU8(currentEnvelope.initiator_public_key),
+            recipientPrivateKey
+        );
+        if (!currentChatKey) throw new Error(`Чат #${chatId}: не удалось открыть текущий ключ.`);
+
+        const newChatKey = nacl.randomBytes(nacl.secretbox.keyLength);
+        const encryptedDeviceKeys = context.devices.map(device => {
+            const recipientPublicKey = b64ToU8(device.public_key);
+            if (recipientPublicKey.length !== nacl.box.publicKeyLength) {
+                throw new Error(`Чат #${chatId}: некорректный публичный ключ устройства #${device.id}.`);
+            }
+            const nonce = nacl.randomBytes(nacl.box.nonceLength);
+            const encrypted = nacl.box(newChatKey, nonce, recipientPublicKey, deviceContext.devicePrivateKey);
+            return {
+                device_id: device.id,
+                encrypted_key: u8ToB64(encrypted),
+                nonce: u8ToB64(nonce),
+            };
+        });
+
+        await requestJson(`/chats/${chatId}/keys/rotate`, {
+            method: 'POST',
+            headers: deviceHeaders,
+            body: JSON.stringify({
+                expected_epoch: currentEpoch,
+                encrypted_device_keys: encryptedDeviceKeys,
+            }),
+        });
+    };
+
+    const refreshPendingRotations = async () => {
+        if (!pendingButton) return [];
+        const data = await requestJson('/messenger/devices/rotation-pending');
+        const chats = Array.isArray(data.chats) ? data.chats : [];
+        pendingButton.hidden = chats.length === 0;
+        pendingButton.textContent = chats.length
+            ? `Завершить ротацию ключей (${chats.length})`
+            : 'Завершить ротацию ключей чатов';
+        return chats;
+    };
+
+    pendingButton?.addEventListener('click', async () => {
+        pendingButton.disabled = true;
+        try {
+            const deviceContext = await ensureCurrentDevice({ userId, csrfToken }, nacl);
+            const pendingChats = await refreshPendingRotations();
+            const failedChats = [];
+
+            for (let index = 0; index < pendingChats.length; index++) {
+                const chat = pendingChats[index];
+                if (status) status.textContent = `Восстанавливаем чат «${chat.name || chat.id}» (${index + 1}/${pendingChats.length})…`;
+                try {
+                    await rotateChatKeys(Number(chat.id), deviceContext);
+                } catch (error) {
+                    console.error(`Chat key rotation failed for chat ${chat.id}:`, error);
+                    failedChats.push(Number(chat.id));
+                }
+            }
+
+            const remaining = await refreshPendingRotations();
+            if (status) {
+                status.textContent = failedChats.length
+                    ? `Не удалось обновить чаты: ${failedChats.join(', ')}. Отправка в них остаётся заблокированной.`
+                    : (remaining.length
+                        ? `Остались чаты, требующие ротации: ${remaining.map(chat => chat.id).join(', ')}.`
+                        : 'Ротация завершена. Отправка сообщений снова доступна.');
+            }
+        } catch (error) {
+            if (status) status.textContent = error.message || 'Не удалось завершить ротацию ключей.';
+        } finally {
+            pendingButton.disabled = false;
+        }
+    });
+
+    refreshPendingRotations().catch(error => {
+        console.error('Unable to load pending chat key rotations:', error);
+    });
 
     root.querySelectorAll('[data-revoke-device]').forEach(button => {
         const deviceId = Number(button.dataset.revokeDevice);
@@ -21,32 +151,65 @@ if (root) {
         button.addEventListener('click', async () => {
             const deviceName = button.dataset.deviceName || 'устройство';
             const warning = isCurrent
-                ? `Отозвать текущее устройство «${deviceName}»? После этого страница потеряет доступ к новым ключам. Продолжить?`
-                : `Отозвать «${deviceName}»? Сервер удалит выданные этому устройству конверты ключей. Уже полученные им ключи отозвать невозможно.`;
+                ? `Отозвать текущее устройство «${deviceName}»? После отзыва другой зарегистрированный браузер должен будет обновить ключи чатов. Продолжить?`
+                : `Отозвать «${deviceName}»? Все чаты, в которых участвовало устройство, временно заблокируют отправку до обновления ключей. Уже полученные устройством старые ключи отозвать невозможно. Продолжить?`;
             if (!window.confirm(warning)) return;
 
             button.disabled = true;
-            if (status) status.textContent = 'Подтверждаем владение ключом аккаунта…';
+            if (status) status.textContent = 'Подготавливаем безопасный отзыв устройства…';
 
             try {
+                // Capture the active browser key before the target device is revoked.
+                const currentDevice = isCurrent
+                    ? null
+                    : await ensureCurrentDevice({ userId, csrfToken }, nacl);
+
                 await verifyAccountKeyPossession({ userId, csrfToken }, nacl);
-                const response = await fetch(`/messenger/devices/${deviceId}`, {
+                const data = await requestJson(`/messenger/devices/${deviceId}`, {
                     method: 'DELETE',
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
                 });
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(data.message || `Ошибка отзыва устройства: ${response.status}`);
 
                 if (isCurrent) {
                     localStorage.removeItem(`messengerDeviceId_${userId}`);
+                    await refreshPendingRotations();
+                    if (status) {
+                        status.textContent = 'Текущее устройство отозвано. Откройте страницу устройств на другом зарегистрированном браузере и завершите ротацию ключей.';
+                    }
+                    button.textContent = 'Отозвано';
+                    return;
                 }
-                if (status) status.textContent = data.message || 'Устройство отозвано.';
-                window.location.reload();
+
+                const affectedChatIds = Array.isArray(data.affected_chat_ids)
+                    ? data.affected_chat_ids.map(Number)
+                    : [];
+                const failedChats = [];
+
+                for (const chatId of affectedChatIds) {
+                    if (status) {
+                        status.textContent = `Обновляем ключи чата ${chatId}… (${affectedChatIds.indexOf(chatId) + 1}/${affectedChatIds.length})`;
+                    }
+                    try {
+                        await rotateChatKeys(chatId, currentDevice);
+                    } catch (error) {
+                        console.error(`Chat key rotation failed for chat ${chatId}:`, error);
+                        failedChats.push(chatId);
+                    }
+                }
+
+                await refreshPendingRotations();
+                if (failedChats.length) {
+                    if (status) {
+                        status.textContent = `Устройство отозвано. Не удалось обновить ключи чатов: ${failedChats.join(', ')}. Отправка в них заблокирована до успешной ротации.`;
+                    }
+                } else {
+                    if (status) {
+                        status.textContent = affectedChatIds.length
+                            ? `Устройство отозвано. Ключи обновлены в ${affectedChatIds.length} чатах; старые ключи сохранены только для чтения истории.`
+                            : 'Устройство отозвано. Затронутых чатов нет.';
+                    }
+                }
+
+                button.textContent = 'Отозвано';
             } catch (error) {
                 if (status) status.textContent = error.message || 'Не удалось отозвать устройство.';
                 button.disabled = false;
