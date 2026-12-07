@@ -1129,6 +1129,7 @@
 .chat-list-search input::placeholder{color:#94a3b8}
 .chat-list-filters{display:flex;flex-wrap:wrap;gap:6px}
 .chat-favorite-toggle{flex:0 0 auto;padding:3px 7px;color:#64748b;background:transparent;border:1px solid rgba(255,215,0,.2);border-radius:8px;font-size:1.05rem;cursor:pointer}.chat-favorite-toggle[data-favorite="1"]{color:#ffd700;text-shadow:0 0 10px rgba(255,215,0,.4)}.chat-favorite-toggle:disabled{opacity:.5;cursor:wait}
+.chat-folder-chip{display:inline-flex;align-items:center;gap:2px}.chat-folder-chip .chat-list-filter{min-height:34px;padding:5px 9px}.chat-folder-manage{width:24px;height:26px;padding:0;color:#9fb5c7;background:transparent;border:0;border-radius:5px;cursor:pointer}.chat-folder-manage:hover{color:#00e5ff;background:rgba(0,229,255,.1)}.chat-folder-delete:hover{color:#ff7373;background:rgba(255,80,80,.1)}
 .chat-folder-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;padding-top:8px;border-top:1px solid rgba(0,229,255,.12)}.chat-folder-create{min-height:36px;padding:6px 11px;color:#ffd700;background:transparent;border:1px dashed rgba(255,215,0,.4);border-radius:9px;cursor:pointer}.chat-folder-select{max-width:130px;min-width:0;padding:4px 6px;color:#b8e9f2;background:#101827;border:1px solid rgba(0,229,255,.2);border-radius:7px;font-size:.75rem}
 .chat-list-filter,.chat-list-reset{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;color:#cbd5e1;background:#111827;border:1px solid rgba(0,229,255,.22);border-radius:9px;text-decoration:none;font:inherit;font-size:.84rem;cursor:pointer}
 .chat-list-filter:hover,.chat-list-filter.active{color:#071018;background:#00e5ff;border-color:#00e5ff}
@@ -1207,7 +1208,11 @@
             <div class="chat-folder-filters" aria-label="Папки чатов">
 <a class="chat-list-filter {{ $folderId === 0 ? 'active' : '' }}" href="{{ route('chats.index', ['q' => $search, 'filter' => $filter]) }}">Все папки</a>
 @foreach ($folders as $folder)
+<span class="chat-folder-chip">
 <a class="chat-list-filter {{ $folderId === (int) $folder->id ? 'active' : '' }}" href="{{ route('chats.index', ['q' => $search, 'filter' => $filter, 'folder' => $folder->id]) }}">{{ $folder->name }}</a>
+<button type="button" class="chat-folder-manage" data-edit-folder="{{ $folder->id }}" data-folder-name="{{ $folder->name }}" aria-label="Переименовать папку {{ $folder->name }}" title="Переименовать">✎</button>
+<button type="button" class="chat-folder-manage chat-folder-delete" data-delete-folder="{{ $folder->id }}" data-folder-name="{{ $folder->name }}" aria-label="Удалить папку {{ $folder->name }}" title="Удалить">×</button>
+</span>
 @endforeach
 <button type="button" class="chat-folder-create" data-create-folder>+ Папка</button>
 </div>
