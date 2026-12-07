@@ -20,6 +20,7 @@ class MessengerChatKeyRotationTest extends TestCase
             [$owner, $ownerDevice],
             [$member, $memberDevice],
         ]);
+        DB::table('chat_key_epochs')->where('chat_id', $chat->id)->update(['rotation_required' => true]);
 
         $response = $this->actingAs($owner)
             ->withHeaders(['X-DAODES-DEVICE-ID' => $ownerDevice['uuid']])
@@ -39,6 +40,7 @@ class MessengerChatKeyRotationTest extends TestCase
             'chat_id' => $chat->id,
             'current_epoch' => 2,
         ]);
+        $this->assertDatabaseHas('chat_key_epochs', ['chat_id' => $chat->id, 'rotation_required' => false]);
         $this->assertDatabaseCount('chat_device_keys', 4);
         $this->assertDatabaseHas('chat_device_keys', [
             'chat_id' => $chat->id,
