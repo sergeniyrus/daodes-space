@@ -25,7 +25,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     const ensurePrivateKey = async () => {
         if (privateKey && privateKey.length === nacl.box.secretKeyLength) return privateKey;
         if (!privateKeyPromise) {
-            privateKeyPromise = loadAccountPrivateKey(userId).then(key => {
+            privateKeyPromise = loadAccountPrivateKey({ userId, csrfToken }).then(key => {
                 if (!key || key.length !== nacl.box.secretKeyLength) {
                     throw new Error('Не удалось разблокировать ключ для историй. Проверьте Seed v2.');
                 }
