@@ -194,6 +194,8 @@ export function initChatMeetings(config, crypto) {
     durationSelect?.addEventListener('change', updateDurationSummary);
     updateDurationSummary();
 
+    load().catch(error => console.error('[ChatMeetings] Initial load failed:', error));
+
     form.addEventListener('submit', async event => {
         event.preventDefault();
         const title = String(form.elements.title.value || '').trim();
