@@ -86,8 +86,14 @@ class ResetMessengerForSeedV2 extends Command
         }
 
         $backupPath = (string) $this->option('backup');
-        if ($backupPath === '' || !is_file($backupPath) || filesize($backupPath) <= 0) {
-            $this->error('Не найден непустой файл резервной копии. Удаление отменено.');
+        if (
+            $backupPath === ''
+            || !is_file($backupPath)
+            || filesize($backupPath) <= 0
+            || !$this->isReadableGzipBackup($backupPath)
+            || filemtime($backupPath) < now()->subDay()->timestamp
+        ) {
+            $this->error('Нужна читаемая, непустая gzip-резервная копия БД не старше 24 часов. Удаление отменено.');
             return self::FAILURE;
         }
 
@@ -154,6 +160,23 @@ class ResetMessengerForSeedV2 extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function isReadableGzipBackup(string $path): bool
+    {
+        $handle = @gzopen($path, 'rb');
+        if ($handle === false) return false;
+
+        try {
+            while (!gzeof($handle)) {
+                if (gzread($handle, 1024 * 1024) === false) return false;
+            }
+            return true;
+        } catch (Throwable) {
+            return false;
+        } finally {
+            gzclose($handle);
+        }
     }
 
     /**
