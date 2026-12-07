@@ -1,7 +1,7 @@
 import { b64ToU8, u8ToB64 } from './utils.js';
 
 const DB_NAME = 'daodes-account-key-storage';
-const STORE_NAME = 'wrapping-keys';
+const STORE_NAME = 'wrapped-account-keys';
 const STORE_VERSION = 1;
 
 const openDatabase = () => new Promise((resolve, reject) => {
@@ -16,42 +16,45 @@ const openDatabase = () => new Promise((resolve, reject) => {
     request.onerror = () => reject(request.error || new Error('Не удалось открыть хранилище ключей.'));
 });
 
-const getWrappingKey = async (userId, create = false) => {
+const recordKey = userId => `account-key:${Number(userId)}`;
+const aadFor = userId => new TextEncoder().encode(`daodes-account-key:${Number(userId)}`);
+
+const readRecord = async userId => {
     const database = await openDatabase();
-    const keyId = `account-key-wrap:${Number(userId)}`;
-    const existing = await new Promise((resolve, reject) => {
-        const transaction = database.transaction(STORE_NAME, 'readonly');
-        const request = transaction.objectStore(STORE_NAME).get(keyId);
-        request.onsuccess = () => resolve(request.result || null);
-        request.onerror = () => reject(request.error);
-    });
-
-    if (existing || !create) {
+    try {
+        return await new Promise((resolve, reject) => {
+            const transaction = database.transaction(STORE_NAME, 'readonly');
+            const request = transaction.objectStore(STORE_NAME).get(recordKey(userId));
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+        });
+    } finally {
         database.close();
-        return existing;
     }
+};
 
-    const wrappingKey = await crypto.subtle.generateKey(
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt']
+const decryptRecord = async (userId, record) => {
+    const decrypted = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64ToU8(record.nonce), additionalData: aadFor(userId) },
+        record.wrappingKey,
+        b64ToU8(record.encrypted)
     );
+    const bytes = new Uint8Array(decrypted);
+    if (bytes.length !== 32) throw new Error('Сохранённый ключ аккаунта имеет неверный формат.');
+    return bytes;
+};
 
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(STORE_NAME, 'readwrite');
-        transaction.objectStore(STORE_NAME).put(wrappingKey, keyId);
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error || new Error('Не удалось сохранить ключ хранилища.'));
-    });
-    database.close();
-    return wrappingKey;
+const equalBytes = (left, right) => {
+    if (!left || !right || left.length !== right.length) return false;
+    let difference = 0;
+    for (let index = 0; index < left.length; index++) difference |= left[index] ^ right[index];
+    return difference === 0;
 };
 
 /**
  * Store the seed-derived account private key encrypted with a non-extractable
- * AES-GCM CryptoKey kept in IndexedDB. The raw NaCl key is never left in
- * localStorage after a successful wrap.
+ * AES-GCM CryptoKey in the same IndexedDB record. A unique add prevents
+ * concurrent tabs from replacing each other's wrapping key or ciphertext.
  */
 export async function storeAccountPrivateKey(userId, privateKey) {
     const bytes = typeof privateKey === 'string' ? b64ToU8(privateKey) : privateKey;
@@ -59,20 +62,55 @@ export async function storeAccountPrivateKey(userId, privateKey) {
         throw new Error('Приватный ключ аккаунта имеет неверный формат.');
     }
 
-    const wrappingKey = await getWrappingKey(userId, true);
+    const existing = await readRecord(userId);
+    if (existing) {
+        const stored = await decryptRecord(userId, existing);
+        if (!equalBytes(stored, bytes)) {
+            throw new Error('В локальном хранилище уже находится другой ключ аккаунта.');
+        }
+        localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
+        localStorage.removeItem(`userPrivateKey_${userId}`);
+        return true;
+    }
+
+    const wrappingKey = await crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+    );
     const nonce = crypto.getRandomValues(new Uint8Array(12));
-    const additionalData = new TextEncoder().encode(`daodes-account-key:${Number(userId)}`);
     const encrypted = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: nonce, additionalData },
+        { name: 'AES-GCM', iv: nonce, additionalData: aadFor(userId) },
         wrappingKey,
         bytes
     );
+    const record = {
+        wrappingKey,
+        encrypted: u8ToB64(new Uint8Array(encrypted)),
+        nonce: u8ToB64(nonce),
+        version: 2,
+    };
 
-    localStorage.setItem(`userPrivateKeyEncrypted_${userId}`, u8ToB64(new Uint8Array(encrypted)));
-    localStorage.setItem(`userPrivateKeyNonce_${userId}`, u8ToB64(nonce));
+    const database = await openDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = database.transaction(STORE_NAME, 'readwrite');
+            const request = transaction.objectStore(STORE_NAME).add(record, recordKey(userId));
+            request.onsuccess = resolve;
+            request.onerror = () => reject(request.error);
+            transaction.onabort = () => reject(transaction.error || new Error('Не удалось сохранить ключ аккаунта.'));
+        });
+    } catch (error) {
+        // Another tab may have completed the same migration first.
+        if (error?.name !== 'ConstraintError') throw error;
+        const winner = await readRecord(userId);
+        if (!winner || !equalBytes(await decryptRecord(userId, winner), bytes)) throw error;
+    } finally {
+        database.close();
+    }
+
     localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
     localStorage.removeItem(`userPrivateKey_${userId}`);
-
     return true;
 }
 
@@ -81,24 +119,13 @@ export async function storeAccountPrivateKey(userId, privateKey) {
  * automatically on first successful read.
  */
 export async function loadAccountPrivateKey(userId) {
-    const version = localStorage.getItem(`userPrivateKeyStorageVersion_${userId}`);
-    if (version === '2') {
-        const encrypted = localStorage.getItem(`userPrivateKeyEncrypted_${userId}`);
-        const nonce = localStorage.getItem(`userPrivateKeyNonce_${userId}`);
-        if (!encrypted || !nonce) return null;
-
-        const wrappingKey = await getWrappingKey(userId, false);
-        if (!wrappingKey) return null;
-
+    const record = await readRecord(userId);
+    if (record) {
         try {
-            const additionalData = new TextEncoder().encode(`daodes-account-key:${Number(userId)}`);
-            const privateKey = await crypto.subtle.decrypt(
-                { name: 'AES-GCM', iv: b64ToU8(nonce), additionalData },
-                wrappingKey,
-                b64ToU8(encrypted)
-            );
-            const bytes = new Uint8Array(privateKey);
-            return bytes.length === 32 ? bytes : null;
+            const bytes = await decryptRecord(userId, record);
+            localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
+            localStorage.removeItem(`userPrivateKey_${userId}`);
+            return bytes;
         } catch {
             throw new Error('Не удалось открыть ключ аккаунта из локального хранилища. Повторно подтвердите сид-фразу.');
         }
