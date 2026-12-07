@@ -26,7 +26,8 @@
         overflow-wrap: anywhere;
         user-select: text;
     }
-    .seed-v2-field { display: block; width: 100%; min-height: 86px; margin: 10px 0; padding: 12px; color: #fff; background: #171717; border: 1px solid #a0ff08; border-radius: 8px; }
+    .seed-v2-field { display: block; width: 100%; min-height: 86px; margin: 10px 0; padding: 12px; color: #fff; background: #171717; border: 1px solid #a0ff08; border-radius: 8px; box-sizing: border-box; }
+    .seed-v2-secret { min-height: 46px; height: 46px; resize: none; }
     .seed-v2-button {
         display: inline-block; margin: 8px; padding: 10px 18px; color: #fff;
         background: #0b0c18; border: 1px solid gold; border-radius: 10px; cursor: pointer;
@@ -64,8 +65,8 @@
         <button type="button" class="seed-v2-button" id="copySeedV2Passphrase">Скопировать passphrase</button>
 
         <label class="seed-v2-label" for="seedV2PassphraseConfirm">Повторите passphrase для проверки</label>
-        <textarea id="seedV2PassphraseConfirm" class="seed-v2-field" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="Повторите те же слова"></textarea>
+        <input id="seedV2PassphraseConfirm" class="seed-v2-field seed-v2-secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="Повторите те же слова">
 
         <label class="seed-v2-check">
             <input type="checkbox" id="seedV2BackupConfirmed">
