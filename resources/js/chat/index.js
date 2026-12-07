@@ -1203,19 +1203,28 @@ const initializeChatPage = async () => {
         const muteStatus = document.getElementById('chatMuteStatus');
         const muteIcon = muteToggle?.querySelector('i');
 
-        const isChatMuted = () => Boolean(
-            config.mutedUntil && new Date(config.mutedUntil).getTime() > Date.now()
-        );
+        const isChatMuted = () => {
+            const mutedUntil = config.mutedUntil ? new Date(config.mutedUntil).getTime() : NaN;
+            return Number.isFinite(mutedUntil) && mutedUntil > Date.now();
+        };
 
         const renderMuteState = () => {
             const muted = isChatMuted();
             muteToggle?.classList.toggle('is-muted', muted);
             muteToggle?.setAttribute('aria-pressed', muted ? 'true' : 'false');
+            muteToggle?.setAttribute('aria-label', muted ? 'Включить уведомления' : 'Отключить уведомления');
+            muteToggle?.setAttribute('title', muted ? 'Включить уведомления' : 'Отключить уведомления');
             if (muteIcon) {
                 muteIcon.classList.toggle('fa-bell', !muted);
                 muteIcon.classList.toggle('fa-bell-slash', muted);
             }
-            muteStatus?.classList.toggle('is-muted', muted);
+            if (muteStatus) {
+                muteStatus.classList.toggle('is-muted', muted);
+                muteStatus.textContent = muted
+                    ? (config.translations.mutedUntil || 'Уведомления отключены до :date')
+                        .replace(':date', new Date(config.mutedUntil).toLocaleString())
+                    : (config.translations.notificationsEnabled || 'Уведомления включены');
+            }
         };
 
         renderMuteState();
@@ -1252,12 +1261,7 @@ const initializeChatPage = async () => {
                     document.getElementById('chat-config').dataset.mutedUntil = data.muted_until || '';
                     renderMuteState();
 
-                    if (data.muted_until) {
-                        muteStatus.textContent = (config.translations.mutedUntil || 'Muted until :date')
-                            .replace(':date', new Date(data.muted_until).toLocaleString());
-                    } else {
-                        muteStatus.textContent = config.translations.notificationsEnabled || 'Notifications enabled';
-                    }
+                    renderMuteState();
 
                     muteMenu.hidden = true;
                     muteToggle?.setAttribute('aria-expanded', 'false');
