@@ -1760,3 +1760,14 @@
         font-size: .68rem !important;
     }
 }
+
+.chat-meeting-participants-note {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    color: #cbd5e1;
+    background: rgba(0, 229, 255, .06);
+    border: 1px solid rgba(0, 229, 255, .2);
+    border-radius: 9px;
+    font-size: .88rem;
+    line-height: 1.45;
+}
