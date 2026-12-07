@@ -85,6 +85,7 @@ public function verifySeedPhrase(Request $request)
 
     if ($storedPublicKey) {
         if ($submittedPublicKey === $storedPublicKey) {
+            $request->session()->put('messenger_device_seed_verified_at', now()->timestamp);
             return response()->json(['status' => 'success']);
         } else {
             $this->reportInvalidSeedInternal($user->id);
@@ -97,6 +98,7 @@ public function verifySeedPhrase(Request $request)
         $user->profile()->updateOrCreate([], [
             'public_key' => $submittedPublicKey,
         ]);
+        $request->session()->put('messenger_device_seed_verified_at', now()->timestamp);
         return response()->json(['status' => 'success']);
     }
 }
