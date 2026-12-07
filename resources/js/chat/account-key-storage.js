@@ -70,7 +70,6 @@ export async function storeAccountPrivateKey(userId, privateKey) {
         }
         localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
         localStorage.removeItem(`userPrivateKey_${userId}`);
-        localStorage.removeItem('userPrivateKey');
         return true;
     }
 
@@ -113,7 +112,6 @@ export async function storeAccountPrivateKey(userId, privateKey) {
 
     localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
     localStorage.removeItem(`userPrivateKey_${userId}`);
-    localStorage.removeItem('userPrivateKey');
     return true;
 }
 
@@ -149,7 +147,6 @@ export async function loadAccountPrivateKey(userId) {
             }
             localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
             localStorage.removeItem(`userPrivateKey_${userId}`);
-            localStorage.removeItem('userPrivateKey');
             return bytes;
         } catch {
             throw new Error('Не удалось открыть ключ аккаунта из локального хранилища. Повторно подтвердите сид-фразу.');
