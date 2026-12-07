@@ -99,6 +99,35 @@ class MessengerChatSecurityTest extends TestCase
         ]);
     }
 
+    public function test_contact_block_prevents_new_messages_and_attachment_uploads_in_personal_chat(): void
+    {
+        $alice = $this->createUser();
+        $bob = $this->createUser();
+
+        $chat = Chat::create([
+            'name' => 'Blocked personal chat',
+            'type' => 'personal',
+            'initiator_id' => $alice->id,
+        ]);
+        $chat->users()->attach($alice->id, ['role' => 'member']);
+        $chat->users()->attach($bob->id, ['role' => 'member']);
+
+        DB::table('chat_contact_blocks')->insert([
+            'user_id' => $alice->id,
+            'blocked_user_id' => $bob->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($bob)
+            ->postJson("/chats/{$chat->id}/messages", [])
+            ->assertForbidden();
+
+        $this->actingAs($bob)
+            ->postJson("/chats/{$chat->id}/attachments", [])
+            ->assertForbidden();
+    }
+
     private function createUser(): User
     {
         $user = new User();
