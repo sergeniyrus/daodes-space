@@ -147,6 +147,52 @@ class ChatController extends Controller
         return response()->json(['status' => 'success', 'folder' => ['id' => $folderId, 'name' => $name]]);
     }
 
+
+    public function renameFolder(Request $request, int $folderId)
+    {
+        $validated = $request->validate(['name' => 'required|string|max:40']);
+        $userId = (int) Auth::id();
+        $name = trim($validated['name']);
+        if ($name === '') {
+            return response()->json(['status' => 'error', 'message' => 'Введите название папки'], 422);
+        }
+
+        $folder = DB::table('chat_folders')->where('id', $folderId)->where('user_id', $userId)->first();
+        abort_unless($folder, 404);
+        $duplicate = DB::table('chat_folders')
+            ->where('user_id', $userId)
+            ->where('id', '<>', $folderId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->exists();
+        if ($duplicate) {
+            return response()->json(['status' => 'error', 'message' => 'Папка с таким названием уже существует'], 422);
+        }
+
+        DB::table('chat_folders')->where('id', $folderId)->where('user_id', $userId)->update([
+            'name' => $name,
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['status' => 'success', 'folder' => ['id' => $folderId, 'name' => $name]]);
+    }
+
+    public function deleteFolder(int $folderId)
+    {
+        $userId = (int) Auth::id();
+        $folder = DB::table('chat_folders')->where('id', $folderId)->where('user_id', $userId)->first();
+        abort_unless($folder, 404);
+
+        DB::transaction(function () use ($folderId, $userId) {
+            DB::table('chat_user')
+                ->where('user_id', $userId)
+                ->where('folder_id', $folderId)
+                ->update(['folder_id' => null]);
+            DB::table('chat_folders')->where('id', $folderId)->where('user_id', $userId)->delete();
+        });
+
+        return response()->json(['status' => 'success']);
+    }
+
     public function updateChatFolder(Request $request, Chat $chat)
     {
         $validated = $request->validate(['folder_id' => 'nullable|integer|min:1']);
