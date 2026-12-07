@@ -1220,7 +1220,7 @@ const initializeChatPage = async () => {
                     const mediaType = isVoice ? 'audio' : attachmentPayload.media_type;
                     const originalFileName = String(
                         attachmentPayload.file_name || (isVoice ? 'voice.webm' : 'forwarded-file')
-                    ).replace(/[\\\\/\\\\\\0-\\\\x1f]/g, '_').slice(0, 255);
+                    ).replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\\u0000-\\u001f]/g, '_').slice(0, 255);
                     const encryptedFile = new File(
                         [reEncryptedFile],
                         'attachment.enc',
