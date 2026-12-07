@@ -250,8 +250,10 @@ class ResetMessengerForSeedV2 extends Command
                     if (!is_string($value) || $value === '') continue;
 
                     foreach ($patterns as $pattern) {
-                        if (preg_match($pattern, $value, $matches) === 1) {
-                            $references[$matches[0]][$table . '.' . $name] = true;
+                        if (preg_match_all($pattern, $value, $matches) > 0) {
+                            foreach (array_unique($matches[0]) as $cid) {
+                                $references[$cid][$table . '.' . $name] = true;
+                            }
                         }
                     }
                 }
