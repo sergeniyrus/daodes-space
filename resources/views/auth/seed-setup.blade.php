@@ -104,6 +104,8 @@
 </div> 
 
 
+@vite('resources/js/chat/account-key-storage.js')
+
 <script>
 // === Утилиты ===
 function b64ToU8(b64) {
@@ -251,7 +253,7 @@ async function confirmWithSeed() {
             }
 
             if (previousDeviceKeyIsValid) {
-                localStorage.setItem(`userPrivateKey_${CURRENT_USER_ID}`, keys.secret_key);
+                await window.DAODESAccountKeyStorage.store(CURRENT_USER_ID, b64ToU8(keys.secret_key));
                 const intended = '{{ session()->get("url.intended", "/chats") }}';
                 window.location.href = intended;
                 return;
@@ -304,7 +306,7 @@ async function confirmWithSeed() {
             localStorage.setItem(`devicePrivateKeyEncrypted_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(encryptedDevicePrivateKey));
             localStorage.setItem(`devicePrivateKeyNonce_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(deviceNonce));
             localStorage.setItem(`devicePublicKey_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(deviceKeyPair.publicKey));
-            localStorage.setItem(`userPrivateKey_${CURRENT_USER_ID}`, keys.secret_key);
+            await window.DAODESAccountKeyStorage.store(CURRENT_USER_ID, b64ToU8(keys.secret_key));
 
             const intended = '{{ session()->get("url.intended", "/chats") }}';
             window.location.href = intended;
