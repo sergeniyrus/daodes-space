@@ -109,6 +109,21 @@ export async function loadDevicePrivateKey(userId, deviceId) {
     return decryptDevicePrivateKey(userId, deviceId, record);
 }
 
+export async function deleteDevicePrivateKey(userId, deviceId) {
+    const database = await openDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = database.transaction(STORE_NAME, 'readwrite');
+            transaction.objectStore(STORE_NAME).delete(recordKey(userId, deviceId));
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось удалить локальный ключ устройства.'));
+            transaction.onabort = () => reject(transaction.error || new Error('Не удалось удалить локальный ключ устройства.'));
+        });
+    } finally {
+        database.close();
+    }
+}
+
 export async function clearLegacyAccountKeyStorage(userId) {
     const id = Number(userId);
     try {
