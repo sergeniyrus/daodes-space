@@ -202,7 +202,7 @@ class ChatController extends Controller
 
         $chat = DB::transaction(function () use ($validated, $participantIds, $initiatorId) {
             $chat = Chat::create([
-                'name' => $validated['chat_type'] === 'personal' ? null : $validated['name'],
+                'name' => $validated['chat_type'] === 'personal' ? '' : $validated['name'],
                 'type' => $validated['chat_type'],
                 'initiator_id' => $initiatorId,
             ]);
