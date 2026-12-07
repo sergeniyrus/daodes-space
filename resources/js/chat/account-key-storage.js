@@ -165,9 +165,29 @@ export async function loadAccountPrivateKey(userId) {
     return bytes;
 }
 
+export async function replaceAccountPrivateKey(userId, privateKey) {
+    const database = await openDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = database.transaction(STORE_NAME, 'readwrite');
+            transaction.objectStore(STORE_NAME).delete(recordKey(userId));
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось заменить защищённый ключ аккаунта.'));
+            transaction.onabort = () => reject(transaction.error || new Error('Не удалось заменить защищённый ключ аккаунта.'));
+        });
+    } finally {
+        database.close();
+    }
+
+    localStorage.removeItem(`userPrivateKey_${Number(userId)}`);
+    localStorage.removeItem(`userPrivateKeyStorageVersion_${Number(userId)}`);
+    return storeAccountPrivateKey(userId, privateKey);
+}
+
 if (typeof window !== 'undefined') {
     window.DAODESAccountKeyStorage = {
         store: storeAccountPrivateKey,
+        replace: replaceAccountPrivateKey,
         load: loadAccountPrivateKey,
         migrateLegacy: migrateLegacyAccountPrivateKey,
     };
