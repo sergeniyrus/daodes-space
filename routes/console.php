@@ -89,12 +89,29 @@ Schedule::call(function () {
 
     foreach ($ids as $id) {
         $scheduled = DB::transaction(function () use ($id) {
+            $chatId = DB::table('chat_scheduled_messages')->where('id', $id)->value('chat_id');
+            if (!$chatId) {
+                return null;
+            }
+
+            DB::table('chats')->where('id', $chatId)->lockForUpdate()->first();
             $row = DB::table('chat_scheduled_messages')
                 ->where('id', $id)
                 ->lockForUpdate()
                 ->first();
 
             if (!$row || $row->status !== 'pending' || \Illuminate\Support\Carbon::parse($row->scheduled_for)->isFuture()) {
+                return null;
+            }
+
+            $epoch = DB::table('chat_key_epochs')->where('chat_id', $chatId)->first();
+            $currentEpoch = (int) ($epoch->current_epoch ?? 1);
+            if (($epoch->rotation_required ?? false) || (int) ($row->key_epoch ?? 1) !== $currentEpoch) {
+                DB::table('chat_scheduled_messages')->where('id', $id)->update([
+                    'status' => 'failed',
+                    'last_error' => 'Ключ чата обновлён. Откройте отложенное сообщение и сохраните его заново.',
+                    'updated_at' => now(),
+                ]);
                 return null;
             }
 
@@ -131,6 +148,32 @@ Schedule::call(function () {
             $cid = (new Message())->uploadMessageToIPFS($scheduled->nonce . '|' . $scheduled->encrypted_message);
 
             $message = DB::transaction(function () use ($scheduled, $cid, $id) {
+                DB::table('chats')->where('id', $scheduled->chat_id)->lockForUpdate()->first();
+                $scheduledRow = DB::table('chat_scheduled_messages')
+                    ->where('id', $id)
+                    ->lockForUpdate()
+                    ->first();
+                $epoch = DB::table('chat_key_epochs')
+                    ->where('chat_id', $scheduled->chat_id)
+                    ->first();
+                $currentEpoch = (int) ($epoch->current_epoch ?? 1);
+
+                if (
+                    !$scheduledRow
+                    || $scheduledRow->status !== 'processing'
+                    || ($epoch->rotation_required ?? false)
+                    || (int) ($scheduled->key_epoch ?? 1) !== $currentEpoch
+                ) {
+                    if ($scheduledRow && $scheduledRow->status === 'processing') {
+                        DB::table('chat_scheduled_messages')->where('id', $id)->update([
+                            'status' => 'failed',
+                            'last_error' => 'Ключ чата обновлён. Откройте отложенное сообщение и сохраните его заново.',
+                            'updated_at' => now(),
+                        ]);
+                    }
+                    return null;
+                }
+
                 $message = Message::create([
                     'chat_id' => $scheduled->chat_id,
                     'sender_id' => $scheduled->sender_id,
@@ -138,6 +181,7 @@ Schedule::call(function () {
                     'reply_to_message_id' => $scheduled->reply_to_message_id,
                     'topic_id' => $scheduled->topic_id,
                     'message_type' => 'text',
+                    'key_epoch' => $currentEpoch,
                 ]);
 
                 DB::table('chat_scheduled_messages')
@@ -151,6 +195,15 @@ Schedule::call(function () {
 
                 return $message;
             });
+
+            if (!$message) {
+                try {
+                    app(IPFSService::class)->unpinFile($cid);
+                } catch (\\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+                continue;
+            }
         } catch (\Throwable $exception) {
             $attempts = (int) $scheduled->attempts + 1;
             DB::table('chat_scheduled_messages')
