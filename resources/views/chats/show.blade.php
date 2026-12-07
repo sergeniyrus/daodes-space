@@ -3700,7 +3700,7 @@ body.chat-page .telegram-chat-layout .chat-container {
                     </select>
                     <output id="chatMeetingDurationSummary" class="chat-meeting-duration-summary" aria-live="polite">Длительность: 30 мин.</output>
                     <p class="chat-meeting-participants-note">
-                        Уведомление о встрече автоматически появится у всех участников этого чата.
+                        Встреча автоматически появится в списке у всех участников этого чата.
                     </p>
                     <div class="scheduled-message-actions">
                         <button type="button" id="closeChatMeetings">Закрыть</button>
