@@ -38,6 +38,8 @@ const initializeChatPage = async () => {
     window.__daodesChatPageCleanup?.();
     const pageAbortController = new AbortController();
     const config = loadChatConfig();
+    const MAX_ENCRYPTED_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+    const MAX_ORIGINAL_ATTACHMENT_BYTES = MAX_ENCRYPTED_ATTACHMENT_BYTES - nacl.secretbox.overheadLength;
 
     const storiesBar = document.getElementById('chatStoriesBar');
     if (storiesBar) {
@@ -1505,6 +1507,9 @@ const initializeChatPage = async () => {
 
                     try {
                         if (!audioBlob.size) throw new Error('Запись пустая');
+                        if (audioBlob.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
+                            throw new Error('Голосовое сообщение превышает лимит 50 МБ');
+                        }
 
                         const audioBytes = new Uint8Array(await audioBlob.arrayBuffer());
                         const audioNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
@@ -1687,7 +1692,7 @@ const initializeChatPage = async () => {
 
                     try {
                         if (!videoBlob.size) throw new Error('Запись пустая');
-                        if (videoBlob.size > 50 * 1024 * 1024) {
+                        if (videoBlob.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
                             throw new Error('Видеосообщение превышает лимит 50 МБ');
                         }
 
@@ -1801,7 +1806,7 @@ const initializeChatPage = async () => {
                 return;
             }
 
-            if (file.size > 50 * 1024 * 1024) {
+            if (file.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
                 window.alert('Максимальный размер вложения — 50 МБ');
                 attachmentInput.value = '';
                 return;
