@@ -161,7 +161,7 @@
                                 return null;
                             }
 
-                            window.DAODESAccountKeyStorage?.load(CURRENT_USER_ID).catch(error => {
+                            window.DAODESAccountKeyStorage?.migrateLegacy(CURRENT_USER_ID).catch(error => {
                                 console.error('[KEYCHECK] Account key migration failed:', error);
                             });
 
