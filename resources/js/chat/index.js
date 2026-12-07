@@ -1213,7 +1213,11 @@ const initializeChatPage = async () => {
                 const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
                 const keyResponse = await fetch('/chats/' + target.id + '/my-key', {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-DAODES-DEVICE-ID': deviceContext.deviceId,
+                    },
                     credentials: 'same-origin',
                 });
                 const keyData = await keyResponse.json();
@@ -1223,7 +1227,9 @@ const initializeChatPage = async () => {
                     decode(keyData.encrypted_key),
                     decode(keyData.nonce),
                     decode(keyData.initiator_public_key),
-                    decode(privKeyB64)
+                    keyData.key_scope === 'device'
+                        ? deviceContext.devicePrivateKey
+                        : decode(privKeyB64)
                 );
                 if (!targetChatKey) throw new Error('Не удалось расшифровать ключ целевого чата');
 
