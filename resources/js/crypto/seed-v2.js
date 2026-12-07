@@ -42,23 +42,28 @@ export async function entropyToMnemonic(entropy) {
 export async function mnemonicToEntropy(phrase) {
     const normalized = normalizeMnemonic(phrase);
     const words = normalized.split(' ');
-    if (words.length !== 24) throw new Error('Сид-фраза должна содержать ровно 24 слова BIP-39.');
+    if (![12, 15, 18, 21, 24].includes(words.length)) {
+        throw new Error('Некорректное количество слов BIP-39.');
+    }
     let bits = '';
     for (const word of words) {
         const index = WORD_INDEX.get(word);
         if (index === undefined) throw new Error(`Неизвестное слово BIP-39: ${word}`);
         bits += index.toString(2).padStart(11, '0');
     }
-    const entropyBits = bits.slice(0, 256);
-    const checksumBits = bits.slice(256);
+    const entropyLength = Math.floor(bits.length * 32 / 33);
+    const checksumLength = bits.length - entropyLength;
+    const entropyBits = bits.slice(0, entropyLength);
+    const checksumBits = bits.slice(entropyLength, entropyLength + checksumLength);
     const entropy = bitsToBytes(entropyBits);
-    const expectedChecksum = bytesToBits(new Uint8Array(await crypto.subtle.digest('SHA-256', entropy))).slice(0, 8);
+    const expectedChecksum = bytesToBits(new Uint8Array(await crypto.subtle.digest('SHA-256', entropy))).slice(0, checksumLength);
     if (checksumBits !== expectedChecksum) throw new Error('Контрольная сумма BIP-39 не совпадает.');
     return entropy;
 }
 
 export async function validateMnemonic(phrase) {
     try {
+        if (normalizeMnemonic(phrase).split(' ').length !== 24) return false;
         await mnemonicToEntropy(phrase);
         return true;
     } catch {
@@ -91,7 +96,9 @@ export function generateRecoveryPassphrase(wordCount = 6) {
 export async function deriveBip39Seed(phrase, passphrase) {
     const normalizedMnemonic = normalizeMnemonic(phrase);
     await mnemonicToEntropy(normalizedMnemonic);
-    const normalizedPassphrase = validateRecoveryPassphrase(passphrase);
+    // BIP-39 itself permits any passphrase; the DAODES UI separately enforces
+    // a high-entropy policy before calling this standards-compatible primitive.
+    const normalizedPassphrase = String(passphrase).normalize('NFKD');
     const key = await crypto.subtle.importKey('raw', utf8(normalizedMnemonic), 'PBKDF2', false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits({
         name: 'PBKDF2',
@@ -107,6 +114,9 @@ export async function deriveBip39Seed(phrase, passphrase) {
  * The returned secret is memory-only and must never be persisted or transmitted.
  */
 export async function deriveAccountKeyPair(phrase, passphrase, naclInstance = nacl) {
+    if (!(await validateMnemonic(phrase))) {
+        throw new Error('Для DAODES Seed v2 требуется корректная 24-словная фраза BIP-39.');
+    }
     const seed = await deriveBip39Seed(phrase, passphrase);
     try {
         const key = await crypto.subtle.importKey('raw', seed, 'HKDF', false, ['deriveBits']);
