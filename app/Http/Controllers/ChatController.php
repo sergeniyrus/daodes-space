@@ -599,7 +599,7 @@ class ChatController extends Controller
             ->first();
     }
 
-    public function myKey($chatId)
+    public function myKey(Request $request, $chatId)
     {
         $userId = (int) auth()->id();
         $chat = Chat::findOrFail($chatId);
@@ -610,13 +610,43 @@ class ChatController extends Controller
             'You are not a member of this chat'
         );
 
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        if ($deviceUuid !== '') {
+            $device = DB::table('chat_devices')
+                ->where('user_id', $userId)
+                ->where('device_uuid', $deviceUuid)
+                ->whereNull('revoked_at')
+                ->first();
+
+            abort_unless($device, 403, 'Устройство не зарегистрировано или доступ отозван.');
+
+            $deviceKey = DB::table('chat_device_keys')
+                ->where('chat_id', $chatId)
+                ->where('user_id', $userId)
+                ->where('device_id', $device->id)
+                ->first();
+
+            if ($deviceKey) {
+                DB::table('chat_devices')->where('id', $device->id)->update(['last_seen_at' => now()]);
+                return response()->json([
+                    'encrypted_key' => $deviceKey->encrypted_key,
+                    'nonce' => $deviceKey->nonce,
+                    'initiator_public_key' => $deviceKey->sender_public_key,
+                    'key_scope' => 'device',
+                    'device_id' => $deviceUuid,
+                ]);
+            }
+        }
+
+        // Compatibility only for chats created before per-device envelopes.
+        // Newly created chats never receive this account-wide fallback key.
         $record = DB::table('chat_member_keys')
             ->where('chat_id', $chatId)
             ->where('user_id', $userId)
             ->first();
 
         if (!$record) {
-            return response()->json(['error' => 'No key found'], 404);
+            return response()->json(['error' => 'Encrypted key for this device was not found'], 404);
         }
 
         $chat->load('initiator.profile');
@@ -628,7 +658,6 @@ class ChatController extends Controller
                 'chat_id' => $chatId,
                 'initiator_id' => $chat->initiator_id,
             ]);
-
             return response()->json(['error' => 'Chat key sender public key missing'], 500);
         }
 
@@ -636,6 +665,7 @@ class ChatController extends Controller
             'encrypted_key' => $record->encrypted_key,
             'nonce' => $record->nonce,
             'initiator_public_key' => $keySenderPublicKey,
+            'key_scope' => 'account',
         ]);
     }
 
