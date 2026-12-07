@@ -72,7 +72,7 @@ export async function validateMnemonic(phrase) {
 }
 
 export function validateRecoveryPassphrase(passphrase) {
-    const normalized = String(passphrase).normalize('NFKD').trim();
+    const normalized = String(passphrase).normalize('NFKD').trim().split(/\\s+/u).join(' ');
     const words = normalized.split(/\s+/u).filter(Boolean);
     if (words.length < 6 || words.some(word => [...word].length < 3)) {
         throw new Error('Секретная passphrase должна содержать не менее шести случайных слов. Одно обычное слово небезопасно.');
@@ -117,8 +117,8 @@ export async function deriveAccountKeyPair(phrase, passphrase, naclInstance = na
     if (!(await validateMnemonic(phrase))) {
         throw new Error('Для DAODES Seed v2 требуется корректная 24-словная фраза BIP-39.');
     }
-    validateRecoveryPassphrase(passphrase);
-    const seed = await deriveBip39Seed(phrase, passphrase);
+    const normalizedPassphrase = validateRecoveryPassphrase(passphrase);
+    const seed = await deriveBip39Seed(phrase, normalizedPassphrase);
     try {
         const key = await crypto.subtle.importKey('raw', seed, 'HKDF', false, ['deriveBits']);
         const secret = new Uint8Array(await crypto.subtle.deriveBits({
