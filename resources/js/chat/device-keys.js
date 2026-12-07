@@ -139,7 +139,7 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
  * Require a fresh proof of account recovery material for sensitive actions.
  * The account root secret is derived for this operation only and is never persisted.
  */
-export const loadAccountPrivateKey = async (config = null) => {
+const loadAccountPrivateKey = async (config = null) => {
     if (!accountPrivateKeyCache) {
         if (!accountUnlockPromise) {
             accountUnlockPromise = requestRecoveryKey().then(keys => {
