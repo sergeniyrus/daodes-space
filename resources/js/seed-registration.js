@@ -1,3 +1,5 @@
+import nacl from 'tweetnacl';
+import { b64ToU8, u8ToB64 } from './chat/utils.js';
 import {
     generateMnemonic,
     generateRecoveryPassphrase,
@@ -11,6 +13,7 @@ if (form) {
     const passphraseInput = document.getElementById('seedV2Passphrase');
     const passphraseConfirm = document.getElementById('seedV2PassphraseConfirm');
     const publicKeyInput = document.getElementById('seedV2PublicKey');
+    const challengeResponseInput = document.getElementById('seedV2ChallengeResponse');
     const backupConfirmed = document.getElementById('seedV2BackupConfirmed');
     const saveButton = document.getElementById('saveSeedV2Button');
     const errorElement = document.getElementById('seedRegistrationError');
@@ -88,6 +91,31 @@ if (form) {
             saveButton.textContent = 'Проверка и создание аккаунта…';
             keys = await deriveAccountKeyPair(mnemonic, passphrase);
             publicKeyInput.value = keys.public_key;
+
+            const csrfToken = form.querySelector('input[name="_token"]')?.value || '';
+            const challengeResponse = await fetch('/seed/challenge', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ public_key: keys.public_key }),
+            });
+            const challengeData = await challengeResponse.json().catch(() => ({}));
+            if (!challengeResponse.ok) {
+                throw new Error(challengeData.message || 'Не удалось создать проверку ключа регистрации.');
+            }
+
+            const challenge = nacl.box.open(
+                b64ToU8(challengeData.encrypted_challenge),
+                b64ToU8(challengeData.nonce),
+                b64ToU8(challengeData.server_public_key),
+                keys.secret_key
+            );
+            if (!challenge) throw new Error('Браузер не смог подтвердить владение приватным ключом.');
+            challengeResponseInput.value = u8ToB64(challenge);
             keys.secret_key.fill(0);
 
             // The recovery phrase and passphrase are never form fields and are
