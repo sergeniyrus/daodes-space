@@ -102,6 +102,45 @@ class MessengerScheduledMessagesTest extends TestCase
         ]);
     }
 
+    public function test_scheduling_is_blocked_during_rotation_and_new_schedules_use_current_epoch(): void
+    {
+        $user = $this->createUser();
+        $chat = Chat::create(['name' => 'Scheduled key epoch test', 'type' => 'group']);
+        $chat->users()->attach($user->id, ['role' => 'member']);
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 2,
+            'rotation_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'encrypted_message' => base64_encode('ciphertext'),
+            'nonce' => base64_encode(str_repeat('n', 24)),
+            'scheduled_for' => now()->addMinutes(10)->toIso8601String(),
+        ];
+
+        $this->actingAs($user)
+            ->postJson("/chats/{$chat->id}/scheduled-messages", $payload)
+            ->assertStatus(423);
+
+        $this->assertSame(0, DB::table('chat_scheduled_messages')->count());
+
+        DB::table('chat_key_epochs')->where('chat_id', $chat->id)->update(['rotation_required' => false]);
+
+        $response = $this->actingAs($user)
+            ->postJson("/chats/{$chat->id}/scheduled-messages", $payload)
+            ->assertCreated();
+
+        $this->assertDatabaseHas('chat_scheduled_messages', [
+            'id' => $response->json('scheduled_message.id'),
+            'key_epoch' => 2,
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_non_member_cannot_schedule_messages(): void
     {
         $owner = $this->createUser();
