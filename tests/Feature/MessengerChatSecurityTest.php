@@ -88,7 +88,7 @@ class MessengerChatSecurityTest extends TestCase
         $owner = $this->createUser();
         $recipient = $this->createUser();
 
-        $response = $this->actingAs($owner)->post('/chats', [
+        $response = $this->actingAs($owner)->postJson('/chats', [
             'chat_type' => 'personal',
             'users' => json_encode([$recipient->id]),
             'encrypted_keys' => [
@@ -102,6 +102,8 @@ class MessengerChatSecurityTest extends TestCase
                 ],
             ],
         ]);
+
+        $response->assertStatus(302);
 
         $chat = Chat::where('type', 'personal')
             ->where('initiator_id', $owner->id)
