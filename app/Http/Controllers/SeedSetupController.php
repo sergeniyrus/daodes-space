@@ -23,6 +23,42 @@ class SeedSetupController extends Controller
     }
 
     /**
+     * Создаёт одноразовый challenge, который может расшифровать только владелец
+     * соответствующего приватного ключа. Публичный ключ сам по себе не является
+     * доказательством знания сид-фразы.
+     */
+    public function challenge(Request $request)
+    {
+        $validated = $request->validate([
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+
+        $publicKey = base64_decode($validated['public_key'], true);
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        $challenge = random_bytes(32);
+        $nonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $serverKeypair = sodium_crypto_box_keypair();
+        $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
+        $serverSecretKey = sodium_crypto_box_secretkey($serverKeypair);
+        $senderRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $serverSecretKey,
+            $publicKey
+        );
+
+        $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $senderRecipientKeypair);
+
+        $request->session()->put('messenger_seed_challenge', base64_encode($challenge));
+        $request->session()->put('messenger_seed_challenge_expires_at', now()->addMinutes(5)->timestamp);
+
+        return response()->json([
+            'encrypted_challenge' => base64_encode($encryptedChallenge),
+            'nonce' => base64_encode($nonce),
+            'server_public_key' => base64_encode($serverPublicKey),
+        ]);
+    }
+
+    /**
      * Проверка: есть ли публичный ключ.
      * Маршрут: GET /profile/has-public-key
      */
@@ -77,8 +113,27 @@ public function verifySeedPhrase(Request $request)
     }
 
     $request->validate([
-        'public_key' => 'required|string|regex:/^[A-Za-z0-9+\/=]+$/|max:255',
+        'public_key' => 'required|string|regex:/^[A-Za-z0-9+\\/=]+$/|max:255',
+        'challenge_response' => 'required|string|regex:/^[A-Za-z0-9+\\/=]+$/|max:128',
     ]);
+
+    $expectedChallenge = $request->session()->get('messenger_seed_challenge');
+    $challengeExpiresAt = (int) $request->session()->get('messenger_seed_challenge_expires_at', 0);
+    $request->session()->forget([
+        'messenger_seed_challenge',
+        'messenger_seed_challenge_expires_at',
+    ]);
+
+    if (
+        !$expectedChallenge
+        || $challengeExpiresAt < now()->timestamp
+        || !hash_equals($expectedChallenge, $request->challenge_response)
+    ) {
+        return response()->json([
+            'status' => 'error',
+            'message' => __('auth.invalid_seed_phrase'),
+        ], 400);
+    }
 
     $submittedPublicKey = $request->public_key;
     $storedPublicKey = $user->profile?->public_key;
