@@ -126,23 +126,80 @@ class Message extends Model
             return (string) Cache::get($cacheKey);
         }
 
+        $apiError = null;
+
+        // Сначала читаем из того же локального Kubo API, куда загружаются сообщения.
+        // Так доставка не зависит от доступности публичного gateway или его кеша.
         try {
+            $host = (string) config('services.ipfs.host', 'localhost');
+            $port = (int) config('services.ipfs.port', 5001);
+
+            if ($host === '' || $port < 1 || $port > 65535) {
+                throw new Exception('IPFS API host or port is not configured');
+            }
+
             $client = new Client([
-                'base_uri' => rtrim(config('services.ipfs.gateway', 'https://daodes.space'), '/'),
-                'connect_timeout' => 3.0,
-                'timeout' => 10.0,
+                'connect_timeout' => 5.0,
+                'timeout' => 60.0,
+                'http_errors' => true,
             ]);
 
-            $response = $client->request('GET', "/ipfs/{$cid}");
-            $payload = $response->getBody()->getContents();
+            $response = $client->request(
+                'POST',
+                'http://' . $host . ':' . $port . '/api/v0/cat?arg=' . rawurlencode($cid)
+            );
 
-            // CID неизменяемый: успешно полученный зашифрованный payload можно
-            // безопасно повторно использовать при следующих открытиях чата.
+            $payload = (string) $response->getBody();
+
+            if ($payload === '') {
+                throw new Exception('Local IPFS API returned an empty message payload');
+            }
+
             Cache::put($cacheKey, $payload, now()->addDays(7));
 
             return $payload;
-        } catch (Exception $e) {
-            Log::error('IPFS fetch error', ['cid' => $cid, 'error' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            $apiError = $e->getMessage();
+
+            Log::warning('Local IPFS message fetch failed; trying gateway', [
+                'cid' => $cid,
+                'error' => $apiError,
+            ]);
+        }
+
+        // Резервный путь нужен, если локальный узел временно недоступен,
+        // но CID уже доступен через настроенный публичный gateway.
+        try {
+            $gateway = rtrim((string) config('services.ipfs.gateway', 'https://daodes.space'), '/');
+
+            if ($gateway === '') {
+                throw new Exception('IPFS gateway is not configured');
+            }
+
+            $client = new Client([
+                'base_uri' => $gateway,
+                'connect_timeout' => 5.0,
+                'timeout' => 20.0,
+                'http_errors' => true,
+            ]);
+
+            $response = $client->request('GET', '/ipfs/' . rawurlencode($cid));
+            $payload = (string) $response->getBody();
+
+            if ($payload === '') {
+                throw new Exception('IPFS gateway returned an empty message payload');
+            }
+
+            Cache::put($cacheKey, $payload, now()->addDays(7));
+
+            return $payload;
+        } catch (\Throwable $e) {
+            Log::error('IPFS message fetch failed on both API and gateway', [
+                'cid' => $cid,
+                'api_error' => $apiError,
+                'gateway_error' => $e->getMessage(),
+            ]);
+
             return '[Ошибка загрузки]';
         }
     }
