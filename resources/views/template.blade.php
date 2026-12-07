@@ -50,7 +50,6 @@
     <script defer src="https://cdn.jsdelivr.net/npm/tweetnacl-util/nacl-util.min.js"></script>
     
     <script defer src="https://cdn.jsdelivr.net/npm/cropperjs@1.5.12/dist/cropper.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@ckeditor/ckeditor5-build-classic@43.3.1/build/ckeditor.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/ipfs-http-client/dist/index.min.js"></script>
 
     {{-- Vite: все ресурсы одним вызовом --}}
