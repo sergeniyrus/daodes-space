@@ -172,6 +172,7 @@ public function verifySeedPhrase(Request $request)
 
     // Existing accounts are upgraded only after a fresh password check.
     if (!Hash::check((string) $validated['current_password'], (string) $user->password)) {
+        $this->reportInvalidSeedInternal($user->id);
         return response()->json([
             'status' => 'error',
             'message' => 'Неверный пароль аккаунта. Повторите подтверждение.',
