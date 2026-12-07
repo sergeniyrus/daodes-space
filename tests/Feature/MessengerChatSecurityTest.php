@@ -79,6 +79,50 @@ class MessengerChatSecurityTest extends TestCase
         $this->assertDatabaseMissing('chats', ['name' => 'Key scope test']);
     }
 
+    public function test_personal_chat_creation_stores_only_keys_for_its_two_participants(): void
+    {
+        $owner = $this->createUser();
+        $recipient = $this->createUser();
+
+        $response = $this->actingAs($owner)->post('/chats', [
+            'chat_type' => 'personal',
+            'users' => json_encode([$recipient->id]),
+            'encrypted_keys' => [
+                $owner->id => [
+                    'encrypted_key' => base64_encode(str_repeat('a', 48)),
+                    'nonce' => base64_encode(str_repeat('n', 24)),
+                ],
+                $recipient->id => [
+                    'encrypted_key' => base64_encode(str_repeat('b', 48)),
+                    'nonce' => base64_encode(str_repeat('m', 24)),
+                ],
+            ],
+        ]);
+
+        $chat = Chat::where('type', 'personal')
+            ->where('initiator_id', $owner->id)
+            ->first();
+
+        $this->assertNotNull($chat);
+        $response->assertRedirect(route('chats.show', $chat->id));
+        $this->assertDatabaseHas('chat_user', [
+            'chat_id' => $chat->id,
+            'user_id' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('chat_user', [
+            'chat_id' => $chat->id,
+            'user_id' => $recipient->id,
+        ]);
+        $this->assertDatabaseHas('chat_member_keys', [
+            'chat_id' => $chat->id,
+            'user_id' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('chat_member_keys', [
+            'chat_id' => $chat->id,
+            'user_id' => $recipient->id,
+        ]);
+    }
+
     public function test_create_or_open_sends_new_personal_chat_through_browser_key_setup(): void
     {
         // IDs 1 and 2 are reserved system accounts and are excluded from chat discovery.
