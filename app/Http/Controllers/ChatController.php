@@ -12,21 +12,82 @@ use Illuminate\Support\Facades\DB;
 
 class ChatController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
 
-        $groupChats = Chat::with('users.profile')->whereIn('type', ['group', 'channel'])
-            ->whereHas('participants', fn($q) => $q->where('user_id', $user->id))
-            ->paginate(10);
+        $validated = $request->validate([
+            'q' => 'nullable|string|max:100',
+            'filter' => 'nullable|string|in:all,groups,channels,private,unread',
+        ]);
 
-        $privateChats = Chat::with('users.profile')->whereIn('type', ['personal', 'saved'])
-            ->whereHas('participants', fn($q) => $q->where('user_id', $user->id))
-            ->paginate(10);
+        $search = trim((string) ($validated['q'] ?? ''));
+        $filter = $validated['filter'] ?? 'all';
 
-        $uniqueChats = $this->getUnreadMessagesCount($groupChats->merge($privateChats));
+        $applySearch = function ($query) use ($search) {
+            if ($search === '') {
+                return;
+            }
 
-        return view('chats.index', compact('groupChats', 'privateChats', 'uniqueChats'));
+            $query->where(function ($nested) use ($search) {
+                $nested->where('name', 'like', '%' . $search . '%')
+                    ->orWhereHas('participants', function ($participants) use ($search) {
+                        $participants->where('users.name', 'like', '%' . $search . '%');
+                    });
+            });
+        };
+
+        $applyUnread = function ($query) use ($user) {
+            $query->whereHas('messages', function ($messages) use ($user) {
+                $messages->whereHas('notifications', function ($notifications) use ($user) {
+                    $notifications->where('user_id', $user->id)
+                        ->where('is_read', false);
+                });
+            });
+        };
+
+        $showGroupChats = in_array($filter, ['all', 'groups', 'channels', 'unread'], true);
+        $showPrivateChats = in_array($filter, ['all', 'private', 'unread'], true);
+
+        $groupQuery = Chat::with('users.profile')
+            ->whereIn('type', $filter === 'channels' ? ['channel'] : ['group', 'channel'])
+            ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id));
+
+        $privateQuery = Chat::with('users.profile')
+            ->whereIn('type', ['personal', 'saved'])
+            ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id));
+
+        $applySearch($groupQuery);
+        $applySearch($privateQuery);
+
+        if ($filter === 'groups') {
+            $groupQuery->where('type', 'group');
+        }
+
+        if ($filter === 'unread') {
+            $applyUnread($groupQuery);
+            $applyUnread($privateQuery);
+        }
+
+        $groupChats = $showGroupChats
+            ? $groupQuery->orderByDesc('updated_at')->paginate(10, ['*'], 'groups_page')->withQueryString()
+            : Chat::whereRaw('1 = 0')->paginate(10, ['*'], 'groups_page')->withQueryString();
+
+        $privateChats = $showPrivateChats
+            ? $privateQuery->orderByDesc('updated_at')->paginate(10, ['*'], 'private_page')->withQueryString()
+            : Chat::whereRaw('1 = 0')->paginate(10, ['*'], 'private_page')->withQueryString();
+
+        $uniqueChats = $this->getUnreadMessagesCount($groupChats->getCollection()->merge($privateChats->getCollection()));
+
+        return view('chats.index', compact(
+            'groupChats',
+            'privateChats',
+            'uniqueChats',
+            'search',
+            'filter',
+            'showGroupChats',
+            'showPrivateChats'
+        ));
     }
     /**
      * Создаёт или открывает личное пространство «Избранное».
