@@ -88,6 +88,7 @@ class SeedSetupChallengeTest extends TestCase
             ->postJson('/setup-keys/verify', [
                 'public_key' => $secondPublicKey,
                 'challenge_response' => base64_encode(random_bytes(32)),
+                'current_password' => 'test-password',
             ])
             ->assertStatus(400);
 
@@ -111,6 +112,7 @@ class SeedSetupChallengeTest extends TestCase
             ->postJson('/setup-keys/verify', [
                 'public_key' => $publicKeyB64,
                 'challenge_response' => base64_encode(random_bytes(32)),
+                'current_password' => 'test-password',
             ])
             ->assertStatus(400);
 
