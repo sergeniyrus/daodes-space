@@ -98,6 +98,103 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_revocation_requires_fresh_account_key_proof(): void
+    {
+        $user = $this->createUser();
+        $payload = $this->devicePayload();
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        $deviceId = (int) \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $payload['device_id'])
+            ->value('id');
+
+        $this->actingAs($user)
+            ->deleteJson("/messenger/devices/{$deviceId}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('chat_devices', ['id' => $deviceId, 'revoked_at' => null]);
+    }
+
+    public function test_revocation_is_account_scoped_and_removes_device_envelopes(): void
+    {
+        $owner = $this->createUser();
+        $other = $this->createUser();
+        $payload = $this->devicePayload();
+
+        $this->actingAs($owner)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        $deviceId = (int) \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+            ->where('user_id', $owner->id)
+            ->where('device_uuid', $payload['device_id'])
+            ->value('id');
+
+        $chatId = (int) \\Illuminate\\Support\\Facades\\DB::table('chats')->insertGetId([
+            'name' => 'Device revocation test',
+            'type' => 'group',
+            'initiator_id' => $owner->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        \\Illuminate\\Support\\Facades\\DB::table('chat_device_keys')->insert([
+            'chat_id' => $chatId,
+            'user_id' => $owner->id,
+            'device_id' => $deviceId,
+            'encrypted_key' => base64_encode(str_repeat('e', 48)),
+            'nonce' => base64_encode(str_repeat('n', 24)),
+            'sender_public_key' => base64_encode(str_repeat('p', 32)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($other)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->deleteJson("/messenger/devices/{$deviceId}")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('chat_devices', ['id' => $deviceId, 'revoked_at' => null]);
+        $this->assertDatabaseHas('chat_device_keys', ['device_id' => $deviceId]);
+
+        $this->actingAs($owner)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->deleteJson("/messenger/devices/{$deviceId}")
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('deleted_envelopes', 1);
+
+        $this->assertDatabaseMissing('chat_device_keys', ['device_id' => $deviceId]);
+        $this->assertDatabaseHas('chat_devices', ['id' => $deviceId]);
+        $this->assertNotNull(\\Illuminate\\Support\\Facades\\DB::table('chat_devices')->where('id', $deviceId)->value('revoked_at'));
+    }
+
+    public function test_revoked_device_is_hidden_from_active_device_public_key_lookup(): void
+    {
+        $user = $this->createUser();
+        $payload = $this->devicePayload();
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $payload['device_id'])
+            ->update(['revoked_at' => now()]);
+
+        $this->actingAs($user)
+            ->postJson('/users/device-public-keys', ['user_ids' => [$user->id]])
+            ->assertOk()
+            ->assertJsonPath((string) $user->id, []);
+    }
+
     private function devicePayload(): array
     {
         return [
