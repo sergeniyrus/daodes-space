@@ -74,6 +74,7 @@ const initializeChatPage = async () => {
     if (channelStoriesBar) {
         initChatStories({
             userId: config.userId,
+            getDeviceContext,
             csrfToken: config.csrfToken,
             chatId: channelStoriesBar.dataset.chatId,
             rootId: 'channelStoriesBar',
