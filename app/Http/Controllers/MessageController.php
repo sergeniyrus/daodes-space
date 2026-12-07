@@ -1005,7 +1005,7 @@ class MessageController extends Controller
                 if ($epochRecord?->rotation_required) {
                     return ['write_blocked' => 'rotation'];
                 }
-                if ($currentEpoch !== (int) $validated['key_epoch']) {
+                if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) {
                     return ['write_blocked' => 'stale_epoch'];
                 }
 
