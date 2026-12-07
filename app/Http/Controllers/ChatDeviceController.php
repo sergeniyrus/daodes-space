@@ -76,16 +76,116 @@ class ChatDeviceController extends Controller
     }
 
     /**
-     * Revoke one device after a fresh proof of account-key possession.
+     * Create a one-time challenge encrypted to the current registered device.
+     * Only that device's private key can open it.
+     */
+    public function currentChallenge(Request $request)
+    {
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $device = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
+        abort_unless($device, 403, 'Текущее устройство не зарегистрировано.');
+
+        $publicKey = base64_decode($device->public_key, true);
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        $challenge = random_bytes(32);
+        $nonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $serverKeypair = sodium_crypto_box_keypair();
+        $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
+        $serverSecretKey = sodium_crypto_box_secretkey($serverKeypair);
+        $senderRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $serverSecretKey,
+            $publicKey
+        );
+        $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $senderRecipientKeypair);
+
+        $request->session()->forget([
+            'messenger_device_verified_at',
+            'messenger_device_verified_device_id',
+        ]);
+        $request->session()->put('messenger_device_challenge', base64_encode($challenge));
+        $request->session()->put('messenger_device_challenge_device_id', (int) $device->id);
+        $request->session()->put('messenger_device_challenge_expires_at', now()->addMinutes(5)->timestamp);
+
+        return response()->json([
+            'encrypted_challenge' => base64_encode($encryptedChallenge),
+            'nonce' => base64_encode($nonce),
+            'server_public_key' => base64_encode($serverPublicKey),
+        ]);
+    }
+
+    /**
+     * Accept the plaintext challenge only from the same active device that
+     * received the encrypted challenge, then authorize revocation for 5 minutes.
+     */
+    public function verifyCurrentDevice(Request $request)
+    {
+        $validated = $request->validate([
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+
+        $expectedChallenge = $request->session()->get('messenger_device_challenge');
+        $challengeDeviceId = (int) $request->session()->get('messenger_device_challenge_device_id', 0);
+        $challengeExpiresAt = (int) $request->session()->get('messenger_device_challenge_expires_at', 0);
+        $request->session()->forget([
+            'messenger_device_challenge',
+            'messenger_device_challenge_device_id',
+            'messenger_device_challenge_expires_at',
+        ]);
+
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $device = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
+        if (
+            !$expectedChallenge
+            || !$device
+            || $challengeDeviceId !== (int) $device->id
+            || $challengeExpiresAt < now()->timestamp
+            || !hash_equals($expectedChallenge, $validated['challenge_response'])
+        ) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Не удалось подтвердить владение текущим устройством.',
+            ], 403);
+        }
+
+        $request->session()->put('messenger_device_verified_at', now()->timestamp);
+        $request->session()->put('messenger_device_verified_device_id', (int) $device->id);
+
+        return response()->json(['status' => 'success']);
+    }
+
+    /**
+     * Revoke one device after a fresh proof of current-device private-key possession.
      * Keep the device row for audit; remove only its server-side chat-key envelopes.
      */
     public function revoke(Request $request, int $device)
     {
-        $verifiedAt = (int) $request->session()->get('messenger_device_seed_verified_at', 0);
+        $verifiedAt = (int) $request->session()->get('messenger_device_verified_at', 0);
+        $verifiedDeviceId = (int) $request->session()->get('messenger_device_verified_device_id', 0);
+        $currentDeviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $currentDevice = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $currentDeviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
         abort_if(
-            $verifiedAt < now()->subMinutes(5)->timestamp || $verifiedAt > now()->timestamp,
+            $verifiedAt < now()->subMinutes(5)->timestamp
+            || $verifiedAt > now()->timestamp
+            || !$currentDevice
+            || $verifiedDeviceId !== (int) $currentDevice->id,
             403,
-            'Повторно подтвердите владение ключом аккаунта.'
+            'Повторно подтвердите владение текущим устройством.'
         );
 
         $candidate = DB::table('chat_devices')
@@ -166,7 +266,7 @@ class ChatDeviceController extends Controller
             ];
         });
 
-        $request->session()->forget('messenger_device_seed_verified_at');
+        $request->session()->forget(['messenger_device_verified_at', 'messenger_device_verified_device_id']);
 
         return response()->json([
             'status' => 'success',
