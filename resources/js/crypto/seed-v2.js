@@ -81,8 +81,8 @@ export function validateRecoveryPassphrase(passphrase) {
 }
 
 export function generateRecoveryPassphrase(wordCount = 6) {
-    if (!Number.isInteger(wordCount) || wordCount < 5 || wordCount > 12) {
-        throw new RangeError('Количество слов passphrase должно быть от 5 до 12.');
+    if (!Number.isInteger(wordCount) || wordCount < 6 || wordCount > 12) {
+        throw new RangeError('Количество слов passphrase должно быть от 6 до 12.');
     }
     const random = crypto.getRandomValues(new Uint32Array(wordCount));
     // 2^32 is exactly divisible by 2048, so modulo selection has no bias.
