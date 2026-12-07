@@ -150,7 +150,7 @@ class MessageController extends Controller
             return $newMessages;
         });
 
-        // Expiration is enforced after cache retrieval too, so cached pages never expose expired messages.\n        $messagesMeta = $messagesMeta->filter(fn ($message) => !$message->expires_at || $message->expires_at->isFuture())->values();\n\n        // Изменённые сообщения запрашиваем отдельно по курсору клиента.
+        // Изменённые сообщения запрашиваем отдельно по курсору клиента.
         // Это не позволяет повторно отдавать одни и те же правки из кэша
         // при каждом цикле polling и повторно обращаться к IPFS.
         $editedSince = request('edited_since');
@@ -205,6 +205,9 @@ class MessageController extends Controller
                 ->sortBy('id')
                 ->values();
         }
+
+        // Expiration is enforced after all cached, edited and activity rows are merged.
+        $messagesMeta = $messagesMeta->filter(fn ($message) => !$message->expires_at || $message->expires_at->isFuture())->values();
 
         // Получаем отсутствующие IPFS payload параллельно, ограничивая нагрузку
         // на gateway десятью одновременными запросами.
@@ -1320,7 +1323,11 @@ class MessageController extends Controller
         }
 
         // Кэшируем результат (метаданные + контент из IPFS)
-        if ($message->expires_at && $message->expires_at->isPast()) {\n            return response()->json(['status' => 'error', 'message' => 'Message expired'], 404);\n        }\n\n        $cacheKey = "message:{$message->id}:reply_info";
+        if ($message->expires_at && $message->expires_at->isPast()) {
+            return response()->json(['status' => 'error', 'message' => 'Message expired'], 404);
+        }
+
+        $cacheKey = "message:{$message->id}:reply_info";
 
         $data = Cache::remember($cacheKey, self::REPLY_INFO_CACHE_TTL, function () use ($message) {
             try {
@@ -1473,7 +1480,9 @@ class MessageController extends Controller
         $cacheKey = "chat:{$chat->id}:message_ids";
 
         $ids = Cache::remember($cacheKey, self::MESSAGES_CACHE_TTL, function () use ($chat) {
-            return $chat->messages()->where(function ($query) {\n                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());\n            })->pluck('id')->toArray();
+            return $chat->messages()->where(function ($query) {
+                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })->pluck('id')->toArray();
         });
 
         return response()->json($ids);
