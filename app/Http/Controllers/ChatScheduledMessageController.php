@@ -133,7 +133,7 @@ class ChatScheduledMessageController extends Controller
         $validated = $request->validate([
             'encrypted_message' => 'required|string|max:100000',
             'nonce' => 'required|string|max:255',
-            'key_epoch' => 'required|integer|min:1',
+            'key_epoch' => 'nullable|integer|min:1',
             'scheduled_for' => 'required|date|after:now',
             'topic_id' => 'sometimes|nullable|integer',
             'reply_to_message_id' => 'sometimes|nullable|integer',
