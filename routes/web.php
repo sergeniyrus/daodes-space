@@ -266,6 +266,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/messenger/devices/{device}', [ChatDeviceController::class, 'revoke'])
         ->whereNumber('device')->middleware('throttle:5,1')->name('messenger.devices.revoke');
 
+    Route::get('/chats/{chat}/keys/rotation-context', [ChatKeyEpochController::class, 'rotationContext'])
+        ->whereNumber('chat')->middleware('throttle:30,1')->name('chats.keys.rotation-context');
     Route::post('/chats/{chat}/keys/rotate', [ChatKeyEpochController::class, 'rotate'])
         ->whereNumber('chat')->middleware('throttle:10,1')->name('chats.keys.rotate');
 
