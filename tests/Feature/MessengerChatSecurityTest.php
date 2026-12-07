@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Chat;
 use App\Models\ChatMemberKey;
+use App\Models\ChatDeviceKey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -132,7 +133,7 @@ class MessengerChatSecurityTest extends TestCase
         $encryptedKey = base64_encode(str_repeat('e', 48));
         $nonce = base64_encode(str_repeat('n', 24));
 
-        \\App\\Models\\ChatDeviceKey::create([
+        ChatDeviceKey::create([
             'chat_id' => $chat->id,
             'user_id' => $member->id,
             'device_id' => $deviceId,
