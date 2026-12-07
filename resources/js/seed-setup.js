@@ -1,6 +1,12 @@
 import nacl from 'tweetnacl';
 import { deriveAccountKeyPair } from './crypto/seed-v2.js';
 import { b64ToU8, u8ToB64 } from './chat/utils.js';
+import {
+    loadDevicePrivateKey,
+    storeDevicePrivateKey,
+    deleteDevicePrivateKey,
+    clearLegacyAccountKeyStorage,
+} from './chat/device-key-storage.js';
 
 const config = window.DAODESSeedSetupConfig;
 const button = document.getElementById('confirmSeedV2Button');
@@ -42,6 +48,7 @@ button?.addEventListener('click', async () => {
     button.textContent = 'Проверка ключей…';
 
     let accountKeys = null;
+    let pendingDeviceId = null;
     try {
         const mnemonic = document.getElementById('seedPhraseInput').value.trim();
         const passphrase = document.getElementById('seedPassphraseInput').value;
@@ -76,42 +83,29 @@ button?.addEventListener('click', async () => {
             device.device_uuid === previousDeviceId && !device.revoked_at
         );
 
-        const previousEncrypted = previousDeviceId
-            ? localStorage.getItem(`devicePrivateKeyEncrypted_${config.userId}_${previousDeviceId}`)
-            : null;
-        const previousNonce = previousDeviceId
-            ? localStorage.getItem(`devicePrivateKeyNonce_${config.userId}_${previousDeviceId}`)
-            : null;
-        const previousPublic = previousDeviceId
-            ? localStorage.getItem(`devicePublicKey_${config.userId}_${previousDeviceId}`)
-            : null;
-
-        let previousDeviceKeyIsValid = false;
-        if (previousDevice && previousEncrypted && previousNonce && previousPublic) {
-            const recovered = nacl.secretbox.open(
-                b64ToU8(previousEncrypted),
-                b64ToU8(previousNonce),
-                accountKeys.secret_key
-            );
-            previousDeviceKeyIsValid = Boolean(
-                recovered
-                && recovered.length === nacl.box.secretKeyLength
-                && u8ToB64(nacl.scalarMult.base(recovered)) === previousPublic
-            );
-        }
-
-        if (previousDeviceKeyIsValid) {
-            if (config.needsSeedMigration) {
-                await window.DAODESAccountKeyStorage.replace(config.userId, accountKeys.secret_key);
-            } else {
-                await window.DAODESAccountKeyStorage.store(config.userId, accountKeys.secret_key);
+        if (!config.needsSeedMigration && previousDevice) {
+            try {
+                const existingPrivateKey = await loadDevicePrivateKey(config.userId, previousDeviceId);
+                const existingPublicKey = existingPrivateKey
+                    ? u8ToB64(nacl.scalarMult.base(existingPrivateKey))
+                    : null;
+                if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
+                    existingPrivateKey.fill(0);
+                    await clearLegacyAccountKeyStorage(config.userId);
+                    accountKeys.secret_key.fill(0);
+                    window.location.href = config.intendedUrl || '/chats';
+                    return;
+                }
+                existingPrivateKey?.fill(0);
+            } catch {
+                // Missing/corrupt local device storage requires a fresh device enrollment.
             }
-            accountKeys.secret_key.fill(0);
-            window.location.href = config.intendedUrl || '/chats';
-            return;
         }
 
+        // A new device key is generated independently of the account recovery key.
+        // The account key is used only to create the server-side encrypted envelope.
         const deviceId = createDeviceUuid();
+        pendingDeviceId = deviceId;
         const deviceKeyPair = nacl.box.keyPair();
         const deviceNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
         const encryptedDevicePrivateKey = nacl.secretbox(
@@ -120,6 +114,13 @@ button?.addEventListener('click', async () => {
             accountKeys.secret_key
         );
         if (!encryptedDevicePrivateKey) throw new Error('Не удалось зашифровать ключ устройства.');
+
+        await storeDevicePrivateKey(
+            config.userId,
+            deviceId,
+            deviceKeyPair.secretKey,
+            u8ToB64(deviceKeyPair.publicKey)
+        );
 
         const deviceResponse = await requestJson('/messenger/devices', 'POST', {
             device_id: deviceId,
@@ -131,20 +132,15 @@ button?.addEventListener('click', async () => {
         if (deviceResponse.status !== 'success') throw new Error('Не удалось зарегистрировать устройство.');
 
         localStorage.setItem(deviceIdKey, deviceId);
-        localStorage.setItem(`devicePrivateKeyEncrypted_${config.userId}_${deviceId}`, u8ToB64(encryptedDevicePrivateKey));
-        localStorage.setItem(`devicePrivateKeyNonce_${config.userId}_${deviceId}`, u8ToB64(deviceNonce));
-        localStorage.setItem(`devicePublicKey_${config.userId}_${deviceId}`, u8ToB64(deviceKeyPair.publicKey));
-
-        if (config.needsSeedMigration) {
-            await window.DAODESAccountKeyStorage.replace(config.userId, accountKeys.secret_key);
-        } else {
-            await window.DAODESAccountKeyStorage.store(config.userId, accountKeys.secret_key);
-        }
+        await clearLegacyAccountKeyStorage(config.userId);
 
         accountKeys.secret_key.fill(0);
         deviceKeyPair.secretKey.fill(0);
         window.location.href = config.intendedUrl || '/chats';
     } catch (error) {
+        if (pendingDeviceId) {
+            await deleteDevicePrivateKey(config.userId, pendingDeviceId).catch(() => {});
+        }
         if (accountKeys?.secret_key) accountKeys.secret_key.fill(0);
         console.error('Seed v2 setup failed:', error);
         showError(error?.message || 'Не удалось подтвердить ключи. Проверьте введённые данные.');
