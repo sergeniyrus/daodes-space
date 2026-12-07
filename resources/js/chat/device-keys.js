@@ -2,7 +2,7 @@ import nacl from 'tweetnacl';
 import { b64ToU8, u8ToB64 } from './utils.js';
 import { loadAccountPrivateKey } from './account-key-storage.js';
 
-const requestJson = async (url, config, body = null) => {
+const requestJson = async (url, config, body = null, deviceId = null) => {
     const response = await fetch(url, {
         method: body ? 'POST' : 'GET',
         credentials: 'same-origin',
@@ -10,6 +10,7 @@ const requestJson = async (url, config, body = null) => {
             Accept: 'application/json',
             'X-CSRF-TOKEN': config.csrfToken,
             ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
     });
@@ -76,6 +77,39 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
         devicePrivateKey: privateKey,
         devicePublicKey: b64ToU8(publicKey),
     };
+}
+
+/**
+ * Prove possession of this browser's registered device private key.
+ * The server encrypts a one-time challenge to the device public key; the
+ * plaintext challenge is returned only after this device successfully opens it.
+ */
+export async function verifyCurrentDevicePossession(config, deviceContext = null, naclInstance = nacl) {
+    const currentDevice = deviceContext || await ensureCurrentDevice(config, naclInstance);
+    const headersDeviceId = currentDevice.deviceId;
+
+    const challengeData = await requestJson(
+        '/messenger/devices/current/challenge',
+        config,
+        {},
+        headersDeviceId
+    );
+    const challenge = naclInstance.box.open(
+        b64ToU8(challengeData.encrypted_challenge),
+        b64ToU8(challengeData.nonce),
+        b64ToU8(challengeData.server_public_key),
+        currentDevice.devicePrivateKey
+    );
+    if (!challenge) throw new Error('Не удалось подтвердить владение текущим устройством.');
+
+    await requestJson(
+        '/messenger/devices/current/verify',
+        config,
+        { challenge_response: u8ToB64(challenge) },
+        headersDeviceId
+    );
+
+    return true;
 }
 
 /**
