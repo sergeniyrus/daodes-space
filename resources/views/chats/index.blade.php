@@ -1170,6 +1170,10 @@
                         <i class="fa fa-bell" aria-hidden="true"></i>
                         <span>Уведомления</span>
                     </a>
+                    <a href="{{ route('messenger.devices.manage') }}">
+                        <i class="fa fa-shield-alt" aria-hidden="true"></i>
+                        <span>Устройства</span>
+                    </a>
                     <a href="{{ route('chats.index') }}">
                         <i class="fa fa-comments" aria-hidden="true"></i>
                         <span>Чаты</span>
