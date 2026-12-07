@@ -311,7 +311,7 @@ export function initGroupCalls(config, crypto) {
             await connect(event.detail.meetingId);
         } catch (error) {
             connecting = false;
-            if (error?.name === 'AbortError') return;
+            if (abortController.signal.aborted || error?.name === 'AbortError') return;
             console.error('[GroupCall] Connection failed:', error);
             setStatus(error.message || 'Не удалось подключиться к звонку');
             await cleanup();
