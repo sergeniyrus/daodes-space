@@ -3782,6 +3782,11 @@ body.chat-page .telegram-chat-layout .chat-container {
             </select>
         </div>
 
+        <label class="chat-view-once-option" style="display:flex;align-items:center;gap:7px;margin:0 0 8px 8px;font-size:.85rem;opacity:.9;">
+            <input id="messageViewOnce" type="checkbox">
+            Просмотр один раз (только для изображения или видео)
+        </label>
+
         <div class="input-group">
 
             <div class="input-wrapper">
