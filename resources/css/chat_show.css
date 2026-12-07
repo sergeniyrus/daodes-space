@@ -831,7 +831,68 @@
 
 
 /* Composer interaction refinement */
-#chatFormatToolbar { display: none !important; }
+/* Keep the rich-text controls available above the message input. */
+#chatFormatToolbar,
+.telegram-chat-layout #chatFormatToolbar {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 8px;
+    padding: 5px;
+    background: rgba(8, 17, 30, .92);
+    border: 1px solid rgba(0, 229, 255, .24);
+    border-radius: 12px;
+}
+
+#chatFormatToolbar button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    min-height: 32px;
+    padding: 5px 9px;
+    color: #dce8f2;
+    background: rgba(0, 229, 255, .055);
+    border: 1px solid rgba(0, 229, 255, .18);
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+}
+
+#chatFormatToolbar button:hover,
+#chatFormatToolbar button:focus-visible {
+    color: #071018;
+    background: #00e5ff;
+    outline: none;
+}
+
+#chatFormatToolbar button[data-format="normal"] {
+    color: #ffd700;
+    border-color: rgba(255, 215, 0, .28);
+}
+
+#chatFormatToolbar button[data-format="normal"]:hover,
+#chatFormatToolbar button[data-format="normal"]:focus-visible {
+    color: #17130a;
+    background: #ffd700;
+}
+
+@media (max-width: 600px) {
+    #chatFormatToolbar {
+        gap: 4px;
+        margin-bottom: 6px;
+        padding: 4px;
+    }
+
+    #chatFormatToolbar button {
+        min-width: 32px;
+        min-height: 30px;
+        padding: 4px 8px;
+    }
+}
 
 #messageInput {
     min-height: 48px;
