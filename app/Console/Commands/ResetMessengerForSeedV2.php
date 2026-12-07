@@ -128,8 +128,9 @@ class ResetMessengerForSeedV2 extends Command
             $ipfs = app(IPFSService::class);
             foreach ($safeToUnpin as $cid) {
                 try {
-                    $ipfs->unpinFile($cid);
-                    $unpinResults[$cid] = 'unpinned';
+                    $unpinResults[$cid] = $ipfs->unpinFile($cid)
+                        ? 'unpinned'
+                        : 'unpin_returned_false';
                 } catch (Throwable $exception) {
                     $unpinResults[$cid] = 'unpin_failed: ' . $exception->getMessage();
                 }
@@ -172,7 +173,7 @@ class ResetMessengerForSeedV2 extends Command
         foreach ($rows as $row) {
             $name = (string) $row->TABLE_NAME;
             if (
-                in_array($name, ['chats', 'messages', 'seed'], true)
+                in_array($name, ['chats', 'messages'], true)
                 || str_starts_with($name, 'chat_')
                 || str_starts_with($name, 'message_')
             ) {
