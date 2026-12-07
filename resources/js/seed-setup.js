@@ -132,6 +132,9 @@ button?.addEventListener('click', async () => {
         if (deviceResponse.status !== 'success') throw new Error('Не удалось зарегистрировать устройство.');
 
         localStorage.setItem(deviceIdKey, deviceId);
+        if (previousDeviceId && previousDeviceId !== deviceId) {
+            await deleteDevicePrivateKey(config.userId, previousDeviceId).catch(() => {});
+        }
         await clearLegacyAccountKeyStorage(config.userId);
 
         accountKeys.secret_key.fill(0);
