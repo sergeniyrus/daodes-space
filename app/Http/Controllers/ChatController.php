@@ -104,18 +104,18 @@ class ChatController extends Controller
             ->map(fn ($value) => (bool) $value)
             ->all();
 
-        return view('chats.index', compact(
-            'groupChats',
-            'privateChats',
-            'uniqueChats',
-            'chatPreferences',
-            'folders' => DB::table('chat_folders')->where('user_id', $user->id)->orderBy('position')->orderBy('name')->get(),
-            'folderId',
-            'search',
-            'filter',
-            'showGroupChats',
-            'showPrivateChats'
-        ));
+        $folders = DB::table('chat_folders')->where('user_id', $user->id)->orderBy('position')->orderBy('name')->get();
+        $chatFolderPreferences = $displayedChatIds->isEmpty() ? [] : DB::table('chat_user')
+            ->where('user_id', $user->id)
+            ->whereIn('chat_id', $displayedChatIds)
+            ->pluck('folder_id', 'chat_id')
+            ->all();
+
+        return view('chats.index', array_merge(compact(
+            'groupChats', 'privateChats', 'uniqueChats', 'chatPreferences',
+            'chatFolderPreferences', 'folderId', 'search', 'filter',
+            'showGroupChats', 'showPrivateChats'
+        ), ['folders' => $folders]));
     }
     /**
      * Создаёт или открывает личное пространство «Избранное».
