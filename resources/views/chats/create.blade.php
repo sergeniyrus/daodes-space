@@ -1600,6 +1600,7 @@ if (preselectedUserId) {
 
 </script>
 
+@vite('resources/js/chat/device-keys.js')
 
 <script>
 
@@ -1790,6 +1791,14 @@ document.addEventListener(
 
 
                 try {
+
+                    if (typeof window.ensureCurrentDevice !== 'function') {
+                        throw new Error('Не удалось загрузить модуль безопасности устройств. Обновите страницу.');
+                    }
+                    await window.ensureCurrentDevice({
+                        userId: currentUserId,
+                        csrfToken: document.querySelector('meta[name="csrf-token"]').content
+                    });
 
                     const deviceKeys = await fetchDevicePublicKeys(allUserIds);
 
