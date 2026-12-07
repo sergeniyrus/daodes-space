@@ -652,6 +652,8 @@ Route::middleware('auth')->group(function () {
 
     Route::patch('/chats/{chat}/favorite', [ChatController::class, 'updateFavorite'])
         ->middleware('throttle:30,1')->name('chats.favorite');
+    Route::post('/chat-folders', [ChatController::class, 'createFolder'])->middleware('throttle:20,1')->name('chats.folders.create');
+    Route::patch('/chats/{chat}/folder', [ChatController::class, 'updateChatFolder'])->middleware('throttle:30,1')->name('chats.folder');
 
 
     // Создание чата
