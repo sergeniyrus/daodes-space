@@ -18,15 +18,6 @@ const onMessengerPageMounted = callback => {
     if (!userId) return;
 
     try {
-        const accountPrivateKey = await loadAccountPrivateKey(userId);
-        if (!accountPrivateKey) {
-            sessionStorage.setItem('url.intended', location.href);
-            location.href = '/setup-keys?new_device=1';
-            return;
-        }
-
-        // The profile public key must match the seed-derived account key.
-        // Never generate a random replacement key here.
         const hasKeyResponse = await fetch('/profile/has-public-key', {
             credentials: 'same-origin',
             headers: { Accept: 'application/json' },
@@ -35,6 +26,15 @@ const onMessengerPageMounted = callback => {
         if (!hasKeyResponse.ok) throw new Error('Не удалось проверить публичный ключ аккаунта.');
 
         if (!hasKeyData.has_public_key) {
+            const accountPrivateKey = await loadAccountPrivateKey(userId);
+            if (!accountPrivateKey) {
+                sessionStorage.setItem('url.intended', location.href);
+                location.href = '/setup-keys?new_device=1';
+                return;
+            }
+
+            // The profile public key must match the seed-derived account key.
+            // Never generate a random replacement key here.
             const publicKey = u8ToB64(nacl.scalarMult.base(accountPrivateKey));
             const saveResponse = await fetch('/profile/set-public-key', {
                 method: 'POST',
@@ -55,6 +55,7 @@ const onMessengerPageMounted = callback => {
         console.error('[KEYCHECK] Account key check failed:', error);
     }
 })();
+;
 
 
 
