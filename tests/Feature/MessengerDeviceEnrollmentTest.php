@@ -100,7 +100,7 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->assertStatus(409);
     }
 
-    public function test_revocation_requires_fresh_account_key_proof(): void
+    public function test_revocation_requires_fresh_current_device_proof(): void
     {
         $user = $this->createUser();
         $payload = $this->devicePayload();
@@ -126,16 +126,19 @@ class MessengerDeviceEnrollmentTest extends TestCase
     {
         $owner = $this->createUser();
         $other = $this->createUser();
-        $payload = $this->devicePayload();
+        $ownerKeypair = sodium_crypto_box_keypair();
+        $ownerSecretKey = sodium_crypto_box_secretkey($ownerKeypair);
+        $ownerPayload = $this->devicePayload();
+        $ownerPayload['public_key'] = base64_encode(sodium_crypto_box_publickey($ownerKeypair));
 
         $this->actingAs($owner)
             ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
-            ->postJson('/messenger/devices', $payload)
+            ->postJson('/messenger/devices', $ownerPayload)
             ->assertCreated();
 
         $deviceId = (int) DB::table('chat_devices')
             ->where('user_id', $owner->id)
-            ->where('device_uuid', $payload['device_id'])
+            ->where('device_uuid', $ownerPayload['device_id'])
             ->value('id');
 
         $chat = Chat::create([
@@ -156,16 +159,29 @@ class MessengerDeviceEnrollmentTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $otherKeypair = sodium_crypto_box_keypair();
+        $otherSecretKey = sodium_crypto_box_secretkey($otherKeypair);
+        $otherPayload = $this->devicePayload();
+        $otherPayload['public_key'] = base64_encode(sodium_crypto_box_publickey($otherKeypair));
+
         $this->actingAs($other)
             ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $otherPayload)
+            ->assertCreated();
+        $this->verifyCurrentDevice($other, $otherPayload['device_id'], $otherSecretKey);
+
+        $this->actingAs($other)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $otherPayload['device_id']])
             ->deleteJson("/messenger/devices/{$deviceId}")
             ->assertNotFound();
 
         $this->assertDatabaseHas('chat_devices', ['id' => $deviceId, 'revoked_at' => null]);
         $this->assertDatabaseHas('chat_device_keys', ['device_id' => $deviceId]);
 
+        $this->verifyCurrentDevice($owner, $ownerPayload['device_id'], $ownerSecretKey);
+
         $this->actingAs($owner)
-            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $ownerPayload['device_id']])
             ->deleteJson("/messenger/devices/{$deviceId}")
             ->assertOk()
             ->assertJsonPath('status', 'success')
@@ -230,6 +246,36 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->getJson('/messenger/devices/rotation-pending')
             ->assertOk()
             ->assertJsonCount(0, 'chats');
+    }
+
+    private function verifyCurrentDevice(User $user, string $deviceUuid, string $deviceSecretKey): void
+    {
+        $headers = ['X-DAODES-DEVICE-ID' => $deviceUuid];
+
+        $challengeData = $this->actingAs($user)
+            ->withHeaders($headers)
+            ->postJson('/messenger/devices/current/challenge')
+            ->assertOk()
+            ->json();
+
+        $serverPublicKey = base64_decode($challengeData['server_public_key'], true);
+        $nonce = base64_decode($challengeData['nonce'], true);
+        $encryptedChallenge = base64_decode($challengeData['encrypted_challenge'], true);
+        $sharedKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $deviceSecretKey,
+            $serverPublicKey
+        );
+        $challenge = sodium_crypto_box_open($encryptedChallenge, $nonce, $sharedKeypair);
+
+        $this->assertNotFalse($challenge);
+
+        $this->actingAs($user)
+            ->withHeaders($headers)
+            ->postJson('/messenger/devices/current/verify', [
+                'challenge_response' => base64_encode($challenge),
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'success');
     }
 
     private function devicePayload(): array
