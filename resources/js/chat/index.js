@@ -1131,8 +1131,8 @@ const initializeChatPage = async () => {
                 return;
             }
 
-            const choices = availableChats.map((chat, index) => (index + 1) + '. ' + chat.name).join('\\n');
-            const selected = window.prompt('Куда переслать сообщение? Введите номер чата:\\n' + choices, '1');
+            const choices = availableChats.map((chat, index) => (index + 1) + '. ' + chat.name).join('\n');
+            const selected = window.prompt('Куда переслать сообщение? Введите номер чата:\n' + choices, '1');
             if (selected === null) return;
             const target = availableChats[Number(selected) - 1];
             if (!target) {
@@ -1220,7 +1220,7 @@ const initializeChatPage = async () => {
                     const mediaType = isVoice ? 'audio' : attachmentPayload.media_type;
                     const originalFileName = String(
                         attachmentPayload.file_name || (isVoice ? 'voice.webm' : 'forwarded-file')
-                    ).replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\\u0000-\\u001f]/g, '_').slice(0, 255);
+                    ).replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\u0000-\u001f]/g, '_').slice(0, 255);
                     const encryptedFile = new File(
                         [reEncryptedFile],
                         'attachment.enc',
