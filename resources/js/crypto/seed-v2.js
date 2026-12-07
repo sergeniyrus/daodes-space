@@ -72,7 +72,7 @@ export async function validateMnemonic(phrase) {
 }
 
 export function validateRecoveryPassphrase(passphrase) {
-    const normalized = String(passphrase).normalize('NFKD').trim().split(/\\s+/u).join(' ');
+    const normalized = String(passphrase).normalize('NFKD').trim().split(/\s+/u).join(' ');
     const words = normalized.split(/\s+/u).filter(Boolean);
     if (words.length < 6 || words.some(word => [...word].length < 3)) {
         throw new Error('Секретная passphrase должна содержать не менее шести случайных слов. Одно обычное слово небезопасно.');
