@@ -38,7 +38,7 @@ test('BIP-39 PBKDF2 seed matches the published TREZOR vector', async () => {
     );
 });
 
-test('recovery passphrase requires at least five words', () => {
+test('recovery passphrase requires at least six words', () => {
     assert.throws(() => validateRecoveryPassphrase('correct horse battery staple'));
     assert.equal(validateRecoveryPassphrase('amber orbit velvet maple canyon forest').split(' ').length, 6);
 });
