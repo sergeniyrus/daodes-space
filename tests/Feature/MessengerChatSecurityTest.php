@@ -156,6 +156,33 @@ class MessengerChatSecurityTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_legacy_chat_key_remains_available_during_device_migration(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Legacy compatibility test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $encryptedKey = base64_encode(str_repeat('e', 48));
+        $nonce = base64_encode(str_repeat('n', 24));
+        $senderPublicKey = base64_encode(str_repeat('p', 32));
+
+        ChatMemberKey::create([
+            'chat_id' => $chat->id,
+            'user_id' => $member->id,
+            'encrypted_key' => $encryptedKey,
+            'nonce' => $nonce,
+            'sender_public_key' => $senderPublicKey,
+        ]);
+
+        $this->actingAs($member)
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertOk()
+            ->assertJsonPath('key_scope', 'account')
+            ->assertJsonPath('encrypted_key', $encryptedKey);
+    }
+
     public function test_revoked_device_cannot_fetch_its_chat_key_envelope(): void
     {
         $owner = $this->createUser();
