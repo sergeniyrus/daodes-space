@@ -27,7 +27,6 @@ export default defineConfig({
                 'resources/js/chat_index.js',
                 'resources/js/chat/index.js',
                 'resources/js/chat/device-keys.js',
-                'resources/js/chat/account-key-storage.js',
                 'resources/js/chat/device-management.js',
                 'resources/js/messenger-router.js',
                 'resources/js/category-modal.js',
