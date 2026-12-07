@@ -673,7 +673,33 @@ class ChatController extends Controller
                     'encrypted_key' => $key->encrypted_key,
                     'nonce' => $key->nonce,
                     'initiator_public_key' => $key->sender_public_key,
+                    'key_scope' => 'device',
                 ])->values();
+
+                // Legacy epoch-one envelopes remain account-key encrypted. Keep
+                // them available to new browsers after a device-key rotation.
+                if (!$keyEpochs->contains(fn ($key) => (int) $key['key_epoch'] === 1)) {
+                    $legacyKey = DB::table('chat_member_keys')
+                        ->where('chat_id', $chatId)
+                        ->where('user_id', $userId)
+                        ->first();
+
+                    if ($legacyKey) {
+                        $chat->loadMissing('initiator.profile');
+                        $legacySenderPublicKey = $legacyKey->sender_public_key
+                            ?: $chat->initiator?->profile?->public_key;
+
+                        if ($legacySenderPublicKey) {
+                            $keyEpochs->prepend([
+                                'key_epoch' => 1,
+                                'encrypted_key' => $legacyKey->encrypted_key,
+                                'nonce' => $legacyKey->nonce,
+                                'initiator_public_key' => $legacySenderPublicKey,
+                                'key_scope' => 'account',
+                            ]);
+                        }
+                    }
+                }
 
                 return response()->json([
                     'encrypted_key' => $deviceKey->encrypted_key,
