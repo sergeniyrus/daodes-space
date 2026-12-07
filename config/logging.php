@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Отдельный компактный журнал решений DAO. Создаётся только при реальных событиях.
+        'offers' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/offers.log'),
+            'level' => 'info',
+            'days' => env('LOG_OFFERS_DAILY_DAYS', 7),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
