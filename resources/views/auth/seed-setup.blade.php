@@ -104,8 +104,6 @@
 </div> 
 
 
-@vite('resources/js/chat/account-key-storage.js')
-
 <script>
 // === Утилиты ===
 function b64ToU8(b64) {
