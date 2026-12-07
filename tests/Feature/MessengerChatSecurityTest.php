@@ -81,6 +81,10 @@ class MessengerChatSecurityTest extends TestCase
 
     public function test_create_or_open_sends_new_personal_chat_through_browser_key_setup(): void
     {
+        // IDs 1 and 2 are reserved system accounts and are excluded from chat discovery.
+        $this->createUser();
+        $this->createUser();
+
         $owner = $this->createUser();
         $recipient = $this->createUser();
 
