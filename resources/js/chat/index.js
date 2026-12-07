@@ -2080,6 +2080,7 @@ const initializeChatPage = async () => {
                     nonce: u8ToB64(messageNonce),
                     message_type: ['image', 'video'].includes(mediaType) ? 'media' : 'file',
                     attachment_upload_ids: [uploadResult.upload_id],
+                    view_once: ['image', 'video'].includes(mediaType) && Boolean(document.getElementById('messageViewOnce')?.checked),
                 };
 
                 if (config.topicId) body.topic_id = config.topicId;
