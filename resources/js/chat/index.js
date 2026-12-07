@@ -9,6 +9,7 @@ import { ChatUI } from './ui.js';
 import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
 import { u8ToB64 } from './utils.js';
+import { ensureCurrentDevice } from './device-keys.js';
 import { validateChatAttachment, recordingFileName } from './file-validation.js';
 import { connectChatRealtime } from './realtime.js';
 import { initScheduledMessages } from './scheduled.js';
@@ -1113,11 +1114,13 @@ const initializeChatPage = async () => {
     }
 
     try {
+        const deviceContext = await ensureCurrentDevice(config, nacl);
         const r = await fetch(`/chats/${config.chatId}/my-key`, {
             headers: {
                 'X-CSRF-TOKEN': config.csrfToken,
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'X-DAODES-DEVICE-ID': deviceContext.deviceId,
             },
         });
 
@@ -1128,11 +1131,15 @@ const initializeChatPage = async () => {
 
         const data = await r.json();
 
+        const recipientPrivateKey = data.key_scope === 'device'
+            ? deviceContext.devicePrivateKey
+            : new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)));
+
         crypto.chatKey = nacl.box.open(
             new Uint8Array(atob(data.encrypted_key).split('').map(c => c.charCodeAt(0))),
             new Uint8Array(atob(data.nonce).split('').map(c => c.charCodeAt(0))),
             new Uint8Array(atob(data.initiator_public_key).split('').map(c => c.charCodeAt(0))),
-            new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)))
+            recipientPrivateKey
         );
 
         if (!crypto.chatKey) {
