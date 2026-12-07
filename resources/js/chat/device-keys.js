@@ -19,6 +19,9 @@ const requestJson = async (url, config, body = null) => {
     return data;
 };
 
+let accountPrivateKeyCache = null;
+let accountUnlockPromise = null;
+
 const requestRecoveryKey = () => new Promise((resolve, reject) => {
     const dialog = document.createElement('dialog');
     dialog.style.cssText = 'max-width:560px;width:calc(100% - 32px);padding:24px;border:1px solid gold;border-radius:14px;background:#0b0c18;color:#fff;';
@@ -29,7 +32,7 @@ const requestRecoveryKey = () => new Promise((resolve, reject) => {
             <label style="display:block;margin:12px 0 6px;">24 слова BIP-39</label>
             <textarea name="mnemonic" required autocomplete="off" autocapitalize="off" spellcheck="false" style="box-sizing:border-box;width:100%;min-height:90px;padding:10px;background:#171717;color:#fff;border:1px solid gold;border-radius:8px;"></textarea>
             <label style="display:block;margin:12px 0 6px;">Секретная passphrase</label>
-            <textarea name="passphrase" required autocomplete="off" autocapitalize="off" spellcheck="false" style="box-sizing:border-box;width:100%;min-height:70px;padding:10px;background:#171717;color:#fff;border:1px solid gold;border-radius:8px;"></textarea>
+            <input name="passphrase" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false" style="box-sizing:border-box;width:100%;padding:10px;background:#171717;color:#fff;border:1px solid gold;border-radius:8px;">
             <div data-error role="alert" style="min-height:1.4em;color:#ff7777;margin:10px 0;"></div>
             <div style="display:flex;gap:10px;justify-content:flex-end;">
                 <button type="button" data-cancel style="padding:9px 14px;background:#222;color:#fff;border:1px solid #777;border-radius:8px;">Отмена</button>
@@ -46,6 +49,8 @@ const requestRecoveryKey = () => new Promise((resolve, reject) => {
     const cancel = () => {
         if (settled) return;
         settled = true;
+        form.elements.mnemonic.value = '';
+        form.elements.passphrase.value = '';
         dialog.close();
         dialog.remove();
         reject(new Error('Подтверждение отменено.'));
@@ -71,6 +76,8 @@ const requestRecoveryKey = () => new Promise((resolve, reject) => {
                 return;
             }
             settled = true;
+            form.elements.mnemonic.value = '';
+            form.elements.passphrase.value = '';
             dialog.close();
             dialog.remove();
             resolve(keys);
@@ -122,34 +129,53 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
  * Require a fresh proof of account recovery material for sensitive actions.
  * The account root secret is derived for this operation only and is never persisted.
  */
-export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
-    const accountKeys = await requestRecoveryKey();
-    try {
-        const publicKeyData = await requestJson('/profile/public-key', config);
-        const accountPublicB64 = typeof publicKeyData === 'string'
-            ? publicKeyData
-            : (publicKeyData.public_key || publicKeyData.publicKey);
-        if (!accountPublicB64 || accountKeys.public_key !== accountPublicB64) {
-            throw new Error('Секреты восстановления не соответствуют публичному ключу аккаунта.');
-        }
-
-        const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
-        const challenge = naclInstance.box.open(
-            b64ToU8(challengeData.encrypted_challenge),
-            b64ToU8(challengeData.nonce),
-            b64ToU8(challengeData.server_public_key),
-            accountKeys.secret_key
-        );
-        if (!challenge) throw new Error('Не удалось подтвердить владение ключом аккаунта.');
-
-        await requestJson('/setup-keys/verify', config, {
-            public_key: accountPublicB64,
-            challenge_response: u8ToB64(challenge),
+const getAccountPrivateKeyForPage = async () => {
+    if (accountPrivateKeyCache) return accountPrivateKeyCache;
+    if (!accountUnlockPromise) {
+        accountUnlockPromise = requestRecoveryKey().then(keys => {
+            accountPrivateKeyCache = keys.secret_key;
+            return accountPrivateKeyCache;
+        }).finally(() => {
+            accountUnlockPromise = null;
         });
-        return true;
-    } finally {
-        accountKeys.secret_key.fill(0);
     }
+    return accountUnlockPromise;
+};
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => {
+        accountPrivateKeyCache?.fill(0);
+        accountPrivateKeyCache = null;
+    }, { once: true });
+}
+
+export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
+    const accountPrivateKey = await getAccountPrivateKeyForPage();
+    const publicKeyData = await requestJson('/profile/public-key', config);
+    const accountPublicB64 = typeof publicKeyData === 'string'
+        ? publicKeyData
+        : (publicKeyData.public_key || publicKeyData.publicKey);
+
+    if (!accountPublicB64) throw new Error('Публичный ключ аккаунта не найден.');
+
+    const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
+    const challenge = naclInstance.box.open(
+        b64ToU8(challengeData.encrypted_challenge),
+        b64ToU8(challengeData.nonce),
+        b64ToU8(challengeData.server_public_key),
+        accountPrivateKey
+    );
+    if (!challenge) {
+        accountPrivateKey.fill(0);
+        accountPrivateKeyCache = null;
+        throw new Error('Не удалось подтвердить владение ключом аккаунта.');
+    }
+
+    await requestJson('/setup-keys/verify', config, {
+        public_key: accountPublicB64,
+        challenge_response: u8ToB64(challenge),
+    });
+    return true;
 }
 
 if (typeof window !== 'undefined') {
