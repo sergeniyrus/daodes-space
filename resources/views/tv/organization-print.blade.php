@@ -168,7 +168,7 @@
                                 <div class="item-meta">
                                     <div class="item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</div>
                                     @if ($item->weight !== null || $item->unit)
-                                        <span class="item-weight">{{ $item->weight }} {{ $item->unit }}</span>
+                                        <span class="item-weight">{{ number_format((float) $item->weight, 0, ',', ' ') }} {{ $item->unit }}</span>
                                     @endif
                                 </div>
                             </article>
