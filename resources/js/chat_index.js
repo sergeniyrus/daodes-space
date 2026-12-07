@@ -2,7 +2,6 @@ import { initChatStories } from './chat/stories.js';
 
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice } from './chat/device-keys.js';
-import { loadAccountPrivateKey } from './chat/account-key-storage.js';
 import { u8ToB64 } from './chat/utils.js';
 
 const onMessengerPageMounted = callback => {
@@ -12,47 +11,7 @@ const onMessengerPageMounted = callback => {
     }
 };
 
-(async function () {
-    const savedMessagesButton = document.getElementById('openSavedMessages');
-    const userId = Number(savedMessagesButton?.dataset.userId || 0);
-    if (!userId) return;
 
-    try {
-        const hasKeyResponse = await fetch('/profile/has-public-key', {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json' },
-        });
-        const hasKeyData = await hasKeyResponse.json();
-        if (!hasKeyResponse.ok) throw new Error('Не удалось проверить публичный ключ аккаунта.');
-
-        if (!hasKeyData.has_public_key) {
-            const accountPrivateKey = await loadAccountPrivateKey(userId);
-            if (!accountPrivateKey) {
-                sessionStorage.setItem('url.intended', location.href);
-                location.href = '/setup-keys?new_device=1';
-                return;
-            }
-
-            // The profile public key must match the seed-derived account key.
-            // Never generate a random replacement key here.
-            const publicKey = u8ToB64(nacl.scalarMult.base(accountPrivateKey));
-            const saveResponse = await fetch('/profile/set-public-key', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ public_key: publicKey }),
-            });
-            if (!saveResponse.ok) throw new Error('Не удалось сохранить публичный ключ аккаунта.');
-        }
-
-    } catch (error) {
-        console.error('[KEYCHECK] Account key check failed:', error);
-    }
-})();
 ;
 
 
@@ -135,9 +94,20 @@ onMessengerPageMounted(() => {
     const storiesBar = document.getElementById('chatStoriesBar');
     if (!storiesBar) return;
 
+    const userId = Number(storiesBar.dataset.userId);
+    const csrfToken = storiesBar.dataset.csrf;
+    let deviceContextPromise = null;
+    const getDeviceContext = () => {
+        if (!deviceContextPromise) {
+            deviceContextPromise = ensureCurrentDevice({ userId, csrfToken }, nacl);
+        }
+        return deviceContextPromise;
+    };
+
     initChatStories({
-        userId: Number(storiesBar.dataset.userId),
-        csrfToken: storiesBar.dataset.csrf,
+        userId,
+        csrfToken,
+        getDeviceContext,
         labels: {
             myStory: storiesBar.dataset.labelMyStory,
             views: storiesBar.dataset.labelStoryViews,

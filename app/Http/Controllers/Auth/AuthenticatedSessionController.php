@@ -36,7 +36,7 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         // Если public_key уже существует — пускаем внутрь
-        if ($user->profile?->public_key) {
+        if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
             return redirect()->intended(route('home'));
         }
 

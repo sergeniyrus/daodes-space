@@ -16,6 +16,7 @@ class UserProfile extends Model
         'recommendations', 'activity_log', 'achievements', 'gender',        
         'telegram_chat_id',  
         'public_key',
+        'seed_version',
         'status_text',
         'status_emoji',
         'status_expires_at',

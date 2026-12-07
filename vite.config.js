@@ -21,11 +21,12 @@ export default defineConfig({
                 'resources/css/organizations.css',
 
                 'resources/js/app.js',
+                'resources/js/seed-registration.js',
+                'resources/js/seed-setup.js',
                 'resources/js/bt_top.js',
                 'resources/js/chat_index.js',
                 'resources/js/chat/index.js',
                 'resources/js/chat/device-keys.js',
-                'resources/js/chat/account-key-storage.js',
                 'resources/js/chat/device-management.js',
                 'resources/js/messenger-router.js',
                 'resources/js/category-modal.js',

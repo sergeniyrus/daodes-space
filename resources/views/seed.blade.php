@@ -4,186 +4,83 @@
 
 @section('main')
 <style>
-    .content {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        margin: 15px auto;
-    }
-
-    .container {
-        width: 100%;
-        text-align: center;
-    }
-
-    .save-phrase {
-        color: red;
-        font-size: 14px;
-        text-align: center;
-        margin-top: 20px;
-    }
-
-    .seed-phrase {
-        color: gray;
-        font-size: 14px;
-        text-align: justify;
-        border: 1px solid gold;
-        border-radius: 10px;
-        padding: 10px;
-    }
-
-    h2 {
-        text-align: center;
-        font-size: 16px;
-        color: rgb(0, 255, 0);
-    }
-
-    .hidden-seed {
-        display: none;
-    }
-
-    .des-btn {
-        display: inline-block;
-        color: #ffffff;
+    .seed-v2-wrap {
+        max-width: 760px;
+        margin: 24px auto;
+        padding: 24px;
+        color: #fff;
         background: #0b0c18;
-        padding: 5px 10px;
-        font-size: 1.3rem;
+        border: 1px solid gold;
+        border-radius: 16px;
+        text-align: center;
+    }
+    .seed-v2-wrap h2 { color: #a0ff08; font-size: 1.25rem; margin-bottom: 14px; }
+    .seed-v2-warning { color: #ff7777; margin: 12px 0 20px; line-height: 1.55; }
+    .seed-v2-phrase {
+        padding: 16px;
         border: 1px solid gold;
         border-radius: 10px;
-        transition: all 0.3s ease;
-        text-decoration: none;
-        margin: 5px;
+        background: #151728;
+        color: #fff;
+        line-height: 2;
+        overflow-wrap: anywhere;
+        user-select: text;
     }
-
-    /* Убедитесь, что стили применяются и к button */
-    button.des-btn {
-        display: inline-block;
-        color: #ffffff;
-        background: #0b0c18;
-        padding: 5px 10px;
-        font-size: 1.3rem;
-        border: 1px solid gold;
-        border-radius: 10px;
-        transition: all 0.3s ease;
-        text-decoration: none;
-        margin: 5px;
+    .seed-v2-field { display: block; width: 100%; min-height: 86px; margin: 10px 0; padding: 12px; color: #fff; background: #171717; border: 1px solid #a0ff08; border-radius: 8px; box-sizing: border-box; }
+    .seed-v2-secret { min-height: 46px; height: 46px; resize: none; }
+    .seed-v2-button {
+        display: inline-block; margin: 8px; padding: 10px 18px; color: #fff;
+        background: #0b0c18; border: 1px solid gold; border-radius: 10px; cursor: pointer;
     }
-
-    /* Стили для активной кнопки */
-    .des-btn:not([disabled]) {
-        cursor: pointer;
-    }
-
-    .des-btn:not([disabled]):hover {
-        box-shadow: 0 0 20px goldenrod;
-        transform: scale(1.05);
-    }
-
-    /* Стили для неактивной кнопки */
-    .des-btn[disabled] {
-        opacity: 0.6;
-        border-color: #666;
-        cursor: not-allowed;
-    }
-
-    /* Стиль кнопки во время сохранения */
-    .des-btn[disabled].saving {
-        background-color: #0a5c36 !important;
-        transition: background-color 0.3s ease;
-    }
-
-    @media (min-width: 768px) {
-        .save-phrase,
-        .seed-phrase,
-        h2 {
-            font-size: 18px;
-        }
-    }
-
-    @media (min-width: 1024px) {
-        .save-phrase,
-        .seed-phrase,
-        h2 {
-            font-size: 20px;
-        }
-    }
+    .seed-v2-button:disabled { opacity: .55; cursor: not-allowed; }
+    .seed-v2-label { display: block; margin-top: 20px; color: #a0ff08; text-align: left; }
+    .seed-v2-check { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0; text-align: left; }
+    #seedRegistrationError { color: #ff7777; min-height: 1.4em; margin-top: 12px; }
 </style>
 
-<div class="container content">
+<div class="seed-v2-wrap">
     <img src="/img/main/img_avatar.jpg" alt="Avatar" class="avatar">
-    <div class="container">
-        <form method="post" action="{{ route('seed.save') }}">
-            @csrf
-            <!-- Заглушка, чтобы форма не была пустой -->
-            <input type="hidden" name="confirmed" value="1">
+    <h2>Ваша новая сид-фраза DAODES</h2>
+    <p class="seed-v2-warning">
+        Сохраните отдельно все 24 слова и секретную passphrase. Они не отправляются на сервер.
+        Потеря любого из двух секретов означает невозможность восстановить ключи аккаунта.
+        Не отправляйте их никому и не храните в облачных заметках.
+    </p>
 
-            <div class="tabseed">
-                <h2>{{ __('seed.seed_phrase_title') }}</h2><br>
-                <div id="seedPhrase" class="seed-phrase" style="display: inline-block;">
-                    @foreach ($words as $word)
-                        <span>{{ $word }}</span>
-                    @endforeach
-                    <span>{{ $keyword }}</span>
-                </div>
-                <div class="save-phrase">{{ __('seed.save_phrase_warning') }}</div>
-            </div>
-            <br>
-            <button class="des-btn" id="saveButton" type="submit" disabled>
-                {{ __('seed.save_button_text') }}
-            </button>
-        </form>
-        <br>
-        <div class="des-btn" onclick="copytext('#hiddenSeed')">
-            {{ __('seed.copy_button_text') }}
-        </div>
+    <form id="seedRegistrationForm" method="POST" action="{{ route('seed.save') }}">
+        @csrf
+        <input type="hidden" name="public_key" id="seedV2PublicKey">
+        <input type="hidden" name="challenge_response" id="seedV2ChallengeResponse">
 
-        <div id="hiddenSeed" class="hidden-seed">
-            @foreach ($words as $word)
-                {{ $word }}
-            @endforeach
-            {{ $keyword }}
-        </div>
-    </div>
+        <h3>24 слова BIP-39</h3>
+        <div id="seedV2Mnemonic" class="seed-v2-phrase" aria-live="polite">Генерация криптографически стойкой фразы…</div>
+        <button type="button" class="seed-v2-button" id="copySeedV2Mnemonic">Скопировать 24 слова</button>
+
+        <label class="seed-v2-label" for="seedV2Passphrase">
+            Отдельная секретная passphrase — минимум 6 разных слов BIP-39
+        </label>
+        <textarea id="seedV2Passphrase" class="seed-v2-field" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="Введите минимум 6 разных слов из списка BIP-39 или используйте генератор. Надёжнее всего — сгенерированные слова."></textarea>
+        <button type="button" class="seed-v2-button" id="generateSeedV2Passphrase">Сгенерировать 6 случайных слов</button>
+        <button type="button" class="seed-v2-button" id="copySeedV2Passphrase">Скопировать passphrase</button>
+
+        <label class="seed-v2-label" for="seedV2PassphraseConfirm">Повторите passphrase для проверки</label>
+        <input id="seedV2PassphraseConfirm" class="seed-v2-field seed-v2-secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="Повторите те же слова">
+
+        <label class="seed-v2-check">
+            <input type="checkbox" id="seedV2BackupConfirmed">
+            <span>Я сохранил(а) 24 слова и passphrase отдельно и понимаю, что DAODES не сможет восстановить их за меня.</span>
+        </label>
+
+        <div id="seedRegistrationError" role="alert"></div>
+        <button type="submit" class="seed-v2-button" id="saveSeedV2Button" disabled>
+            Подтвердить и создать аккаунт
+        </button>
+    </form>
 </div>
-
-<script>
-    // Обработчик копирования сид-фразы
-    function copytext(el) {
-        const copyBtn = event.currentTarget;
-        copyBtn.style.transform = 'scale(0.95)';
-        
-        const textToCopy = document.querySelector(el).textContent
-            .trim()
-            .replace(/\s+/g, ' ');
-        
-        navigator.clipboard.writeText(textToCopy)
-            .then(() => {
-                setTimeout(() => {
-                    copyBtn.style.transform = '';
-                }, 200);
-                
-                alert("{{ __('seed.copy_success_message') }}");
-                
-                const saveButton = document.getElementById('saveButton');
-                saveButton.disabled = false;
-                saveButton.style.opacity = '1';
-                saveButton.style.borderColor = 'gold';
-                saveButton.style.cursor = 'pointer';
-            })
-            .catch(err => {
-                copyBtn.style.transform = '';
-                console.error('Ошибка копирования:', err);
-                alert('Не удалось скопировать. Попробуйте вручную.');
-            });
-    }
-
-    // Обработчик отправки формы — отправляем как есть (без preventDefault)
-    document.querySelector('form').addEventListener('submit', function(e) {
-        const saveButton = document.getElementById('saveButton');
-        saveButton.disabled = true;
-        saveButton.textContent = "{{ __('seed.saving_text') }}";
-        saveButton.classList.add('saving');
-    });
-</script>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/seed-registration.js')
+@endpush

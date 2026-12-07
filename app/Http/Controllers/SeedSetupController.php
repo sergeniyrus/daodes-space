@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 
 class SeedSetupController extends Controller
 {
@@ -18,7 +19,8 @@ class SeedSetupController extends Controller
     {
         $user = Auth::user();
         return response()->json([
-            'public_key' => $user->profile?->public_key ?? null
+            'public_key' => $user->profile?->public_key ?? null,
+            'seed_version' => (int) ($user->profile?->seed_version ?? 1),
         ]);
     }
 
@@ -68,6 +70,7 @@ class SeedSetupController extends Controller
         $user = Auth::user();
         return response()->json([
             'has_public_key' => (bool) $user->profile?->public_key
+                && (int) ($user->profile?->seed_version ?? 1) === 2
         ]);
     }
 
@@ -90,7 +93,10 @@ class SeedSetupController extends Controller
             ]);
         }
 
-        return view('auth.seed-setup');
+        return view('auth.seed-setup', [
+            'needsSeedMigration' => !$user->profile?->public_key
+                || (int) ($user->profile?->seed_version ?? 1) !== 2,
+        ]);
     }
 
     /**
@@ -113,10 +119,18 @@ public function verifySeedPhrase(Request $request)
         ], 423);
     }
 
-    $request->validate([
-        'public_key' => 'required|string|regex:/^[A-Za-z0-9+\\/=]+$/|max:255',
-        'challenge_response' => 'required|string|regex:/^[A-Za-z0-9+\\/=]+$/|max:128',
+    $profile = $user->profile;
+    $needsSeedMigration = !$profile?->public_key
+        || (int) ($profile?->seed_version ?? 1) !== 2;
+
+    $validated = $request->validate([
+        'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        'current_password' => [$needsSeedMigration ? 'required' : 'nullable', 'string', 'max:255'],
     ]);
+
+    $decodedPublicKey = base64_decode($validated['public_key'], true);
+    abort_unless($decodedPublicKey !== false && strlen($decodedPublicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
 
     $expectedChallenge = $request->session()->get('messenger_seed_challenge');
     $challengePublicKey = $request->session()->get('messenger_seed_challenge_public_key');
@@ -140,27 +154,38 @@ public function verifySeedPhrase(Request $request)
         ], 400);
     }
 
-    $submittedPublicKey = $request->public_key;
-    $storedPublicKey = $user->profile?->public_key;
+    $submittedPublicKey = $validated['public_key'];
+    $storedPublicKey = $profile?->public_key;
 
-    if ($storedPublicKey) {
-        if ($submittedPublicKey === $storedPublicKey) {
+    if (!$needsSeedMigration) {
+        if (hash_equals((string) $storedPublicKey, $submittedPublicKey)) {
             $request->session()->put('messenger_device_seed_verified_at', now()->timestamp);
-            return response()->json(['status' => 'success']);
-        } else {
-            $this->reportInvalidSeedInternal($user->id);
-            return response()->json([
-                'status' => 'error',
-                'message' => __('auth.invalid_seed_phrase')
-            ], 400);
+            return response()->json(['status' => 'success', 'seed_version' => 2]);
         }
-    } else {
-        $user->profile()->updateOrCreate([], [
-            'public_key' => $submittedPublicKey,
-        ]);
-        $request->session()->put('messenger_device_seed_verified_at', now()->timestamp);
-        return response()->json(['status' => 'success']);
+
+        $this->reportInvalidSeedInternal($user->id);
+        return response()->json([
+            'status' => 'error',
+            'message' => __('auth.invalid_seed_phrase')
+        ], 400);
     }
+
+    // Existing accounts are upgraded only after a fresh password check.
+    if (!Hash::check((string) $validated['current_password'], (string) $user->password)) {
+        $this->reportInvalidSeedInternal($user->id);
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Неверный пароль аккаунта. Повторите подтверждение.',
+        ], 422);
+    }
+
+    $user->profile()->updateOrCreate([], [
+        'public_key' => $submittedPublicKey,
+        'seed_version' => 2,
+    ]);
+
+    $request->session()->put('messenger_device_seed_verified_at', now()->timestamp);
+    return response()->json(['status' => 'success', 'seed_version' => 2]);
 }
 
     /**

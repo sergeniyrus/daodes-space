@@ -94,6 +94,8 @@ class MessengerContactsTest extends TestCase
     {
         $alice = $this->createUser();
         $bob = $this->createUser();
+        $aliceDevice = $this->createSeedV2Device($alice);
+        $bobDevice = $this->createSeedV2Device($bob);
 
         $requestId = DB::table('chat_contact_requests')->insertGetId([
             'sender_id' => $alice->id,
@@ -118,9 +120,11 @@ class MessengerContactsTest extends TestCase
         DB::table('chat_story_keys')->insert([
             'story_id' => $storyId,
             'user_id' => $alice->id,
+            'recipient_device_uuid' => $aliceDevice['device_id'],
+            'sender_device_uuid' => $aliceDevice['device_id'],
             'encrypted_key' => base64_encode(str_repeat('a', 48)),
             'nonce' => base64_encode(str_repeat('n', 24)),
-            'sender_public_key' => base64_encode(str_repeat('p', 32)),
+            'sender_public_key' => $aliceDevice['public_key'],
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -128,9 +132,11 @@ class MessengerContactsTest extends TestCase
         DB::table('chat_story_keys')->insert([
             'story_id' => $storyId,
             'user_id' => $bob->id,
+            'recipient_device_uuid' => $bobDevice['device_id'],
+            'sender_device_uuid' => $aliceDevice['device_id'],
             'encrypted_key' => base64_encode(str_repeat('b', 48)),
             'nonce' => base64_encode(str_repeat('m', 24)),
-            'sender_public_key' => base64_encode(str_repeat('p', 32)),
+            'sender_public_key' => $aliceDevice['public_key'],
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -146,13 +152,38 @@ class MessengerContactsTest extends TestCase
         ]);
 
         $this->actingAs($bob)
+            ->withHeader('X-DAODES-DEVICE-ID', $bobDevice['device_id'])
             ->getJson('/stories')
             ->assertOk()
             ->assertJsonCount(0);
 
         $this->actingAs($bob)
+            ->withHeader('X-DAODES-DEVICE-ID', $bobDevice['device_id'])
             ->getJson("/stories/{$storyId}/key")
             ->assertNotFound();
+    }
+
+    private function createSeedV2Device(User $user): array
+    {
+        $user->profile()->updateOrCreate([], [
+            'public_key' => base64_encode(random_bytes(32)),
+            'seed_version' => 2,
+        ]);
+
+        $deviceId = (string) Str::uuid();
+        $devicePublicKey = base64_encode(random_bytes(32));
+        DB::table('chat_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceId,
+            'device_name' => 'Test contact device',
+            'public_key' => $devicePublicKey,
+            'encrypted_private_key' => base64_encode(random_bytes(64)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return ['device_id' => $deviceId, 'public_key' => $devicePublicKey];
     }
 
     private function createUser(): User

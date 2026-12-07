@@ -1,7 +1,6 @@
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice, verifyAccountKeyPossession } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
-import { loadAccountPrivateKey } from './account-key-storage.js';
 
 const root = document.querySelector('[data-messenger-devices]');
 if (root) {
@@ -51,17 +50,15 @@ if (root) {
             throw new Error(`Чат #${chatId}: на этом устройстве нет текущего ключа.`);
         }
 
-        let recipientPrivateKey = deviceContext.devicePrivateKey;
         if (keyData.key_scope !== 'device') {
-            recipientPrivateKey = await loadAccountPrivateKey(userId);
-            if (!recipientPrivateKey) throw new Error('Не найден приватный ключ аккаунта для старого чата. Подтвердите сид-фразу.');
+            throw new Error('Этот чат использует устаревший формат ключей. После перехода на Seed v2 старые чаты не поддерживаются.');
         }
 
         const currentChatKey = nacl.box.open(
             b64ToU8(currentEnvelope.encrypted_key),
             b64ToU8(currentEnvelope.nonce),
             b64ToU8(currentEnvelope.initiator_public_key),
-            recipientPrivateKey
+            deviceContext.devicePrivateKey
         );
         if (!currentChatKey) throw new Error(`Чат #${chatId}: не удалось открыть текущий ключ.`);
 

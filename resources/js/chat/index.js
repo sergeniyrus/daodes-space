@@ -10,7 +10,6 @@ import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
 import { u8ToB64 } from './utils.js';
 import { ensureCurrentDevice } from './device-keys.js';
-import { loadAccountPrivateKey } from './account-key-storage.js';
 import { validateChatAttachment, recordingFileName } from './file-validation.js';
 import { connectChatRealtime } from './realtime.js';
 import { initScheduledMessages } from './scheduled.js';
@@ -48,6 +47,11 @@ const initializeChatPage = async () => {
     const pageAbortController = new AbortController();
     initializedMessengerRoots.set(messengerRoot, chatConfigElement);
     const config = loadChatConfig();
+    let deviceContextPromise = null;
+    const getDeviceContext = () => {
+        if (!deviceContextPromise) deviceContextPromise = ensureCurrentDevice(config, nacl);
+        return deviceContextPromise;
+    };
     const MAX_ENCRYPTED_ATTACHMENT_BYTES = 50 * 1024 * 1024;
     const MAX_ORIGINAL_ATTACHMENT_BYTES = MAX_ENCRYPTED_ATTACHMENT_BYTES - nacl.secretbox.overheadLength;
 
@@ -55,6 +59,7 @@ const initializeChatPage = async () => {
     if (storiesBar) {
         initChatStories({
             userId: config.userId,
+            getDeviceContext,
             csrfToken: config.csrfToken,
             labels: {
                 myStory: storiesBar.dataset.labelMyStory,
@@ -69,6 +74,7 @@ const initializeChatPage = async () => {
     if (channelStoriesBar) {
         initChatStories({
             userId: config.userId,
+            getDeviceContext,
             csrfToken: config.csrfToken,
             chatId: channelStoriesBar.dataset.chatId,
             rootId: 'channelStoriesBar',
@@ -1107,15 +1113,8 @@ const initializeChatPage = async () => {
         setTimeout(() => poller.scrollToBottom(), 100);
     }
 
-    let accountPrivateKey = null;
     try {
-        accountPrivateKey = await loadAccountPrivateKey(config.userId);
-    } catch (error) {
-        console.error('[Messenger] Account key storage unavailable:', error);
-    }
-
-    try {
-        const deviceContext = await ensureCurrentDevice(config, nacl);
+        const deviceContext = await getDeviceContext();
         const r = await fetch(`/chats/${config.chatId}/my-key`, {
             headers: {
                 'X-CSRF-TOKEN': config.csrfToken,
@@ -1132,9 +1131,6 @@ const initializeChatPage = async () => {
 
         const data = await r.json();
 
-        const recipientPrivateKey = data.key_scope === 'device'
-            ? deviceContext.devicePrivateKey
-            : accountPrivateKey;
         const decodeKey = value => new Uint8Array(atob(value).split('').map(c => c.charCodeAt(0)));
         const keyEpochs = Array.isArray(data.key_epochs) && data.key_epochs.length
             ? data.key_epochs
@@ -1146,23 +1142,21 @@ const initializeChatPage = async () => {
                 key_scope: data.key_scope,
             }];
 
-        const needsAccountKey = data.key_scope === 'account'
+        const hasLegacyAccountEnvelope = data.key_scope !== 'device'
             || keyEpochs.some(envelope => envelope.key_scope === 'account');
-        if (needsAccountKey && !accountPrivateKey) {
-            sessionStorage.setItem('url.intended', location.href);
-            location.href = '/setup-keys?new_device=1';
+        if (hasLegacyAccountEnvelope) {
+            console.error('[Messenger] Legacy account-scoped chat keys are not supported by Seed v2.');
+            const errorTarget = document.getElementById('chatMessages');
+            if (errorTarget) errorTarget.textContent = 'Этот чат использует старый формат ключей и будет очищен при переходе на Seed v2.';
             return;
         }
 
         keyEpochs.forEach(envelope => {
-            const envelopePrivateKey = envelope.key_scope === 'account'
-                ? accountPrivateKey
-                : recipientPrivateKey;
             const epochKey = nacl.box.open(
                 decodeKey(envelope.encrypted_key),
                 decodeKey(envelope.nonce),
                 decodeKey(envelope.initiator_public_key),
-                envelopePrivateKey
+                deviceContext.devicePrivateKey
             );
             if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
         });
