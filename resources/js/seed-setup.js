@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl';
-import { deriveAccountKeyPair } from './crypto/seed-v2.js';
+import { deriveAccountKeyPair, generateMnemonic, generateRecoveryPassphrase, validateRecoveryPassphrase } from './crypto/seed-v2.js';
 import { b64ToU8, u8ToB64 } from './chat/utils.js';
 import {
     loadDevicePrivateKey,
@@ -11,6 +11,52 @@ import {
 const config = window.DAODESSeedSetupConfig;
 const button = document.getElementById('confirmSeedV2Button');
 const errorElement = document.getElementById('seedSetupError');
+
+let generatedMnemonic = '';
+
+const refreshMigrationReady = () => {
+    if (!config.needsSeedMigration) return;
+    button.disabled = !generatedMnemonic
+        || !document.getElementById('seedBackupConfirmed')?.checked
+        || !document.getElementById('seedPassphraseInput')?.value
+        || !document.getElementById('seedPassphraseConfirm')?.value;
+};
+
+if (config.needsSeedMigration) {
+    const phraseDisplay = document.getElementById('seedPhraseDisplay');
+    const passphraseInput = document.getElementById('seedPassphraseInput');
+    const passphraseConfirm = document.getElementById('seedPassphraseConfirm');
+    const backupConfirmed = document.getElementById('seedBackupConfirmed');
+
+    generateMnemonic().then(phrase => {
+        generatedMnemonic = phrase;
+        phraseDisplay.textContent = phrase;
+        refreshMigrationReady();
+    }).catch(error => {
+        phraseDisplay.textContent = 'Не удалось создать сид-фразу. Обновите страницу.';
+        errorElement.textContent = error?.message || 'Ошибка генерации Seed v2.';
+    });
+
+    document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(generatedMnemonic);
+            errorElement.textContent = '24 слова скопированы. Сохраните их в надёжном месте.';
+        } catch {
+            errorElement.textContent = 'Не удалось скопировать. Выделите 24 слова и скопируйте вручную.';
+        }
+    });
+
+    document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
+        const phrase = generateRecoveryPassphrase(6);
+        passphraseInput.value = phrase;
+        passphraseConfirm.value = phrase;
+        errorElement.textContent = 'Создана новая случайная passphrase. Сохраните её отдельно от 24 слов.';
+        refreshMigrationReady();
+    });
+
+    [passphraseInput, passphraseConfirm].forEach(input => input?.addEventListener('input', refreshMigrationReady));
+    backupConfirmed?.addEventListener('change', refreshMigrationReady);
+}
 
 const showError = message => {
     errorElement.textContent = message;
@@ -50,9 +96,24 @@ button?.addEventListener('click', async () => {
     let accountKeys = null;
     let pendingDeviceId = null;
     try {
-        const mnemonic = document.getElementById('seedPhraseInput').value.trim();
-        const passphrase = document.getElementById('seedPassphraseInput').value;
+        const mnemonic = config.needsSeedMigration
+            ? generatedMnemonic
+            : document.getElementById('seedPhraseInput').value.trim();
+        const passphraseInput = document.getElementById('seedPassphraseInput');
+        const passphrase = passphraseInput.value;
         const currentPassword = document.getElementById('seedCurrentPassword')?.value || '';
+
+        if (config.needsSeedMigration) {
+            if (!document.getElementById('seedBackupConfirmed')?.checked) {
+                throw new Error('Сначала подтвердите, что сохранили 24 слова и passphrase.');
+            }
+            const normalizedPassphrase = validateRecoveryPassphrase(passphrase);
+            const confirmation = validateRecoveryPassphrase(document.getElementById('seedPassphraseConfirm').value);
+            if (normalizedPassphrase !== confirmation) {
+                throw new Error('Passphrase и её повторный ввод не совпадают.');
+            }
+            if (!currentPassword) throw new Error('Введите текущий пароль аккаунта.');
+        }
 
         accountKeys = await deriveAccountKeyPair(mnemonic, passphrase);
 
@@ -139,6 +200,9 @@ button?.addEventListener('click', async () => {
 
         accountKeys.secret_key.fill(0);
         deviceKeyPair.secretKey.fill(0);
+        generatedMnemonic = '';
+        const phraseDisplay = document.getElementById('seedPhraseDisplay');
+        if (phraseDisplay) phraseDisplay.textContent = 'Секреты сохранены локально. Страница закрывается…';
         window.location.href = config.intendedUrl || '/chats';
     } catch (error) {
         if (pendingDeviceId) {
