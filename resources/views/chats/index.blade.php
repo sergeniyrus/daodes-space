@@ -1121,6 +1121,17 @@
     .messenger-menu-toggle { width: 38px; height: 38px; }
 }
 
+
+/* Search and server-side chat filters */
+.chat-list-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 24px;padding:14px;border:1px solid rgba(0,229,255,.2);border-radius:14px;background:rgba(12,20,34,.72)}
+.chat-list-search{display:flex;align-items:center;gap:9px;flex:1 1 260px;min-width:0;min-height:42px;padding:0 12px;color:#00e5ff;background:#080d18;border:1px solid rgba(0,229,255,.3);border-radius:10px}
+.chat-list-search input{width:100%;min-width:0;color:#fff;background:transparent;border:0;outline:0;font:inherit}
+.chat-list-search input::placeholder{color:#94a3b8}
+.chat-list-filters{display:flex;flex-wrap:wrap;gap:6px}
+.chat-list-filter,.chat-list-reset{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;color:#cbd5e1;background:#111827;border:1px solid rgba(0,229,255,.22);border-radius:9px;text-decoration:none;font:inherit;font-size:.84rem;cursor:pointer}
+.chat-list-filter:hover,.chat-list-filter.active{color:#071018;background:#00e5ff;border-color:#00e5ff}
+.chat-list-reset{color:#ffd700;border-color:rgba(255,215,0,.3)}
+@media(max-width:600px){.chat-list-toolbar{padding:10px}.chat-list-filters{width:100%}.chat-list-filter{flex:1 1 auto;padding:7px 8px;font-size:.78rem}}
 </style>
 
 
@@ -1184,11 +1195,27 @@
             <input type="file" id="chatStoryFileInput" accept="image/*,video/*" hidden>
         </section>
 
+        <form class="chat-list-toolbar" method="GET" action="{{ route('chats.index') }}" role="search">
+            <input type="hidden" name="filter" value="{{ $filter }}">
+            <label class="chat-list-search">
+                <i class="fa fa-search" aria-hidden="true"></i>
+                <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Поиск по чатам и участникам..." aria-label="Поиск по чатам и участникам">
+            </label>
+            <div class="chat-list-filters" aria-label="Фильтр чатов">
+                @foreach (['all' => 'Все', 'groups' => 'Группы', 'channels' => 'Каналы', 'private' => 'Личные', 'unread' => 'Непрочитанные'] as $value => $label)
+                    <button type="submit" name="filter" value="{{ $value }}" class="chat-list-filter {{ $filter === $value ? 'active' : '' }}" aria-pressed="{{ $filter === $value ? 'true' : 'false' }}">{{ $label }}</button>
+                @endforeach
+            </div>
+            @if ($search !== '' || $filter !== 'all')
+                <a class="chat-list-reset" href="{{ route('chats.index') }}">Сбросить</a>
+            @endif
+        </form>
 
         {{-- =====================================================
              ГРУППОВЫЕ ЧАТЫ
              ===================================================== --}}
 
+        @if ($showGroupChats)
         <h2 class="text-center chats-section-title">
             {{ __('chats.group_chats') }}
         </h2>
@@ -1320,6 +1347,8 @@
             {{ $groupChats->links() }}
 
         </div>
+        @endif
+
 
 
 
@@ -1327,6 +1356,7 @@
              ЛИЧНЫЕ СООБЩЕНИЯ
              ===================================================== --}}
 
+        @if ($showPrivateChats)
         <table class="chat-table private-chat-table">
 
             <thead>
@@ -1437,6 +1467,7 @@
             {{ $privateChats->links() }}
 
         </div>
+        @endif
 
 
 
