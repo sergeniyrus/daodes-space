@@ -6,6 +6,7 @@ use App\Services\IPFSService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -15,7 +16,7 @@ class ResetMessengerForSeedV2 extends Command
         {--apply : Execute the destructive reset (dry-run is the default)}
         {--backup= : Absolute or relative path to a verified database backup}
         {--confirm= : Must equal RESET-MESSENGER}
-        {--unpin-ipfs : Unpin only Messenger CIDs with no references elsewhere in the database}';
+        {--unpin-ipfs : Unpin only Messenger CIDs with no references elsewhere in the database}\n        {--purge-legacy-seeds : Purge old server-side seed words only after every account has migrated to Seed v2}';
 
     protected $description = 'Dry-run or perform the one-time Messenger data reset required by DAODES Seed v2.';
 
@@ -31,6 +32,15 @@ class ResetMessengerForSeedV2 extends Command
         foreach ($tables as $table) {
             $counts[$table] = DB::table($table)->count();
         }
+
+        $legacySeedRows = Schema::hasTable('seed') ? DB::table('seed')->count() : 0;
+        $accountsNeedingSeedV2 = Schema::hasTable('user_profiles')
+            ? DB::table('users')
+                ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
+                ->whereNull('user_profiles.seed_version')
+                ->orWhere('user_profiles.seed_version', '!=', 2)
+                ->count()
+            : DB::table('users')->count();
 
         $dependentForeignKeys = $this->dependentForeignKeys($tables);
         $dependentCounts = [];
@@ -59,6 +69,9 @@ class ResetMessengerForSeedV2 extends Command
             'total_rows' => array_sum($counts) + array_sum($dependentCounts),
             'dependent_rows' => $dependentCounts,
             'dependent_total' => array_sum($dependentCounts),
+            'legacy_seed_records' => $legacySeedRows,
+            'accounts_not_migrated_to_seed_v2' => $accountsNeedingSeedV2,
+            'purge_legacy_seeds_requested' => (bool) $this->option('purge-legacy-seeds'),
             'ipfs' => [
                 'candidate_cids' => array_values(array_keys($cids)),
                 'candidate_count' => count($cids),
@@ -75,6 +88,8 @@ class ResetMessengerForSeedV2 extends Command
         $this->info('Строк Messenger к удалению: ' . array_sum($counts));
         $this->info('Связанных строк в общих таблицах: ' . array_sum($dependentCounts));
         $this->info('Всего строк к удалению: ' . (array_sum($counts) + array_sum($dependentCounts)));
+        $this->info('Старых записей seed на сервере: ' . $legacySeedRows);
+        $this->info('Аккаунтов, ещё не перешедших на Seed v2: ' . $accountsNeedingSeedV2);
         $this->info('Найдено IPFS CID: ' . count($cids));
         $this->info('CID с внешними ссылками: ' . count($externalReferences));
         $this->info('CID без обнаруженных внешних ссылок: ' . count($safeToUnpin));
@@ -102,6 +117,11 @@ class ResetMessengerForSeedV2 extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('purge-legacy-seeds') && $accountsNeedingSeedV2 > 0) {
+            $this->error('Нельзя удалять старые seed-записи: не все аккаунты перешли на Seed v2. Messenger reset отменён.');
+            return self::FAILURE;
+        }
+
         $manifestDirectory = storage_path('app/private');
         File::ensureDirectoryExists($manifestDirectory);
         $manifestPath = $manifestDirectory . '/messenger-seed-v2-reset-' . now()->format('Ymd-His') . '-' . Str::lower(Str::random(6)) . '.json';
@@ -114,7 +134,8 @@ class ResetMessengerForSeedV2 extends Command
 
         $deleted = [];
         $deletedDependent = [];
-        DB::transaction(function () use ($dependentForeignKeys, $deleteOrder, &$deleted, &$deletedDependent) {
+        $legacySeedsDeleted = 0;
+        DB::transaction(function () use ($dependentForeignKeys, $deleteOrder, &$deleted, &$deletedDependent, &$legacySeedsDeleted) {
             foreach ($dependentForeignKeys as $foreignKey) {
                 $key = $foreignKey['table'] . '.' . $foreignKey['column'] . ' -> '
                     . $foreignKey['parent_table'] . '.' . $foreignKey['parent_column'];
@@ -126,6 +147,10 @@ class ResetMessengerForSeedV2 extends Command
 
             foreach ($deleteOrder as $table) {
                 $deleted[$table] = DB::table($table)->delete();
+            }
+
+            if ($this->option('purge-legacy-seeds') && Schema::hasTable('seed')) {
+                $legacySeedsDeleted = DB::table('seed')->delete();
             }
         });
 
@@ -145,7 +170,8 @@ class ResetMessengerForSeedV2 extends Command
 
         $summary['deleted_rows'] = $deleted;
         $summary['deleted_dependent_rows'] = $deletedDependent;
-        $summary['deleted_total'] = array_sum($deleted) + array_sum($deletedDependent);
+        $summary['deleted_legacy_seed_rows'] = $legacySeedsDeleted;
+        $summary['deleted_total'] = array_sum($deleted) + array_sum($deletedDependent) + $legacySeedsDeleted;
         $summary['ipfs']['unpin_results'] = $unpinResults;
         $summary['completed_at'] = now()->toIso8601String();
         File::put($manifestPath, json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -153,7 +179,8 @@ class ResetMessengerForSeedV2 extends Command
         $this->info('Messenger-данные удалены. Аккаунты, профили, кошельки и общие push-устройства сохранены.');
         $this->info('Удалено строк Messenger: ' . array_sum($deleted));
         $this->info('Удалено связанных строк: ' . array_sum($deletedDependent));
-        $this->info('Всего удалено строк: ' . (array_sum($deleted) + array_sum($deletedDependent)));
+        $this->info('Удалено старых seed-записей: ' . $legacySeedsDeleted);
+        $this->info('Всего удалено строк: ' . (array_sum($deleted) + array_sum($deletedDependent) + $legacySeedsDeleted));
         $this->info('Манифест: ' . $manifestPath);
         if (!$this->option('unpin-ipfs')) {
             $this->comment('IPFS pins оставлены без изменений. Для отдельного запуска потребуется --unpin-ipfs.');
