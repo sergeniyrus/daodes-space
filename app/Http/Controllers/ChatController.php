@@ -24,12 +24,12 @@ class ChatController extends Controller
         $search = trim((string) ($validated['q'] ?? ''));
         $filter = $validated['filter'] ?? 'all';
 
-        $applySearch = function ($query) use ($search) {
+        $applySearch = function ($query) use ($search, $user) {
             if ($search === '') {
                 return;
             }
 
-            $query->where(function ($nested) use ($search) {
+            $query->where(function ($nested) use ($search, $user) {
                 $nested->where('name', 'like', '%' . $search . '%')
                     ->orWhereHas('participants', function ($participants) use ($search) {
                         $participants->where('users.id', '!=', $user->id)
