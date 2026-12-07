@@ -232,10 +232,7 @@ class ResetMessengerForSeedV2 extends Command
             ->select(['TABLE_NAME', 'COLUMN_NAME'])
             ->where('TABLE_SCHEMA', DB::connection()->getDatabaseName())
             ->whereIn('TABLE_NAME', $tables)
-            ->where(function ($query) {
-                $query->where('COLUMN_NAME', 'like', '%cid%')
-                    ->orWhere('COLUMN_NAME', 'like', '%ipfs%');
-            })
+            ->whereIn('DATA_TYPE', ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json'])
             ->get();
 
         $cids = [];
@@ -243,28 +240,16 @@ class ResetMessengerForSeedV2 extends Command
             $table = (string) $column->TABLE_NAME;
             $name = (string) $column->COLUMN_NAME;
             foreach (DB::table($table)->whereNotNull($name)->distinct()->pluck($name) as $value) {
-                $cid = $this->extractCid((string) $value);
-                if ($cid !== null) $cids[$cid] = true;
+                if (!is_string($value) || $value === '') continue;
+                if (preg_match_all('/(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{30,})/', $value, $matches) > 0) {
+                    foreach ($matches[0] as $cid) {
+                        $cids[$cid] = true;
+                    }
+                }
             }
         }
 
         return $cids;
-    }
-
-    private function extractCid(string $value): ?string
-    {
-        $value = trim($value);
-        if ($value === '') return null;
-
-        if (preg_match('~(?:/ipfs/|ipfs://)([^/?#]+)~i', $value, $matches)) {
-            $value = $matches[1];
-        }
-
-        if (strlen($value) < 20 || strlen($value) > 128 || !preg_match('/^[A-Za-z0-9]+$/', $value)) {
-            return null;
-        }
-
-        return $value;
     }
 
     /**
