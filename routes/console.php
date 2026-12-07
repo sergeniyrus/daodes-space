@@ -199,7 +199,7 @@ Schedule::call(function () {
             if (!$message) {
                 try {
                     app(IPFSService::class)->unpinFile($cid);
-                } catch (\\Throwable $cleanupException) {
+                } catch (\Throwable $cleanupException) {
                     report($cleanupException);
                 }
                 continue;
