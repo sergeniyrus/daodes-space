@@ -316,7 +316,6 @@ export class MessagePoller {
                              data-cid="${this.escapeAttr(msg.ipfs_cid)}"
                              data-message-type="${this.escapeAttr(msg.message_type || 'text')}"
                              data-attachment-id="${msg.attachments?.[0]?.id || ''}"
-                         data-view-once="${msg.view_once ? '1' : '0'}"
                              data-view-once="${msg.view_once ? '1' : '0'}"
                              data-is-edited="${isEdited}">
                             ${replyPreview}
@@ -444,6 +443,7 @@ export class MessagePoller {
                          data-cid="${this.escapeAttr(msg.ipfs_cid)}"
                          data-message-type="${this.escapeAttr(msg.message_type || 'text')}"
                          data-attachment-id="${msg.attachments?.[0]?.id || ''}"
+                         data-view-once="${msg.view_once ? '1' : '0'}"
                          data-is-edited="${msg.is_edited === true}">
                         ${replyPreview}
                         <div class="${msg.sender.id === this.config.userId ? 'my-card-body' : 'card-body'}">
