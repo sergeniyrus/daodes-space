@@ -1148,6 +1148,7 @@ const initializeChatPage = async () => {
                 if (!ui.editingMessageId) chatDrafts?.save(input.value);
             }, { signal: pageAbortController.signal });
             input.addEventListener('blur', () => chatDrafts?.flush(), { signal: pageAbortController.signal });
+            chatDrafts.save(input.value);
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') chatDrafts?.flush();
             }, { signal: pageAbortController.signal });
