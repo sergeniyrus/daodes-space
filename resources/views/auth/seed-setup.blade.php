@@ -207,15 +207,63 @@ async function confirmWithSeed() {
 
         if (res.ok && data.status === 'success') {
             const deviceIdKey = `messengerDeviceId_${CURRENT_USER_ID}`;
-            let deviceId = localStorage.getItem(deviceIdKey);
-            if (!deviceId) {
-                const uuidBytes = nacl.randomBytes(16);
-                uuidBytes[6] = (uuidBytes[6] & 0x0f) | 0x40;
-                uuidBytes[8] = (uuidBytes[8] & 0x3f) | 0x80;
-                const hex = Array.from(uuidBytes, byte => byte.toString(16).padStart(2, '0')).join('');
-                deviceId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-                localStorage.setItem(deviceIdKey, deviceId);
+            const devicesResponse = await fetch('/messenger/devices', {
+                credentials: 'include',
+                headers: { 'Accept': 'application/json' }
+            });
+            const devicesData = await devicesResponse.json();
+            if (!devicesResponse.ok) {
+                throw new Error(devicesData.message || 'Не удалось проверить зарегистрированные устройства');
             }
+
+            const previousDeviceId = localStorage.getItem(deviceIdKey);
+            const previousDevice = (devicesData.devices || []).find(device =>
+                device.device_uuid === previousDeviceId && !device.revoked_at
+            );
+            const previousEncrypted = previousDeviceId
+                ? localStorage.getItem(`devicePrivateKeyEncrypted_${CURRENT_USER_ID}_${previousDeviceId}`)
+                : null;
+            const previousNonce = previousDeviceId
+                ? localStorage.getItem(`devicePrivateKeyNonce_${CURRENT_USER_ID}_${previousDeviceId}`)
+                : null;
+            const previousPublic = previousDeviceId
+                ? localStorage.getItem(`devicePublicKey_${CURRENT_USER_ID}_${previousDeviceId}`)
+                : null;
+
+            // Повторное подтверждение seed на уже зарегистрированном браузере
+            // не должно менять его ключевую пару: старые конверты чатов привязаны к ней.
+            let previousDeviceKeyIsValid = false;
+            if (previousDevice && previousEncrypted && previousNonce && previousPublic) {
+                try {
+                    const recoveredDevicePrivateKey = nacl.secretbox.open(
+                        b64ToU8(previousEncrypted),
+                        b64ToU8(previousNonce),
+                        b64ToU8(keys.secret_key)
+                    );
+                    previousDeviceKeyIsValid = Boolean(
+                        recoveredDevicePrivateKey
+                        && recoveredDevicePrivateKey.length === nacl.box.secretKeyLength
+                        && u8ToB64(nacl.scalarMult.base(recoveredDevicePrivateKey)) === previousPublic
+                    );
+                } catch (error) {
+                    previousDeviceKeyIsValid = false;
+                }
+            }
+
+            if (previousDeviceKeyIsValid) {
+                localStorage.setItem(`userPrivateKey_${CURRENT_USER_ID}`, keys.secret_key);
+                const intended = '{{ session()->get("url.intended", "/chats") }}';
+                window.location.href = intended;
+                return;
+            }
+
+            // Новый UUID обязателен, если прежнее устройство отозвано или локальная
+            // копия его приватного ключа потеряна. Повторно использовать UUID нельзя.
+            const uuidBytes = nacl.randomBytes(16);
+            uuidBytes[6] = (uuidBytes[6] & 0x0f) | 0x40;
+            uuidBytes[8] = (uuidBytes[8] & 0x3f) | 0x80;
+            const hex = Array.from(uuidBytes, byte => byte.toString(16).padStart(2, '0')).join('');
+            const deviceId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 
             const deviceKeyPair = nacl.box.keyPair();
             const deviceNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
@@ -249,6 +297,8 @@ async function confirmWithSeed() {
             if (!deviceResponse.ok || deviceResult.status !== 'success') {
                 throw new Error(deviceResult.message || 'Не удалось зарегистрировать это устройство');
             }
+
+            localStorage.setItem(deviceIdKey, deviceId);
 
             // Секретный ключ устройства хранится локально только в зашифрованном виде.
             localStorage.setItem(`devicePrivateKeyEncrypted_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(encryptedDevicePrivateKey));
