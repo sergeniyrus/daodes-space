@@ -48,24 +48,15 @@ class ChatMeetingController extends Controller
             'description_nonce' => 'nullable|string|max:255|required_with:encrypted_description',
             'starts_at' => 'required|date|after:now',
             'duration_minutes' => 'required|integer|min:5|max:480',
-            'participant_ids' => 'nullable|array|max:100',
-            'participant_ids.*' => 'integer|distinct',
         ]);
 
-        $participantIds = collect($validated['participant_ids'] ?? [])
+        $participantIds = DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->pluck('user_id')
             ->map(fn ($id) => (int) $id)
             ->push((int) Auth::id())
             ->unique()
             ->values();
-
-        $chatParticipantIds = DB::table('chat_user')
-            ->where('chat_id', $chat->id)
-            ->pluck('user_id')
-            ->map(fn ($id) => (int) $id);
-
-        if ($participantIds->diff($chatParticipantIds)->isNotEmpty()) {
-            return response()->json(['status' => 'error', 'message' => 'Приглашать можно только участников этого чата.'], 422);
-        }
 
         $startsAt = \Illuminate\Support\Carbon::parse($validated['starts_at']);
         if ($startsAt->lt(now()->addMinute()) || $startsAt->gt(now()->addYear())) {

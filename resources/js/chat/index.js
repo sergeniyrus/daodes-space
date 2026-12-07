@@ -905,10 +905,15 @@ const initializeChatPage = async () => {
                 picker.hidden = false;
                 picker.style.position = 'fixed';
                 picker.style.zIndex = '200000';
-                const width = picker.offsetWidth;
-                const height = picker.offsetHeight;
-                picker.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left)) + 'px';
-                picker.style.top = (rect.top >= height + 12 ? rect.top - height - 8 : Math.min(window.innerHeight - height - 8, rect.bottom + 8)) + 'px';
+                const width = picker.getBoundingClientRect().width;
+                const height = picker.getBoundingClientRect().height;
+                const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left));
+                const spaceBelow = window.innerHeight - rect.bottom;
+                const top = spaceBelow >= height + 12
+                    ? rect.bottom + 8
+                    : Math.max(8, rect.top - height - 8);
+                picker.style.left = left + 'px';
+                picker.style.top = Math.min(top, window.innerHeight - height - 8) + 'px';
             }
             return;
         }
@@ -1203,19 +1208,28 @@ const initializeChatPage = async () => {
         const muteStatus = document.getElementById('chatMuteStatus');
         const muteIcon = muteToggle?.querySelector('i');
 
-        const isChatMuted = () => Boolean(
-            config.mutedUntil && new Date(config.mutedUntil).getTime() > Date.now()
-        );
+        const isChatMuted = () => {
+            const mutedUntil = config.mutedUntil ? new Date(config.mutedUntil).getTime() : NaN;
+            return Number.isFinite(mutedUntil) && mutedUntil > Date.now();
+        };
 
         const renderMuteState = () => {
             const muted = isChatMuted();
             muteToggle?.classList.toggle('is-muted', muted);
             muteToggle?.setAttribute('aria-pressed', muted ? 'true' : 'false');
+            muteToggle?.setAttribute('aria-label', muted ? 'Включить уведомления' : 'Отключить уведомления');
+            muteToggle?.setAttribute('title', muted ? 'Включить уведомления' : 'Отключить уведомления');
             if (muteIcon) {
                 muteIcon.classList.toggle('fa-bell', !muted);
                 muteIcon.classList.toggle('fa-bell-slash', muted);
             }
-            muteStatus?.classList.toggle('is-muted', muted);
+            if (muteStatus) {
+                muteStatus.classList.toggle('is-muted', muted);
+                muteStatus.textContent = muted
+                    ? (config.translations?.mutedUntil || 'Уведомления отключены до :date')
+                        .replace(':date', new Date(config.mutedUntil).toLocaleString())
+                    : (config.translations?.notificationsEnabled || 'Уведомления включены');
+            }
         };
 
         renderMuteState();
@@ -1252,12 +1266,7 @@ const initializeChatPage = async () => {
                     document.getElementById('chat-config').dataset.mutedUntil = data.muted_until || '';
                     renderMuteState();
 
-                    if (data.muted_until) {
-                        muteStatus.textContent = (config.translations.mutedUntil || 'Muted until :date')
-                            .replace(':date', new Date(data.muted_until).toLocaleString());
-                    } else {
-                        muteStatus.textContent = config.translations.notificationsEnabled || 'Notifications enabled';
-                    }
+                    renderMuteState();
 
                     muteMenu.hidden = true;
                     muteToggle?.setAttribute('aria-expanded', 'false');

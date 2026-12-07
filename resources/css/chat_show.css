@@ -1687,3 +1687,87 @@
     .chat-header-tools .chat-mute-status { max-width: 44vw !important; font-size: .68rem !important; }
     .chat-upcoming-meeting-indicator { max-width: 48vw; font-size: .68rem; }
 }
+
+
+/* Follow-up fixes: readable reaction picker, visible meeting row and mute state. */
+.reaction-picker {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(48px, 1fr));
+    gap: 7px;
+    width: min(320px, calc(100vw - 16px));
+    min-width: min(280px, calc(100vw - 16px));
+    max-width: min(360px, calc(100vw - 16px));
+    max-height: min(180px, calc(100vh - 16px));
+    padding: 10px;
+}
+.reaction-picker .reaction-choice {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px;
+    font-size: 1.55rem;
+    line-height: 1;
+}
+.chat-upcoming-meeting-slot {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    padding: 0 12px 8px;
+    box-sizing: border-box;
+}
+.chat-upcoming-meeting-slot[hidden],
+.chat-upcoming-meeting-indicator[hidden] { display: none !important; }
+.chat-upcoming-meeting-indicator {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: min(100%, 560px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.chat-header-tools .chat-mute-status,
+.telegram-chat-layout .chat-mute-status {
+    display: inline-flex !important;
+    flex: 0 1 auto !important;
+    max-width: min(280px, 34vw) !important;
+    overflow: visible !important;
+    color: #e5edf7 !important;
+    font-size: .76rem !important;
+    line-height: 1.35;
+    white-space: normal !important;
+    text-align: right;
+}
+.telegram-chat-layout .chat-mute-status::before { content: none !important; display: none !important; }
+.chat-header-tools .chat-mute-controls > button {
+    font-size: 16px !important;
+}
+.chat-header-tools .chat-mute-controls > button::before {
+    content: none !important;
+    display: none !important;
+}
+.chat-header-tools .chat-mute-controls > button i {
+    display: inline-block;
+    font-size: 16px;
+}
+@media (max-width: 720px) {
+    .chat-upcoming-meeting-slot { justify-content: flex-start; padding: 0 8px 7px; }
+    .chat-upcoming-meeting-indicator { max-width: 100%; font-size: .72rem; }
+    .chat-header-tools .chat-mute-status,
+    .telegram-chat-layout .chat-mute-status {
+        max-width: min(46vw, 190px) !important;
+        font-size: .68rem !important;
+    }
+}
+
+.chat-meeting-participants-note {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    color: #cbd5e1;
+    background: rgba(0, 229, 255, .06);
+    border: 1px solid rgba(0, 229, 255, .2);
+    border-radius: 9px;
+    font-size: .88rem;
+    line-height: 1.45;
+}

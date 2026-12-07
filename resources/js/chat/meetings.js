@@ -34,8 +34,8 @@ export function initChatMeetings(config, crypto) {
         if (!response.ok) throw new Error('Не удалось загрузить встречи');
         const meetings = await response.json();
 
-        const header = document.querySelector('.chat-header-tools');
-        if (header) {
+        const indicatorSlot = document.getElementById('chatUpcomingMeetingSlot');
+        if (indicatorSlot) {
             let indicator = document.getElementById('chatUpcomingMeetingIndicator');
             if (!indicator) {
                 indicator = document.createElement('button');
@@ -46,20 +46,22 @@ export function initChatMeetings(config, crypto) {
                     modal.hidden = false;
                     load().catch(error => console.error('[ChatMeetings] Refresh failed:', error));
                 });
-                header.prepend(indicator);
+                indicatorSlot.appendChild(indicator);
             }
             const upcoming = meetings
-                .filter(item => item.status === 'scheduled' && new Date(item.starts_at) > new Date())
+                .filter(item => item.status === 'scheduled' && new Date(item.starts_at).getTime() > Date.now())
                 .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0];
             if (upcoming) {
                 const title = decrypt(upcoming.encrypted_title, upcoming.title_nonce);
-                indicator.textContent = '📅 Созвон: ' + title + ' · ' +
-                    new Date(upcoming.starts_at).toLocaleString() + ' · ' +
-                    upcoming.duration_minutes + ' мин.';
+                const startsAt = new Date(upcoming.starts_at);
+                indicator.textContent = '📅 Запланирован созвон: ' + title + ' · ' +
+                    startsAt.toLocaleString() + ' · ' + upcoming.duration_minutes + ' мин.';
                 indicator.hidden = false;
                 indicator.title = 'Открыть запланированный созвон';
+                indicatorSlot.hidden = false;
             } else {
                 indicator.hidden = true;
+                indicatorSlot.hidden = true;
             }
         }
 
@@ -209,7 +211,6 @@ export function initChatMeetings(config, crypto) {
 
         const encryptedTitle = encrypt(title);
         const encryptedDescription = description ? encrypt(description) : null;
-        const participantIds = [...form.querySelectorAll('[name="participant_ids"]:checked')].map(input => Number(input.value));
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
 
@@ -229,7 +230,6 @@ export function initChatMeetings(config, crypto) {
                     description_nonce: encryptedDescription?.nonce || null,
                     starts_at: startsAt.toISOString(),
                     duration_minutes: duration,
-                    participant_ids: participantIds,
                 }),
             });
             const data = await response.json();
