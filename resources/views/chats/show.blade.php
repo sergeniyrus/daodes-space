@@ -3697,6 +3697,7 @@ body.chat-page .telegram-chat-layout .chat-container {
                         <option value="90">1 час 30 минут</option>
                         <option value="120">2 часа</option>
                     </select>
+                    <output id="chatMeetingDurationSummary" class="chat-meeting-duration-summary" aria-live="polite">Длительность: 30 мин.</output>
                     <label>Пригласить участников</label>
                     <div class="chat-meeting-invitees">
                         @foreach ($chat->users as $meetingParticipant)

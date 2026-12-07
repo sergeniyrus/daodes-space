@@ -34,6 +34,35 @@ export function initChatMeetings(config, crypto) {
         if (!response.ok) throw new Error('Не удалось загрузить встречи');
         const meetings = await response.json();
 
+        const header = document.querySelector('.chat-header-tools');
+        if (header) {
+            let indicator = document.getElementById('chatUpcomingMeetingIndicator');
+            if (!indicator) {
+                indicator = document.createElement('button');
+                indicator.type = 'button';
+                indicator.id = 'chatUpcomingMeetingIndicator';
+                indicator.className = 'chat-upcoming-meeting-indicator';
+                indicator.addEventListener('click', () => {
+                    modal.hidden = false;
+                    load().catch(error => console.error('[ChatMeetings] Refresh failed:', error));
+                });
+                header.prepend(indicator);
+            }
+            const upcoming = meetings
+                .filter(item => item.status === 'scheduled' && new Date(item.starts_at) > new Date())
+                .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0];
+            if (upcoming) {
+                const title = decrypt(upcoming.encrypted_title, upcoming.title_nonce);
+                indicator.textContent = '📅 Созвон: ' + title + ' · ' +
+                    new Date(upcoming.starts_at).toLocaleString() + ' · ' +
+                    upcoming.duration_minutes + ' мин.';
+                indicator.hidden = false;
+                indicator.title = 'Открыть запланированный созвон';
+            } else {
+                indicator.hidden = true;
+            }
+        }
+
         if (!meetings.length) {
             const empty = document.createElement('p');
             empty.textContent = 'Запланированных созвонов пока нет.';
@@ -152,6 +181,20 @@ export function initChatMeetings(config, crypto) {
         try { await load(); } catch (error) { window.alert(error.message); }
     });
     closeButton?.addEventListener('click', () => { modal.hidden = true; });
+
+    const durationSelect = form.elements.duration_minutes;
+    const durationSummary = document.getElementById('chatMeetingDurationSummary');
+    const updateDurationSummary = () => {
+        if (!durationSelect || !durationSummary) return;
+        const minutes = Number(durationSelect.value || 30);
+        durationSummary.textContent = minutes >= 60
+            ? 'Длительность: ' + Math.floor(minutes / 60) + ' ч.' + (minutes % 60 ? ' ' + (minutes % 60) + ' мин.' : '')
+            : 'Длительность: ' + minutes + ' мин.';
+    };
+    durationSelect?.addEventListener('change', updateDurationSummary);
+    updateDurationSummary();
+
+    load().catch(error => console.error('[ChatMeetings] Initial load failed:', error));
 
     form.addEventListener('submit', async event => {
         event.preventDefault();

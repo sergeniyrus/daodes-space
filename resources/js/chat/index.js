@@ -881,18 +881,43 @@ const initializeChatPage = async () => {
         await poller.load();
     });
 
-    chatMessages.addEventListener('click', async event => {
+    const restoreReactionPicker = picker => {
+        if (!picker) return;
+        picker.hidden = true;
+        if (picker.__origin && picker.parentElement === document.body) {
+            picker.__origin.appendChild(picker);
+            delete picker.__origin;
+        }
+        delete picker.dataset.messageId;
+    };
+
+    document.addEventListener('click', async event => {
         const addButton = event.target.closest('.add-reaction');
         if (addButton) {
+            document.querySelectorAll('.reaction-picker').forEach(item => restoreReactionPicker(item));
             const picker = addButton.parentElement.querySelector('.reaction-picker');
-            if (picker) picker.hidden = !picker.hidden;
+            if (picker) {
+                const message = addButton.closest('.message');
+                const rect = addButton.getBoundingClientRect();
+                picker.__origin = picker.parentElement;
+                picker.dataset.messageId = message?.dataset.id || '';
+                document.body.appendChild(picker);
+                picker.hidden = false;
+                picker.style.position = 'fixed';
+                picker.style.zIndex = '200000';
+                const width = picker.offsetWidth;
+                const height = picker.offsetHeight;
+                picker.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left)) + 'px';
+                picker.style.top = (rect.top >= height + 12 ? rect.top - height - 8 : Math.min(window.innerHeight - height - 8, rect.bottom + 8)) + 'px';
+            }
             return;
         }
 
         const reactionButton = event.target.closest('.reaction-choice, .reaction-pill');
         if (!reactionButton) return;
 
-        const messageElement = reactionButton.closest('.message');
+        const messageElement = reactionButton.closest('.message')
+            || document.querySelector('.message[data-id="' + (reactionButton.closest('.reaction-picker')?.dataset.messageId || '') + '"]');
         const messageId = messageElement?.dataset.id;
         const reaction = reactionButton.dataset.reaction;
         if (!messageId || !reaction) return;
@@ -921,8 +946,9 @@ const initializeChatPage = async () => {
                 activePill?.classList.add('active');
             }
 
-            const picker = messageElement.querySelector('.reaction-picker');
-            if (picker) picker.hidden = true;
+            const picker = document.querySelector('.reaction-picker[data-message-id="' + messageId + '"]')
+                || messageElement.querySelector('.reaction-picker');
+            if (picker) restoreReactionPicker(picker);
         } catch (error) {
             console.error('Message reaction failed:', error);
             window.alert(error.message || 'Не удалось сохранить реакцию');
@@ -932,10 +958,8 @@ const initializeChatPage = async () => {
     });
 
     document.addEventListener('click', event => {
-        if (event.target.closest('.message-reactions')) return;
-        document.querySelectorAll('.reaction-picker').forEach(picker => {
-            picker.hidden = true;
-        });
+        if (event.target.closest('.message-reactions, .reaction-picker')) return;
+        document.querySelectorAll('.reaction-picker').forEach(picker => restoreReactionPicker(picker));
     });
 
     form.addEventListener('submit', e => {
