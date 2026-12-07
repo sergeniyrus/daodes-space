@@ -81,6 +81,10 @@ class MessengerChatSecurityTest extends TestCase
 
     public function test_personal_chat_creation_stores_only_keys_for_its_two_participants(): void
     {
+        // The application reserves IDs 1 and 2 for system accounts.
+        $this->createUser();
+        $this->createUser();
+
         $owner = $this->createUser();
         $recipient = $this->createUser();
 
