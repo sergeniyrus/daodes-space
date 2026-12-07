@@ -51,7 +51,7 @@ class MessengerMeetingsTest extends TestCase
             'duration_minutes' => 30,
         ])->assertCreated();
 
-        $meeting = \\Illuminate\\Support\\Facades\\DB::table('chat_meetings')
+        $meeting = \Illuminate\Support\Facades\DB::table('chat_meetings')
             ->where('chat_id', $chat->id)
             ->first();
 
@@ -87,7 +87,7 @@ class MessengerMeetingsTest extends TestCase
             'duration_minutes' => 30,
         ])->assertCreated();
 
-        $meeting = \\Illuminate\\Support\\Facades\\DB::table('chat_meetings')
+        $meeting = \Illuminate\Support\Facades\DB::table('chat_meetings')
             ->where('chat_id', $chat->id)
             ->first();
 
