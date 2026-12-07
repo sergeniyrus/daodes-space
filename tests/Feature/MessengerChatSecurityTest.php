@@ -1,0 +1,104 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Chat;
+use App\Models\ChatMemberKey;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class MessengerChatSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_non_member_cannot_fetch_chat_key_even_if_a_key_row_exists(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $outsider = $this->createUser();
+
+        $chat = Chat::create([
+            'name' => 'Private key test',
+            'type' => 'group',
+            'initiator_id' => $owner->id,
+        ]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        ChatMemberKey::create([
+            'chat_id' => $chat->id,
+            'user_id' => $outsider->id,
+            'encrypted_key' => base64_encode(str_repeat('e', 48)),
+            'nonce' => base64_encode(str_repeat('n', 24)),
+            'sender_public_key' => base64_encode(str_repeat('p', 32)),
+        ]);
+
+        $this->actingAs($outsider)
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertForbidden();
+    }
+
+    public function test_chat_creation_rejects_encryption_keys_for_non_participants(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $outsider = $this->createUser();
+
+        $response = $this->actingAs($owner)->postJson('/chats', [
+            'chat_type' => 'group',
+            'name' => 'Key scope test',
+            'users' => json_encode([$owner->id, $member->id]),
+            'encrypted_keys' => [
+                $owner->id => [
+                    'encrypted_key' => base64_encode(str_repeat('a', 48)),
+                    'nonce' => base64_encode(str_repeat('n', 24)),
+                ],
+                $member->id => [
+                    'encrypted_key' => base64_encode(str_repeat('b', 48)),
+                    'nonce' => base64_encode(str_repeat('m', 24)),
+                ],
+                $outsider->id => [
+                    'encrypted_key' => base64_encode(str_repeat('c', 48)),
+                    'nonce' => base64_encode(str_repeat('o', 24)),
+                ],
+            ],
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertDatabaseMissing('chats', ['name' => 'Key scope test']);
+    }
+
+    public function test_create_or_open_sends_new_personal_chat_through_browser_key_setup(): void
+    {
+        $owner = $this->createUser();
+        $recipient = $this->createUser();
+
+        $response = $this->actingAs($owner)
+            ->postJson("/chats/create-or-open/{$recipient->id}")
+            ->assertOk()
+            ->assertJsonPath('status', 'setup_required');
+
+        $this->assertStringContainsString(
+            'user_id=' . $recipient->id,
+            $response->json('redirect_url')
+        );
+
+        $this->assertDatabaseMissing('chats', [
+            'type' => 'personal',
+            'initiator_id' => $owner->id,
+        ]);
+    }
+
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->name = 'messenger_security_' . Str::uuid();
+        $user->password = 'test-password';
+        $user->keyword = 'synthetic-test-keyword';
+        $user->save();
+
+        return $user;
+    }
+}
