@@ -54,7 +54,7 @@ class PruneExpiredChatMessages extends Command
                         ->where('ipfs_cid', $cid)
                         ->exists()
                         || DB::table('message_attachments')->where('ipfs_cid', $cid)->exists()
-                        || DB::table('chat_stories')->where('ipfs_cid', $cid)->exists()
+                        || (DB::getSchemaBuilder()->hasTable('chat_stories') && DB::table('chat_stories')->where('ipfs_cid', $cid)->exists())
                         || (DB::getSchemaBuilder()->hasTable('chat_channel_stories')
                             && DB::table('chat_channel_stories')->where('ipfs_cid', $cid)->exists());
 
