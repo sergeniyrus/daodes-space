@@ -1,12 +1,14 @@
 # DAODES Seed v2 cryptographic format
 
-Status: implementation foundation; not yet wired into registration or device enrollment.
+Status: implemented in the Seed v2 registration and device-enrollment branch. Production rollout and the one-time Messenger data reset remain separate deployment steps.
 
 ## Recovery material
 
 - Generate exactly 256 bits using the browser Web Crypto CSPRNG.
 - Encode as a standard 24-word BIP-39 English mnemonic (11-bit word indexes, 8-bit checksum).
-- The user separately chooses a recovery passphrase. DAODES requires at least six words; the UI should recommend six words generated uniformly from the BIP-39 list (about 66 bits when selected independently and uniformly).
+- The user separately chooses a recovery passphrase of at least six distinct words from the BIP-39 English word list.
+- The UI can generate six distinct words uniformly using Web Crypto randomness (about 66 bits when selected independently and uniformly). This generator is the recommended way to create the passphrase.
+- A user-created memorable phrase may have much less entropy even if it contains six different dictionary words.
 - The mnemonic and passphrase are entered and processed only in the browser. Neither is sent to the server or persisted in localStorage, sessionStorage, IndexedDB, cookies, logs, or analytics.
 - Losing either recovery component means the account encryption keys cannot be reconstructed.
 
@@ -22,10 +24,20 @@ Status: implementation foundation; not yet wired into registration or device enr
 
 The fixed HKDF domain labels are versioned. Changing the mnemonic, KDF parameters, key type, salt, or info requires a new seed format version.
 
+## Account and device lifecycle
+
+- Registration generates the 24-word mnemonic in the browser and requires confirmation that both recovery components were backed up.
+- The browser derives the account key pair locally and proves possession through a one-time encrypted challenge. The server stores only the public key and the existing password-reset keyword encrypted with the application's existing encryption service.
+- Existing accounts are upgraded by generating a new Seed v2 phrase in the browser. The transition requires the current account password and an explicit backup confirmation before the new public key is committed.
+- Each browser/device generates an independent random device key pair. The device private key is stored locally in IndexedDB encrypted with a non-extractable AES-GCM CryptoKey; the account root private key is not persisted.
+- The account root private key is unlocked in page memory only when recovery or a legacy story envelope requires it. Mutable key buffers are cleared after use where practical.
+- The one-time Messenger reset command defaults to dry-run. It enumerates Messenger-owned tables and related rows, discovers IPFS CIDs, and retains CIDs referenced outside Messenger. Applying the reset requires a recent readable gzip database backup and an explicit confirmation token.
+- Legacy `seed` table rows are not deleted by the normal Messenger reset. An optional purge is blocked until every account has Seed v2 and a public key.
+
 ## Security notes
 
 - The six-word policy is meaningful only when the words are selected randomly. A memorable sentence or common phrase can have far less entropy. The generator must use Web Crypto randomness.
 - BIP-39's 2048 PBKDF2 iterations are part of the standard and are not a password-hardening substitute. The additional passphrase must therefore be high entropy.
 - A deterministic public key can act as an offline guess verifier if an attacker knows the mnemonic. No server-side rate limit can prevent offline guesses. The random six-word passphrase is intended to make such guessing infeasible.
 - Never store the derived account secret. Keep it in memory only for the operation that needs it, then clear mutable byte buffers where practical.
-- This format is not yet a production migration. Existing registration, setup-keys, device enrollment, and Messenger data cleanup must be migrated in later reviewed steps.
+- The Seed v2 format is versioned. Old 23-word-plus-keyword recovery material is not BIP-39 and is not accepted as Seed v2.
