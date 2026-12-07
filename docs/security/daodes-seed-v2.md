@@ -30,7 +30,7 @@ The fixed HKDF domain labels are versioned. Changing the mnemonic, KDF parameter
 - The browser derives the account key pair locally and proves possession through a one-time encrypted challenge. The server stores only the public key and the existing password-reset keyword encrypted with the application's existing encryption service.
 - Existing accounts are upgraded by generating a new Seed v2 phrase in the browser. The transition requires the current account password and an explicit backup confirmation before the new public key is committed.
 - Each browser/device generates an independent random device key pair. The device private key is stored locally in IndexedDB encrypted with a non-extractable AES-GCM CryptoKey; the account root private key is not persisted.
-- The account root private key is unlocked in page memory only when recovery or a legacy story envelope requires it. Mutable key buffers are cleared after use where practical.
+- Story encryption keys are wrapped separately for every active recipient device using the sender device key. Viewing or publishing a story does not require the account root private key.
 - The one-time Messenger reset command defaults to dry-run. It enumerates Messenger-owned tables and related rows, discovers IPFS CIDs, and retains CIDs referenced outside Messenger. Applying the reset requires a recent readable gzip database backup and an explicit confirmation token.
 - Legacy `seed` table rows are not deleted by the normal Messenger reset. An optional purge is blocked until every account has Seed v2 and a public key.
 
