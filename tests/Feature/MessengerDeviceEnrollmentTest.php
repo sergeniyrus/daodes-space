@@ -144,6 +144,7 @@ class MessengerDeviceEnrollmentTest extends TestCase
             'initiator_id' => $owner->id,
         ]);
         $chatId = (int) $chat->id;
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
         DB::table('chat_device_keys')->insert([
             'chat_id' => $chatId,
             'user_id' => $owner->id,
@@ -168,9 +169,11 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->deleteJson("/messenger/devices/{$deviceId}")
             ->assertOk()
             ->assertJsonPath('status', 'success')
-            ->assertJsonPath('deleted_envelopes', 1);
+            ->assertJsonPath('deleted_envelopes', 1)
+            ->assertJsonPath('affected_chat_ids.0', $chatId);
 
         $this->assertDatabaseMissing('chat_device_keys', ['device_id' => $deviceId]);
+        $this->assertDatabaseHas('chat_key_epochs', ['chat_id' => $chatId, 'rotation_required' => true]);
         $this->assertDatabaseHas('chat_devices', ['id' => $deviceId]);
         $this->assertNotNull(DB::table('chat_devices')->where('id', $deviceId)->value('revoked_at'));
     }
