@@ -222,6 +222,7 @@ export class MessageSender {
             }
         }
 
+        msgEl.dataset.keyEpoch = String(data.message.key_epoch || 1);
         msgEl.setAttribute('data-is-edited', 'true');
 
         const cardTitle = msgEl.querySelector('.card-title');
