@@ -1221,6 +1221,8 @@ const initializeChatPage = async () => {
 
                 const messageId = Number(messageEl.dataset.id);
                 const messageType = messageEl.dataset.messageType || 'text';
+                const sourceKeyEpoch = Number(messageEl.dataset.keyEpoch || 1);
+                const sourceChatKey = crypto.getKey(sourceKeyEpoch) || crypto.chatKey;
                 const cardText = messageEl.querySelector('.card-text');
                 const rawPayload = cardText?.dataset.rawPlaintext || cardText?.dataset.plaintext || messageText || '';
                 const attachmentId = Number(messageEl.dataset.attachmentId || 0);
@@ -1290,7 +1292,7 @@ const initializeChatPage = async () => {
                     const fileBytes = nacl.secretbox.open(
                         encryptedFileBytes,
                         decode(sourceFileNonce),
-                        crypto.chatKey
+                        sourceChatKey
                     );
                     if (!fileBytes) throw new Error('Не удалось расшифровать исходное вложение');
                     if (fileBytes.byteLength > MAX_ENCRYPTED_ATTACHMENT_BYTES) {
