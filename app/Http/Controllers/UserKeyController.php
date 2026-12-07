@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class UserKeyController extends Controller
 {
@@ -37,7 +38,7 @@ class UserKeyController extends Controller
             'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
         ]);
 
-        $devices = \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+        $devices = DB::table('chat_devices')
             ->whereIn('user_id', $validated['user_ids'])
             ->whereNull('revoked_at')
             ->orderBy('id')
