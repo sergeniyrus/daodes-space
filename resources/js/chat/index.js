@@ -2146,6 +2146,12 @@ const initializeChatPage = async () => {
 
     } catch (err) {
         console.error('Failed to load chat key:', err);
+        if (/не зарегистрировано|отозвано|ключ этого устройства не найден|повторно зарегистрируйте браузер/i.test(err.message || '')) {
+            sessionStorage.setItem('url.intended', location.href);
+            location.href = '/setup-keys?new_device=1';
+            return;
+        }
+        window.alert(err.message || 'Не удалось получить ключ чата. Проверьте соединение и обновите страницу.');
     }
 
     let audioUnlocked = false;
