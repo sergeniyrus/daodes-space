@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use App\Services\TelegramNotifier;
 use App\Services\IPFSService;
 
@@ -315,6 +316,13 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
+        if ($this->isBlockedPersonalChat($chat)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Отправка сообщений недоступна: один из участников заблокировал другого.',
+            ], 403);
+        }
+
         if (
             $chat->type === 'channel'
             && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)
@@ -552,6 +560,37 @@ class MessageController extends Controller
 
 
     /**
+     * Contact blocks prevent new messages and uploads in existing personal chats.
+     * Historical messages remain available to both participants.
+     */
+    private function isBlockedPersonalChat(Chat $chat): bool
+    {
+        if ($chat->type !== 'personal' || !Schema::hasTable('chat_contact_blocks')) {
+            return false;
+        }
+
+        $otherUserId = (int) DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->where('user_id', '!=', Auth::id())
+            ->value('user_id');
+
+        if ($otherUserId <= 0) {
+            return false;
+        }
+
+        return DB::table('chat_contact_blocks')
+            ->where(function ($query) use ($otherUserId) {
+                $query->where('user_id', Auth::id())
+                    ->where('blocked_user_id', $otherUserId);
+            })
+            ->orWhere(function ($query) use ($otherUserId) {
+                $query->where('user_id', $otherUserId)
+                    ->where('blocked_user_id', Auth::id());
+            })
+            ->exists();
+    }
+
+    /**
      * Загружает уже зашифрованное на клиенте вложение в IPFS.
      * Временная запись привязана к чату и автору и может быть использована один раз.
      */
@@ -562,10 +601,12 @@ class MessageController extends Controller
             ->where('user_id', Auth::id())
             ->first();
 
+        if (!$membership || $this->isBlockedPersonalChat($chat)) {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         if (
-            !$membership
-            || (
-                $chat->type === 'channel'
+            $chat->type === 'channel'
                 && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)
             )
         ) {
