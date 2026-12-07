@@ -46,6 +46,7 @@ class ChatScheduledMessageController extends Controller
         $validated = $request->validate([
             'encrypted_message' => 'required|string|max:100000',
             'nonce' => 'required|string|max:255',
+            'key_epoch' => 'required|integer|min:1',
             'scheduled_for' => 'required|date|after:now',
             'topic_id' => 'nullable|integer',
             'reply_to_message_id' => 'nullable|integer',
@@ -69,19 +70,38 @@ class ChatScheduledMessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Сообщение для ответа не найдено в этом чате.'], 422);
         }
 
-        $id = DB::table('chat_scheduled_messages')->insertGetId([
-            'chat_id' => $chat->id,
-            'sender_id' => Auth::id(),
-            'topic_id' => $topicId,
-            'reply_to_message_id' => $replyToId,
-            'encrypted_message' => $validated['encrypted_message'],
-            'nonce' => $validated['nonce'],
-            'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
-            'scheduled_for' => $scheduledFor,
-            'status' => 'pending',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $id = DB::transaction(function () use ($chat, $validated, $topicId, $replyToId, $scheduledFor) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
+            $currentEpoch = (int) ($epoch->current_epoch ?? 1);
+
+            if ($epoch?->rotation_required) return ['write_blocked' => 'rotation'];
+            if ($currentEpoch !== (int) $validated['key_epoch']) return ['write_blocked' => 'stale_epoch'];
+
+            return DB::table('chat_scheduled_messages')->insertGetId([
+                'chat_id' => $chat->id,
+                'sender_id' => Auth::id(),
+                'topic_id' => $topicId,
+                'reply_to_message_id' => $replyToId,
+                'encrypted_message' => $validated['encrypted_message'],
+                'nonce' => $validated['nonce'],
+                'key_epoch' => $currentEpoch,
+                'scheduled_for' => $scheduledFor,
+                'status' => 'pending',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        if (is_array($id) && isset($id['write_blocked'])) {
+            $rotationPending = $id['write_blocked'] === 'rotation';
+            return response()->json([
+                'status' => 'error',
+                'message' => $rotationPending
+                    ? 'Ключи чата обновляются. Повторите планирование после завершения ротации.'
+                    : 'Версия ключа чата изменилась. Повторите планирование.',
+            ], $rotationPending ? 423 : 409);
+        }
 
         return response()->json([
             'status' => 'success',
@@ -113,6 +133,7 @@ class ChatScheduledMessageController extends Controller
         $validated = $request->validate([
             'encrypted_message' => 'required|string|max:100000',
             'nonce' => 'required|string|max:255',
+            'key_epoch' => 'required|integer|min:1',
             'scheduled_for' => 'required|date|after:now',
             'topic_id' => 'sometimes|nullable|integer',
             'reply_to_message_id' => 'sometimes|nullable|integer',
@@ -129,7 +150,7 @@ class ChatScheduledMessageController extends Controller
         $changes = [
             'encrypted_message' => $validated['encrypted_message'],
             'nonce' => $validated['nonce'],
-            'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
+            'key_epoch' => (int) $validated['key_epoch'],
             'scheduled_for' => $scheduledFor,
             'status' => 'pending',
             'last_error' => null,
@@ -152,12 +173,31 @@ class ChatScheduledMessageController extends Controller
             $changes['reply_to_message_id'] = $replyToId;
         }
 
-        $updated = DB::table('chat_scheduled_messages')
-            ->where('id', $scheduledMessage)
-            ->where('chat_id', $chat->id)
-            ->where('sender_id', Auth::id())
-            ->whereIn('status', ['pending', 'failed'])
-            ->update($changes);
+        $updated = DB::transaction(function () use ($chat, $validated, $changes, $scheduledMessage) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
+            $currentEpoch = (int) ($epoch->current_epoch ?? 1);
+
+            if ($epoch?->rotation_required) return ['write_blocked' => 'rotation'];
+            if ($currentEpoch !== (int) $validated['key_epoch']) return ['write_blocked' => 'stale_epoch'];
+
+            return DB::table('chat_scheduled_messages')
+                ->where('id', $scheduledMessage)
+                ->where('chat_id', $chat->id)
+                ->where('sender_id', Auth::id())
+                ->whereIn('status', ['pending', 'failed'])
+                ->update($changes);
+        });
+
+        if (is_array($updated) && isset($updated['write_blocked'])) {
+            $rotationPending = $updated['write_blocked'] === 'rotation';
+            return response()->json([
+                'status' => 'error',
+                'message' => $rotationPending
+                    ? 'Ключи чата обновляются. Повторите изменение после завершения ротации.'
+                    : 'Версия ключа чата изменилась. Повторите изменение.',
+            ], $rotationPending ? 423 : 409);
+        }
 
         abort_unless($updated, 404);
 
