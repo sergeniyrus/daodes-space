@@ -192,6 +192,7 @@ export function initScheduledMessages(config, crypto) {
                 body: JSON.stringify({
                     encrypted_message: toBase64(encrypted),
                     nonce: toBase64(nonce),
+                    key_epoch: crypto.currentEpoch || 1,
                     scheduled_for: scheduledFor.toISOString(),
                     topic_id: isEditing ? editingTopicId : (config.topicId || null),
                 }),
