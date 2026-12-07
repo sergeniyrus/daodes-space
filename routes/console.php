@@ -15,6 +15,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 // Команда для обработки предложений на основе результатов голосования
+Schedule::command('offers:process')->everyMinute();
+
 // Artisan::command('offers:process', function () {
 //     $this->call('offers:process');
 // })->describe('Process offers based on voting results every minute');
