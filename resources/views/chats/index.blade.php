@@ -1128,6 +1128,7 @@
 .chat-list-search input{width:100%;min-width:0;color:#fff;background:transparent;border:0;outline:0;font:inherit}
 .chat-list-search input::placeholder{color:#94a3b8}
 .chat-list-filters{display:flex;flex-wrap:wrap;gap:6px}
+.chat-favorite-toggle{flex:0 0 auto;padding:3px 7px;color:#64748b;background:transparent;border:1px solid rgba(255,215,0,.2);border-radius:8px;font-size:1.05rem;cursor:pointer}.chat-favorite-toggle[data-favorite="1"]{color:#ffd700;text-shadow:0 0 10px rgba(255,215,0,.4)}.chat-favorite-toggle:disabled{opacity:.5;cursor:wait}
 .chat-list-filter,.chat-list-reset{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;color:#cbd5e1;background:#111827;border:1px solid rgba(0,229,255,.22);border-radius:9px;text-decoration:none;font:inherit;font-size:.84rem;cursor:pointer}
 .chat-list-filter:hover,.chat-list-filter.active{color:#071018;background:#00e5ff;border-color:#00e5ff}
 .chat-list-reset{color:#ffd700;border-color:rgba(255,215,0,.3)}
@@ -1202,7 +1203,7 @@
                 <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Поиск по чатам и участникам..." aria-label="Поиск по чатам и участникам">
             </label>
             <div class="chat-list-filters" aria-label="Фильтр чатов">
-                @foreach (['all' => 'Все', 'groups' => 'Группы', 'channels' => 'Каналы', 'private' => 'Личные', 'unread' => 'Непрочитанные'] as $value => $label)
+                @foreach (['all' => 'Все', 'groups' => 'Группы', 'channels' => 'Каналы', 'private' => 'Личные', 'unread' => 'Непрочитанные', 'favorites' => 'Избранное'] as $value => $label)
                     <button type="submit" name="filter" value="{{ $value }}" class="chat-list-filter {{ $filter === $value ? 'active' : '' }}" aria-pressed="{{ $filter === $value ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
             </div>
@@ -1266,6 +1267,8 @@
                                 >
                                     {{ $chat->getChatNameForUser(auth()->id()) }}
                                 </a>
+
+                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ (bool) auth()->user()->chats()->where('chats.id', $chat->id)->first()?->pivot?->is_favorite ? '1' : '0' }}" aria-label="Добавить в избранное" title="Избранное">★</button>
 
                                 @if ($chat->type === 'channel')
                                     <span class="chat-type-label">{{ __('chats.channel') }}</span>
@@ -1416,6 +1419,8 @@
                                 >
                                     {{ $chat->getChatNameForUser(auth()->id()) }}
                                 </a>
+
+                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ (bool) auth()->user()->chats()->where('chats.id', $chat->id)->first()?->pivot?->is_favorite ? '1' : '0' }}" aria-label="Добавить в избранное" title="Избранное">★</button>
 
 
                                 {{-- Счётчик показываем только если > 0 --}}
