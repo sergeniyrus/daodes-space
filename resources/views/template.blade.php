@@ -57,7 +57,8 @@
         'resources/css/main.css',
         'resources/css/ckeditor.css',
         'resources/css/organizations.css',
-        'resources/js/bt_top.js'
+        'resources/js/bt_top.js',
+        'resources/js/chat/account-key-storage.js'
     ])
 
     {{-- Стили из дочерних шаблонов --}}
@@ -159,6 +160,10 @@
                                 window.location.href = "/setup-keys?new_device=1";
                                 return null;
                             }
+
+                            window.DAODESAccountKeyStorage?.load(CURRENT_USER_ID).catch(error => {
+                                console.error('[KEYCHECK] Account key migration failed:', error);
+                            });
 
                             return fetch("{{ route('profile.has-public-key') }}", {
                                 credentials: "include",
