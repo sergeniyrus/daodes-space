@@ -49,6 +49,7 @@
     <form id="seedRegistrationForm" method="POST" action="{{ route('seed.save') }}">
         @csrf
         <input type="hidden" name="public_key" id="seedV2PublicKey">
+        <input type="hidden" name="challenge_response" id="seedV2ChallengeResponse">
 
         <h3>24 слова BIP-39</h3>
         <div id="seedV2Mnemonic" class="seed-v2-phrase" aria-live="polite">Генерация криптографически стойкой фразы…</div>
