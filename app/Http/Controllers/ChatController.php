@@ -727,6 +727,12 @@ class ChatController extends Controller
 
     public function addParticipant(Request $request, Chat $chat)
     {
+        abort_if(
+            DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists(),
+            423,
+            'Сначала завершите ротацию ключей чата.'
+        );
+
         $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
             'encrypted_device_keys' => 'required|array|min:1',
