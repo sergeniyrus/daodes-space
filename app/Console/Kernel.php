@@ -15,7 +15,6 @@ class Kernel extends ConsoleKernel
 {
     //Log::info('CRON schedule is running at ' . now());
     
-    $schedule->command('offers:process')->everyMinute();
     //$schedule->call(function () {
         //Log::info('Scheduler is running at ' . now());
     //})->everyMinute();
