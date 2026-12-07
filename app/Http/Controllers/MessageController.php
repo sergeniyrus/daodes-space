@@ -860,13 +860,26 @@ class MessageController extends Controller
         }
 
         try {
-            $content = $ipfs->downloadFile($attachment->ipfs_cid);
-
-            if ((bool) $message->view_once) {
+            $viewOnce = (bool) $message->view_once;
+            if ($viewOnce) {
                 if (!in_array($attachment->media_type, ['image', 'video'], true)) {
                     return response()->json(['status' => 'error', 'message' => 'Attachment unavailable'], 404);
                 }
 
+                if (DB::table('message_attachment_views')
+                    ->where('attachment_id', $attachment->id)
+                    ->where('user_id', Auth::id())
+                    ->exists()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Это вложение уже было просмотрено.',
+                    ], 410);
+                }
+            }
+
+            $content = $ipfs->downloadFile($attachment->ipfs_cid);
+
+            if ($viewOnce) {
                 $claimed = DB::table('message_attachment_views')->insertOrIgnore([
                     'attachment_id' => $attachment->id,
                     'user_id' => Auth::id(),
