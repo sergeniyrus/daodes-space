@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
+import nacl from 'tweetnacl';
 import {
     entropyToMnemonic,
     mnemonicToEntropy,
@@ -8,6 +9,7 @@ import {
     deriveBip39Seed,
     generateRecoveryPassphrase,
     validateRecoveryPassphrase,
+    deriveAccountKeyPair,
 } from '../resources/js/crypto/seed-v2.js';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
@@ -44,4 +46,17 @@ test('recovery passphrase requires at least five words', () => {
 test('generated recovery passphrase contains six words selected from the BIP-39 list', () => {
     const phrase = generateRecoveryPassphrase();
     assert.equal(phrase.split(' ').length, 6);
+});
+
+test('DAODES account key derivation is deterministic and passphrase-sensitive', async () => {
+    const mnemonic = Array(23).fill('abandon').concat('art').join(' ');
+    const passphrase = 'amber orbit velvet maple canyon forest';
+    const first = await deriveAccountKeyPair(mnemonic, passphrase, nacl);
+    const second = await deriveAccountKeyPair(mnemonic, passphrase, nacl);
+    const changed = await deriveAccountKeyPair(mnemonic, 'amber orbit velvet maple canyon meadow', nacl);
+
+    assert.equal(first.public_key, second.public_key);
+    assert.deepEqual(first.secret_key, second.secret_key);
+    assert.notEqual(first.public_key, changed.public_key);
+    assert.equal(first.secret_key.length, 32);
 });
