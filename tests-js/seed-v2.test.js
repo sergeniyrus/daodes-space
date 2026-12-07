@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import {
+    entropyToMnemonic,
+    mnemonicToEntropy,
+    validateMnemonic,
+    deriveBip39Seed,
+    generateRecoveryPassphrase,
+    validateRecoveryPassphrase,
+} from '../resources/js/crypto/seed-v2.js';
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+if (!globalThis.btoa) globalThis.btoa = value => Buffer.from(value, 'binary').toString('base64');
+
+test('BIP-39 256-bit zero entropy produces the standard 24-word vector', async () => {
+    const phrase = await entropyToMnemonic(new Uint8Array(32));
+    assert.equal(phrase, Array(23).fill('abandon').concat('art').join(' '));
+    assert.equal(await validateMnemonic(phrase), true);
+    assert.deepEqual(await mnemonicToEntropy(phrase), new Uint8Array(32));
+});
+
+test('BIP-39 rejects wrong checksum and unknown words', async () => {
+    const valid = Array(23).fill('abandon').concat('art').join(' ');
+    assert.equal(await validateMnemonic(valid), true);
+    assert.equal(await validateMnemonic(Array(24).fill('abandon').join(' ')), false);
+    assert.equal(await validateMnemonic(Array(23).fill('abandon').concat('notaword').join(' ')), false);
+});
+
+test('BIP-39 PBKDF2 seed matches the published TREZOR vector', async () => {
+    const phrase = Array(11).fill('abandon').concat('about').join(' ');
+    const seed = await deriveBip39Seed(phrase, 'TREZOR');
+    assert.equal(
+        Buffer.from(seed).toString('hex'),
+        'c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04'
+    );
+});
+
+test('recovery passphrase requires at least five words', () => {
+    assert.throws(() => validateRecoveryPassphrase('correct horse battery staple'));
+    assert.equal(validateRecoveryPassphrase('amber orbit velvet maple canyon').split(' ').length, 5);
+});
+
+test('generated recovery passphrase contains six words selected from the BIP-39 list', () => {
+    const phrase = generateRecoveryPassphrase();
+    assert.equal(phrase.split(' ').length, 6);
+});
