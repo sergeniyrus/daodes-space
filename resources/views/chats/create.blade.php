@@ -1591,6 +1591,13 @@ document
 
 toggleChatName();
 
+const preselectedUserId = @json($preselectedUserId ?? null);
+if (preselectedUserId) {
+    selectedUsers.add(Number(preselectedUserId));
+    setChatMode('personal');
+    updateUI();
+}
+
 </script>
 
 
