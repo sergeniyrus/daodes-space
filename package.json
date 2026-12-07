@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "test:seed-crypto": "node --test tests-js/seed-v2.test.js"
+        "test:seed-crypto": "node --test tests-js/*.test.js"
     },
     "devDependencies": {
         "@tailwindcss/postcss": "^4.1.17",
