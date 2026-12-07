@@ -897,12 +897,12 @@ Route::middleware('auth')->group(function () {
 Route::post(
     '/chats/create-with-user/{userId}',
     [ChatController::class, 'createWithUser']
-)->name('chats.createWithUser');
+)->middleware('auth')->name('chats.createWithUser');
 
 Route::post(
     '/chats/create-or-open/{userId}',
     [ChatController::class, 'createOrOpen']
-)->name('chats.createOrOpen');
+)->middleware('auth')->name('chats.createOrOpen');
 
 
 /*
