@@ -285,12 +285,20 @@ class ChatController extends Controller
             ]);
 
             $chat->users()->attach($user->id, ['role' => 'owner', 'joined_at' => now()]);
+
+            DB::table('chat_key_epochs')->insert([
+                'chat_id' => $chat->id,
+                'current_epoch' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
             $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
 
             foreach ($devices as $device) {
                 $keyData = $payloadByDevice->get((int) $device->id);
                 ChatDeviceKey::create([
                     'chat_id' => $chat->id,
+                    'key_epoch' => 1,
                     'user_id' => $user->id,
                     'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],
