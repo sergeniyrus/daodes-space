@@ -3,6 +3,7 @@ import { initChatStories } from './chat/stories.js';
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice } from './chat/device-keys.js';
 import { loadAccountPrivateKey } from './chat/account-key-storage.js';
+import { u8ToB64 } from './chat/utils.js';
 
 const onMessengerPageMounted = callback => {
     document.addEventListener('messenger:page-mounted', callback);
