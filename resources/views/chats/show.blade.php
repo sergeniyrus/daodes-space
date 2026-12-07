@@ -1204,8 +1204,8 @@
 .chat-header-tools .chat-mute-status { display: none; }
 .chat-header-tools .chat-mute-controls select { max-width: 42px; font-size: 0; }
 .chat-header-tools .chat-mute-controls select option { font-size: 14px; }
-.chat-header-tools .chat-mute-controls button { font-size: 0; min-width: 36px; padding: 6px; }
-.chat-header-tools .chat-mute-controls button::before { content: "🔔"; font-size: 16px; }
+.chat-header-tools .chat-mute-controls > button.chat-mute-toggle { font-size: 0; min-width: 36px; padding: 6px; }
+.chat-header-tools .chat-mute-controls > button.chat-mute-toggle::before { content: "🔔"; font-size: 16px; }
 .chat-header-tools .chat-message-search { margin: 0; }
 .chat-header:has(#channelHeaderPhoto) {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
