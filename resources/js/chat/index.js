@@ -1582,6 +1582,7 @@ const initializeChatPage = async () => {
                     },
                     body: JSON.stringify({
                         user_id: userId,
+                        key_epoch: crypto.currentEpoch || 1,
                         encrypted_device_keys: encryptedDeviceKeys,
                     }),
                 });
@@ -1645,6 +1646,7 @@ const initializeChatPage = async () => {
                     throw new Error(result.message || 'Не удалось исключить участника');
                 }
                 button.closest('.chat-member')?.remove();
+                window.alert(result.message || 'Участник удалён. Завершите ротацию ключей на странице управления устройствами.');
             } catch (error) {
                 console.error('Removing chat participant failed:', error);
                 window.alert(error.message || 'Не удалось исключить участника');
