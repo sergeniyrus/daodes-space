@@ -8,6 +8,7 @@ if (root) {
     const csrfToken = root.dataset.csrf;
     const currentDeviceId = localStorage.getItem(`messengerDeviceId_${userId}`);
     const status = root.querySelector('[data-device-status]');
+    const pendingButton = root.querySelector('[data-rotate-pending]');
 
     const requestJson = async (url, options = {}) => {
         const response = await fetch(url, {
@@ -89,6 +90,54 @@ if (root) {
         });
     };
 
+    const refreshPendingRotations = async () => {
+        if (!pendingButton) return [];
+        const data = await requestJson('/messenger/devices/rotation-pending');
+        const chats = Array.isArray(data.chats) ? data.chats : [];
+        pendingButton.hidden = chats.length === 0;
+        pendingButton.textContent = chats.length
+            ? `Завершить ротацию ключей (${chats.length})`
+            : 'Завершить ротацию ключей чатов';
+        return chats;
+    };
+
+    pendingButton?.addEventListener('click', async () => {
+        pendingButton.disabled = true;
+        try {
+            const deviceContext = await ensureCurrentDevice({ userId, csrfToken }, nacl);
+            const pendingChats = await refreshPendingRotations();
+            const failedChats = [];
+
+            for (let index = 0; index < pendingChats.length; index++) {
+                const chat = pendingChats[index];
+                if (status) status.textContent = `Восстанавливаем чат «${chat.name || chat.id}» (${index + 1}/${pendingChats.length})…`;
+                try {
+                    await rotateChatKeys(Number(chat.id), deviceContext);
+                } catch (error) {
+                    console.error(`Chat key rotation failed for chat ${chat.id}:`, error);
+                    failedChats.push(Number(chat.id));
+                }
+            }
+
+            const remaining = await refreshPendingRotations();
+            if (status) {
+                status.textContent = failedChats.length
+                    ? `Не удалось обновить чаты: ${failedChats.join(', ')}. Отправка в них остаётся заблокированной.`
+                    : (remaining.length
+                        ? `Остались чаты, требующие ротации: ${remaining.map(chat => chat.id).join(', ')}.`
+                        : 'Ротация завершена. Отправка сообщений снова доступна.');
+            }
+        } catch (error) {
+            if (status) status.textContent = error.message || 'Не удалось завершить ротацию ключей.';
+        } finally {
+            pendingButton.disabled = false;
+        }
+    });
+
+    refreshPendingRotations().catch(error => {
+        console.error('Unable to load pending chat key rotations:', error);
+    });
+
     root.querySelectorAll('[data-revoke-device]').forEach(button => {
         const deviceId = Number(button.dataset.revokeDevice);
         const deviceUuid = button.dataset.deviceUuid;
@@ -122,8 +171,9 @@ if (root) {
 
                 if (isCurrent) {
                     localStorage.removeItem(`messengerDeviceId_${userId}`);
+                    await refreshPendingRotations();
                     if (status) {
-                        status.textContent = 'Текущее устройство отозвано. Откройте Messenger на другом зарегистрированном устройстве и выполните ротацию ключей затронутых чатов.';
+                        status.textContent = 'Текущее устройство отозвано. Откройте страницу устройств на другом зарегистрированном браузере и завершите ротацию ключей.';
                     }
                     button.textContent = 'Отозвано';
                     return;
@@ -146,6 +196,7 @@ if (root) {
                     }
                 }
 
+                await refreshPendingRotations();
                 if (failedChats.length) {
                     if (status) {
                         status.textContent = `Устройство отозвано. Не удалось обновить ключи чатов: ${failedChats.join(', ')}. Отправка в них заблокирована до успешной ротации.`;
