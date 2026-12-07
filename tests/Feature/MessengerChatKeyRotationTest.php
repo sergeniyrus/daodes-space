@@ -13,6 +13,20 @@ class MessengerChatKeyRotationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_rotation_context_returns_only_active_chat_devices(): void
+    {
+        [$owner, $member, $chat, $ownerDevice, $memberDevice] = $this->chatWithDevices();
+
+        $this->actingAs($owner)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $ownerDevice['uuid']])
+            ->getJson("/chats/{$chat->id}/keys/rotation-context")
+            ->assertOk()
+            ->assertJsonPath('current_epoch', 1)
+            ->assertJsonCount(2, 'devices')
+            ->assertJsonPath('devices.0.id', $ownerDevice['id'])
+            ->assertJsonPath('devices.1.id', $memberDevice['id']);
+    }
+
     public function test_rotation_publishes_a_complete_new_epoch_and_preserves_history(): void
     {
         [$owner, $member, $chat, $ownerDevice, $memberDevice] = $this->chatWithDevices();
