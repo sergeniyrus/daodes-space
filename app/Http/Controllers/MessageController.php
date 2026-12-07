@@ -150,7 +150,7 @@ class MessageController extends Controller
             return $newMessages;
         });
 
-        // Изменённые сообщения запрашиваем отдельно по курсору клиента.
+        // Expiration is enforced after cache retrieval too, so cached pages never expose expired messages.\n        $messagesMeta = $messagesMeta->filter(fn ($message) => !$message->expires_at || $message->expires_at->isFuture())->values();\n\n        // Изменённые сообщения запрашиваем отдельно по курсору клиента.
         // Это не позволяет повторно отдавать одни и те же правки из кэша
         // при каждом цикле polling и повторно обращаться к IPFS.
         $editedSince = request('edited_since');
@@ -295,6 +295,7 @@ class MessageController extends Controller
                 ])->values(),
                 'mentions' => $msg->mentions->pluck('user_id')->values(),
                 'created_at' => $msg->created_at->toIso8601String(),
+                'expires_at' => $msg->expires_at?->toIso8601String(),
                 'is_edited' => $msg->edited_at == 1,
             ];
         })->sortBy('id')->values();
@@ -344,6 +345,7 @@ class MessageController extends Controller
             'mentioned_user_ids' => 'nullable|array|max:50',
             'mentioned_user_ids.*' => 'required|integer|distinct|exists:users,id',
             'mention_all' => 'nullable|boolean',
+            'expires_in' => 'nullable|integer|in:60,3600,86400,604800',
         ]);
 
         try {
@@ -475,6 +477,7 @@ class MessageController extends Controller
                     'reply_to_message_id' => $replyToId,
                     'topic_id' => $topicId,
                     'message_type' => $messageType,
+                    'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : null,
                 ]);
 
                 if ($messageType === 'poll') {
@@ -824,7 +827,8 @@ class MessageController extends Controller
     public function downloadAttachment(Chat $chat, Message $message, MessageAttachment $attachment, IPFSService $ipfs)
     {
         if (
-            $message->chat_id !== $chat->id
+            ($message->expires_at && $message->expires_at->isPast())
+            || $message->chat_id !== $chat->id
             || $attachment->message_id !== $message->id
             || !$chat->users()->where('user_id', Auth::id())->exists()
         ) {
@@ -860,7 +864,7 @@ class MessageController extends Controller
             'nonce'   => 'required|string',
         ]);
 
-        if (!$message->chat || !$message->chat->users()->where('user_id', Auth::id())->exists()) {
+        if (($message->expires_at && $message->expires_at->isPast()) || !$message->chat || !$message->chat->users()->where('user_id', Auth::id())->exists()) {
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
@@ -1316,7 +1320,7 @@ class MessageController extends Controller
         }
 
         // Кэшируем результат (метаданные + контент из IPFS)
-        $cacheKey = "message:{$message->id}:reply_info";
+        if ($message->expires_at && $message->expires_at->isPast()) {\n            return response()->json(['status' => 'error', 'message' => 'Message expired'], 404);\n        }\n\n        $cacheKey = "message:{$message->id}:reply_info";
 
         $data = Cache::remember($cacheKey, self::REPLY_INFO_CACHE_TTL, function () use ($message) {
             try {
@@ -1469,7 +1473,7 @@ class MessageController extends Controller
         $cacheKey = "chat:{$chat->id}:message_ids";
 
         $ids = Cache::remember($cacheKey, self::MESSAGES_CACHE_TTL, function () use ($chat) {
-            return $chat->messages()->pluck('id')->toArray();
+            return $chat->messages()->where(function ($query) {\n                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());\n            })->pluck('id')->toArray();
         });
 
         return response()->json($ids);
