@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Chat;
 use App\Models\User;
 use App\Models\ChatMemberKey;
+use App\Models\ChatDeviceKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -340,17 +341,15 @@ class ChatController extends Controller
             'chat_type' => 'required|string|in:group,personal,channel',
             'name' => 'required_if:chat_type,group|required_if:chat_type,channel|nullable|string|max:255',
             'users' => 'required|string|json',
-            'encrypted_keys' => 'required|array|min:2',
-            'encrypted_keys.*.encrypted_key' => 'required|string|max:255',
-            'encrypted_keys.*.nonce' => 'required|string|max:255',
+            'encrypted_device_keys' => 'required|array|min:2',
+            'encrypted_device_keys.*.device_id' => 'required|integer|distinct|exists:chat_devices,id',
+            'encrypted_device_keys.*.encrypted_key' => 'required|string|max:255',
+            'encrypted_device_keys.*.nonce' => 'required|string|max:128',
         ]);
 
         $selectedUserIds = json_decode($validated['users'], true);
         if (!is_array($selectedUserIds) || !array_is_list($selectedUserIds)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Некорректный список участников чата.',
-            ], 422);
+            return response()->json(['status' => 'error', 'message' => 'Некорректный список участников чата.'], 422);
         }
 
         $selectedUserIds = collect($selectedUserIds)
@@ -360,72 +359,72 @@ class ChatController extends Controller
             ->values();
 
         $initiatorId = (int) Auth::id();
-        $participantIds = $selectedUserIds
-            ->push($initiatorId)
-            ->unique()
-            ->sort()
-            ->values();
+        $participantIds = $selectedUserIds->push($initiatorId)->unique()->sort()->values();
 
         if (
             ($validated['chat_type'] === 'personal' && $participantIds->count() !== 2)
             || ($validated['chat_type'] !== 'personal' && $participantIds->count() < 2)
         ) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Выберите корректное количество участников.',
-            ], 422);
+            return response()->json(['status' => 'error', 'message' => 'Выберите корректное количество участников.'], 422);
         }
 
-        $existingUserIds = User::whereIn('id', $participantIds)->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->sort()
-            ->values();
-
+        $existingUserIds = User::whereIn('id', $participantIds)->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         if ($existingUserIds->all() !== $participantIds->all()) {
+            return response()->json(['status' => 'error', 'message' => 'Один или несколько участников не найдены.'], 422);
+        }
+
+        $submittedDeviceIds = collect($validated['encrypted_device_keys'])
+            ->pluck('device_id')->map(fn ($id) => (int) $id)->unique()->sort()->values();
+        if ($submittedDeviceIds->count() !== count($validated['encrypted_device_keys'])) {
+            return response()->json(['status' => 'error', 'message' => 'Повторяется устройство в списке ключей.'], 422);
+        }
+
+        $activeDevices = DB::table('chat_devices')
+            ->whereIn('user_id', $participantIds)
+            ->whereNull('revoked_at')
+            ->get(['id', 'user_id', 'public_key']);
+        $activeDeviceIds = $activeDevices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+
+        if ($activeDeviceIds->isEmpty() || $activeDeviceIds->all() !== $submittedDeviceIds->all()) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Один или несколько участников не найдены.',
+                'message' => 'Список ключей не совпадает с зарегистрированными устройствами участников. Попросите участников открыть Messenger и зарегистрировать устройства.',
             ], 422);
         }
 
-        $keyUserIds = collect(array_keys($validated['encrypted_keys']))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->sort()
-            ->values();
-
-        if ($keyUserIds->all() !== $participantIds->all()) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Ключи шифрования должны быть переданы ровно для всех участников чата.',
-            ], 422);
+        foreach ($validated['encrypted_device_keys'] as $keyData) {
+            $encrypted = base64_decode($keyData['encrypted_key'], true);
+            $nonce = base64_decode($keyData['nonce'], true);
+            if ($encrypted === false || strlen($encrypted) !== 48 || $nonce === false || strlen($nonce) !== 24) {
+                return response()->json(['status' => 'error', 'message' => 'Некорректный формат зашифрованного ключа устройства.'], 422);
+            }
         }
 
-        $chat = DB::transaction(function () use ($validated, $participantIds, $initiatorId) {
+        $senderPublicKey = Auth::user()->profile?->public_key;
+        if (!$senderPublicKey) {
+            return response()->json(['status' => 'error', 'message' => 'Ваш публичный ключ аккаунта не настроен.'], 422);
+        }
+
+        $chat = DB::transaction(function () use ($validated, $participantIds, $initiatorId, $activeDevices, $senderPublicKey) {
             $chat = Chat::create([
                 'name' => $validated['chat_type'] === 'personal' ? '' : $validated['name'],
                 'type' => $validated['chat_type'],
                 'initiator_id' => $initiatorId,
             ]);
 
-            $chat->users()->attach($participantIds->all(), [
-                'role' => 'member',
-                'joined_at' => now(),
-            ]);
+            $chat->users()->attach($participantIds->all(), ['role' => 'member', 'joined_at' => now()]);
+            $chat->users()->updateExistingPivot($initiatorId, ['role' => 'owner', 'joined_at' => now()]);
 
-            $chat->users()->updateExistingPivot($initiatorId, [
-                'role' => 'owner',
-                'joined_at' => now(),
-            ]);
-
-            foreach ($participantIds as $userId) {
-                $keyData = $validated['encrypted_keys'][$userId];
-
-                ChatMemberKey::create([
+            $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
+            foreach ($activeDevices as $device) {
+                $keyData = $payloadByDevice->get((int) $device->id);
+                ChatDeviceKey::create([
                     'chat_id' => $chat->id,
-                    'user_id' => $userId,
+                    'user_id' => (int) $device->user_id,
+                    'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],
                     'nonce' => $keyData['nonce'],
+                    'sender_public_key' => $senderPublicKey,
                 ]);
             }
 
