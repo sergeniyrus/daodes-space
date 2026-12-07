@@ -209,6 +209,15 @@ class MessageController extends Controller
         // Expiration is enforced after all cached, edited and activity rows are merged.
         $messagesMeta = $messagesMeta->filter(fn ($message) => !$message->expires_at || $message->expires_at->isFuture())->values();
 
+        $attachmentIds = $messagesMeta->flatMap(fn ($message) => $message->attachments->pluck('id'))->unique()->values();
+        $viewedAttachmentIds = $attachmentIds->isEmpty()
+            ? collect()
+            : DB::table('message_attachment_views')
+                ->where('user_id', Auth::id())
+                ->whereIn('attachment_id', $attachmentIds)
+                ->pluck('attachment_id')
+                ->flip();
+
         // Получаем отсутствующие IPFS payload параллельно, ограничивая нагрузку
         // на gateway десятью одновременными запросами.
         $ipfsPayloads = [];
@@ -290,6 +299,8 @@ class MessageController extends Controller
                     'media_type' => $attachment->media_type,
                     'byte_size' => $attachment->byte_size,
                     'position' => $attachment->position,
+                    'view_once' => (bool) $msg->view_once,
+                    'viewed_by_me' => (bool) ($viewedAttachmentIds[$attachment->id] ?? false),
                 ])->values(),
                 'reactions' => $msg->reactions->map(fn($reaction) => [
                     'user_id' => $reaction->user_id,
@@ -349,6 +360,7 @@ class MessageController extends Controller
             'mentioned_user_ids.*' => 'required|integer|distinct|exists:users,id',
             'mention_all' => 'nullable|boolean',
             'expires_in' => 'nullable|integer|in:60,3600,86400,604800',
+            'view_once' => 'nullable|boolean',
         ]);
 
         try {
@@ -425,6 +437,14 @@ class MessageController extends Controller
                 return response()->json(['status' => 'error', 'message' => 'Attachment message type is required'], 422);
             }
 
+            if ((bool) ($validated['view_once'] ?? false) && (
+                $messageType !== 'media'
+                || $uploads->count() !== 1
+                || !in_array($uploads->first()->media_type ?? null, ['image', 'video'], true)
+            )) {
+                return response()->json(['status' => 'error', 'message' => 'Просмотр один раз доступен только для одного изображения или видео.'], 422);
+            }
+
             if ($messageType === 'poll' && $uploads->isNotEmpty()) {
                 return response()->json(['status' => 'error', 'message' => 'Poll messages cannot contain file attachments'], 422);
             }
@@ -480,6 +500,7 @@ class MessageController extends Controller
                     'reply_to_message_id' => $replyToId,
                     'topic_id' => $topicId,
                     'message_type' => $messageType,
+                    'view_once' => (bool) ($validated['view_once'] ?? false),
                     'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : null,
                 ]);
 
@@ -840,6 +861,27 @@ class MessageController extends Controller
 
         try {
             $content = $ipfs->downloadFile($attachment->ipfs_cid);
+
+            if ((bool) $message->view_once) {
+                if (!in_array($attachment->media_type, ['image', 'video'], true)) {
+                    abort(404);
+                }
+
+                $claimed = DB::table('message_attachment_views')->insertOrIgnore([
+                    'attachment_id' => $attachment->id,
+                    'user_id' => Auth::id(),
+                    'viewed_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                if ($claimed !== 1) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Это вложение уже было просмотрено.',
+                    ], 410);
+                }
+            }
 
             return response($content, 200, [
                 'Content-Type' => 'application/octet-stream',
