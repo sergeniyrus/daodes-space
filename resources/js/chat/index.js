@@ -1543,7 +1543,7 @@ const initializeChatPage = async () => {
 
                 const devices = deviceKeyResponse[userId] || [];
                 if (!devices.length) throw new Error('У участника нет зарегистрированных устройств. Попросите его открыть Messenger.');
-                const privateKey = Uint8Array.from(atob(privKeyB64), char => char.charCodeAt(0));
+                const privateKey = deviceContext.devicePrivateKey;
                 const encryptedDeviceKeys = devices.map(device => {
                     const publicKey = Uint8Array.from(atob(device.public_key), char => char.charCodeAt(0));
                     const nonce = nacl.randomBytes(nacl.box.nonceLength);
@@ -1560,6 +1560,7 @@ const initializeChatPage = async () => {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': config.csrfToken,
+                        'X-DAODES-DEVICE-ID': deviceContext.deviceId,
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
                     },
