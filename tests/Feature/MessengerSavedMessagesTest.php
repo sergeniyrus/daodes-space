@@ -84,7 +84,7 @@ class MessengerSavedMessagesTest extends TestCase
         );
         $this->assertSame(
             1,
-            DB::table('chat_member_keys')->where('chat_id', $chatId)->where('user_id', $user->id)->count()
+            DB::table('chat_device_keys')->where('chat_id', $chatId)->where('user_id', $user->id)->count()
         );
     }
 
