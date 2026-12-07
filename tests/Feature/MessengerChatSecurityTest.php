@@ -98,6 +98,7 @@ class MessengerChatSecurityTest extends TestCase
         $response = $this->actingAs($owner)->post('/chats', [
             'chat_type' => 'personal',
             'users' => json_encode([$recipient->id]),
+            'sender_device_id' => DB::table('chat_devices')->where('id', $ownerDevice)->value('device_uuid'),
             'encrypted_device_keys' => [
                 $encrypted($ownerDevice, 'a'),
                 $encrypted($recipientDeviceA, 'b'),
