@@ -91,12 +91,18 @@ const requestRecoveryKey = () => new Promise((resolve, reject) => {
     dialog.showModal();
 });
 
+const redirectToSeedSetup = () => {
+    sessionStorage.setItem('url.intended', location.href);
+    location.href = '/setup-keys?new_device=1';
+};
+
 export async function ensureCurrentDevice(config, naclInstance = nacl) {
     const userId = Number(config.userId);
     const deviceUuid = localStorage.getItem(`messengerDeviceId_${userId}`);
 
     if (!deviceUuid) {
-        throw new Error('Это устройство не зарегистрировано. Откройте /setup-keys и подтвердите Seed v2.');
+        redirectToSeedSetup();
+        throw new Error('Это устройство не зарегистрировано. Требуется настройка Seed v2.');
     }
 
     const devices = await requestJson('/messenger/devices', config);
@@ -105,17 +111,20 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
     );
 
     if (!device) {
-        throw new Error('Это устройство отозвано или не зарегистрировано. Откройте /setup-keys и выполните регистрацию.');
+        redirectToSeedSetup();
+        throw new Error('Это устройство отозвано или не зарегистрировано. Требуется повторная регистрация.');
     }
 
     const privateKey = await loadDevicePrivateKey(userId, deviceUuid);
     if (!privateKey || privateKey.length !== naclInstance.box.secretKeyLength) {
-        throw new Error('Локальный ключ устройства не найден или повреждён. Повторно зарегистрируйте устройство через /setup-keys.');
+        redirectToSeedSetup();
+        throw new Error('Локальный ключ устройства не найден или повреждён. Требуется повторная регистрация.');
     }
 
     const derivedPublicKey = u8ToB64(naclInstance.scalarMult.base(privateKey));
     if (derivedPublicKey !== device.public_key) {
         privateKey.fill(0);
+        redirectToSeedSetup();
         throw new Error('Локальный ключ устройства не соответствует публичному ключу сервера.');
     }
 
