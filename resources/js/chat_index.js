@@ -49,8 +49,6 @@ const onMessengerPageMounted = callback => {
             if (!saveResponse.ok) throw new Error('Не удалось сохранить публичный ключ аккаунта.');
         }
 
-        // This legacy, unscoped random key is no longer used by Messenger.
-        localStorage.removeItem('userPrivateKey');
     } catch (error) {
         console.error('[KEYCHECK] Account key check failed:', error);
     }
