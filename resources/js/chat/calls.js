@@ -401,7 +401,9 @@ export function initChatCalls(config, crypto) {
     document.addEventListener('messenger:chat-cleanup', () => {
         pollingStopped = true;
         if (pollTimer) window.clearTimeout(pollTimer);
-        if (call) end(true).catch(error => console.error('[ChatCall] Cleanup failed:', error));
+        // Leaving the chat ends the call for either participant; "reject" is
+        // reserved for the callee's explicit Reject button while ringing.
+        if (call) end(false).catch(error => console.error('[ChatCall] Cleanup failed:', error));
         else {
             closeMedia();
             modal.hidden = true;
