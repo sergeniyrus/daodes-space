@@ -150,7 +150,7 @@ class ChatScheduledMessageController extends Controller
         $changes = [
             'encrypted_message' => $validated['encrypted_message'],
             'nonce' => $validated['nonce'],
-            'key_epoch' => (int) $validated['key_epoch'],
+            'key_epoch' => (int) ($validated['key_epoch'] ?? 1),
             'scheduled_for' => $scheduledFor,
             'status' => 'pending',
             'last_error' => null,
