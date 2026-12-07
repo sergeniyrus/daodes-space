@@ -18,7 +18,6 @@ class MessengerChatSecurityTest extends TestCase
     {
         parent::setUp();
 
-        $this->withoutMiddleware(\App\Http\Middleware\RedirectMessengerToDedicatedHost::class);
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
     }
 
