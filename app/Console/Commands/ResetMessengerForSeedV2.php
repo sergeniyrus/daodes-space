@@ -262,7 +262,8 @@ class ResetMessengerForSeedV2 extends Command
         foreach ($columns as $column) {
             $table = (string) $column->TABLE_NAME;
             $name = (string) $column->COLUMN_NAME;
-            foreach (DB::table($table)->whereNotNull($name)->distinct()->pluck($name) as $value) {
+            foreach (DB::table($table)->select($name)->whereNotNull($name)->distinct()->cursor() as $row) {
+                $value = $row->{$name};
                 if (!is_string($value) || $value === '') continue;
                 if (preg_match_all('/(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{30,})/', $value, $matches) > 0) {
                     foreach ($matches[0] as $cid) {
