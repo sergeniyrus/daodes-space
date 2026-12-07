@@ -1,7 +1,7 @@
 import nacl from 'tweetnacl';
 import { b64ToU8 } from './utils.js';
 
-export function renderVoiceMessage(container, encryptedPayload, messageId, attachmentId, config, crypto) {
+export function renderVoiceMessage(container, encryptedPayload, messageId, attachmentId, config, crypto, keyEpoch = 1) {
     let payload;
 
     try {
@@ -67,7 +67,7 @@ export function renderVoiceMessage(container, encryptedPayload, messageId, attac
         const decryptedBytes = nacl.secretbox.open(
             encryptedBytes,
             b64ToU8(payload.audio_nonce),
-            crypto.chatKey
+            crypto.getKey(keyEpoch) || crypto.chatKey
         );
 
         if (!decryptedBytes) throw new Error('Не удалось расшифровать голосовое сообщение');
