@@ -67,7 +67,7 @@ export class MessageSender {
                 body.topic_id = this.config.topicId;
             }
 
-            if (!isEditing && this.config.chatType !== 'personal' && /(?:^|\\s)@all\\b/i.test(text)) {
+            if (!isEditing && ['group', 'channel'].includes(this.config.chatType) && ['owner', 'admin', 'moderator'].includes(this.config.currentRole) && /(?:^|\\s)@all\\b/i.test(text)) {
                 body.mention_all = true;
             }
 
