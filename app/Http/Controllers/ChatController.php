@@ -109,7 +109,7 @@ class ChatController extends Controller
         return $counts;
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $currentUser = Auth::user();
 
@@ -123,50 +123,113 @@ class ChatController extends Controller
                 'avatar' => $user->profile?->avatar_url ?? '/img/main/default-avatar.png',
             ]);
 
-        return view('chats.create', compact('users'));
+        $requestedUserId = (int) $request->query('user_id', 0);
+        $preselectedUserId = $requestedUserId > 0
+            && $requestedUserId !== (int) $currentUser->id
+            && $users->contains(fn ($user) => (int) $user['id'] === $requestedUserId)
+                ? $requestedUserId
+                : null;
+
+        return view('chats.create', compact('users', 'preselectedUserId'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
             'chat_type' => 'required|string|in:group,personal,channel',
-            'name'      => 'required_if:chat_type,group|required_if:chat_type,channel|nullable|string|max:255',
-            'users'     => 'nullable|string',
-            'encrypted_keys' => 'required|array',
-            'encrypted_keys.*.encrypted_key' => 'required|string',
-            'encrypted_keys.*.nonce' => 'required|string',
+            'name' => 'required_if:chat_type,group|required_if:chat_type,channel|nullable|string|max:255',
+            'users' => 'required|string|json',
+            'encrypted_keys' => 'required|array|min:2',
+            'encrypted_keys.*.encrypted_key' => 'required|string|max:255',
+            'encrypted_keys.*.nonce' => 'required|string|max:255',
         ]);
 
-        $userIds = array_map('intval', json_decode($validated['users'] ?? '[]', true) ?: []);
-        $initiatorId = Auth::id();
-        if (!in_array($initiatorId, $userIds)) {
-            $userIds[] = $initiatorId;
+        $selectedUserIds = json_decode($validated['users'], true);
+        if (!is_array($selectedUserIds) || !array_is_list($selectedUserIds)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Некорректный список участников чата.',
+            ], 422);
         }
 
-        $chat = Chat::create([
-            'name' => $request->chat_type === 'personal' ? null : $request->name,
-            'type' => $request->chat_type,
-            'initiator_id' => $initiatorId,
-        ]);
+        $selectedUserIds = collect($selectedUserIds)
+            ->map(fn ($id) => filter_var($id, FILTER_VALIDATE_INT) !== false ? (int) $id : 0)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values();
 
-        $chat->users()->attach(array_unique($userIds), [
-            'role' => 'member',
-            'joined_at' => now(),
-        ]);
+        $initiatorId = (int) Auth::id();
+        $participantIds = $selectedUserIds
+            ->push($initiatorId)
+            ->unique()
+            ->sort()
+            ->values();
 
-        $chat->users()->updateExistingPivot($initiatorId, [
-            'role' => 'owner',
-            'joined_at' => now(),
-        ]);
+        if (
+            ($validated['chat_type'] === 'personal' && $participantIds->count() !== 2)
+            || ($validated['chat_type'] !== 'personal' && $participantIds->count() < 2)
+        ) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Выберите корректное количество участников.',
+            ], 422);
+        }
 
-        foreach ($validated['encrypted_keys'] as $uid => $data) {
-            ChatMemberKey::create([
-                'chat_id' => $chat->id,
-                'user_id' => $uid,
-                'encrypted_key' => $data['encrypted_key'],
-                'nonce' => $data['nonce'],
+        $existingUserIds = User::whereIn('id', $participantIds)->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values();
+
+        if ($existingUserIds->all() !== $participantIds->all()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Один или несколько участников не найдены.',
+            ], 422);
+        }
+
+        $keyUserIds = collect(array_keys($validated['encrypted_keys']))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($keyUserIds->all() !== $participantIds->all()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ключи шифрования должны быть переданы ровно для всех участников чата.',
+            ], 422);
+        }
+
+        $chat = DB::transaction(function () use ($validated, $participantIds, $initiatorId) {
+            $chat = Chat::create([
+                'name' => $validated['chat_type'] === 'personal' ? null : $validated['name'],
+                'type' => $validated['chat_type'],
+                'initiator_id' => $initiatorId,
             ]);
-        }
+
+            $chat->users()->attach($participantIds->all(), [
+                'role' => 'member',
+                'joined_at' => now(),
+            ]);
+
+            $chat->users()->updateExistingPivot($initiatorId, [
+                'role' => 'owner',
+                'joined_at' => now(),
+            ]);
+
+            foreach ($participantIds as $userId) {
+                $keyData = $validated['encrypted_keys'][$userId];
+
+                ChatMemberKey::create([
+                    'chat_id' => $chat->id,
+                    'user_id' => $userId,
+                    'encrypted_key' => $keyData['encrypted_key'],
+                    'nonce' => $keyData['nonce'],
+                ]);
+            }
+
+            return $chat;
+        });
 
         return redirect()->route('chats.show', $chat->id);
     }
@@ -285,62 +348,96 @@ class ChatController extends Controller
 
     public function createWithUser($userId)
     {
-        $otherUser = User::findOrFail($userId);
+        $otherUser = User::whereKey($userId)
+            ->whereNotIn('id', [1, 2])
+            ->firstOrFail();
 
-        $chat = Chat::whereHas('users', fn($q) => $q->where('user_id', Auth::id()))
-            ->whereHas('users', fn($q) => $q->where('user_id', $userId))
-            ->withCount('users')
-            ->having('users_count', 2)
-            ->first();
+        abort_if((int) $otherUser->id === (int) Auth::id(), 422);
+
+        $chat = $this->findPersonalChatWithUser((int) $otherUser->id);
 
         if ($chat) {
             return redirect()->route('chats.show', $chat->id);
         }
 
-        $chat = Chat::create(['type' => 'personal']);
-        $chat->users()->attach([Auth::id(), $userId]);
-        return redirect()->route('chats.show', $chat->id);
+        // A new personal chat must be created by the browser after it generates
+        // and encrypts the shared chat key for both participants.
+        return redirect()->route('chats.create', ['user_id' => $otherUser->id]);
+    }
+
+    public function createOrOpen(Request $request, $userId)
+    {
+        $otherUser = User::whereKey($userId)
+            ->whereNotIn('id', [1, 2])
+            ->firstOrFail();
+
+        abort_if((int) $otherUser->id === (int) Auth::id(), 422);
+
+        $chat = $this->findPersonalChatWithUser((int) $otherUser->id);
+        $redirectUrl = $chat
+            ? route('chats.show', $chat->id)
+            : route('chats.create', ['user_id' => $otherUser->id]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => $chat ? 'success' : 'setup_required',
+                'redirect_url' => $redirectUrl,
+            ]);
+        }
+
+        return redirect()->to($redirectUrl);
+    }
+
+    private function findPersonalChatWithUser(int $otherUserId): ?Chat
+    {
+        return Chat::where('type', 'personal')
+            ->whereHas('users', fn ($query) => $query->where('users.id', Auth::id()))
+            ->whereHas('users', fn ($query) => $query->where('users.id', $otherUserId))
+            ->withCount('users')
+            ->having('users_count', 2)
+            ->first();
     }
 
     public function myKey($chatId)
-{
-    $userId = auth()->id();
+    {
+        $userId = (int) auth()->id();
+        $chat = Chat::findOrFail($chatId);
 
-    // Находим запись ключа участника
-    $record = \DB::table('chat_member_keys')
-        ->where('chat_id', $chatId)
-        ->where('user_id', $userId)
-        ->first();
+        abort_unless(
+            $chat->users()->where('users.id', $userId)->exists(),
+            403,
+            'You are not a member of this chat'
+        );
 
-    if (!$record) {
-        return response()->json(['error' => 'No key found'], 404);
-    }
+        $record = DB::table('chat_member_keys')
+            ->where('chat_id', $chatId)
+            ->where('user_id', $userId)
+            ->first();
 
-    // Получаем публичный ключ ИНИЦИАТОРА чата
-    $chat = Chat::with('initiator.profile')->findOrFail($chatId);
-    $initiatorPublicKey = $chat->initiator?->profile?->public_key;
+        if (!$record) {
+            return response()->json(['error' => 'No key found'], 404);
+        }
 
-    $keySenderPublicKey = $record->sender_public_key ?: $initiatorPublicKey;
+        $chat->load('initiator.profile');
+        $initiatorPublicKey = $chat->initiator?->profile?->public_key;
+        $keySenderPublicKey = $record->sender_public_key ?: $initiatorPublicKey;
 
-    if (!$keySenderPublicKey) {
-        Log::error("Публичный ключ отправителя ключа чата отсутствует", [
-            'chat_id' => $chatId,
-            'initiator_id' => $chat->initiator_id
+        if (!$keySenderPublicKey) {
+            Log::error("Публичный ключ отправителя ключа чата отсутствует", [
+                'chat_id' => $chatId,
+                'initiator_id' => $chat->initiator_id,
+            ]);
+
+            return response()->json(['error' => 'Chat key sender public key missing'], 500);
+        }
+
+        return response()->json([
+            'encrypted_key' => $record->encrypted_key,
+            'nonce' => $record->nonce,
+            'initiator_public_key' => $keySenderPublicKey,
         ]);
-        return response()->json(['error' => 'Chat key sender public key missing'], 500);
     }
 
-    return response()->json([
-        'encrypted_key' => $record->encrypted_key,
-        'nonce' => $record->nonce,
-        'initiator_public_key' => $keySenderPublicKey,
-    ]);
-}
-
-    /**
-     * Добавление участника. Клиент передаёт ключ чата,
-     * зашифрованный публичным ключом нового участника.
-     */
     public function addParticipant(Request $request, Chat $chat)
     {
         $validated = $request->validate([
