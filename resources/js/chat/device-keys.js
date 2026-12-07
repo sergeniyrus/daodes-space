@@ -20,6 +20,7 @@ const requestJson = async (url, config, body = null) => {
 };
 
 let accountPrivateKeyCache = null;
+let accountPublicKeyCache = null;
 let accountUnlockPromise = null;
 
 const requestRecoveryKey = () => new Promise((resolve, reject) => {
@@ -134,6 +135,7 @@ const getAccountPrivateKeyForPage = async () => {
     if (!accountUnlockPromise) {
         accountUnlockPromise = requestRecoveryKey().then(keys => {
             accountPrivateKeyCache = keys.secret_key;
+            accountPublicKeyCache = keys.public_key;
             return accountPrivateKeyCache;
         }).finally(() => {
             accountUnlockPromise = null;
@@ -146,6 +148,7 @@ if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', () => {
         accountPrivateKeyCache?.fill(0);
         accountPrivateKeyCache = null;
+        accountPublicKeyCache = null;
     }, { once: true });
 }
 
@@ -157,6 +160,12 @@ export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
         : (publicKeyData.public_key || publicKeyData.publicKey);
 
     if (!accountPublicB64) throw new Error('Публичный ключ аккаунта не найден.');
+    if (accountPublicKeyCache !== accountPublicB64) {
+        accountPrivateKeyCache.fill(0);
+        accountPrivateKeyCache = null;
+        accountPublicKeyCache = null;
+        throw new Error('Введённые секреты не соответствуют публичному ключу аккаунта.');
+    }
 
     const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
     const challenge = naclInstance.box.open(
@@ -168,6 +177,7 @@ export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
     if (!challenge) {
         accountPrivateKey.fill(0);
         accountPrivateKeyCache = null;
+        accountPublicKeyCache = null;
         throw new Error('Не удалось подтвердить владение ключом аккаунта.');
     }
 
