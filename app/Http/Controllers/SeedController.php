@@ -23,7 +23,6 @@ class SeedController extends Controller
     {
         $validated = $request->validate([
             'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
-            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
         ]);
 
         $publicKey = base64_decode($validated['public_key'], true);
@@ -58,6 +57,7 @@ class SeedController extends Controller
 
         $validated = $request->validate([
             'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
         ]);
 
         $publicKey = base64_decode($validated['public_key'], true);
