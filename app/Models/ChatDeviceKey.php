@@ -10,6 +10,7 @@ class ChatDeviceKey extends Model
 
     protected $fillable = [
         'chat_id',
+        'key_epoch',
         'user_id',
         'device_id',
         'encrypted_key',
