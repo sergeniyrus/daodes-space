@@ -75,15 +75,14 @@ if (form) {
             return;
         }
 
-        const passphrase = passphraseInput.value;
-        if (passphrase !== passphraseConfirm.value) {
-            showError('Passphrase и её повторный ввод не совпадают.');
-            return;
-        }
-
-        let keys;
+        let passphrase;
         try {
-            validateRecoveryPassphrase(passphrase);
+            passphrase = validateRecoveryPassphrase(passphraseInput.value);
+            const confirmation = validateRecoveryPassphrase(passphraseConfirm.value);
+            if (passphrase !== confirmation) {
+                showError('Passphrase и её повторный ввод не совпадают.');
+                return;
+            }
             saveButton.disabled = true;
             saveButton.textContent = 'Проверка и создание аккаунта…';
             keys = await deriveAccountKeyPair(mnemonic, passphrase);
