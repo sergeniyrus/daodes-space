@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('template')
 
-@section('content')
+@section('title_page', 'Устройства Messenger')
+
+@section('main')
 <div class="container" style="max-width: 900px; margin: 32px auto; padding: 0 16px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
         <div>
