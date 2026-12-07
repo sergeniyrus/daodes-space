@@ -262,4 +262,8 @@ Schedule::call(function () {
 Schedule::command('chat:send-meeting-reminders')
     ->everyMinute()
     ->withoutOverlapping(5);
-\n// Automatically remove expired encrypted messages and unpin their IPFS objects.\nSchedule::command('chat:prune-expired-messages --limit=500')\n    ->everyMinute()\n    ->withoutOverlapping(5);\n
+
+// Automatically remove expired encrypted messages and unpin their IPFS objects.
+Schedule::command('chat:prune-expired-messages --limit=500')
+    ->everyMinute()
+    ->withoutOverlapping(5);
