@@ -232,7 +232,25 @@ async function confirmWithSeed() {
 
             // Повторное подтверждение seed на уже зарегистрированном браузере
             // не должно менять его ключевую пару: старые конверты чатов привязаны к ней.
+            let previousDeviceKeyIsValid = false;
             if (previousDevice && previousEncrypted && previousNonce && previousPublic) {
+                try {
+                    const recoveredDevicePrivateKey = nacl.secretbox.open(
+                        b64ToU8(previousEncrypted),
+                        b64ToU8(previousNonce),
+                        b64ToU8(keys.secret_key)
+                    );
+                    previousDeviceKeyIsValid = Boolean(
+                        recoveredDevicePrivateKey
+                        && recoveredDevicePrivateKey.length === nacl.box.secretKeyLength
+                        && u8ToB64(nacl.scalarMult.base(recoveredDevicePrivateKey)) === previousPublic
+                    );
+                } catch (error) {
+                    previousDeviceKeyIsValid = false;
+                }
+            }
+
+            if (previousDeviceKeyIsValid) {
                 localStorage.setItem(`userPrivateKey_${CURRENT_USER_ID}`, keys.secret_key);
                 const intended = '{{ session()->get("url.intended", "/chats") }}';
                 window.location.href = intended;
