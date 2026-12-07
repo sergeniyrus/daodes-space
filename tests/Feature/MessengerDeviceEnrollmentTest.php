@@ -199,6 +199,39 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->assertJsonPath((string) $user->id, []);
     }
 
+    public function test_pending_rotation_list_is_limited_to_the_current_users_chats(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $outsider = $this->createUser();
+        $chat = Chat::create([
+            'name' => 'Pending rotation visibility',
+            'type' => 'group',
+            'initiator_id' => $owner->id,
+        ]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 1,
+            'rotation_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->getJson('/messenger/devices/rotation-pending')
+            ->assertOk()
+            ->assertJsonCount(1, 'chats')
+            ->assertJsonPath('chats.0.id', $chat->id);
+
+        $this->actingAs($outsider)
+            ->getJson('/messenger/devices/rotation-pending')
+            ->assertOk()
+            ->assertJsonCount(0, 'chats');
+    }
+
     private function devicePayload(): array
     {
         return [
