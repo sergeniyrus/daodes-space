@@ -237,33 +237,46 @@ class ChatController extends Controller
     public function createSavedMessages(Request $request)
     {
         $validated = $request->validate([
-            'encrypted_key' => 'required|string|max:255',
-            'nonce' => 'required|string|max:255',
+            'encrypted_device_keys' => 'required|array|min:1',
+            'encrypted_device_keys.*.device_id' => 'required|integer|distinct|exists:chat_devices,id',
+            'encrypted_device_keys.*.encrypted_key' => 'required|string|max:255',
+            'encrypted_device_keys.*.nonce' => 'required|string|max:128',
         ]);
 
         $user = Auth::user();
-        $publicKey = $user->profile?->public_key;
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $senderDevice = DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+        abort_unless($senderDevice, 403, 'Устройство не зарегистрировано.');
 
-        if (!$publicKey) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Public encryption key is not configured',
-            ], 422);
+        $devices = DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->get(['id', 'public_key']);
+        $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+        $submitted = collect($validated['encrypted_device_keys'])
+            ->pluck('device_id')->map(fn ($id) => (int) $id)->unique()->sort()->values();
+
+        if ($expectedIds->isEmpty() || $expectedIds->all() !== $submitted->all()) {
+            return response()->json(['status' => 'error', 'message' => 'Необходимо зашифровать ключ для каждого активного устройства.'], 422);
         }
 
-        $chat = DB::transaction(function () use ($user, $publicKey, $validated) {
-            DB::table('users')
-                ->where('id', $user->id)
-                ->lockForUpdate()
-                ->first();
-
-            $existing = Chat::where('type', 'saved')
-                ->where('initiator_id', $user->id)
-                ->first();
-
-            if ($existing) {
-                return $existing;
+        foreach ($validated['encrypted_device_keys'] as $keyData) {
+            $encrypted = base64_decode($keyData['encrypted_key'], true);
+            $nonce = base64_decode($keyData['nonce'], true);
+            if ($encrypted === false || strlen($encrypted) !== 48 || $nonce === false || strlen($nonce) !== 24) {
+                return response()->json(['status' => 'error', 'message' => 'Некорректный формат ключа устройства.'], 422);
             }
+        }
+
+        $chat = DB::transaction(function () use ($user, $validated, $devices, $senderDevice) {
+            DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
+
+            $existing = Chat::where('type', 'saved')->where('initiator_id', $user->id)->first();
+            if ($existing) return $existing;
 
             $chat = Chat::create([
                 'name' => __('chats.saved_messages'),
@@ -271,18 +284,20 @@ class ChatController extends Controller
                 'initiator_id' => $user->id,
             ]);
 
-            $chat->users()->attach($user->id, [
-                'role' => 'owner',
-                'joined_at' => now(),
-            ]);
+            $chat->users()->attach($user->id, ['role' => 'owner', 'joined_at' => now()]);
+            $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
 
-            ChatMemberKey::create([
-                'chat_id' => $chat->id,
-                'user_id' => $user->id,
-                'encrypted_key' => $validated['encrypted_key'],
-                'nonce' => $validated['nonce'],
-                'sender_public_key' => $publicKey,
-            ]);
+            foreach ($devices as $device) {
+                $keyData = $payloadByDevice->get((int) $device->id);
+                ChatDeviceKey::create([
+                    'chat_id' => $chat->id,
+                    'user_id' => $user->id,
+                    'device_id' => (int) $device->id,
+                    'encrypted_key' => $keyData['encrypted_key'],
+                    'nonce' => $keyData['nonce'],
+                    'sender_public_key' => $senderDevice->public_key,
+                ]);
+            }
 
             return $chat;
         });
