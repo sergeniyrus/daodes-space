@@ -1134,16 +1134,30 @@ const initializeChatPage = async () => {
         const recipientPrivateKey = data.key_scope === 'device'
             ? deviceContext.devicePrivateKey
             : new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)));
+        const decodeKey = value => new Uint8Array(atob(value).split('').map(c => c.charCodeAt(0)));
+        const keyEpochs = Array.isArray(data.key_epochs) && data.key_epochs.length
+            ? data.key_epochs
+            : [{
+                key_epoch: data.key_epoch || 1,
+                encrypted_key: data.encrypted_key,
+                nonce: data.nonce,
+                initiator_public_key: data.initiator_public_key,
+            }];
 
-        crypto.chatKey = nacl.box.open(
-            new Uint8Array(atob(data.encrypted_key).split('').map(c => c.charCodeAt(0))),
-            new Uint8Array(atob(data.nonce).split('').map(c => c.charCodeAt(0))),
-            new Uint8Array(atob(data.initiator_public_key).split('').map(c => c.charCodeAt(0))),
-            recipientPrivateKey
-        );
+        keyEpochs.forEach(envelope => {
+            const epochKey = nacl.box.open(
+                decodeKey(envelope.encrypted_key),
+                decodeKey(envelope.nonce),
+                decodeKey(envelope.initiator_public_key),
+                recipientPrivateKey
+            );
+            if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
+        });
 
+        const currentEpoch = Number(data.key_epoch || Math.max(...keyEpochs.map(item => Number(item.key_epoch) || 1)));
+        crypto.chatKey = crypto.getKey(currentEpoch);
         if (!crypto.chatKey) {
-            console.error('Ключ чата не получен');
+            console.error('Ключ текущей версии чата не получен');
             return;
         }
 
@@ -1207,6 +1221,8 @@ const initializeChatPage = async () => {
 
                 const messageId = Number(messageEl.dataset.id);
                 const messageType = messageEl.dataset.messageType || 'text';
+                const sourceKeyEpoch = Number(messageEl.dataset.keyEpoch || 1);
+                const sourceChatKey = crypto.getKey(sourceKeyEpoch) || crypto.chatKey;
                 const cardText = messageEl.querySelector('.card-text');
                 const rawPayload = cardText?.dataset.rawPlaintext || cardText?.dataset.plaintext || messageText || '';
                 const attachmentId = Number(messageEl.dataset.attachmentId || 0);
@@ -1276,7 +1292,7 @@ const initializeChatPage = async () => {
                     const fileBytes = nacl.secretbox.open(
                         encryptedFileBytes,
                         decode(sourceFileNonce),
-                        crypto.chatKey
+                        sourceChatKey
                     );
                     if (!fileBytes) throw new Error('Не удалось расшифровать исходное вложение');
                     if (fileBytes.byteLength > MAX_ENCRYPTED_ATTACHMENT_BYTES) {

@@ -1,7 +1,7 @@
 import nacl from 'tweetnacl';
 import { b64ToU8 } from './utils.js';
 
-export function renderEncryptedAttachment(container, encryptedPayload, messageId, attachmentId, config, crypto, messageType = 'media', viewOnce = false) {
+export function renderEncryptedAttachment(container, encryptedPayload, messageId, attachmentId, config, crypto, messageType = 'media', viewOnce = false, keyEpoch = 1) {
     let payload;
 
     try {
@@ -64,7 +64,7 @@ export function renderEncryptedAttachment(container, encryptedPayload, messageId
             const fileBytes = nacl.secretbox.open(
                 encryptedBytes,
                 b64ToU8(payload.file_nonce),
-                crypto.chatKey
+                crypto.getKey(keyEpoch) || crypto.chatKey
             );
 
             if (!fileBytes) throw new Error('Attachment decryption failed');

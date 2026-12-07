@@ -301,7 +301,10 @@ class MessengerChatSecurityTest extends TestCase
             ->assertOk()
             ->assertJsonPath('key_scope', 'device')
             ->assertJsonPath('key_epoch', 2)
-            ->assertJsonPath('encrypted_key', $currentEnvelope);
+            ->assertJsonPath('encrypted_key', $currentEnvelope)
+            ->assertJsonCount(2, 'key_epochs')
+            ->assertJsonPath('key_epochs.0.key_epoch', 1)
+            ->assertJsonPath('key_epochs.1.key_epoch', 2);
 
         $this->assertDatabaseCount('chat_device_keys', 2);
     }

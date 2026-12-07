@@ -212,7 +212,9 @@ export class MessageSender {
                     Number(msgEl.dataset.attachmentId || 0),
                     this.config,
                     this.crypto,
-                    messageType
+                    messageType,
+                    false,
+                    data.message.key_epoch || 1
                 );
             } else {
                 cardText.setAttribute('data-plaintext', text);
@@ -222,6 +224,7 @@ export class MessageSender {
             }
         }
 
+        msgEl.dataset.keyEpoch = String(data.message.key_epoch || 1);
         msgEl.setAttribute('data-is-edited', 'true');
 
         const cardTitle = msgEl.querySelector('.card-title');

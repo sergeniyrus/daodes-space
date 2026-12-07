@@ -66,7 +66,8 @@ export class MessagePoller {
             const encrypted = el.dataset.encrypted;
             if (!encrypted || !encrypted.includes('|')) return;
 
-            const txt = this.crypto.decrypt(encrypted);
+            const keyEpoch = Number(messageEl.dataset.keyEpoch || 1);
+            const txt = this.crypto.decrypt(encrypted, keyEpoch);
             const messageType = messageEl.dataset.messageType || 'text';
 
             let searchableText = txt;
@@ -91,7 +92,8 @@ export class MessagePoller {
                     Number(messageEl.dataset.id),
                     attachmentId,
                     this.config,
-                    this.crypto
+                    this.crypto,
+                    keyEpoch
                 );
 
             const isAttachment = ['media', 'file', 'video_note'].includes(messageType)
@@ -103,7 +105,8 @@ export class MessagePoller {
                     this.config,
                     this.crypto,
                     messageType,
-                    messageEl.dataset.viewOnce === '1'
+                    messageEl.dataset.viewOnce === '1',
+                    keyEpoch
                 );
             const isPoll = messageType === 'poll'
                 && renderPollMessage(el, txt, Number(messageEl.dataset.id), this.config, messageEl);
@@ -178,7 +181,7 @@ export class MessagePoller {
                 const encrypted = data.message.content;
                 if (!encrypted || !encrypted.includes('|')) continue;
 
-                let decrypted = this.crypto.decrypt(encrypted);
+                let decrypted = this.crypto.decrypt(encrypted, data.message.key_epoch || 1);
                 try {
                     const payload = JSON.parse(decrypted);
                     if (payload.type === 'voice') decrypted = '🎤 Голосовое сообщение';
@@ -283,6 +286,7 @@ export class MessagePoller {
                     }
                     existing.setAttribute('data-is-edited', isEdited);
                     existing.dataset.messageType = msg.message_type || 'text';
+                    existing.dataset.keyEpoch = String(msg.key_epoch || 1);
                     existing.dataset.viewOnce = msg.view_once ? '1' : '0';
                     existing.dataset.attachmentId = msg.attachments?.[0]?.id || '';
 
@@ -315,6 +319,7 @@ export class MessagePoller {
                              data-id="${msg.id}"
                              data-cid="${this.escapeAttr(msg.ipfs_cid)}"
                              data-message-type="${this.escapeAttr(msg.message_type || 'text')}"
+                             data-key-epoch="${Number(msg.key_epoch || 1)}"
                              data-attachment-id="${msg.attachments?.[0]?.id || ''}"
                              data-view-once="${msg.view_once ? '1' : '0'}"
                              data-is-edited="${isEdited}">
