@@ -116,6 +116,23 @@ export async function storeAccountPrivateKey(userId, privateKey) {
 }
 
 /**
+ * Migrate an existing plaintext localStorage value without loading the
+ * decrypted account key into the page that performs the global key check.
+ */
+export async function migrateLegacyAccountPrivateKey(userId) {
+    const legacy = localStorage.getItem(`userPrivateKey_${userId}`);
+    if (!legacy) return false;
+
+    const bytes = b64ToU8(legacy);
+    if (bytes.length !== 32) {
+        throw new Error('Сохранённый ключ аккаунта имеет неверный формат. Повторно подтвердите сид-фразу.');
+    }
+
+    await storeAccountPrivateKey(userId, bytes);
+    return true;
+}
+
+/**
  * Load the account key into memory. Legacy plaintext entries are migrated
  * automatically on first successful read.
  */
@@ -152,5 +169,6 @@ if (typeof window !== 'undefined') {
     window.DAODESAccountKeyStorage = {
         store: storeAccountPrivateKey,
         load: loadAccountPrivateKey,
+        migrateLegacy: migrateLegacyAccountPrivateKey,
     };
 }
