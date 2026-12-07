@@ -131,6 +131,12 @@ class ChatController extends Controller
         if ($name === '') {
             return response()->json(['status' => 'error', 'message' => 'Введите название папки'], 422);
         }
+        if (DB::table('chat_folders')->where('user_id', Auth::id())->count() >= 30) {
+            return response()->json(['status' => 'error', 'message' => 'Можно создать не более 30 папок'], 422);
+        }
+        if (DB::table('chat_folders')->where('user_id', Auth::id())->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+            return response()->json(['status' => 'error', 'message' => 'Папка с таким названием уже существует'], 422);
+        }
         $folderId = DB::table('chat_folders')->insertGetId([
             'user_id' => Auth::id(),
             'name' => $name,
