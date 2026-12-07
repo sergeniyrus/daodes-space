@@ -47,6 +47,8 @@ jobs:
           php -l routes/channels.php
 
       - name: Messenger feature tests
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         run: php artisan test --filter=Messenger --stop-on-failure
 
       - name: Setup Node
