@@ -226,3 +226,60 @@ onMessengerPageMounted(() => {
         }
     });
 });
+
+
+/* Personal chat folders: no encrypted message bodies are accessed. */
+onMessengerPageMounted(() => {
+    const root = document.querySelector('[data-messenger-root]');
+    if (!root || root.dataset.chatFolderHandlersReady === '1') return;
+    root.dataset.chatFolderHandlersReady = '1';
+    root.addEventListener('click', async event => {
+        const button = event.target.closest('[data-create-folder]');
+        if (!button || !root.contains(button)) return;
+        const name = window.prompt('Название папки (до 40 символов):');
+        if (name === null || !name.trim()) return;
+        button.disabled = true;
+        try {
+            const response = await fetch('/chat-folders', {
+                method: 'POST', credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ name: name.trim() }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось создать папку');
+            window.location.reload();
+        } catch (error) {
+            window.alert(error.message || 'Ошибка создания папки');
+            button.disabled = false;
+        }
+    });
+    root.addEventListener('change', async event => {
+        const select = event.target.closest('.chat-folder-select');
+        if (!select || !root.contains(select)) return;
+        const previous = select.dataset.current || '';
+        select.disabled = true;
+        try {
+            const response = await fetch('/chats/' + encodeURIComponent(select.dataset.chatId) + '/folder', {
+                method: 'PATCH', credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ folder_id: select.value || null }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось изменить папку');
+            select.dataset.current = data.folder_id === null ? '' : String(data.folder_id);
+        } catch (error) {
+            select.value = previous;
+            window.alert(error.message || 'Ошибка изменения папки');
+        } finally {
+            select.disabled = false;
+        }
+    });
+});

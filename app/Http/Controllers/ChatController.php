@@ -19,10 +19,15 @@ class ChatController extends Controller
         $validated = $request->validate([
             'q' => 'nullable|string|max:100',
             'filter' => 'nullable|string|in:all,groups,channels,private,unread,favorites',
+            'folder' => 'nullable|integer|min:1',
         ]);
 
         $search = trim((string) ($validated['q'] ?? ''));
         $filter = $validated['filter'] ?? 'all';
+        $folderId = (int) ($validated['folder'] ?? 0);
+        if ($folderId && !DB::table('chat_folders')->where('id', $folderId)->where('user_id', $user->id)->exists()) {
+            $folderId = 0;
+        }
 
         $applySearch = function ($query) use ($search, $user) {
             if ($search === '') {
@@ -61,6 +66,11 @@ class ChatController extends Controller
         $applySearch($groupQuery);
         $applySearch($privateQuery);
 
+        if ($folderId) {
+            $groupQuery->whereExists(fn ($query) => $query->selectRaw('1')->from('chat_user as cu')->whereColumn('cu.chat_id', 'chats.id')->where('cu.user_id', $user->id)->where('cu.folder_id', $folderId));
+            $privateQuery->whereExists(fn ($query) => $query->selectRaw('1')->from('chat_user as cu')->whereColumn('cu.chat_id', 'chats.id')->where('cu.user_id', $user->id)->where('cu.folder_id', $folderId));
+        }
+
         if ($filter === 'groups') {
             $groupQuery->where('type', 'group');
         }
@@ -94,21 +104,63 @@ class ChatController extends Controller
             ->map(fn ($value) => (bool) $value)
             ->all();
 
-        return view('chats.index', compact(
-            'groupChats',
-            'privateChats',
-            'uniqueChats',
-            'chatPreferences',
-            'search',
-            'filter',
-            'showGroupChats',
-            'showPrivateChats'
-        ));
+        $folders = DB::table('chat_folders')->where('user_id', $user->id)->orderBy('position')->orderBy('name')->get();
+        $chatFolderPreferences = $displayedChatIds->isEmpty() ? [] : DB::table('chat_user')
+            ->where('user_id', $user->id)
+            ->whereIn('chat_id', $displayedChatIds)
+            ->pluck('folder_id', 'chat_id')
+            ->all();
+
+        return view('chats.index', array_merge(compact(
+            'groupChats', 'privateChats', 'uniqueChats', 'chatPreferences',
+            'chatFolderPreferences', 'folderId', 'search', 'filter',
+            'showGroupChats', 'showPrivateChats'
+        ), ['folders' => $folders]));
     }
     /**
      * Создаёт или открывает личное пространство «Избранное».
      * Ключ чата шифруется браузером публичным ключом самого пользователя.
      */
+
+    public function createFolder(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:40',
+        ]);
+        $name = trim($validated['name']);
+        if ($name === '') {
+            return response()->json(['status' => 'error', 'message' => 'Введите название папки'], 422);
+        }
+        if (DB::table('chat_folders')->where('user_id', Auth::id())->count() >= 30) {
+            return response()->json(['status' => 'error', 'message' => 'Можно создать не более 30 папок'], 422);
+        }
+        if (DB::table('chat_folders')->where('user_id', Auth::id())->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+            return response()->json(['status' => 'error', 'message' => 'Папка с таким названием уже существует'], 422);
+        }
+        $folderId = DB::table('chat_folders')->insertGetId([
+            'user_id' => Auth::id(),
+            'name' => $name,
+            'position' => (int) DB::table('chat_folders')->where('user_id', Auth::id())->max('position') + 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        return response()->json(['status' => 'success', 'folder' => ['id' => $folderId, 'name' => $name]]);
+    }
+
+    public function updateChatFolder(Request $request, Chat $chat)
+    {
+        $validated = $request->validate(['folder_id' => 'nullable|integer|min:1']);
+        $userId = (int) Auth::id();
+        $member = DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', $userId)->exists();
+        abort_unless($member, 403);
+        $folderId = $validated['folder_id'] ?? null;
+        if ($folderId !== null) {
+            $owned = DB::table('chat_folders')->where('id', $folderId)->where('user_id', $userId)->exists();
+            abort_unless($owned, 404);
+        }
+        DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', $userId)->update(['folder_id' => $folderId]);
+        return response()->json(['status' => 'success', 'folder_id' => $folderId]);
+    }
 
     public function updateFavorite(Request $request, Chat $chat)
     {

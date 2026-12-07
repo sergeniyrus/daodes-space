@@ -1129,6 +1129,7 @@
 .chat-list-search input::placeholder{color:#94a3b8}
 .chat-list-filters{display:flex;flex-wrap:wrap;gap:6px}
 .chat-favorite-toggle{flex:0 0 auto;padding:3px 7px;color:#64748b;background:transparent;border:1px solid rgba(255,215,0,.2);border-radius:8px;font-size:1.05rem;cursor:pointer}.chat-favorite-toggle[data-favorite="1"]{color:#ffd700;text-shadow:0 0 10px rgba(255,215,0,.4)}.chat-favorite-toggle:disabled{opacity:.5;cursor:wait}
+.chat-folder-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;padding-top:8px;border-top:1px solid rgba(0,229,255,.12)}.chat-folder-create{min-height:36px;padding:6px 11px;color:#ffd700;background:transparent;border:1px dashed rgba(255,215,0,.4);border-radius:9px;cursor:pointer}.chat-folder-select{max-width:130px;min-width:0;padding:4px 6px;color:#b8e9f2;background:#101827;border:1px solid rgba(0,229,255,.2);border-radius:7px;font-size:.75rem}
 .chat-list-filter,.chat-list-reset{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;color:#cbd5e1;background:#111827;border:1px solid rgba(0,229,255,.22);border-radius:9px;text-decoration:none;font:inherit;font-size:.84rem;cursor:pointer}
 .chat-list-filter:hover,.chat-list-filter.active{color:#071018;background:#00e5ff;border-color:#00e5ff}
 .chat-list-reset{color:#ffd700;border-color:rgba(255,215,0,.3)}
@@ -1198,11 +1199,19 @@
 
         <form class="chat-list-toolbar" method="GET" action="{{ route('chats.index') }}" role="search">
             <input type="hidden" name="filter" value="{{ $filter }}">
+@if ($folderId > 0)<input type="hidden" name="folder" value="{{ $folderId }}">@endif
             <label class="chat-list-search">
                 <i class="fa fa-search" aria-hidden="true"></i>
                 <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Поиск по чатам и участникам..." aria-label="Поиск по чатам и участникам">
             </label>
-            <div class="chat-list-filters" aria-label="Фильтр чатов">
+            <div class="chat-folder-filters" aria-label="Папки чатов">
+<a class="chat-list-filter {{ $folderId === 0 ? 'active' : '' }}" href="{{ route('chats.index', ['q' => $search, 'filter' => $filter]) }}">Все папки</a>
+@foreach ($folders as $folder)
+<a class="chat-list-filter {{ $folderId === (int) $folder->id ? 'active' : '' }}" href="{{ route('chats.index', ['q' => $search, 'filter' => $filter, 'folder' => $folder->id]) }}">{{ $folder->name }}</a>
+@endforeach
+<button type="button" class="chat-folder-create" data-create-folder>+ Папка</button>
+</div>
+<div class="chat-list-filters" aria-label="Фильтр чатов">
                 @foreach (['all' => 'Все', 'groups' => 'Группы', 'channels' => 'Каналы', 'private' => 'Личные', 'unread' => 'Непрочитанные', 'favorites' => 'Избранное'] as $value => $label)
                     <button type="submit" name="filter" value="{{ $value }}" class="chat-list-filter {{ $filter === $value ? 'active' : '' }}" aria-pressed="{{ $filter === $value ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
@@ -1269,6 +1278,12 @@
                                 </a>
 
                                 <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
+<select class="chat-folder-select" data-chat-id="{{ $chat->id }}" data-current="{{ $chatFolderPreferences[$chat->id] ?? '' }}" aria-label="Папка чата">
+<option value="">Без папки</option>
+@foreach ($folders as $folder)
+<option value="{{ $folder->id }}" {{ (string) ($chatFolderPreferences[$chat->id] ?? '') === (string) $folder->id ? 'selected' : '' }}>{{ $folder->name }}</option>
+@endforeach
+</select>
 
                                 @if ($chat->type === 'channel')
                                     <span class="chat-type-label">{{ __('chats.channel') }}</span>
@@ -1421,6 +1436,12 @@
                                 </a>
 
                                 <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
+<select class="chat-folder-select" data-chat-id="{{ $chat->id }}" data-current="{{ $chatFolderPreferences[$chat->id] ?? '' }}" aria-label="Папка чата">
+<option value="">Без папки</option>
+@foreach ($folders as $folder)
+<option value="{{ $folder->id }}" {{ (string) ($chatFolderPreferences[$chat->id] ?? '') === (string) $folder->id ? 'selected' : '' }}>{{ $folder->name }}</option>
+@endforeach
+</select>
 
 
                                 {{-- Счётчик показываем только если > 0 --}}
