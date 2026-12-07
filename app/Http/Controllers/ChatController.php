@@ -673,8 +673,10 @@ class ChatController extends Controller
     {
         $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
-            'encrypted_key' => 'required|string',
-            'nonce' => 'required|string',
+            'encrypted_device_keys' => 'required|array|min:1',
+            'encrypted_device_keys.*.device_id' => 'required|integer|distinct|exists:chat_devices,id',
+            'encrypted_device_keys.*.encrypted_key' => 'required|string|max:255',
+            'encrypted_device_keys.*.nonce' => 'required|string|max:128',
         ]);
 
         $actor = DB::table('chat_user')
@@ -700,19 +702,44 @@ class ChatController extends Controller
             return response()->json(['status' => 'error', 'message' => 'User is already a participant'], 409);
         }
 
-        DB::transaction(function () use ($chat, $userId, $validated, $senderPublicKey) {
-            $chat->users()->attach($userId, [
-                'role' => 'member',
-                'joined_at' => now(),
-            ]);
+        $devices = DB::table('chat_devices')
+            ->where('user_id', $userId)
+            ->whereNull('revoked_at')
+            ->get(['id', 'public_key']);
+        $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+        $submitted = collect($validated['encrypted_device_keys'])
+            ->pluck('device_id')->map(fn ($id) => (int) $id)->unique()->sort()->values();
 
-            ChatMemberKey::create([
-                'chat_id' => $chat->id,
-                'user_id' => $userId,
-                'encrypted_key' => $validated['encrypted_key'],
-                'nonce' => $validated['nonce'],
-                'sender_public_key' => $senderPublicKey,
-            ]);
+        if ($expectedIds->isEmpty() || $expectedIds->all() !== $submitted->all()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'У участника нет зарегистрированных устройств или список ключей устарел. Попросите его открыть Messenger.',
+            ], 422);
+        }
+
+        foreach ($validated['encrypted_device_keys'] as $keyData) {
+            $encrypted = base64_decode($keyData['encrypted_key'], true);
+            $nonce = base64_decode($keyData['nonce'], true);
+            if ($encrypted === false || strlen($encrypted) !== 48 || $nonce === false || strlen($nonce) !== 24) {
+                return response()->json(['status' => 'error', 'message' => 'Некорректный формат ключа устройства.'], 422);
+            }
+        }
+
+        DB::transaction(function () use ($chat, $userId, $validated, $devices, $senderPublicKey) {
+            $chat->users()->attach($userId, ['role' => 'member', 'joined_at' => now()]);
+            $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
+
+            foreach ($devices as $device) {
+                $keyData = $payloadByDevice->get((int) $device->id);
+                ChatDeviceKey::create([
+                    'chat_id' => $chat->id,
+                    'user_id' => $userId,
+                    'device_id' => (int) $device->id,
+                    'encrypted_key' => $keyData['encrypted_key'],
+                    'nonce' => $keyData['nonce'],
+                    'sender_public_key' => $senderPublicKey,
+                ]);
+            }
         });
 
         return response()->json(['status' => 'success']);
@@ -752,6 +779,10 @@ class ChatController extends Controller
 
         DB::transaction(function () use ($chat, $user) {
             ChatMemberKey::where('chat_id', $chat->id)
+                ->where('user_id', $user->id)
+                ->delete();
+
+            ChatDeviceKey::where('chat_id', $chat->id)
                 ->where('user_id', $user->id)
                 ->delete();
 
