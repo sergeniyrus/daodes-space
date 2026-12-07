@@ -176,7 +176,56 @@ async function confirmWithSeed() {
         const data = await res.json();
 
         if (res.ok && data.status === 'success') {
+            const deviceIdKey = `messengerDeviceId_${CURRENT_USER_ID}`;
+            let deviceId = localStorage.getItem(deviceIdKey);
+            if (!deviceId) {
+                const uuidBytes = nacl.randomBytes(16);
+                uuidBytes[6] = (uuidBytes[6] & 0x0f) | 0x40;
+                uuidBytes[8] = (uuidBytes[8] & 0x3f) | 0x80;
+                const hex = Array.from(uuidBytes, byte => byte.toString(16).padStart(2, '0')).join('');
+                deviceId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+                localStorage.setItem(deviceIdKey, deviceId);
+            }
+
+            const deviceKeyPair = nacl.box.keyPair();
+            const deviceNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+            const encryptedDevicePrivateKey = nacl.secretbox(
+                deviceKeyPair.secretKey,
+                deviceNonce,
+                b64ToU8(keys.secret_key)
+            );
+            if (!encryptedDevicePrivateKey) {
+                throw new Error('Не удалось зашифровать приватный ключ устройства');
+            }
+
+            const deviceName = `DAODES Web · ${navigator.platform || 'Device'}`.slice(0, 120);
+            const deviceResponse = await fetch('/messenger/devices', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    device_id: deviceId,
+                    device_name: deviceName,
+                    public_key: u8ToB64(deviceKeyPair.publicKey),
+                    encrypted_private_key: u8ToB64(encryptedDevicePrivateKey),
+                    nonce: u8ToB64(deviceNonce)
+                })
+            });
+            const deviceResult = await deviceResponse.json();
+            if (!deviceResponse.ok || deviceResult.status !== 'success') {
+                throw new Error(deviceResult.message || 'Не удалось зарегистрировать это устройство');
+            }
+
+            // Секретный ключ устройства хранится локально только в зашифрованном виде.
+            localStorage.setItem(`devicePrivateKeyEncrypted_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(encryptedDevicePrivateKey));
+            localStorage.setItem(`devicePrivateKeyNonce_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(deviceNonce));
+            localStorage.setItem(`devicePublicKey_${CURRENT_USER_ID}_${deviceId}`, u8ToB64(deviceKeyPair.publicKey));
             localStorage.setItem(`userPrivateKey_${CURRENT_USER_ID}`, keys.secret_key);
+
             const intended = '{{ session()->get("url.intended", "/chats") }}';
             window.location.href = intended;
         } else {
