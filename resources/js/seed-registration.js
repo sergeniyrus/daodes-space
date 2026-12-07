@@ -76,6 +76,7 @@ if (form) {
         }
 
         let passphrase;
+        let keys = null;
         try {
             passphrase = validateRecoveryPassphrase(passphraseInput.value);
             const confirmation = validateRecoveryPassphrase(passphraseConfirm.value);
@@ -97,6 +98,7 @@ if (form) {
             passphraseConfirm.value = '';
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
+            if (keys?.secret_key) keys.secret_key.fill(0);
             console.error('Seed v2 registration failed:', error);
             showError(error?.message || 'Не удалось подготовить ключ аккаунта.');
             saveButton.textContent = 'Подтвердить и создать аккаунт';
