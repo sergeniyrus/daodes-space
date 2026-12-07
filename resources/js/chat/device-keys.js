@@ -139,18 +139,34 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
  * Require a fresh proof of account recovery material for sensitive actions.
  * The account root secret is derived for this operation only and is never persisted.
  */
-export const loadAccountPrivateKey = async () => {
-    if (accountPrivateKeyCache) return accountPrivateKeyCache;
-    if (!accountUnlockPromise) {
-        accountUnlockPromise = requestRecoveryKey().then(keys => {
-            accountPrivateKeyCache = keys.secret_key;
-            accountPublicKeyCache = keys.public_key;
-            return accountPrivateKeyCache;
-        }).finally(() => {
-            accountUnlockPromise = null;
-        });
+export const loadAccountPrivateKey = async (config = null) => {
+    if (!accountPrivateKeyCache) {
+        if (!accountUnlockPromise) {
+            accountUnlockPromise = requestRecoveryKey().then(keys => {
+                accountPrivateKeyCache = keys.secret_key;
+                accountPublicKeyCache = keys.public_key;
+                return accountPrivateKeyCache;
+            }).finally(() => {
+                accountUnlockPromise = null;
+            });
+        }
+        await accountUnlockPromise;
     }
-    return accountUnlockPromise;
+
+    if (config) {
+        const publicKeyData = await requestJson('/profile/public-key', config);
+        const storedPublicKey = typeof publicKeyData === 'string'
+            ? publicKeyData
+            : (publicKeyData.public_key || publicKeyData.publicKey);
+        if (!storedPublicKey || storedPublicKey !== accountPublicKeyCache) {
+            accountPrivateKeyCache?.fill(0);
+            accountPrivateKeyCache = null;
+            accountPublicKeyCache = null;
+            throw new Error('Введённые секреты не соответствуют публичному ключу аккаунта.');
+        }
+    }
+
+    return accountPrivateKeyCache;
 };
 
 if (typeof window !== 'undefined') {
@@ -162,7 +178,7 @@ if (typeof window !== 'undefined') {
 }
 
 export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
-    const accountPrivateKey = await loadAccountPrivateKey();
+    const accountPrivateKey = await loadAccountPrivateKey(config);
     const publicKeyData = await requestJson('/profile/public-key', config);
     const accountPublicB64 = typeof publicKeyData === 'string'
         ? publicKeyData
