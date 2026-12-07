@@ -20,6 +20,7 @@ class Message extends Model
         'edited_at',
         'expires_at',
         'view_once',
+        'key_epoch',
     ];
 
     protected $casts = [
