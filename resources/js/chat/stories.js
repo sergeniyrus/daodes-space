@@ -1,6 +1,6 @@
 import nacl from 'tweetnacl';
 
-import { loadAccountPrivateKey } from './account-key-storage.js';
+
 
 function b64ToU8(value) {
     return Uint8Array.from(atob(value), char => char.charCodeAt(0));
@@ -10,7 +10,7 @@ function u8ToB64(value) {
     return btoa(String.fromCharCode(...value));
 }
 
-export function initChatStories({ userId, csrfToken, labels = {}, chatId = null, rootId = 'chatStoriesBar' }) {
+export function initChatStories({ userId, csrfToken, getDeviceContext, labels = {}, chatId = null, rootId = 'chatStoriesBar' }) {
     const root = document.getElementById(rootId);
     if (!root) return;
     const addButton = root.querySelector('button.chat-story-add');
@@ -19,28 +19,26 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     if (!list) return;
     const endpoint = chatId ? `/chats/${chatId}/stories` : '/stories';
 
-    let privateKey = null;
-    let privateKeyPromise = null;
-
-    const ensurePrivateKey = async () => {
-        if (privateKey && privateKey.length === nacl.box.secretKeyLength) return privateKey;
-        if (!privateKeyPromise) {
-            privateKeyPromise = loadAccountPrivateKey({ userId, csrfToken }).then(key => {
-                if (!key || key.length !== nacl.box.secretKeyLength) {
-                    throw new Error('Не удалось разблокировать ключ для историй. Проверьте Seed v2.');
-                }
-                privateKey = key;
-                return privateKey;
-            }).finally(() => {
-                privateKeyPromise = null;
-            });
-        }
-        return privateKeyPromise;
-    };
+    let deviceContext = null;
 
     const requestHeaders = {
         'X-CSRF-TOKEN': csrfToken,
         Accept: 'application/json',
+    };
+
+    const ensureDeviceContext = async () => {
+        if (!deviceContext) {
+            if (typeof getDeviceContext !== 'function') {
+                throw new Error('Не удалось получить контекст устройства DAODES.');
+            }
+            deviceContext = await getDeviceContext();
+            if (!deviceContext?.devicePrivateKey || deviceContext.devicePrivateKey.length !== nacl.box.secretKeyLength) {
+                deviceContext = null;
+                throw new Error('Не найден приватный ключ устройства. Повторно зарегистрируйте устройство.');
+            }
+            requestHeaders['X-DAODES-DEVICE-ID'] = deviceContext.deviceId;
+        }
+        return deviceContext;
     };
 
     const showError = error => {
@@ -49,8 +47,9 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     };
 
     async function loadStories() {
+        await ensureDeviceContext();
         const response = await fetch(endpoint, {
-            headers: { Accept: 'application/json' },
+            headers: requestHeaders,
             credentials: 'same-origin',
         });
         if (!response.ok) throw new Error('Не удалось загрузить истории');
@@ -100,7 +99,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     }
 
     async function publishStory(file) {
-        await ensurePrivateKey();
+        const currentDevice = await ensureDeviceContext();
         if (file.size > 50 * 1024 * 1024) throw new Error('Максимальный размер истории — 50 МБ');
 
         const mediaType = file.type.startsWith('image/') ? 'image'
@@ -108,14 +107,13 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         if (!mediaType) throw new Error('Можно публиковать только изображения и видео');
 
         const contactsResponse = await fetch(`${endpoint}/contacts`, {
-            headers: { Accept: 'application/json' },
+            headers: requestHeaders,
             credentials: 'same-origin',
         });
-        if (!contactsResponse.ok) throw new Error('Не удалось получить контакты');
-        const contacts = await contactsResponse.json();
-        const recipients = contacts.filter(contact => contact.public_key);
-        if (!recipients.some(contact => contact.id === userId)) {
-            throw new Error('Публичный ключ текущего профиля не настроен');
+        if (!contactsResponse.ok) throw new Error('Не удалось получить устройства контактов');
+        const recipients = await contactsResponse.json();
+        if (!recipients.some(device => device.device_id === currentDevice.deviceId)) {
+            throw new Error('Текущее устройство отсутствует в списке активных устройств Seed v2');
         }
 
         const storyKey = nacl.randomBytes(nacl.secretbox.keyLength);
@@ -137,10 +135,10 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
                 storyKey,
                 nonce,
                 b64ToU8(contact.public_key),
-                privateKey
+                currentDevice.devicePrivateKey
             );
             return {
-                user_id: contact.id,
+                device_id: contact.device_id,
                 encrypted_key: u8ToB64(encryptedKey),
                 nonce: u8ToB64(nonce),
             };
@@ -154,7 +152,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         form.append('encrypted', '1');
         form.append('expires_hours', '24');
         keys.forEach((item, index) => {
-            form.append(`keys[${index}][user_id]`, String(item.user_id));
+            form.append(`keys[${index}][device_id]`, String(item.device_id));
             form.append(`keys[${index}][encrypted_key]`, item.encrypted_key);
             form.append(`keys[${index}][nonce]`, item.nonce);
         });
@@ -173,8 +171,11 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     }
 
     async function openStory(story, sequence = [story], sequenceIndex = 0) {
-        if (!privateKey || privateKey.length !== nacl.box.secretKeyLength) {
-            showError(new Error('Не найден приватный ключ устройства'));
+        let currentDevice;
+        try {
+            currentDevice = await ensureDeviceContext();
+        } catch (error) {
+            showError(error);
             return;
         }
 
@@ -260,11 +261,11 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         try {
             const [keyResponse, mediaResponse] = await Promise.all([
                 fetch(`${endpoint}/${story.id}/key`, {
-                    headers: { Accept: 'application/json' },
+                    headers: requestHeaders,
                     credentials: 'same-origin',
                 }),
                 fetch(`${endpoint}/${story.id}/media`, {
-                    headers: { Accept: 'application/octet-stream' },
+                    headers: { ...requestHeaders, Accept: 'application/octet-stream' },
                     credentials: 'same-origin',
                 }),
             ]);
@@ -275,7 +276,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
                 b64ToU8(envelope.encrypted_key),
                 b64ToU8(envelope.nonce),
                 b64ToU8(envelope.sender_public_key),
-                privateKey
+                currentDevice.devicePrivateKey
             );
             if (!storyKey) throw new Error('Не удалось расшифровать ключ истории');
 
