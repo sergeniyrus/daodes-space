@@ -1785,6 +1785,9 @@
     min-height: 52px !important;
 }
 .chat-pinned-meeting-slot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
     display: flex;
     align-items: center;
     gap: 10px;
