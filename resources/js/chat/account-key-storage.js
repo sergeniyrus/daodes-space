@@ -61,8 +61,9 @@ export async function storeAccountPrivateKey(userId, privateKey) {
 
     const wrappingKey = await getWrappingKey(userId, true);
     const nonce = crypto.getRandomValues(new Uint8Array(12));
+    const additionalData = new TextEncoder().encode(`daodes-account-key:${Number(userId)}`);
     const encrypted = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: nonce },
+        { name: 'AES-GCM', iv: nonce, additionalData },
         wrappingKey,
         bytes
     );
@@ -90,8 +91,9 @@ export async function loadAccountPrivateKey(userId) {
         if (!wrappingKey) return null;
 
         try {
+            const additionalData = new TextEncoder().encode(`daodes-account-key:${Number(userId)}`);
             const privateKey = await crypto.subtle.decrypt(
-                { name: 'AES-GCM', iv: b64ToU8(nonce) },
+                { name: 'AES-GCM', iv: b64ToU8(nonce), additionalData },
                 wrappingKey,
                 b64ToU8(encrypted)
             );
