@@ -261,6 +261,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:30,1')->name('messenger.devices.index');
     Route::get('/messenger/devices/manage', [ChatDeviceController::class, 'manage'])
         ->middleware('throttle:30,1')->name('messenger.devices.manage');
+    Route::get('/messenger/devices/rotation-pending', [ChatDeviceController::class, 'pendingRotations'])
+        ->middleware('throttle:30,1')->name('messenger.devices.rotation-pending');
     Route::post('/messenger/devices', [ChatDeviceController::class, 'store'])
         ->middleware('throttle:10,1')->name('messenger.devices.store');
     Route::delete('/messenger/devices/{device}', [ChatDeviceController::class, 'revoke'])
