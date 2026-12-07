@@ -360,8 +360,7 @@ class MessageController extends Controller
                     return response()->json(['status' => 'error', 'message' => 'Упоминать всех могут только владелец, администраторы и модераторы.'], 403);
                 }
 
-                $mentionAllReserved = Cache::add($mentionAllCacheKey, true, now()->addMinutes(10));
-                if (!$mentionAllReserved) {
+                if (Cache::has($mentionAllCacheKey)) {
                     return response()->json(['status' => 'error', 'message' => 'Повторное упоминание всех участников доступно через 10 минут.'], 429);
                 }
             }
@@ -445,6 +444,13 @@ class MessageController extends Controller
                 || $uploads->first()->media_type !== 'video'
             )) {
                 return response()->json(['status' => 'error', 'message' => 'Video notes require one video attachment'], 422);
+            }
+
+            if ($mentionAll) {
+                $mentionAllReserved = Cache::add($mentionAllCacheKey, true, now()->addMinutes(10));
+                if (!$mentionAllReserved) {
+                    return response()->json(['status' => 'error', 'message' => 'Повторное упоминание всех участников доступно через 10 минут.'], 429);
+                }
             }
 
             $fullPayload = $request->nonce . '|' . $request->message;
