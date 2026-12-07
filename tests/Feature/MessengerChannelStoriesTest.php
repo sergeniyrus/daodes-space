@@ -61,11 +61,9 @@ class MessengerChannelStoriesTest extends TestCase
         $moderator = $this->createUser();
         $viewer = $this->createUser();
 
-        foreach ([$owner, $moderator, $viewer] as $index => $user) {
-            $user->profile()->create([
-                'public_key' => base64_encode(str_repeat(chr(65 + $index), 32)),
-            ]);
-        }
+        $ownerDevice = $this->createSeedV2Device($owner);
+        $moderatorDevice = $this->createSeedV2Device($moderator);
+        $viewerDevice = $this->createSeedV2Device($viewer);
 
         $chat = Chat::create(['name' => 'DAODES channel', 'type' => 'channel', 'initiator_id' => $owner->id]);
         $chat->users()->attach($owner->id, ['role' => 'owner']);
@@ -86,9 +84,9 @@ class MessengerChannelStoriesTest extends TestCase
             ->assertOk();
 
         $keys = [];
-        foreach ([$owner, $moderator, $viewer] as $recipient) {
+        foreach ([$ownerDevice, $moderatorDevice, $viewerDevice] as $recipientDevice) {
             $keys[] = [
-                'user_id' => $recipient->id,
+                'device_id' => $recipientDevice['device_id'],
                 'encrypted_key' => base64_encode(str_repeat('k', 48)),
                 'nonce' => base64_encode(str_repeat('n', 24)),
             ];
@@ -100,7 +98,9 @@ class MessengerChannelStoriesTest extends TestCase
                 ->andReturn('bafy-encrypted-channel-story');
         });
 
-        $response = $this->actingAs($moderator)->post("/chats/{$chat->id}/stories", [
+        $response = $this->actingAs($moderator)
+            ->withHeader('X-DAODES-DEVICE-ID', $moderatorDevice['device_id'])
+            ->post("/chats/{$chat->id}/stories", [
             'file' => UploadedFile::fake()->create('channel-story.enc', 20, 'application/octet-stream'),
             'media_type' => 'image',
             'mime_type' => 'image/jpeg',
@@ -123,13 +123,39 @@ class MessengerChannelStoriesTest extends TestCase
         $this->assertDatabaseHas('chat_channel_story_keys', [
             'story_id' => $storyId,
             'user_id' => $viewer->id,
-            'sender_public_key' => $moderator->profile->public_key,
+            'recipient_device_uuid' => $viewerDevice['device_id'],
+            'sender_device_uuid' => $moderatorDevice['device_id'],
+            'sender_public_key' => $moderatorDevice['public_key'],
         ]);
 
         $this->actingAs($viewer)
+            ->withHeader('X-DAODES-DEVICE-ID', $viewerDevice['device_id'])
             ->getJson("/chats/{$chat->id}/stories/{$storyId}/key")
             ->assertOk()
             ->assertJsonStructure(['encrypted_key', 'nonce', 'sender_public_key', 'file_nonce', 'mime_type']);
+    }
+
+    private function createSeedV2Device(User $user): array
+    {
+        $user->profile()->updateOrCreate([], [
+            'public_key' => base64_encode(random_bytes(32)),
+            'seed_version' => 2,
+        ]);
+
+        $deviceId = (string) Str::uuid();
+        $devicePublicKey = base64_encode(random_bytes(32));
+        DB::table('chat_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceId,
+            'device_name' => 'Test channel device',
+            'public_key' => $devicePublicKey,
+            'encrypted_private_key' => base64_encode(random_bytes(64)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return ['user_id' => (int) $user->id, 'device_id' => $deviceId, 'public_key' => $devicePublicKey];
     }
 
     private function createUser(): User
