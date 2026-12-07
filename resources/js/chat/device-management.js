@@ -11,6 +11,7 @@ if (root) {
 
     const requestJson = async (url, options = {}) => {
         const response = await fetch(url, {
+            ...options,
             credentials: 'same-origin',
             headers: {
                 Accept: 'application/json',
@@ -19,7 +20,6 @@ if (root) {
                 ...(options.body ? { 'Content-Type': 'application/json' } : {}),
                 ...(options.headers || {}),
             },
-            ...options,
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || data.error || `Ошибка запроса: ${response.status}`);
