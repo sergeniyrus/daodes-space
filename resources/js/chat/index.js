@@ -47,6 +47,11 @@ const initializeChatPage = async () => {
     const pageAbortController = new AbortController();
     initializedMessengerRoots.set(messengerRoot, chatConfigElement);
     const config = loadChatConfig();
+    let deviceContextPromise = null;
+    const getDeviceContext = () => {
+        if (!deviceContextPromise) deviceContextPromise = ensureCurrentDevice(config, nacl);
+        return deviceContextPromise;
+    };
     const MAX_ENCRYPTED_ATTACHMENT_BYTES = 50 * 1024 * 1024;
     const MAX_ORIGINAL_ATTACHMENT_BYTES = MAX_ENCRYPTED_ATTACHMENT_BYTES - nacl.secretbox.overheadLength;
 
@@ -54,6 +59,7 @@ const initializeChatPage = async () => {
     if (storiesBar) {
         initChatStories({
             userId: config.userId,
+            getDeviceContext,
             csrfToken: config.csrfToken,
             labels: {
                 myStory: storiesBar.dataset.labelMyStory,
@@ -1107,7 +1113,7 @@ const initializeChatPage = async () => {
     }
 
     try {
-        const deviceContext = await ensureCurrentDevice(config, nacl);
+        const deviceContext = await getDeviceContext();
         const r = await fetch(`/chats/${config.chatId}/my-key`, {
             headers: {
                 'X-CSRF-TOKEN': config.csrfToken,
