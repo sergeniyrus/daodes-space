@@ -15,7 +15,7 @@ import { initChatCalls } from './calls.js';
 import { initChatMeetings } from './meetings.js';
 import { initGroupCalls } from './group-calls.js';
 
-const initializedMessengerRoots = new WeakSet();
+const initializedMessengerRoots = new WeakMap();
 
 const onMessengerPageMounted = callback => {
     document.addEventListener('messenger:page-mounted', callback);
@@ -25,18 +25,25 @@ const onMessengerPageMounted = callback => {
 };
 
 const initializeChatPage = async () => {
-    // The chat module remains loaded during soft navigation to the chats index.
-    // Do not initialize chat-only services when the current page has no chat config.
-    if (!document.getElementById('chat-config')) return;
+    // The module remains loaded during soft navigation. Tear down the previous chat
+    // even when navigation lands on the chats index (where chat-config is absent).
+    const chatConfigElement = document.getElementById('chat-config');
+    if (!chatConfigElement) {
+        window.__daodesChatPageCleanup?.();
+        window.__daodesChatPageCleanup = null;
+        return;
+    }
 
-    // Initial DOMContentLoaded and messenger:page-mounted may both fire for the same root.
-    // Initialize each mounted DOM root only once to avoid duplicate listeners and API calls.
-    const messengerRoot = document.querySelector('[data-messenger-root]') || document.getElementById('chat-config')?.closest('main') || document.body;
-    if (initializedMessengerRoots.has(messengerRoot)) return;
-    initializedMessengerRoots.add(messengerRoot);
+    // A messenger root can be reused while its chat contents are replaced. Track the
+    // actual config element, not just the root, so controls are rebound for every chat.
+    const messengerRoot = document.querySelector('[data-messenger-root]')
+        || chatConfigElement.closest('main')
+        || document.body;
+    if (initializedMessengerRoots.get(messengerRoot) === chatConfigElement) return;
 
     window.__daodesChatPageCleanup?.();
     const pageAbortController = new AbortController();
+    initializedMessengerRoots.set(messengerRoot, chatConfigElement);
     const config = loadChatConfig();
     const MAX_ENCRYPTED_ATTACHMENT_BYTES = 50 * 1024 * 1024;
     const MAX_ORIGINAL_ATTACHMENT_BYTES = MAX_ENCRYPTED_ATTACHMENT_BYTES - nacl.secretbox.overheadLength;
@@ -495,16 +502,17 @@ const initializeChatPage = async () => {
         toolsToggle.setAttribute('aria-expanded', 'false');
     };
     toolsToggle?.addEventListener('click', () => {
+        if (!toolsMenu) return;
         const opening = toolsMenu.hidden;
         toolsMenu.hidden = !opening;
         toolsToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
-    });
+    }, { signal: pageAbortController.signal });
     toolsMenu?.addEventListener('click', event => {
         if (event.target.closest('button') && !event.target.closest('#recordVoiceBtn')) closeComposerTools();
-    });
+    }, { signal: pageAbortController.signal });
     document.addEventListener('click', event => {
         if (!event.target.closest('.composer-tools') && !toolsMenu?.classList.contains('is-recording')) closeComposerTools();
-    });
+    }, { signal: pageAbortController.signal });
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             if (toolsMenu?.classList.contains('is-recording')) {
@@ -516,7 +524,7 @@ const initializeChatPage = async () => {
             if (peerProfileModal && !peerProfileModal.hidden) closePeerProfile();
             if (channelInfoModal && !channelInfoModal.hidden) closeChannelInfo();
         }
-    });
+    }, { signal: pageAbortController.signal });
 
 
     // Карточка собеседника открывается прямо из шапки личного чата.
@@ -1357,11 +1365,13 @@ const initializeChatPage = async () => {
 
         renderMuteState();
 
-        muteToggle?.addEventListener('click', () => {
-            const isOpen = !muteMenu.hidden;
-            muteMenu.hidden = isOpen;
-            muteToggle.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
-        });
+        if (muteToggle && muteMenu) {
+            muteToggle.addEventListener('click', () => {
+                const isOpen = !muteMenu.hidden;
+                muteMenu.hidden = isOpen;
+                muteToggle.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+            }, { signal: pageAbortController.signal });
+        }
 
         muteMenu?.querySelectorAll('[data-mute-duration]').forEach(option => {
             option.addEventListener('click', async () => {
@@ -1389,8 +1399,6 @@ const initializeChatPage = async () => {
                     document.getElementById('chat-config').dataset.mutedUntil = data.muted_until || '';
                     renderMuteState();
 
-                    renderMuteState();
-
                     muteMenu.hidden = true;
                     muteToggle?.setAttribute('aria-expanded', 'false');
                 } catch (error) {
@@ -1399,7 +1407,7 @@ const initializeChatPage = async () => {
                 } finally {
                     option.disabled = false;
                 }
-            });
+            }, { signal: pageAbortController.signal });
         });
 
         document.addEventListener('click', event => {
@@ -1407,7 +1415,7 @@ const initializeChatPage = async () => {
                 if (muteMenu) muteMenu.hidden = true;
                 muteToggle?.setAttribute('aria-expanded', 'false');
             }
-        });
+        }, { signal: pageAbortController.signal });
 
         const participantModal = document.getElementById('chatParticipantModal');
         const participantSelect = document.getElementById('chatParticipantSelect');
