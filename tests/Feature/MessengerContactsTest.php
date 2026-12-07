@@ -46,23 +46,23 @@ class MessengerContactsTest extends TestCase
             'status' => 'accepted',
         ]);
 
-        $this->withoutMiddleware(\App\Http\Middleware\RedirectMessengerToDedicatedHost::class);
-
         $this->actingAs($alice)
             ->get('/contacts')
             ->assertOk()
             ->assertSee($bob->name);
     }
 
-    public function test_contacts_page_redirects_to_the_dedicated_messenger_host(): void
+    public function test_contacts_page_stays_on_the_main_application_host(): void
     {
         $alice = $this->createUser();
-        $host = config('messenger.host', 'deschat.daodes.space');
-        $scheme = config('messenger.scheme', 'https');
 
-        $this->actingAs($alice)
+        $this->withServerVariables([
+            'HTTP_HOST' => 'daodes.space',
+            'SERVER_NAME' => 'daodes.space',
+        ])->actingAs($alice)
             ->get('/contacts')
-            ->assertRedirect($scheme . '://' . $host . '/contacts');
+            ->assertOk()
+            ->assertDontSee('deschat.daodes.space');
     }
 
     public function test_reciprocal_request_automatically_confirms_the_contact(): void
