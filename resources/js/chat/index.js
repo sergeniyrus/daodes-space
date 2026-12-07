@@ -766,7 +766,7 @@ const initializeChatPage = async () => {
     document.addEventListener('chat:message-decrypted', () => applyMessageSearch(false, false), { signal: pageAbortController.signal });
 
     const pinnedMessages = document.getElementById('chatPinnedMessages');
-    ui.loadPinnedMessages(pinnedMessages);
+    await ui.loadPinnedMessages(pinnedMessages);
     const mentionSuggestions = document.getElementById('chatMentionSuggestions');
     let mentionUsers = [];
 
@@ -1114,13 +1114,15 @@ const initializeChatPage = async () => {
             return;
         }
 
-        ui.forwardMessage = async (messageText) => {
+        ui.forwardMessage = async (messageText, messageEl = null) => {
             const availableChats = [...document.querySelectorAll('#telegramChatList a.telegram-chat-row')]
                 .map(link => {
                     const segments = (link.getAttribute('href') || '').split('/').filter(Boolean);
                     const chatIndex = segments.indexOf('chats');
                     const chatId = chatIndex >= 0 ? Number(segments[chatIndex + 1]) : 0;
-                    return chatId > 0 ? { id: chatId, name: link.querySelector('strong')?.textContent?.trim() || 'Чат' } : null;
+                    return chatId > 0
+                        ? { id: chatId, name: link.querySelector('strong')?.textContent?.trim() || 'Чат' }
+                        : null;
                 })
                 .filter(chat => chat && chat.id !== config.chatId);
 
@@ -1139,14 +1141,22 @@ const initializeChatPage = async () => {
             }
 
             try {
+                if (!messageEl) throw new Error('Не удалось определить исходное сообщение');
+
+                const messageId = Number(messageEl.dataset.id);
+                const messageType = messageEl.dataset.messageType || 'text';
+                const cardText = messageEl.querySelector('.card-text');
+                const rawPayload = cardText?.dataset.rawPlaintext || cardText?.dataset.plaintext || messageText || '';
+                const attachmentId = Number(messageEl.dataset.attachmentId || 0);
+                const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
                 const keyResponse = await fetch('/chats/' + target.id + '/my-key', {
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                     credentials: 'same-origin',
                 });
                 const keyData = await keyResponse.json();
-                if (!keyResponse.ok) throw new Error(keyData.error || 'Не удалось получить ключ целевого чата');
+                if (!keyResponse.ok) throw new Error(keyData.message || keyData.error || 'Не удалось получить ключ целевого чата');
 
-                const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
                 const targetChatKey = nacl.box.open(
                     decode(keyData.encrypted_key),
                     decode(keyData.nonce),
@@ -1155,8 +1165,121 @@ const initializeChatPage = async () => {
                 );
                 if (!targetChatKey) throw new Error('Не удалось расшифровать ключ целевого чата');
 
-                const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-                const encrypted = nacl.secretbox(new TextEncoder().encode(messageText), nonce, targetChatKey);
+                let outgoingPayload = rawPayload;
+                const body = { message_type: messageType };
+
+                if (messageType === 'poll') {
+                    const pollResponse = await fetch('/messages/' + messageId + '/poll-results', {
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                    });
+                    const pollData = await pollResponse.json();
+                    if (!pollResponse.ok || pollData.status !== 'success') {
+                        throw new Error(pollData.message || 'Не удалось получить параметры опроса');
+                    }
+                    let pollPayload;
+                    try { pollPayload = JSON.parse(rawPayload); }
+                    catch { throw new Error('Не удалось прочитать содержимое опроса'); }
+                    body.poll_is_anonymous = Boolean(pollData.is_anonymous);
+                    body.poll_allows_multiple = Boolean(pollData.allows_multiple);
+                    body.poll_option_count = Number(pollData.option_count);
+                    outgoingPayload = JSON.stringify(pollPayload);
+                } else if (['media', 'file', 'video_note', 'voice'].includes(messageType)) {
+                    if (!attachmentId) throw new Error('У вложения отсутствует идентификатор');
+
+                    let attachmentPayload;
+                    try { attachmentPayload = JSON.parse(rawPayload); }
+                    catch { throw new Error('Не удалось прочитать данные вложения'); }
+
+                    const isVoice = messageType === 'voice';
+                    const sourceFileNonce = isVoice ? attachmentPayload.audio_nonce : attachmentPayload.file_nonce;
+                    if (!sourceFileNonce) throw new Error('Не найден ключ шифрования вложения');
+
+                    const downloadResponse = await fetch(
+                        '/chats/' + config.chatId + '/messages/' + messageId + '/attachments/' + attachmentId,
+                        {
+                            headers: { Accept: 'application/octet-stream', 'X-Requested-With': 'XMLHttpRequest' },
+                            credentials: 'same-origin',
+                        }
+                    );
+                    if (!downloadResponse.ok) throw new Error('Не удалось загрузить исходное вложение');
+
+                    const encryptedFileBytes = new Uint8Array(await downloadResponse.arrayBuffer());
+                    const fileBytes = nacl.secretbox.open(
+                        encryptedFileBytes,
+                        decode(sourceFileNonce),
+                        crypto.chatKey
+                    );
+                    if (!fileBytes) throw new Error('Не удалось расшифровать исходное вложение');
+                    if (fileBytes.byteLength > MAX_ENCRYPTED_ATTACHMENT_BYTES) {
+                        throw new Error('Размер вложения превышает лимит 50 МБ');
+                    }
+
+                    const newFileNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+                    const reEncryptedFile = nacl.secretbox(fileBytes, newFileNonce, targetChatKey);
+                    const mediaType = isVoice ? 'audio' : attachmentPayload.media_type;
+                    const mimeType = String(attachmentPayload.mime_type || '').toLowerCase().split(';')[0].trim();
+                    const extensionByMime = {
+                        'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',
+                        'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+                        'audio/webm': 'webm', 'video/ogg': 'ogg', 'audio/ogg': 'ogg',
+                        'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav',
+                    };
+                    const fallbackName = isVoice
+                        ? 'voice.' + (extensionByMime[mimeType] || 'webm')
+                        : messageType === 'video_note'
+                            ? 'video-note.' + (extensionByMime[mimeType] || 'webm')
+                            : 'forwarded-file.txt';
+                    let originalFileName = String(attachmentPayload.file_name || fallbackName)
+                        .replaceAll('/', '_')
+                        .replaceAll(String.fromCharCode(92), '_')
+                        .replace(/[\u0000-\u001f]/g, '_')
+                        .slice(0, 255);
+                    if (!originalFileName.includes('.')) {
+                        originalFileName += '.' + (extensionByMime[mimeType] || 'txt');
+                    }
+                    const encryptedFile = new File(
+                        [reEncryptedFile],
+                        'attachment.enc',
+                        { type: 'application/octet-stream' }
+                    );
+                    const uploadForm = new FormData();
+                    uploadForm.append('file', encryptedFile);
+                    uploadForm.append('media_type', mediaType);
+                    uploadForm.append('original_file_name', originalFileName);
+                    uploadForm.append('encrypted', '1');
+
+                    const uploadResponse = await fetch('/chats/' + target.id + '/attachments', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': config.csrfToken,
+                            Accept: 'application/json',
+                        },
+                        credentials: 'same-origin',
+                        body: uploadForm,
+                    });
+                    const uploadData = await uploadResponse.json();
+                    if (!uploadResponse.ok || uploadData.status !== 'success') {
+                        throw new Error(uploadData.message || 'Не удалось загрузить вложение в целевой чат');
+                    }
+
+                    if (isVoice) attachmentPayload.audio_nonce = u8ToB64(newFileNonce);
+                    else attachmentPayload.file_nonce = u8ToB64(newFileNonce);
+                    outgoingPayload = JSON.stringify(attachmentPayload);
+                    body.attachment_upload_ids = [uploadData.upload_id];
+                } else if (messageType !== 'text') {
+                    throw new Error('Этот тип сообщения пока нельзя переслать');
+                }
+
+                const messageNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+                const encryptedMessage = nacl.secretbox(
+                    new TextEncoder().encode(outgoingPayload),
+                    messageNonce,
+                    targetChatKey
+                );
+                body.message = u8ToB64(encryptedMessage);
+                body.nonce = u8ToB64(messageNonce);
+
                 const sendResponse = await fetch('/chats/' + target.id + '/messages', {
                     method: 'POST',
                     headers: {
@@ -1165,18 +1288,16 @@ const initializeChatPage = async () => {
                         Accept: 'application/json',
                     },
                     credentials: 'same-origin',
-                    body: JSON.stringify({
-                        message: u8ToB64(encrypted),
-                        nonce: u8ToB64(nonce),
-                        message_type: 'text',
-                    }),
+                    body: JSON.stringify(body),
                 });
                 const sendData = await sendResponse.json();
                 if (!sendResponse.ok || sendData.status !== 'success') {
                     throw new Error(sendData.message || 'Не удалось переслать сообщение');
                 }
+
                 window.alert('Сообщение переслано в чат «' + target.name + '».');
             } catch (error) {
+                console.error('[Chat] Message forwarding failed:', error);
                 window.alert(error.message || 'Ошибка пересылки сообщения');
             }
         };

@@ -8,8 +8,8 @@ export class ChatUI {
         this.editingMessageType = null;
         this.replyingToMessageId = null;
         this.pinnedMessageIds = new Set();
-        this.canManagePins = config.chatType === 'personal'
-            || ['owner', 'admin', 'moderator'].includes(config.currentRole);
+        this.canManagePins = String(config.chatType || '').toLowerCase() === 'personal'
+            || ['owner', 'admin', 'moderator'].includes(String(config.currentRole || 'member').toLowerCase());
     }
 
     attachEditButton(messageEl, plaintext, nonceB64) {
@@ -125,7 +125,7 @@ export class ChatUI {
             });
         }
 
-        if (this.config.allowForwardMessages && messageType === 'text' && typeof this.forwardMessage === 'function') {
+        if (this.config.allowForwardMessages && typeof this.forwardMessage === 'function') {
             addAction('fa-share', 'Переслать', () => this.forwardMessage(text, messageEl));
         }
 
@@ -174,7 +174,7 @@ export class ChatUI {
             }, 'context-menu-danger');
         }
 
-        if (this.config.chatType === 'personal' || ['owner', 'admin', 'moderator'].includes(this.config.currentRole)) {
+        if (this.canManagePins) {
             addAction('fa-thumb-tack', this.pinnedMessageIds.has(Number(messageId))
                 ? (this.config.translations.unpin || 'Открепить')
                 : (this.config.translations.pin || 'Закрепить'), async () => {
@@ -251,7 +251,7 @@ export class ChatUI {
             };
             menu.appendChild(copyBtn);
         }
-        if (this.config.allowForwardMessages && (messageEl.dataset.messageType || 'text') === 'text' && typeof this.forwardMessage === 'function') {
+        if (this.config.allowForwardMessages && typeof this.forwardMessage === 'function') {
             const forwardBtn = document.createElement('div');
             forwardBtn.innerHTML = '<i class="fa fa-share" aria-hidden="true"></i> Переслать';
             forwardBtn.onclick = () => {
@@ -261,7 +261,7 @@ export class ChatUI {
             menu.appendChild(forwardBtn);
         }
         menu.appendChild(delBtn);
-        if (this.config.chatType === 'personal' || ['owner', 'admin', 'moderator'].includes(this.config.currentRole)) {
+        if (this.canManagePins) {
             menu.appendChild(pinBtn);
         }
         document.body.appendChild(menu);
