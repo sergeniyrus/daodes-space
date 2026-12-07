@@ -39,6 +39,7 @@ use App\Http\Controllers\{
     ChatCallController,
     ChatCallPushDeviceController,
     ChatDeviceController,
+    ChatKeyEpochController,
     ChatMeetingController,
     ChatGroupCallController,
     LanguageController,
@@ -264,6 +265,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:10,1')->name('messenger.devices.store');
     Route::delete('/messenger/devices/{device}', [ChatDeviceController::class, 'revoke'])
         ->whereNumber('device')->middleware('throttle:5,1')->name('messenger.devices.revoke');
+
+    Route::post('/chats/{chat}/keys/rotate', [ChatKeyEpochController::class, 'rotate'])
+        ->whereNumber('chat')->middleware('throttle:10,1')->name('chats.keys.rotate');
 
     Route::post('/users/device-public-keys', [UserKeyController::class, 'getDevicePublicKeys'])
         ->middleware('throttle:30,1')->name('users.device-public-keys');
