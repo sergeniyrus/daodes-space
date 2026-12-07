@@ -10,6 +10,7 @@ import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
 import { u8ToB64 } from './utils.js';
 import { ensureCurrentDevice } from './device-keys.js';
+import { loadAccountPrivateKey } from './account-key-storage.js';
 import { validateChatAttachment, recordingFileName } from './file-validation.js';
 import { connectChatRealtime } from './realtime.js';
 import { initScheduledMessages } from './scheduled.js';
@@ -1106,11 +1107,11 @@ const initializeChatPage = async () => {
         setTimeout(() => poller.scrollToBottom(), 100);
     }
 
-    const privKeyB64 = localStorage.getItem(`userPrivateKey_${config.userId}`);
-    if (!privKeyB64) {
-        sessionStorage.setItem('url.intended', location.href);
-        location.href = '/setup-keys?new_device=1';
-        return;
+    let accountPrivateKey = null;
+    try {
+        accountPrivateKey = await loadAccountPrivateKey(config.userId);
+    } catch (error) {
+        console.error('[Messenger] Account key storage unavailable:', error);
     }
 
     try {
@@ -1133,7 +1134,7 @@ const initializeChatPage = async () => {
 
         const recipientPrivateKey = data.key_scope === 'device'
             ? deviceContext.devicePrivateKey
-            : new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)));
+            : accountPrivateKey;
         const decodeKey = value => new Uint8Array(atob(value).split('').map(c => c.charCodeAt(0)));
         const keyEpochs = Array.isArray(data.key_epochs) && data.key_epochs.length
             ? data.key_epochs
@@ -1142,11 +1143,20 @@ const initializeChatPage = async () => {
                 encrypted_key: data.encrypted_key,
                 nonce: data.nonce,
                 initiator_public_key: data.initiator_public_key,
+                key_scope: data.key_scope,
             }];
+
+        const needsAccountKey = data.key_scope === 'account'
+            || keyEpochs.some(envelope => envelope.key_scope === 'account');
+        if (needsAccountKey && !accountPrivateKey) {
+            sessionStorage.setItem('url.intended', location.href);
+            location.href = '/setup-keys?new_device=1';
+            return;
+        }
 
         keyEpochs.forEach(envelope => {
             const envelopePrivateKey = envelope.key_scope === 'account'
-                ? new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)))
+                ? accountPrivateKey
                 : recipientPrivateKey;
             const epochKey = nacl.box.open(
                 decodeKey(envelope.encrypted_key),
