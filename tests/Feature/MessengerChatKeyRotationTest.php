@@ -35,6 +35,17 @@ class MessengerChatKeyRotationTest extends TestCase
             [$member, $memberDevice],
         ]);
         DB::table('chat_key_epochs')->where('chat_id', $chat->id)->update(['rotation_required' => true]);
+        $scheduledId = DB::table('chat_scheduled_messages')->insertGetId([
+            'chat_id' => $chat->id,
+            'sender_id' => $owner->id,
+            'encrypted_message' => base64_encode('scheduled-ciphertext'),
+            'nonce' => base64_encode(random_bytes(24)),
+            'key_epoch' => 1,
+            'scheduled_for' => now()->addHour(),
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $response = $this->actingAs($owner)
             ->withHeaders(['X-DAODES-DEVICE-ID' => $ownerDevice['uuid']])
@@ -56,6 +67,10 @@ class MessengerChatKeyRotationTest extends TestCase
         ]);
         $this->assertDatabaseHas('chat_key_epochs', ['chat_id' => $chat->id, 'rotation_required' => false]);
         $this->assertDatabaseCount('chat_device_keys', 4);
+        $this->assertDatabaseHas('chat_scheduled_messages', [
+            'id' => $scheduledId,
+            'status' => 'failed',
+        ]);
         $this->assertDatabaseHas('chat_device_keys', [
             'chat_id' => $chat->id,
             'device_id' => $ownerDevice['id'],
