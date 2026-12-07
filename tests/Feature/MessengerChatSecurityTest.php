@@ -18,8 +18,8 @@ class MessengerChatSecurityTest extends TestCase
     {
         parent::setUp();
 
-        $this->withoutMiddleware(\App\\Http\\Middleware\\RedirectMessengerToDedicatedHost::class);
-        $this->withoutMiddleware(\Illuminate\\Routing\\Middleware\\ThrottleRequests::class);
+        $this->withoutMiddleware(\App\Http\Middleware\RedirectMessengerToDedicatedHost::class);
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
     }
 
     public function test_non_member_cannot_fetch_chat_key_even_if_a_key_row_exists(): void
