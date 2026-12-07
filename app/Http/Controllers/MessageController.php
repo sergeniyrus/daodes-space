@@ -607,8 +607,7 @@ class MessageController extends Controller
 
         if (
             $chat->type === 'channel'
-                && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)
-            )
+            && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)
         ) {
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
