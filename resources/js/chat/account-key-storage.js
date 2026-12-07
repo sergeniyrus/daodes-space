@@ -123,6 +123,10 @@ export async function loadAccountPrivateKey(userId) {
     if (record) {
         try {
             const bytes = await decryptRecord(userId, record);
+            const legacy = localStorage.getItem(`userPrivateKey_${userId}`);
+            if (legacy && !equalBytes(bytes, b64ToU8(legacy))) {
+                throw new Error('Локальный ключ аккаунта не совпадает с защищённой копией.');
+            }
             localStorage.setItem(`userPrivateKeyStorageVersion_${userId}`, '2');
             localStorage.removeItem(`userPrivateKey_${userId}`);
             return bytes;
