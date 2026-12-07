@@ -905,10 +905,15 @@ const initializeChatPage = async () => {
                 picker.hidden = false;
                 picker.style.position = 'fixed';
                 picker.style.zIndex = '200000';
-                const width = picker.offsetWidth;
-                const height = picker.offsetHeight;
-                picker.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left)) + 'px';
-                picker.style.top = (rect.top >= height + 12 ? rect.top - height - 8 : Math.min(window.innerHeight - height - 8, rect.bottom + 8)) + 'px';
+                const width = picker.getBoundingClientRect().width;
+                const height = picker.getBoundingClientRect().height;
+                const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left));
+                const spaceBelow = window.innerHeight - rect.bottom;
+                const top = spaceBelow >= height + 12
+                    ? rect.bottom + 8
+                    : Math.max(8, rect.top - height - 8);
+                picker.style.left = left + 'px';
+                picker.style.top = Math.min(top, window.innerHeight - height - 8) + 'px';
             }
             return;
         }
@@ -1221,9 +1226,9 @@ const initializeChatPage = async () => {
             if (muteStatus) {
                 muteStatus.classList.toggle('is-muted', muted);
                 muteStatus.textContent = muted
-                    ? (config.translations.mutedUntil || 'Уведомления отключены до :date')
+                    ? (config.translations?.mutedUntil || 'Уведомления отключены до :date')
                         .replace(':date', new Date(config.mutedUntil).toLocaleString())
-                    : (config.translations.notificationsEnabled || 'Уведомления включены');
+                    : (config.translations?.notificationsEnabled || 'Уведомления включены');
             }
         };
 
