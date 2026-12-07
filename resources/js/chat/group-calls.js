@@ -60,6 +60,7 @@ export function initGroupCalls(config, crypto) {
 
     let room = null;
     let connecting = false;
+    let connectAbortController = null;
     let e2eeWorker = null;
     let micEnabled = false;
     let cameraEnabled = false;
@@ -157,6 +158,9 @@ export function initGroupCalls(config, crypto) {
     };
 
     const cleanup = async () => {
+        connectAbortController?.abort();
+        connectAbortController = null;
+
         const currentRoom = room;
         room = null;
         if (currentRoom) {
@@ -186,8 +190,11 @@ export function initGroupCalls(config, crypto) {
     const connect = async meetingId => {
         if (room || connecting) return;
         connecting = true;
+        const abortController = new AbortController();
+        connectAbortController = abortController;
 
         if (!(crypto.chatKey instanceof Uint8Array) || crypto.chatKey.byteLength !== 32) {
+            connectAbortController = null;
             connecting = false;
             throw new Error('Не удалось получить ключ шифрования этого чата. Звонок не запущен.');
         }
@@ -209,7 +216,10 @@ export function initGroupCalls(config, crypto) {
                 'X-Requested-With': 'XMLHttpRequest',
             },
             credentials: 'same-origin',
+            signal: abortController.signal,
         });
+
+        if (abortController.signal.aborted) return;
 
         const tokenData = await tokenResponse.json().catch(() => ({}));
         if (!tokenResponse.ok) {
@@ -268,8 +278,19 @@ export function initGroupCalls(config, crypto) {
         });
 
         await room.setE2EEEnabled(true);
+        if (abortController.signal.aborted) {
+            await cleanup();
+            return;
+        }
+
         await room.connect(tokenData.server_url, tokenData.token);
+        if (abortController.signal.aborted) {
+            await cleanup();
+            return;
+        }
+
         connecting = false;
+        connectAbortController = null;
         [micButton, cameraButton, screenButton, leaveButton, closeButton].forEach(button => {
             if (button) button.disabled = false;
         });
@@ -290,6 +311,7 @@ export function initGroupCalls(config, crypto) {
             await connect(event.detail.meetingId);
         } catch (error) {
             connecting = false;
+            if (error?.name === 'AbortError') return;
             console.error('[GroupCall] Connection failed:', error);
             setStatus(error.message || 'Не удалось подключиться к звонку');
             await cleanup();
@@ -349,13 +371,13 @@ export function initGroupCalls(config, crypto) {
     });
 
     modal.addEventListener('click', event => {
-        if (event.target === modal && !room) {
+        if (event.target === modal && !room && !connecting) {
             cleanup().catch(error => console.error('[GroupCall] Close failed:', error));
         }
     });
 
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !modal.hidden && !room) {
+        if (event.key === 'Escape' && !modal.hidden && !room && !connecting) {
             cleanup().catch(error => console.error('[GroupCall] Close failed:', error));
         }
     });
@@ -365,6 +387,7 @@ export function initGroupCalls(config, crypto) {
     });
 
     window.addEventListener('beforeunload', () => {
+        connectAbortController?.abort();
         if (room) room.disconnect();
         if (e2eeWorker) e2eeWorker.terminate();
     });
