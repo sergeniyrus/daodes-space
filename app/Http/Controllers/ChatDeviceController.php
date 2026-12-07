@@ -35,6 +35,28 @@ class ChatDeviceController extends Controller
     /**
      * Browser page for managing enrolled Messenger devices.
      */
+    public function pendingRotations()
+    {
+        $chats = DB::table('chat_key_epochs as epochs')
+            ->join('chats', 'chats.id', '=', 'epochs.chat_id')
+            ->join('chat_user', 'chat_user.chat_id', '=', 'chats.id')
+            ->where('chat_user.user_id', auth()->id())
+            ->where('epochs.rotation_required', true)
+            ->orderBy('chats.name')
+            ->get([
+                'chats.id',
+                'chats.name',
+                'epochs.current_epoch',
+            ])
+            ->unique('id')
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'chats' => $chats,
+        ]);
+    }
+
     public function manage()
     {
         $devices = DB::table('chat_devices')
