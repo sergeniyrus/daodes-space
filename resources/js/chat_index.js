@@ -1,6 +1,7 @@
 import { initChatStories } from './chat/stories.js';
 
 import nacl from 'tweetnacl';
+import { ensureCurrentDevice } from './chat/device-keys.js';
 
 const onMessengerPageMounted = callback => {
     document.addEventListener('messenger:page-mounted', callback);
@@ -118,29 +119,28 @@ onMessengerPageMounted(() => {
         const originalText = button.textContent;
 
         try {
-            const privateKey = toBytes(privateKeyValue);
-            if (privateKey.length !== nacl.box.secretKeyLength) {
-                throw new Error('Локальный приватный ключ имеет неверный формат');
-            }
-
-            const publicResponse = await fetch('/users/public-keys', {
-                method: 'POST',
+            const deviceContext = await ensureCurrentDevice({ userId, csrfToken: csrf }, nacl);
+            const deviceResponse = await fetch('/messenger/devices', {
                 credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ user_ids: [userId] }),
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
             });
+            const deviceData = await deviceResponse.json();
+            if (!deviceResponse.ok) throw new Error(deviceData.message || 'Не удалось получить список устройств');
 
-            if (!publicResponse.ok) throw new Error('Не удалось получить публичный ключ');
-            const publicKeys = await publicResponse.json();
-            if (!publicKeys[userId]) throw new Error('Публичный ключ профиля не настроен');
+            const activeDevices = (deviceData.devices || []).filter(device => !device.revoked_at);
+            if (!activeDevices.length) throw new Error('Нет зарегистрированных устройств аккаунта');
 
             const chatKey = nacl.randomBytes(nacl.secretbox.keyLength);
-            const nonce = nacl.randomBytes(nacl.box.nonceLength);
-            const encryptedKey = nacl.box(chatKey, nonce, toBytes(publicKeys[userId]), privateKey);
+            const encryptedDeviceKeys = activeDevices.map(device => {
+                const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                const encryptedKey = nacl.box(chatKey, nonce, toBytes(device.public_key), deviceContext.devicePrivateKey);
+                if (!encryptedKey) throw new Error('Не удалось зашифровать ключ для устройства');
+                return {
+                    device_id: device.id,
+                    encrypted_key: toBase64(encryptedKey),
+                    nonce: toBase64(nonce),
+                };
+            });
 
             const response = await fetch('/chats/saved', {
                 method: 'POST',
@@ -148,12 +148,10 @@ onMessengerPageMounted(() => {
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrf,
+                    'X-DAODES-DEVICE-ID': deviceContext.deviceId,
                     Accept: 'application/json',
                 },
-                body: JSON.stringify({
-                    encrypted_key: toBase64(encryptedKey),
-                    nonce: toBase64(nonce),
-                }),
+                body: JSON.stringify({ encrypted_device_keys: encryptedDeviceKeys }),
             });
 
             const data = await response.json();

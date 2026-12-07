@@ -71,6 +71,31 @@ class SeedSetupChallengeTest extends TestCase
         ]);
     }
 
+    public function test_challenge_response_cannot_be_replayed_for_a_different_public_key(): void
+    {
+        $user = $this->createUser();
+        $firstKeypair = sodium_crypto_box_keypair();
+        $secondKeypair = sodium_crypto_box_keypair();
+        $firstPublicKey = base64_encode(sodium_crypto_box_publickey($firstKeypair));
+        $secondPublicKey = base64_encode(sodium_crypto_box_publickey($secondKeypair));
+
+        $this->actingAs($user)
+            ->postJson('/setup-keys/challenge', ['public_key' => $firstPublicKey])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->postJson('/setup-keys/verify', [
+                'public_key' => $secondPublicKey,
+                'challenge_response' => base64_encode(random_bytes(32)),
+            ])
+            ->assertStatus(400);
+
+        $this->assertDatabaseMissing('user_profiles', [
+            'user_id' => $user->id,
+            'public_key' => $secondPublicKey,
+        ]);
+    }
+
     public function test_expired_challenge_cannot_verify_seed_phrase(): void
     {
         $user = $this->createUser();

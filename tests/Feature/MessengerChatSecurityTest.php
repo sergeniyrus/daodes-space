@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Chat;
 use App\Models\ChatMemberKey;
+use App\Models\ChatDeviceKey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -78,54 +79,126 @@ class MessengerChatSecurityTest extends TestCase
         $this->assertDatabaseMissing('chats', ['name' => 'Key scope test']);
     }
 
-    public function test_personal_chat_creation_stores_only_keys_for_its_two_participants(): void
+    public function test_personal_chat_creation_stores_device_keys_for_every_active_device(): void
     {
-        // The application reserves IDs 1 and 2 for system accounts.
         $this->createUser();
         $this->createUser();
 
         $owner = $this->createUser();
         $recipient = $this->createUser();
+        $ownerDevice = $this->createDevice($owner);
+        $recipientDeviceA = $this->createDevice($recipient);
+        $recipientDeviceB = $this->createDevice($recipient);
 
-        $response = $this->actingAs($owner)->postJson('/chats', [
+        $encrypted = fn ($deviceId, $marker) => [
+            'device_id' => $deviceId,
+            'encrypted_key' => base64_encode(str_repeat($marker, 48)),
+            'nonce' => base64_encode(str_repeat('n', 24)),
+        ];
+
+        $response = $this->actingAs($owner)->post('/chats', [
             'chat_type' => 'personal',
             'users' => json_encode([$recipient->id]),
-            'encrypted_keys' => [
-                $owner->id => [
-                    'encrypted_key' => base64_encode(str_repeat('a', 48)),
-                    'nonce' => base64_encode(str_repeat('n', 24)),
-                ],
-                $recipient->id => [
-                    'encrypted_key' => base64_encode(str_repeat('b', 48)),
-                    'nonce' => base64_encode(str_repeat('m', 24)),
-                ],
+            'sender_device_id' => DB::table('chat_devices')->where('id', $ownerDevice)->value('device_uuid'),
+            'encrypted_device_keys' => [
+                $encrypted($ownerDevice, 'a'),
+                $encrypted($recipientDeviceA, 'b'),
+                $encrypted($recipientDeviceB, 'c'),
             ],
         ]);
 
         $response->assertStatus(302);
-
-        $chat = Chat::where('type', 'personal')
-            ->where('initiator_id', $owner->id)
-            ->first();
+        $chat = Chat::where('type', 'personal')->where('initiator_id', $owner->id)->first();
 
         $this->assertNotNull($chat);
         $response->assertRedirect(route('chats.show', $chat->id));
-        $this->assertDatabaseHas('chat_user', [
+        $this->assertDatabaseCount('chat_device_keys', 3);
+        $this->assertDatabaseHas('chat_device_keys', ['chat_id' => $chat->id, 'user_id' => $owner->id, 'device_id' => $ownerDevice]);
+        $this->assertDatabaseHas('chat_device_keys', ['chat_id' => $chat->id, 'user_id' => $recipient->id, 'device_id' => $recipientDeviceA]);
+        $this->assertDatabaseHas('chat_device_keys', ['chat_id' => $chat->id, 'user_id' => $recipient->id, 'device_id' => $recipientDeviceB]);
+        $this->assertDatabaseMissing('chat_member_keys', ['chat_id' => $chat->id]);
+    }
+
+    public function test_device_can_fetch_only_its_own_chat_key_envelope(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Per-device key test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $deviceUuid = (string) Str::uuid();
+        $deviceId = $this->createDevice($member, $deviceUuid);
+        $senderPublicKey = base64_encode(str_repeat('p', 32));
+        $encryptedKey = base64_encode(str_repeat('e', 48));
+        $nonce = base64_encode(str_repeat('n', 24));
+
+        ChatDeviceKey::create([
             'chat_id' => $chat->id,
-            'user_id' => $owner->id,
+            'user_id' => $member->id,
+            'device_id' => $deviceId,
+            'encrypted_key' => $encryptedKey,
+            'nonce' => $nonce,
+            'sender_public_key' => $senderPublicKey,
         ]);
-        $this->assertDatabaseHas('chat_user', [
+
+        $this->actingAs($member)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertOk()
+            ->assertJsonPath('key_scope', 'device')
+            ->assertJsonPath('encrypted_key', $encryptedKey)
+            ->assertJsonPath('initiator_public_key', $senderPublicKey);
+
+        $this->actingAs($owner)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertForbidden();
+    }
+
+    public function test_legacy_chat_key_remains_available_during_device_migration(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Legacy compatibility test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $encryptedKey = base64_encode(str_repeat('e', 48));
+        $nonce = base64_encode(str_repeat('n', 24));
+        $senderPublicKey = base64_encode(str_repeat('p', 32));
+
+        ChatMemberKey::create([
             'chat_id' => $chat->id,
-            'user_id' => $recipient->id,
+            'user_id' => $member->id,
+            'encrypted_key' => $encryptedKey,
+            'nonce' => $nonce,
+            'sender_public_key' => $senderPublicKey,
         ]);
-        $this->assertDatabaseHas('chat_member_keys', [
-            'chat_id' => $chat->id,
-            'user_id' => $owner->id,
-        ]);
-        $this->assertDatabaseHas('chat_member_keys', [
-            'chat_id' => $chat->id,
-            'user_id' => $recipient->id,
-        ]);
+
+        $this->actingAs($member)
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertOk()
+            ->assertJsonPath('key_scope', 'account')
+            ->assertJsonPath('encrypted_key', $encryptedKey);
+    }
+
+    public function test_revoked_device_cannot_fetch_its_chat_key_envelope(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Revoked device test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $deviceUuid = (string) Str::uuid();
+        $deviceId = $this->createDevice($member, $deviceUuid);
+        DB::table('chat_devices')->where('id', $deviceId)->update(['revoked_at' => now()]);
+
+        $this->actingAs($member)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson("/chats/{$chat->id}/my-key")
+            ->assertForbidden();
     }
 
     public function test_create_or_open_sends_new_personal_chat_through_browser_key_setup(): void
@@ -180,6 +253,21 @@ class MessengerChatSecurityTest extends TestCase
         $this->actingAs($bob)
             ->postJson("/chats/{$chat->id}/attachments", [])
             ->assertForbidden();
+    }
+
+    private function createDevice(User $user, ?string $uuid = null): int
+    {
+        return (int) DB::table('chat_devices')->insertGetId([
+            'user_id' => $user->id,
+            'device_uuid' => $uuid ?? (string) Str::uuid(),
+            'device_name' => 'Test browser',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function createUser(): User

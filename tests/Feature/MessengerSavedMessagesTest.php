@@ -28,12 +28,28 @@ class MessengerSavedMessagesTest extends TestCase
             'public_key' => base64_encode(str_repeat('p', 32)),
         ]);
 
+        $deviceUuid = (string) Str::uuid();
+        $deviceId = (int) DB::table('chat_devices')->insertGetId([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'device_name' => 'Saved messages test',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $payload = [
-            'encrypted_key' => base64_encode(str_repeat('e', 48)),
-            'nonce' => base64_encode(str_repeat('n', 24)),
+            'encrypted_device_keys' => [[
+                'device_id' => $deviceId,
+                'encrypted_key' => base64_encode(str_repeat('e', 48)),
+                'nonce' => base64_encode(str_repeat('n', 24)),
+            ]],
         ];
 
         $first = $this->actingAs($user)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
             ->postJson('/chats/saved', $payload)
             ->assertOk()
             ->assertJsonPath('status', 'success');
@@ -49,17 +65,16 @@ class MessengerSavedMessagesTest extends TestCase
             'user_id' => $user->id,
             'role' => 'owner',
         ]);
-        $this->assertDatabaseHas('chat_member_keys', [
+        $this->assertDatabaseHas('chat_device_keys', [
             'chat_id' => $chatId,
             'user_id' => $user->id,
-            'encrypted_key' => $payload['encrypted_key'],
+            'device_id' => $deviceId,
+            'encrypted_key' => $payload['encrypted_device_keys'][0]['encrypted_key'],
         ]);
 
         $this->actingAs($user)
-            ->postJson('/chats/saved', [
-                'encrypted_key' => base64_encode(str_repeat('x', 48)),
-                'nonce' => $payload['nonce'],
-            ])
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->postJson('/chats/saved', $payload)
             ->assertOk()
             ->assertJsonPath('redirect_url', $first->json('redirect_url'));
 
@@ -69,7 +84,7 @@ class MessengerSavedMessagesTest extends TestCase
         );
         $this->assertSame(
             1,
-            DB::table('chat_member_keys')->where('chat_id', $chatId)->where('user_id', $user->id)->count()
+            DB::table('chat_device_keys')->where('chat_id', $chatId)->where('user_id', $user->id)->count()
         );
     }
 
@@ -79,11 +94,13 @@ class MessengerSavedMessagesTest extends TestCase
 
         $this->actingAs($user)
             ->postJson('/chats/saved', [
-                'encrypted_key' => base64_encode(str_repeat('e', 48)),
-                'nonce' => base64_encode(str_repeat('n', 24)),
+                'encrypted_device_keys' => [[
+                    'device_id' => 999,
+                    'encrypted_key' => base64_encode(str_repeat('e', 48)),
+                    'nonce' => base64_encode(str_repeat('n', 24)),
+                ]],
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('status', 'error');
+            ->assertUnprocessable();
     }
 
     private function createUser(): User

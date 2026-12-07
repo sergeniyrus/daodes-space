@@ -177,40 +177,7 @@ Route::middleware('auth')->group(function () {
     );
 
 
-    // Получение собственного ключа чата
-    Route::get('/chats/{chat}/my-key', function (Chat $chat) {
-
-        if (!$chat->users->contains(auth()->id())) {
-            abort(403, 'You are not a member of this chat');
-        }
-
-        $keyRecord = $chat->memberKeys()
-            ->where('user_id', auth()->id())
-            ->first();
-
-        if (!$keyRecord) {
-            return response()->json([
-                'error' => 'Encrypted chat key not found',
-            ], 404);
-        }
-
-        $initiator = $chat->initiator;
-
-        if (
-            !$initiator ||
-            !$initiator->profile?->public_key
-        ) {
-            return response()->json([
-                'error' => 'Chat initiator or their public key not found',
-            ], 400);
-        }
-
-        return response()->json([
-            'encrypted_key' => $keyRecord->encrypted_key,
-            'nonce' => $keyRecord->nonce,
-            'initiator_public_key' => $keyRecord->sender_public_key ?: $initiator->profile->public_key,
-        ]);
-    });
+    // Ключ чата выдаётся ChatController с учётом зарегистрированного устройства.
 
 
     // Список пользователей для нового чата
@@ -293,6 +260,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:30,1')->name('messenger.devices.index');
     Route::post('/messenger/devices', [ChatDeviceController::class, 'store'])
         ->middleware('throttle:10,1')->name('messenger.devices.store');
+
+    Route::post('/users/device-public-keys', [UserKeyController::class, 'getDevicePublicKeys'])
+        ->middleware('throttle:30,1')->name('users.device-public-keys');
 });
 
 

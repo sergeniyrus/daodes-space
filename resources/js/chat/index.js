@@ -9,6 +9,7 @@ import { ChatUI } from './ui.js';
 import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
 import { u8ToB64 } from './utils.js';
+import { ensureCurrentDevice } from './device-keys.js';
 import { validateChatAttachment, recordingFileName } from './file-validation.js';
 import { connectChatRealtime } from './realtime.js';
 import { initScheduledMessages } from './scheduled.js';
@@ -1113,11 +1114,13 @@ const initializeChatPage = async () => {
     }
 
     try {
+        const deviceContext = await ensureCurrentDevice(config, nacl);
         const r = await fetch(`/chats/${config.chatId}/my-key`, {
             headers: {
                 'X-CSRF-TOKEN': config.csrfToken,
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'X-DAODES-DEVICE-ID': deviceContext.deviceId,
             },
         });
 
@@ -1128,11 +1131,15 @@ const initializeChatPage = async () => {
 
         const data = await r.json();
 
+        const recipientPrivateKey = data.key_scope === 'device'
+            ? deviceContext.devicePrivateKey
+            : new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)));
+
         crypto.chatKey = nacl.box.open(
             new Uint8Array(atob(data.encrypted_key).split('').map(c => c.charCodeAt(0))),
             new Uint8Array(atob(data.nonce).split('').map(c => c.charCodeAt(0))),
             new Uint8Array(atob(data.initiator_public_key).split('').map(c => c.charCodeAt(0))),
-            new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)))
+            recipientPrivateKey
         );
 
         if (!crypto.chatKey) {
@@ -1206,7 +1213,11 @@ const initializeChatPage = async () => {
                 const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
                 const keyResponse = await fetch('/chats/' + target.id + '/my-key', {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-DAODES-DEVICE-ID': deviceContext.deviceId,
+                    },
                     credentials: 'same-origin',
                 });
                 const keyData = await keyResponse.json();
@@ -1216,7 +1227,9 @@ const initializeChatPage = async () => {
                     decode(keyData.encrypted_key),
                     decode(keyData.nonce),
                     decode(keyData.initiator_public_key),
-                    decode(privKeyB64)
+                    keyData.key_scope === 'device'
+                        ? deviceContext.devicePrivateKey
+                        : decode(privKeyB64)
                 );
                 if (!targetChatKey) throw new Error('Не удалось расшифровать ключ целевого чата');
 
@@ -1515,8 +1528,9 @@ const initializeChatPage = async () => {
 
             confirmAddParticipant.disabled = true;
             try {
-                const keyResponse = await fetch('/users/public-keys', {
+                const keyResponse = await fetch('/users/device-public-keys', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'X-CSRF-TOKEN': config.csrfToken,
                         'Content-Type': 'application/json',
@@ -1524,29 +1538,35 @@ const initializeChatPage = async () => {
                     },
                     body: JSON.stringify({ user_ids: [userId] }),
                 });
-                if (!keyResponse.ok) throw new Error('Could not retrieve public key');
+                const deviceKeyResponse = await keyResponse.json();
+                if (!keyResponse.ok) throw new Error(deviceKeyResponse.message || 'Не удалось получить устройства участника');
 
-                const publicKeys = await keyResponse.json();
-                const publicKeyB64 = publicKeys[userId];
-                if (!publicKeyB64) throw new Error('У пользователя нет публичного ключа');
-
-                const publicKey = Uint8Array.from(atob(publicKeyB64), char => char.charCodeAt(0));
-                const privateKey = Uint8Array.from(atob(privKeyB64), char => char.charCodeAt(0));
-                const nonce = nacl.randomBytes(nacl.box.nonceLength);
-                const encryptedKey = nacl.box(crypto.chatKey, nonce, publicKey, privateKey);
-                if (!encryptedKey) throw new Error('Не удалось зашифровать ключ чата');
+                const devices = deviceKeyResponse[userId] || [];
+                if (!devices.length) throw new Error('У участника нет зарегистрированных устройств. Попросите его открыть Messenger.');
+                const privateKey = deviceContext.devicePrivateKey;
+                const encryptedDeviceKeys = devices.map(device => {
+                    const publicKey = Uint8Array.from(atob(device.public_key), char => char.charCodeAt(0));
+                    const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                    const encryptedKey = nacl.box(crypto.chatKey, nonce, publicKey, privateKey);
+                    if (!encryptedKey) throw new Error('Не удалось зашифровать ключ чата для устройства');
+                    return {
+                        device_id: device.id,
+                        encrypted_key: u8ToB64(encryptedKey),
+                        nonce: u8ToB64(nonce),
+                    };
+                });
 
                 const addResponse = await fetch(`/chats/${config.chatId}/participants`, {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': config.csrfToken,
+                        'X-DAODES-DEVICE-ID': deviceContext.deviceId,
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
                         user_id: userId,
-                        encrypted_key: u8ToB64(encryptedKey),
-                        nonce: u8ToB64(nonce),
+                        encrypted_device_keys: encryptedDeviceKeys,
                     }),
                 });
                 const result = await addResponse.json();
