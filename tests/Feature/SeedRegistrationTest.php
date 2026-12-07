@@ -52,6 +52,8 @@ class SeedRegistrationTest extends TestCase
 
     public function test_registration_rejects_a_malformed_public_key_without_creating_user(): void
     {
+        $this->mock(EncryptionService::class);
+
         $response = $this->withSession([
             'pending_user' => [
                 'name' => 'seedv2_invalid',
