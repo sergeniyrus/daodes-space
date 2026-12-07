@@ -1268,7 +1268,7 @@
                                     {{ $chat->getChatNameForUser(auth()->id()) }}
                                 </a>
 
-                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="Добавить в избранное" title="Избранное">★</button>
+                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
 
                                 @if ($chat->type === 'channel')
                                     <span class="chat-type-label">{{ __('chats.channel') }}</span>
@@ -1420,7 +1420,7 @@
                                     {{ $chat->getChatNameForUser(auth()->id()) }}
                                 </a>
 
-                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="Добавить в избранное" title="Избранное">★</button>
+                                <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
 
 
                                 {{-- Счётчик показываем только если > 0 --}}
