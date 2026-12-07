@@ -356,7 +356,7 @@ class MessageController extends Controller
         $validated = $request->validate([
             'message' => 'required|string',
             'nonce'   => 'required|string',
-            'key_epoch' => 'required|integer|min:1',
+            'key_epoch' => 'nullable|integer|min:1',
             'key_epoch' => 'required|integer|min:1',
             'reply_to_message_id' => 'nullable|integer|exists:messages,id',
             'topic_id' => 'nullable|integer|exists:chat_topics,id',
@@ -513,7 +513,7 @@ class MessageController extends Controller
                 if ($epochRecord?->rotation_required) {
                     return ['write_blocked' => 'rotation'];
                 }
-                if ($keyEpoch !== (int) $validated['key_epoch']) {
+                if ($keyEpoch !== (int) ($validated['key_epoch'] ?? 1)) {
                     return ['write_blocked' => 'stale_epoch'];
                 }
 
