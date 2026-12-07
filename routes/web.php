@@ -653,6 +653,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/chats/{chat}/favorite', [ChatController::class, 'updateFavorite'])
         ->middleware('throttle:30,1')->name('chats.favorite');
     Route::post('/chat-folders', [ChatController::class, 'createFolder'])->middleware('throttle:20,1')->name('chats.folders.create');
+    Route::patch('/chat-folders/{folderId}', [ChatController::class, 'renameFolder'])->whereNumber('folderId')->middleware('throttle:20,1')->name('chats.folders.rename');
+    Route::delete('/chat-folders/{folderId}', [ChatController::class, 'deleteFolder'])->whereNumber('folderId')->middleware('throttle:10,1')->name('chats.folders.delete');
     Route::patch('/chats/{chat}/folder', [ChatController::class, 'updateChatFolder'])->middleware('throttle:30,1')->name('chats.folder');
 
 

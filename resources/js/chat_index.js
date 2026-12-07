@@ -257,6 +257,57 @@ onMessengerPageMounted(() => {
             button.disabled = false;
         }
     });
+    root.addEventListener('click', async event => {
+        const editButton = event.target.closest('[data-edit-folder]');
+        const deleteButton = event.target.closest('[data-delete-folder]');
+        const button = editButton || deleteButton;
+        if (!button || !root.contains(button)) return;
+
+        const folderId = button.dataset.editFolder || button.dataset.deleteFolder;
+        const folderName = button.dataset.folderName || '';
+        if (deleteButton) {
+            if (!window.confirm('Удалить папку «' + folderName + '»? Чаты останутся, но будут перемещены в «Все папки».')) return;
+        } else {
+            const nextName = window.prompt('Новое название папки:', folderName);
+            if (nextName === null || !nextName.trim() || nextName.trim() === folderName) return;
+            button.disabled = true;
+            try {
+                const response = await fetch('/chat-folders/' + encodeURIComponent(folderId), {
+                    method: 'PATCH', credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        Accept: 'application/json',
+                    },
+                    body: JSON.stringify({ name: nextName.trim() }),
+                });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось переименовать папку');
+                window.location.reload();
+            } catch (error) {
+                window.alert(error.message || 'Ошибка переименования папки');
+                button.disabled = false;
+            }
+            return;
+        }
+
+        button.disabled = true;
+        try {
+            const response = await fetch('/chat-folders/' + encodeURIComponent(folderId), {
+                method: 'DELETE', credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    Accept: 'application/json',
+                },
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось удалить папку');
+            window.location.reload();
+        } catch (error) {
+            window.alert(error.message || 'Ошибка удаления папки');
+            button.disabled = false;
+        }
+    });
     root.addEventListener('change', async event => {
         const select = event.target.closest('.chat-folder-select');
         if (!select || !root.contains(select)) return;
