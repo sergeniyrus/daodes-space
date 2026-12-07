@@ -1528,6 +1528,17 @@
 (function () {
     const sections = document.querySelectorAll('[data-section]');
 
+    // Expand and scroll to the section after an item action redirects back.
+    const sectionHash = window.location.hash;
+    if (sectionHash && sectionHash.startsWith('#menu-section-')) {
+        const targetSection = document.querySelector(sectionHash);
+        if (targetSection && targetSection.matches('[data-section]')) {
+            targetSection.classList.remove('collapsed');
+            targetSection.classList.add('open');
+            targetSection.scrollIntoView({ behavior: 'auto', block: 'start' });
+        }
+    }
+
     sections.forEach(section => {
         const header = section.querySelector('[data-section-toggle]');
         if (!header) return;
