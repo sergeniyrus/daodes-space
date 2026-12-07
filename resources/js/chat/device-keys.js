@@ -139,7 +139,7 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
  * Require a fresh proof of account recovery material for sensitive actions.
  * The account root secret is derived for this operation only and is never persisted.
  */
-const getAccountPrivateKeyForPage = async () => {
+export const loadAccountPrivateKey = async () => {
     if (accountPrivateKeyCache) return accountPrivateKeyCache;
     if (!accountUnlockPromise) {
         accountUnlockPromise = requestRecoveryKey().then(keys => {
@@ -162,7 +162,7 @@ if (typeof window !== 'undefined') {
 }
 
 export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
-    const accountPrivateKey = await getAccountPrivateKeyForPage();
+    const accountPrivateKey = await loadAccountPrivateKey();
     const publicKeyData = await requestJson('/profile/public-key', config);
     const accountPublicB64 = typeof publicKeyData === 'string'
         ? publicKeyData
