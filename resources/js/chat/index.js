@@ -1145,11 +1145,14 @@ const initializeChatPage = async () => {
             }];
 
         keyEpochs.forEach(envelope => {
+            const envelopePrivateKey = envelope.key_scope === 'account'
+                ? new Uint8Array(atob(privKeyB64).split('').map(c => c.charCodeAt(0)))
+                : recipientPrivateKey;
             const epochKey = nacl.box.open(
                 decodeKey(envelope.encrypted_key),
                 decodeKey(envelope.nonce),
                 decodeKey(envelope.initiator_public_key),
-                recipientPrivateKey
+                envelopePrivateKey
             );
             if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
         });
