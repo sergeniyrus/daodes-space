@@ -1218,9 +1218,26 @@ const initializeChatPage = async () => {
                     const newFileNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
                     const reEncryptedFile = nacl.secretbox(fileBytes, newFileNonce, targetChatKey);
                     const mediaType = isVoice ? 'audio' : attachmentPayload.media_type;
-                    const originalFileName = String(
-                        attachmentPayload.file_name || (isVoice ? 'voice.webm' : 'forwarded-file')
-                    ).replaceAll('/', '_').replaceAll(String.fromCharCode(92), '_').replace(/[\u0000-\u001f]/g, '_').slice(0, 255);
+                    const mimeType = String(attachmentPayload.mime_type || '').toLowerCase().split(';')[0].trim();
+                    const extensionByMime = {
+                        'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',
+                        'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+                        'audio/webm': 'webm', 'video/ogg': 'ogg', 'audio/ogg': 'ogg',
+                        'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav',
+                    };
+                    const fallbackName = isVoice
+                        ? 'voice.' + (extensionByMime[mimeType] || 'webm')
+                        : messageType === 'video_note'
+                            ? 'video-note.' + (extensionByMime[mimeType] || 'webm')
+                            : 'forwarded-file.txt';
+                    let originalFileName = String(attachmentPayload.file_name || fallbackName)
+                        .replaceAll('/', '_')
+                        .replaceAll(String.fromCharCode(92), '_')
+                        .replace(/[\u0000-\u001f]/g, '_')
+                        .slice(0, 255);
+                    if (!originalFileName.includes('.')) {
+                        originalFileName += '.' + (extensionByMime[mimeType] || 'txt');
+                    }
                     const encryptedFile = new File(
                         [reEncryptedFile],
                         'attachment.enc',
