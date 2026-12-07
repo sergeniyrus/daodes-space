@@ -424,9 +424,12 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         }
     });
 
+    if (addButton) addButton.disabled = true;
     loadAccountPrivateKey(userId)
         .then(key => {
+            if (!key) throw new Error('Не найден ключ аккаунта для расшифровки историй. Подтвердите сид-фразу.');
             privateKey = key;
+            if (addButton) addButton.disabled = false;
             return loadStories();
         })
         .catch(showError);
