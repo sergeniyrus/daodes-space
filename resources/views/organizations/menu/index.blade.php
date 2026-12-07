@@ -1075,6 +1075,68 @@
     }
 }
 
+.menu-search {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    background: linear-gradient(120deg, rgba(19, 34, 49, .96), rgba(12, 22, 36, .96));
+    border: 1px solid rgba(0, 229, 212, .30);
+    border-radius: 14px;
+}
+.menu-search-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 13px;
+    background: #081321;
+    border: 1px solid rgba(0, 229, 212, .48);
+    border-radius: 11px;
+}
+.menu-search-icon {
+    color: #f5cf67;
+    font-size: 25px;
+    line-height: 1;
+}
+.menu-search-input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 0;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    outline: 0;
+    font: inherit;
+}
+.menu-search-input::placeholder { color: #8295a3; }
+.menu-search-field:focus-within {
+    border-color: #f5cf67;
+    box-shadow: 0 0 0 2px rgba(245, 207, 103, .10);
+}
+.menu-search-clear {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    color: #f5cf67;
+    background: rgba(245, 207, 103, .10);
+    border: 1px solid rgba(245, 207, 103, .35);
+    border-radius: 50%;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+.menu-search-status {
+    min-height: 18px;
+    margin-top: 7px;
+    color: #9db0bd;
+    font-size: .82rem;
+}
+.menu-item[hidden], .menu-section[hidden] { display: none !important; }
+.menu-search-empty { padding: 18px; color: #f5cf67; text-align: center; }
+@media (max-width: 600px) {
+    .menu-search { padding: 10px; }
+    .menu-search-input { font-size: 16px; }
+}
+
 </style>
 <style>
 .menu-admin-container{width:100%;max-width:none;box-sizing:border-box;margin:0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
@@ -1127,6 +1189,22 @@
 
         </div>
 
+    </div>
+
+    <div class="menu-search" data-menu-search>
+        <div class="menu-search-field">
+            <span class="menu-search-icon" aria-hidden="true">⌕</span>
+            <input
+                type="search"
+                id="menu-dish-search"
+                class="menu-search-input"
+                placeholder="Поиск блюда по названию или описанию..."
+                autocomplete="off"
+                aria-label="Поиск блюд по всему меню"
+            >
+            <button type="button" class="menu-search-clear" data-menu-search-clear aria-label="Очистить поиск" hidden>×</button>
+        </div>
+        <div class="menu-search-status" data-menu-search-status aria-live="polite"></div>
     </div>
 
 
@@ -1326,7 +1404,7 @@
 
                 @forelse($section->items as $item)
 
-                    <div class="menu-item {{ !$item->is_active ? 'inactive' : '' }}">
+                    <div class="menu-item {{ !$item->is_active ? 'inactive' : '' }}" data-menu-item>
 
                         <div class="menu-item-main">
 
@@ -1527,6 +1605,15 @@
 <script>
 (function () {
     const sections = document.querySelectorAll('[data-section]');
+    const searchInput = document.getElementById('menu-dish-search');
+    const clearSearchButton = document.querySelector('[data-menu-search-clear]');
+    const searchStatus = document.querySelector('[data-menu-search-status]');
+    const searchEmpty = document.createElement('div');
+
+    searchEmpty.className = 'menu-empty menu-search-empty';
+    searchEmpty.textContent = 'По вашему запросу блюда не найдены.';
+    searchEmpty.hidden = true;
+    document.querySelector('.menu-search')?.after(searchEmpty);
 
     // Expand and scroll to the section after an item action redirects back.
     const sectionHash = window.location.hash;
@@ -1539,12 +1626,71 @@
         }
     }
 
+    function filterMenu() {
+        const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
+        let matchedItems = 0;
+        let matchedSections = 0;
+
+        sections.forEach(section => {
+            const items = section.querySelectorAll('[data-menu-item]');
+            let sectionMatches = 0;
+
+            items.forEach(item => {
+                const searchableText = item.textContent.toLocaleLowerCase('ru');
+                const matches = !query || searchableText.includes(query);
+                item.hidden = !matches;
+
+                if (matches) {
+                    sectionMatches++;
+                    matchedItems++;
+                }
+            });
+
+            const sectionMatchesQuery = !query || sectionMatches > 0;
+            section.hidden = !sectionMatchesQuery;
+
+            if (query && sectionMatches > 0) {
+                matchedSections++;
+                section.classList.remove('collapsed');
+                section.classList.add('open');
+            } else if (!query) {
+                // Restore the regular accordion state after clearing the search.
+                section.classList.remove('open');
+                section.classList.add('collapsed');
+            }
+        });
+
+        if (searchStatus) {
+            searchStatus.textContent = query
+                ? 'Найдено блюд: ' + matchedItems + ' · разделов: ' + matchedSections
+                : '';
+        }
+
+        if (clearSearchButton) {
+            clearSearchButton.hidden = !query;
+        }
+
+        searchEmpty.hidden = !query || matchedItems > 0;
+    }
+
+    searchInput?.addEventListener('input', filterMenu);
+
+    clearSearchButton?.addEventListener('click', function () {
+        searchInput.value = '';
+        filterMenu();
+        searchInput.focus();
+    });
+
     sections.forEach(section => {
         const header = section.querySelector('[data-section-toggle]');
         if (!header) return;
 
         header.addEventListener('click', function (e) {
             if (e.target.closest('[data-stop-propagation]')) {
+                return;
+            }
+
+            if (searchInput?.value.trim()) {
                 return;
             }
 
