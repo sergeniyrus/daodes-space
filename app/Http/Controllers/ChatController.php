@@ -356,6 +356,7 @@ class ChatController extends Controller
             'chat_type' => 'required|string|in:group,personal,channel',
             'name' => 'required_if:chat_type,group|required_if:chat_type,channel|nullable|string|max:255',
             'users' => 'required|string|json',
+            'sender_device_id' => 'required|uuid',
             'encrypted_device_keys' => 'required|array|min:2',
             'encrypted_device_keys.*.device_id' => 'required|integer|distinct|exists:chat_devices,id',
             'encrypted_device_keys.*.encrypted_key' => 'required|string|max:255',
@@ -415,10 +416,15 @@ class ChatController extends Controller
             }
         }
 
-        $senderPublicKey = Auth::user()->profile?->public_key;
-        if (!$senderPublicKey) {
-            return response()->json(['status' => 'error', 'message' => 'Ваш публичный ключ аккаунта не настроен.'], 422);
+        $senderDevice = DB::table('chat_devices')
+            ->where('user_id', $initiatorId)
+            ->where('device_uuid', $validated['sender_device_id'])
+            ->whereNull('revoked_at')
+            ->first();
+        if (!$senderDevice || !$activeDeviceIds->contains((int) $senderDevice->id)) {
+            return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
         }
+        $senderPublicKey = $senderDevice->public_key;
 
         $chat = DB::transaction(function () use ($validated, $participantIds, $initiatorId, $activeDevices, $senderPublicKey) {
             $chat = Chat::create([
@@ -707,10 +713,16 @@ class ChatController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Personal chats cannot have extra participants'], 422);
         }
 
-        $senderPublicKey = Auth::user()->profile?->public_key;
-        if (!$senderPublicKey) {
-            return response()->json(['status' => 'error', 'message' => 'Your public key is not configured'], 422);
+        $senderDeviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $senderDevice = DB::table('chat_devices')
+            ->where('user_id', Auth::id())
+            ->where('device_uuid', $senderDeviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+        if (!$senderDevice) {
+            return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
         }
+        $senderPublicKey = $senderDevice->public_key;
 
         $userId = (int) $validated['user_id'];
         if ($chat->users()->where('users.id', $userId)->exists()) {
