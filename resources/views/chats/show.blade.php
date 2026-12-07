@@ -3771,6 +3771,17 @@ body.chat-page .telegram-chat-layout .chat-container {
             <button type="button" data-format="normal" title="Обычный текст">T</button>
         </div>
 
+        <div class="chat-message-expiry" style="display:flex;align-items:center;gap:8px;margin:0 0 8px 8px;">
+            <label for="messageExpirySelect" style="font-size:0.85rem;opacity:.8;">Удалить сообщение через:</label>
+            <select id="messageExpirySelect" aria-label="Срок хранения сообщения">
+                <option value="0">Не удалять</option>
+                <option value="60">1 минуту</option>
+                <option value="3600">1 час</option>
+                <option value="86400">24 часа</option>
+                <option value="604800">7 дней</option>
+            </select>
+        </div>
+
         <div class="input-group">
 
             <div class="input-wrapper">

@@ -67,6 +67,13 @@ export class MessageSender {
                 body.topic_id = this.config.topicId;
             }
 
+            if (!isEditing) {
+                const expirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
+                if ([60, 3600, 86400, 604800].includes(expirySeconds)) {
+                    body.expires_in = expirySeconds;
+                }
+            }
+
             if (!isEditing && ['group', 'channel'].includes(this.config.chatType) && ['owner', 'admin', 'moderator'].includes(this.config.currentRole) && /(?:^|\s)@all\b/i.test(text)) {
                 body.mention_all = true;
             }
@@ -152,6 +159,10 @@ export class MessageSender {
             };
 
             if (this.config.topicId) body.topic_id = this.config.topicId;
+            const expirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
+            if ([60, 3600, 86400, 604800].includes(expirySeconds)) {
+                body.expires_in = expirySeconds;
+            }
 
             const response = await fetch(this.config.sendUrl, {
                 method: 'POST',
