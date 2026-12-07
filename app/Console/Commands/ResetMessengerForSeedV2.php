@@ -32,6 +32,19 @@ class ResetMessengerForSeedV2 extends Command
             $counts[$table] = DB::table($table)->count();
         }
 
+        $dependentForeignKeys = $this->dependentForeignKeys($tables);
+        $dependentCounts = [];
+        foreach ($dependentForeignKeys as $foreignKey) {
+            $key = $foreignKey['table'] . '.' . $foreignKey['column'] . ' -> '
+                . $foreignKey['parent_table'] . '.' . $foreignKey['parent_column'];
+            $dependentCounts[$key] = DB::table($foreignKey['table'])
+                ->whereIn(
+                    $foreignKey['column'],
+                    DB::table($foreignKey['parent_table'])->select($foreignKey['parent_column'])
+                )
+                ->count();
+        }
+
         $cids = $this->collectMessengerCids($tables);
         $externalReferences = $this->findExternalCidReferences($cids, $tables);
         $safeToUnpin = array_values(array_diff(array_keys($cids), array_keys($externalReferences)));
@@ -43,6 +56,8 @@ class ResetMessengerForSeedV2 extends Command
             'backup' => $this->option('backup') ?: null,
             'tables' => $counts,
             'total_rows' => array_sum($counts),
+            'dependent_rows' => $dependentCounts,
+            'dependent_total' => array_sum($dependentCounts),
             'ipfs' => [
                 'candidate_cids' => array_values(array_keys($cids)),
                 'candidate_count' => count($cids),
@@ -89,7 +104,14 @@ class ResetMessengerForSeedV2 extends Command
         File::put($manifestPath, json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         $deleted = [];
-        DB::transaction(function () use ($deleteOrder, &$deleted) {
+        DB::transaction(function () use ($dependentForeignKeys, $deleteOrder, &$deleted) {
+            foreach ($dependentForeignKeys as $foreignKey) {
+                DB::table($foreignKey['table'])->whereIn(
+                    $foreignKey['column'],
+                    DB::table($foreignKey['parent_table'])->select($foreignKey['parent_column'])
+                )->delete();
+            }
+
             foreach ($deleteOrder as $table) {
                 $deleted[$table] = DB::table($table)->delete();
             }
@@ -125,9 +147,9 @@ class ResetMessengerForSeedV2 extends Command
     }
 
     /**
-     * Select Messenger-owned tables and any FK-dependent child tables
-     * (for example notifications linked to message_id), but never users,
-     * profiles, wallets, or general push-device records.
+     * Select only Messenger-owned tables. Generic child tables (for example
+     * notifications) are handled row-by-row through their FK to messages,
+     * never deleted wholesale.
      */
     private function resolveMessengerTables(): array
     {
@@ -145,35 +167,51 @@ class ResetMessengerForSeedV2 extends Command
                 || str_starts_with($name, 'chat_')
                 || str_starts_with($name, 'message_')
             ) {
-                $tables[$name] = true;
+                $tables[] = $name;
             }
         }
 
+        sort($tables);
+        return $tables;
+    }
+
+    /**
+     * Generic tables with a foreign key to Messenger data are cleaned only
+     * for rows that reference Messenger records (e.g. message notifications).
+     */
+    private function dependentForeignKeys(array $tables): array
+    {
+        if ($tables === []) return [];
+
         $foreignKeys = DB::select(
-            "SELECT TABLE_NAME, REFERENCED_TABLE_NAME
+            "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
              FROM information_schema.KEY_COLUMN_USAGE
              WHERE TABLE_SCHEMA = DATABASE()
                AND REFERENCED_TABLE_NAME IS NOT NULL"
         );
 
-        do {
-            $changed = false;
-            foreach ($foreignKeys as $foreignKey) {
-                $child = (string) $foreignKey->TABLE_NAME;
-                $parent = (string) $foreignKey->REFERENCED_TABLE_NAME;
-                if (isset($tables[$parent]) && !isset($tables[$child])) {
-                    if (in_array($child, ['users', 'user_profiles', 'wallets', 'user_push_devices'], true)) {
-                        continue;
-                    }
-                    $tables[$child] = true;
-                    $changed = true;
-                }
-            }
-        } while ($changed);
+        $selected = array_fill_keys($tables, true);
+        $protected = ['users', 'user_profiles', 'wallets', 'user_push_devices'];
+        $result = [];
 
-        $names = array_keys($tables);
-        sort($names);
-        return $names;
+        foreach ($foreignKeys as $foreignKey) {
+            $child = (string) $foreignKey->TABLE_NAME;
+            $parent = (string) $foreignKey->REFERENCED_TABLE_NAME;
+            if (
+                isset($selected[$parent])
+                && !isset($selected[$child])
+                && !in_array($child, $protected, true)
+            ) {
+                $result[] = [
+                    'table' => $child,
+                    'column' => (string) $foreignKey->COLUMN_NAME,
+                    'parent_table' => $parent,
+                    'parent_column' => (string) $foreignKey->REFERENCED_COLUMN_NAME,
+                ];
+            }
+        }
+
+        return $result;
     }
 
     private function collectMessengerCids(array $tables): array
