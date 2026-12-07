@@ -1636,7 +1636,7 @@
             let sectionMatches = 0;
 
             items.forEach(item => {
-                const searchableText = item.textContent.toLocaleLowerCase('ru');
+                const searchableText = (item.querySelector('.menu-item-main')?.textContent || '').toLocaleLowerCase('ru');
                 const matches = !query || searchableText.includes(query);
                 item.hidden = !matches;
 
