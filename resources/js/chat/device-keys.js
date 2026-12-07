@@ -106,3 +106,8 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
 
     return { deviceId: deviceUuid, devicePrivateKey: pair.secretKey, devicePublicKey: pair.publicKey };
 }
+
+// Expose the helper for the standalone chat creation Blade entrypoint.
+if (typeof window !== 'undefined') {
+    window.ensureCurrentDevice = (config) => ensureCurrentDevice(config, nacl);
+}
