@@ -348,7 +348,7 @@ class MessageController extends Controller
 
         try {
             $mentionAll = (bool) ($validated['mention_all'] ?? false);
-            $mentionAllCacheKey = "chat:{$chat->id}:mention-all:" . Auth::id();
+            $mentionAllCacheKey = "chat:{$chat->id}:mention-all";
             $mentionAllReserved = false;
 
             if ($mentionAll) {
@@ -361,7 +361,7 @@ class MessageController extends Controller
                 }
 
                 if (Cache::has($mentionAllCacheKey)) {
-                    return response()->json(['status' => 'error', 'message' => 'Повторное упоминание всех участников доступно через 10 минут.'], 429);
+                    return response()->json(['status' => 'error', 'message' => 'В этом чате повторное упоминание всех участников доступно через 10 минут.'], 429);
                 }
             }
 
