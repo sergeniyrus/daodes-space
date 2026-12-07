@@ -188,3 +188,41 @@ onMessengerPageMounted(() => {
         },
     });
 });
+
+
+// Per-user favorite chat toggle (membership pivot, no message payload access).
+onMessengerPageMounted(() => {
+    const root = document.querySelector('[data-messenger-root]');
+    if (!root || root.dataset.favoriteHandlerReady === '1') return;
+    root.dataset.favoriteHandlerReady = '1';
+    root.addEventListener('click', async event => {
+        const button = event.target.closest('.chat-favorite-toggle');
+        if (!button || !root.contains(button)) return;
+        event.preventDefault();
+        if (button.disabled) return;
+        const next = button.dataset.favorite !== '1';
+        button.disabled = true;
+        try {
+            const response = await fetch(`/chats/${encodeURIComponent(button.dataset.chatId)}/favorite`, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ is_favorite: next }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось изменить избранное');
+            button.dataset.favorite = data.is_favorite ? '1' : '0';
+            button.setAttribute('aria-label', data.is_favorite ? 'Убрать из избранного' : 'Добавить в избранное');
+            button.title = data.is_favorite ? 'В избранном' : 'Избранное';
+        } catch (error) {
+            console.error('[ChatFavorite] Update failed:', error);
+            window.alert(error.message || 'Не удалось изменить избранное');
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
