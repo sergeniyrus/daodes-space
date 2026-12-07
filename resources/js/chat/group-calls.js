@@ -289,13 +289,18 @@ export function initGroupCalls(config, crypto) {
             return;
         }
 
+        await room.localParticipant.setMicrophoneEnabled(true);
+        if (abortController.signal.aborted) {
+            await cleanup();
+            return;
+        }
+
         connecting = false;
         connectAbortController = null;
         [micButton, cameraButton, screenButton, leaveButton, closeButton].forEach(button => {
             if (button) button.disabled = false;
         });
 
-        await room.localParticipant.setMicrophoneEnabled(true);
         micEnabled = true;
         cameraEnabled = false;
         screenEnabled = false;
