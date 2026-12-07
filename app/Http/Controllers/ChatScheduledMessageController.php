@@ -46,7 +46,7 @@ class ChatScheduledMessageController extends Controller
         $validated = $request->validate([
             'encrypted_message' => 'required|string|max:100000',
             'nonce' => 'required|string|max:255',
-            'key_epoch' => 'required|integer|min:1',
+            'key_epoch' => 'nullable|integer|min:1',
             'scheduled_for' => 'required|date|after:now',
             'topic_id' => 'nullable|integer',
             'reply_to_message_id' => 'nullable|integer',
@@ -76,7 +76,7 @@ class ChatScheduledMessageController extends Controller
             $currentEpoch = (int) ($epoch->current_epoch ?? 1);
 
             if ($epoch?->rotation_required) return ['write_blocked' => 'rotation'];
-            if ($currentEpoch !== (int) $validated['key_epoch']) return ['write_blocked' => 'stale_epoch'];
+            if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) return ['write_blocked' => 'stale_epoch'];
 
             return DB::table('chat_scheduled_messages')->insertGetId([
                 'chat_id' => $chat->id,
