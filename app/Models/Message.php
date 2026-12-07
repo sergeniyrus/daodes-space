@@ -19,10 +19,12 @@ class Message extends Model
         'message_type',
         'edited_at',
         'expires_at',
+        'view_once',
     ];
 
     protected $casts = [
         'expires_at' => 'datetime',
+        'view_once' => 'boolean',
     ];
 
     public function chat()
