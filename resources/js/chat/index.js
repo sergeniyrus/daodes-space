@@ -2108,7 +2108,7 @@ const initializeChatPage = async () => {
                 if (viewOnceToggle) viewOnceToggle.checked = false;
                 await poller.load();
             } catch (error) {
-                console.error('Encrypted attachment send failed':, error);
+                console.error('Encrypted attachment send failed:', error);
                 window.alert(error.message || 'Не удалось отправить вложение');
             } finally {
                 finishComposerLoading();
