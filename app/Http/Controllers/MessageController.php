@@ -1014,7 +1014,7 @@ class MessageController extends Controller
             if (is_array($updateResult) && isset($updateResult['write_blocked'])) {
                 try {
                     app(IPFSService::class)->unpinFile($newCid);
-                } catch (\\Throwable $cleanupException) {
+                } catch (\Throwable $cleanupException) {
                     report($cleanupException);
                 }
 
