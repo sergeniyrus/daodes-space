@@ -3,6 +3,7 @@ name: Messenger quality checks
 on:
   push:
     branches:
+      - main
       - feature/messenger-ux-refresh
   pull_request:
     branches:
@@ -20,18 +21,33 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, sqlite3, dom, fileinfo, curl, xml, zip, gd, bcmath, intl
           coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: PHP syntax checks
         run: |
-          php -l app/Http/Controllers/ChatStoriesController.php
+          php -l app/Http/Controllers/ChatController.php
           php -l app/Http/Controllers/MessageController.php
+          php -l app/Http/Controllers/ChatCallController.php
+          php -l app/Http/Controllers/ChatGroupCallController.php
+          php -l app/Http/Controllers/ChatMeetingController.php
+          php -l app/Http/Controllers/ChatStoriesController.php
           php -l app/Http/Controllers/ChatChannelStoriesController.php
           php -l app/Http/Controllers/ChatModerationController.php
           php -l app/Http/Controllers/ChatChannelSettingsController.php
+          php -l app/Http/Controllers/ChatScheduledMessageController.php
+          php -l app/Services/IPFSService.php
           php -l database/migrations/2026_11_25_000002_create_chat_message_reports_table.php
           php -l database/migrations/2026_11_25_000001_create_story_reactions_tables.php
+          php -l tests/Feature/MessengerChatSecurityTest.php
           php -l routes/web.php
+          php -l routes/channels.php
+
+      - name: Messenger feature tests
+        run: php artisan test --filter=Messenger --stop-on-failure
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -45,8 +61,14 @@ jobs:
       - name: JavaScript syntax checks
         run: |
           node --check resources/js/chat/index.js
+          node --check resources/js/chat/sender.js
+          node --check resources/js/chat/polling.js
           node --check resources/js/chat/file-validation.js
           node --check resources/js/chat/voice.js
+          node --check resources/js/chat/media.js
+          node --check resources/js/chat/calls.js
+          node --check resources/js/chat/group-calls.js
+          node --check resources/js/chat/realtime.js
           node --check resources/js/chat/config.js
           node --check resources/js/chat/stories.js
           node --check resources/js/chat/ui.js
