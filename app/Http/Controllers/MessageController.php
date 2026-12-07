@@ -947,6 +947,7 @@ class MessageController extends Controller
                 'key_epoch' => $currentEpoch,
                 'edited_at' => 1,
             ]);
+            Cache::forget("message:{$message->id}:reply_info");
 
             // Инвалидируем кэш чата
             $this->invalidateChatCache($message->chat_id);
