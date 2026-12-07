@@ -21,6 +21,8 @@ class SeedController extends Controller
 
     public function challenge(Request $request)
     {
+        abort_unless($request->session()->has('pending_user'), 419, 'Сессия регистрации истекла.');
+
         $validated = $request->validate([
             'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
         ]);
