@@ -113,7 +113,7 @@ export class MessageSender {
             console.error('Send error:', err);
             input.value = originalInputValue;
             input.dispatchEvent(new Event('input', { bubbles: true }));
-            alert(this.config.translations.sendError);
+            alert(err.message || this.config.translations.sendError || 'Не удалось отправить сообщение');
         } finally {
             this.isSending = false;
             if (typeof finishComposerLoading === 'function') {
