@@ -55,7 +55,8 @@ class ResetMessengerForSeedV2 extends Command
             'created_at' => now()->toIso8601String(),
             'backup' => $this->option('backup') ?: null,
             'tables' => $counts,
-            'total_rows' => array_sum($counts),
+            'messenger_rows' => array_sum($counts),
+            'total_rows' => array_sum($counts) + array_sum($dependentCounts),
             'dependent_rows' => $dependentCounts,
             'dependent_total' => array_sum($dependentCounts),
             'ipfs' => [
@@ -71,7 +72,9 @@ class ResetMessengerForSeedV2 extends Command
             ['Messenger table', 'Rows'],
             collect($counts)->map(fn ($count, $table) => [$table, $count])->values()->all()
         );
-        $this->info('Всего строк к удалению: ' . array_sum($counts));
+        $this->info('Строк Messenger к удалению: ' . array_sum($counts));
+        $this->info('Связанных строк в общих таблицах: ' . array_sum($dependentCounts));
+        $this->info('Всего строк к удалению: ' . (array_sum($counts) + array_sum($dependentCounts)));
         $this->info('Найдено IPFS CID: ' . count($cids));
         $this->info('CID с внешними ссылками: ' . count($externalReferences));
         $this->info('CID без обнаруженных внешних ссылок: ' . count($safeToUnpin));
@@ -104,9 +107,12 @@ class ResetMessengerForSeedV2 extends Command
         File::put($manifestPath, json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         $deleted = [];
-        DB::transaction(function () use ($dependentForeignKeys, $deleteOrder, &$deleted) {
+        $deletedDependent = [];
+        DB::transaction(function () use ($dependentForeignKeys, $deleteOrder, &$deleted, &$deletedDependent) {
             foreach ($dependentForeignKeys as $foreignKey) {
-                DB::table($foreignKey['table'])->whereIn(
+                $key = $foreignKey['table'] . '.' . $foreignKey['column'] . ' -> '
+                    . $foreignKey['parent_table'] . '.' . $foreignKey['parent_column'];
+                $deletedDependent[$key] = DB::table($foreignKey['table'])->whereIn(
                     $foreignKey['column'],
                     DB::table($foreignKey['parent_table'])->select($foreignKey['parent_column'])
                 )->delete();
@@ -131,13 +137,16 @@ class ResetMessengerForSeedV2 extends Command
         }
 
         $summary['deleted_rows'] = $deleted;
-        $summary['deleted_total'] = array_sum($deleted);
+        $summary['deleted_dependent_rows'] = $deletedDependent;
+        $summary['deleted_total'] = array_sum($deleted) + array_sum($deletedDependent);
         $summary['ipfs']['unpin_results'] = $unpinResults;
         $summary['completed_at'] = now()->toIso8601String();
         File::put($manifestPath, json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         $this->info('Messenger-данные удалены. Аккаунты, профили, кошельки и общие push-устройства сохранены.');
-        $this->info('Удалено строк: ' . array_sum($deleted));
+        $this->info('Удалено строк Messenger: ' . array_sum($deleted));
+        $this->info('Удалено связанных строк: ' . array_sum($deletedDependent));
+        $this->info('Всего удалено строк: ' . (array_sum($deleted) + array_sum($deletedDependent)));
         $this->info('Манифест: ' . $manifestPath);
         if (!$this->option('unpin-ipfs')) {
             $this->comment('IPFS pins оставлены без изменений. Для отдельного запуска потребуется --unpin-ipfs.');
