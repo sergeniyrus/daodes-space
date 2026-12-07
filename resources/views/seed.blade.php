@@ -56,10 +56,10 @@
         <button type="button" class="seed-v2-button" id="copySeedV2Mnemonic">Скопировать 24 слова</button>
 
         <label class="seed-v2-label" for="seedV2Passphrase">
-            Отдельная секретная passphrase — минимум 6 случайных слов
+            Отдельная секретная passphrase — минимум 6 разных слов BIP-39
         </label>
         <textarea id="seedV2Passphrase" class="seed-v2-field" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="Введите свои случайные слова или сгенерируйте их кнопкой"></textarea>
+            placeholder="Введите минимум 6 разных слов из списка BIP-39 или используйте генератор. Надёжнее всего — сгенерированные слова."></textarea>
         <button type="button" class="seed-v2-button" id="generateSeedV2Passphrase">Сгенерировать 6 случайных слов</button>
         <button type="button" class="seed-v2-button" id="copySeedV2Passphrase">Скопировать passphrase</button>
 
