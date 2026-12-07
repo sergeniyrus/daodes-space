@@ -67,6 +67,10 @@ export class MessageSender {
                 body.topic_id = this.config.topicId;
             }
 
+            if (!isEditing && ['group', 'channel'].includes(this.config.chatType) && ['owner', 'admin', 'moderator'].includes(this.config.currentRole) && /(?:^|\s)@all\b/i.test(text)) {
+                body.mention_all = true;
+            }
+
             if (!isEditing && this.config.mentionUsers?.length) {
                 const mentionedNames = new Set(
                     [...text.matchAll(/@([a-zA-Z0-9_]{2,32})/g)]

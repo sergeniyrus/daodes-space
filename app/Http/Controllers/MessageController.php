@@ -343,13 +343,39 @@ class MessageController extends Controller
             'attachment_upload_ids.*' => 'required|integer|distinct|exists:chat_uploads,id',
             'mentioned_user_ids' => 'nullable|array|max:50',
             'mentioned_user_ids.*' => 'required|integer|distinct|exists:users,id',
+            'mention_all' => 'nullable|boolean',
         ]);
 
         try {
+            $mentionAll = (bool) ($validated['mention_all'] ?? false);
+            $mentionAllCacheKey = "chat:{$chat->id}:mention-all";
+            $mentionAllReserved = false;
+
+            if ($mentionAll) {
+                if (!in_array($chat->type, ['group', 'channel'], true)) {
+                    return response()->json(['status' => 'error', 'message' => '@all доступно только в группах и каналах.'], 422);
+                }
+
+                if (!in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)) {
+                    return response()->json(['status' => 'error', 'message' => 'Упоминать всех могут только владелец, администраторы и модераторы.'], 403);
+                }
+
+                if (Cache::has($mentionAllCacheKey)) {
+                    return response()->json(['status' => 'error', 'message' => 'В этом чате повторное упоминание всех участников доступно через 10 минут.'], 429);
+                }
+            }
+
             $mentionedUserIds = collect($validated['mentioned_user_ids'] ?? [])
                 ->map(fn($id) => (int) $id)
                 ->unique()
                 ->values();
+
+            if ($mentionAll) {
+                $mentionedUserIds = $mentionedUserIds
+                    ->merge(DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', '!=', Auth::id())->pluck('user_id')->map(fn($id) => (int) $id))
+                    ->unique()
+                    ->values();
+            }
 
             if ($mentionedUserIds->isNotEmpty()) {
                 $validMentionIds = $chat->users()
@@ -420,6 +446,13 @@ class MessageController extends Controller
                 return response()->json(['status' => 'error', 'message' => 'Video notes require one video attachment'], 422);
             }
 
+            if ($mentionAll) {
+                $mentionAllReserved = Cache::add($mentionAllCacheKey, true, now()->addMinutes(10));
+                if (!$mentionAllReserved) {
+                    return response()->json(['status' => 'error', 'message' => 'Повторное упоминание всех участников доступно через 10 минут.'], 429);
+                }
+            }
+
             $fullPayload = $request->nonce . '|' . $request->message;
             $cid = (new Message())->uploadMessageToIPFS($fullPayload);
 
@@ -465,8 +498,16 @@ class MessageController extends Controller
                 }
 
                 if ($mentionedUserIds->isNotEmpty()) {
-                    foreach ($mentionedUserIds as $mentionedUserId) {
-                        $message->mentions()->create(['user_id' => $mentionedUserId]);
+                    $now = now();
+                    foreach ($mentionedUserIds->chunk(500) as $mentionChunk) {
+                        DB::table('message_mentions')->insert(
+                            $mentionChunk->map(fn ($mentionedUserId) => [
+                                'message_id' => $message->id,
+                                'user_id' => $mentionedUserId,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ])->all()
+                        );
                     }
                 }
 
@@ -553,6 +594,9 @@ class MessageController extends Controller
                 ]
             ]);
         } catch (\Exception $e) {
+            if (!empty($mentionAllReserved)) {
+                Cache::forget($mentionAllCacheKey);
+            }
             Log::error('Ошибка отправки: ' . $e->getMessage());
             return response()->json(['status' => 'error'], 500);
         }
