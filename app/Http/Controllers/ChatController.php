@@ -18,7 +18,7 @@ class ChatController extends Controller
 
         $validated = $request->validate([
             'q' => 'nullable|string|max:100',
-            'filter' => 'nullable|string|in:all,groups,channels,private,unread',
+            'filter' => 'nullable|string|in:all,groups,channels,private,unread,favorites',
         ]);
 
         $search = trim((string) ($validated['q'] ?? ''));
@@ -47,8 +47,8 @@ class ChatController extends Controller
             });
         };
 
-        $showGroupChats = in_array($filter, ['all', 'groups', 'channels', 'unread'], true);
-        $showPrivateChats = in_array($filter, ['all', 'private', 'unread'], true);
+        $showGroupChats = in_array($filter, ['all', 'groups', 'channels', 'unread', 'favorites'], true);
+        $showPrivateChats = in_array($filter, ['all', 'private', 'unread', 'favorites'], true);
 
         $groupQuery = Chat::with('users.profile')
             ->whereIn('type', $filter === 'channels' ? ['channel'] : ['group', 'channel'])
@@ -70,6 +70,11 @@ class ChatController extends Controller
             $applyUnread($privateQuery);
         }
 
+        if ($filter === 'favorites') {
+            $groupQuery->whereHas('participants', fn ($query) => $query->where('users.id', $user->id)->where('chat_user.is_favorite', true));
+            $privateQuery->whereHas('participants', fn ($query) => $query->where('users.id', $user->id)->where('chat_user.is_favorite', true));
+        }
+
         $groupChats = $showGroupChats
             ? $groupQuery->orderByDesc('updated_at')->paginate(10, ['*'], 'groups_page')->withQueryString()
             : Chat::whereRaw('1 = 0')->paginate(10, ['*'], 'groups_page')->withQueryString();
@@ -80,10 +85,20 @@ class ChatController extends Controller
 
         $uniqueChats = $this->getUnreadMessagesCount($groupChats->getCollection()->merge($privateChats->getCollection()));
 
+        $displayedChatIds = $groupChats->getCollection()->merge($privateChats->getCollection())
+            ->pluck('id')->unique()->values();
+        $chatPreferences = $displayedChatIds->isEmpty() ? [] : DB::table('chat_user')
+            ->where('user_id', $user->id)
+            ->whereIn('chat_id', $displayedChatIds)
+            ->pluck('is_favorite', 'chat_id')
+            ->map(fn ($value) => (bool) $value)
+            ->all();
+
         return view('chats.index', compact(
             'groupChats',
             'privateChats',
             'uniqueChats',
+            'chatPreferences',
             'search',
             'filter',
             'showGroupChats',
@@ -94,6 +109,32 @@ class ChatController extends Controller
      * Создаёт или открывает личное пространство «Избранное».
      * Ключ чата шифруется браузером публичным ключом самого пользователя.
      */
+
+    public function updateFavorite(Request $request, Chat $chat)
+    {
+        $validated = $request->validate([
+            'is_favorite' => 'required|boolean',
+        ]);
+
+        $userId = (int) Auth::id();
+        $membership = DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->where('user_id', $userId)
+            ->exists();
+
+        abort_unless($membership, 403, 'You are not a member of this chat');
+
+        DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->where('user_id', $userId)
+            ->update(['is_favorite' => (bool) $validated['is_favorite']]);
+
+        return response()->json([
+            'status' => 'success',
+            'is_favorite' => (bool) $validated['is_favorite'],
+        ]);
+    }
+
     public function createSavedMessages(Request $request)
     {
         $validated = $request->validate([

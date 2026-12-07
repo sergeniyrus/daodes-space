@@ -650,6 +650,9 @@ Route::middleware('auth')->group(function () {
         [ChatController::class, 'index']
     )->name('chats.index');
 
+    Route::patch('/chats/{chat}/favorite', [ChatController::class, 'updateFavorite'])
+        ->middleware('throttle:30,1')->name('chats.favorite');
+
 
     // Создание чата
     Route::get(
