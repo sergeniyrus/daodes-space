@@ -117,6 +117,7 @@ export async function deriveAccountKeyPair(phrase, passphrase, naclInstance = na
     if (!(await validateMnemonic(phrase))) {
         throw new Error('Для DAODES Seed v2 требуется корректная 24-словная фраза BIP-39.');
     }
+    validateRecoveryPassphrase(passphrase);
     const seed = await deriveBip39Seed(phrase, passphrase);
     try {
         const key = await crypto.subtle.importKey('raw', seed, 'HKDF', false, ['deriveBits']);
