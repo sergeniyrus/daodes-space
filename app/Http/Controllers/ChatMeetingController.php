@@ -34,6 +34,22 @@ class ChatMeetingController extends Controller
                 'participants.response',
             ]);
 
+        $responseCounts = DB::table('chat_meeting_participants')
+            ->whereIn('meeting_id', $meetings->pluck('id'))
+            ->selectRaw("meeting_id, SUM(response = 'accepted') as accepted, SUM(response = 'maybe') as maybe, SUM(response = 'declined') as declined")
+            ->groupBy('meeting_id')
+            ->get()
+            ->keyBy('meeting_id');
+
+        $meetings->each(function ($meeting) use ($responseCounts) {
+            $counts = $responseCounts->get($meeting->id);
+            $meeting->response_counts = [
+                'accepted' => (int) ($counts->accepted ?? 0),
+                'maybe' => (int) ($counts->maybe ?? 0),
+                'declined' => (int) ($counts->declined ?? 0),
+            ];
+        });
+
         return response()->json($meetings);
     }
 
@@ -99,7 +115,7 @@ class ChatMeetingController extends Controller
     public function respond(Request $request, int $meeting)
     {
         $validated = $request->validate([
-            'response' => 'required|in:accepted,declined',
+            'response' => 'required|in:accepted,maybe,declined',
         ]);
 
         $isUpcoming = DB::table('chat_meetings')

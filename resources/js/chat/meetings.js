@@ -74,8 +74,21 @@ export function initChatMeetings(config, crypto) {
             const time = document.createElement('small');
             time.textContent = new Date(meeting.starts_at).toLocaleString() + ' · ' + meeting.duration_minutes + ' мин.';
             const responseLabel = document.createElement('small');
-            responseLabel.textContent = meeting.response === 'accepted' ? 'Вы участвуете' : meeting.response === 'declined' ? 'Вы отказались' : 'Ожидает ответа';
+            const responseLabels = {
+                accepted: 'Вы участвуете',
+                maybe: 'Возможно, будете',
+                declined: 'Вы отказались',
+                pending: 'Ожидает ответа',
+            };
+            responseLabel.textContent = responseLabels[meeting.response] || responseLabels.pending;
             card.append(heading, time, responseLabel);
+
+            const counts = meeting.response_counts || {};
+            const attendance = document.createElement('small');
+            attendance.textContent = 'Участники: ' + Number(counts.accepted || 0)
+                + ' · Возможно: ' + Number(counts.maybe || 0)
+                + ' · Не пойдут: ' + Number(counts.declined || 0);
+            card.appendChild(attendance);
 
             if (meeting.encrypted_description && meeting.description_nonce) {
                 const description = document.createElement('small');
@@ -83,28 +96,38 @@ export function initChatMeetings(config, crypto) {
                 card.appendChild(description);
             }
 
-            if (Number(meeting.organizer_id) !== config.userId && meeting.response === 'pending') {
+            if (Number(meeting.organizer_id) !== config.userId && meeting.status === 'scheduled') {
                 const actions = document.createElement('div');
-                ['accepted', 'declined'].forEach(value => {
+                const responseOptions = [
+                    ['accepted', 'Пойду'],
+                    ['maybe', 'Возможно'],
+                    ['declined', 'Не пойду'],
+                ];
+                responseOptions.forEach(([value, label]) => {
                     const button = document.createElement('button');
                     button.type = 'button';
-                    button.textContent = value === 'accepted' ? 'Принять' : 'Отклонить';
+                    button.textContent = label;
+                    button.disabled = meeting.response === value;
+                    button.setAttribute('aria-pressed', meeting.response === value ? 'true' : 'false');
                     button.addEventListener('click', async () => {
-                        const result = await fetch('/meetings/' + meeting.id + '/response', {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRF-TOKEN': config.csrfToken,
-                                'Content-Type': 'application/json',
-                                Accept: 'application/json',
-                            },
-                            credentials: 'same-origin',
-                            body: JSON.stringify({ response: value }),
-                        });
-                        if (!result.ok) {
-                            window.alert('Не удалось обновить ответ');
-                            return;
+                        button.disabled = true;
+                        try {
+                            const result = await fetch('/meetings/' + meeting.id + '/response', {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRF-TOKEN': config.csrfToken,
+                                    'Content-Type': 'application/json',
+                                    Accept: 'application/json',
+                                },
+                                credentials: 'same-origin',
+                                body: JSON.stringify({ response: value }),
+                            });
+                            if (!result.ok) throw new Error('Не удалось обновить ответ');
+                            await load();
+                        } catch (error) {
+                            window.alert(error.message);
+                            button.disabled = false;
                         }
-                        await load();
                     });
                     actions.appendChild(button);
                 });
