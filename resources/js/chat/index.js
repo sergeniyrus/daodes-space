@@ -1773,6 +1773,8 @@ const initializeChatPage = async () => {
                             message_type: 'voice',
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
+                        const voiceExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
+                        if ([60, 3600, 86400, 604800].includes(voiceExpirySeconds)) body.expires_in = voiceExpirySeconds;
 
                         if (config.topicId) body.topic_id = config.topicId;
                         if (ui.replyingToMessageId) {
@@ -1956,6 +1958,8 @@ const initializeChatPage = async () => {
                             message_type: 'video_note',
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
+                        const videoNoteExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
+                        if ([60, 3600, 86400, 604800].includes(videoNoteExpirySeconds)) body.expires_in = videoNoteExpirySeconds;
                         if (config.topicId) body.topic_id = config.topicId;
                         if (ui.replyingToMessageId) body.reply_to_message_id = Number(ui.replyingToMessageId);
 
@@ -2080,7 +2084,10 @@ const initializeChatPage = async () => {
                     nonce: u8ToB64(messageNonce),
                     message_type: ['image', 'video'].includes(mediaType) ? 'media' : 'file',
                     attachment_upload_ids: [uploadResult.upload_id],
+                    view_once: ['image', 'video'].includes(mediaType) && Boolean(document.getElementById('messageViewOnce')?.checked),
                 };
+                const attachmentExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
+                if ([60, 3600, 86400, 604800].includes(attachmentExpirySeconds)) body.expires_in = attachmentExpirySeconds;
 
                 if (config.topicId) body.topic_id = config.topicId;
                 if (ui.replyingToMessageId) {
@@ -2103,6 +2110,8 @@ const initializeChatPage = async () => {
                 }
 
                 ui.cancelReply();
+                const viewOnceToggle = document.getElementById('messageViewOnce');
+                if (viewOnceToggle) viewOnceToggle.checked = false;
                 await poller.load();
             } catch (error) {
                 console.error('Encrypted attachment send failed:', error);

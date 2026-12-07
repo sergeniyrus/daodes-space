@@ -102,7 +102,8 @@ export class MessagePoller {
                     attachmentId,
                     this.config,
                     this.crypto,
-                    messageType
+                    messageType,
+                    messageEl.dataset.viewOnce === '1'
                 );
             const isPoll = messageType === 'poll'
                 && renderPollMessage(el, txt, Number(messageEl.dataset.id), this.config, messageEl);
@@ -282,6 +283,7 @@ export class MessagePoller {
                     }
                     existing.setAttribute('data-is-edited', isEdited);
                     existing.dataset.messageType = msg.message_type || 'text';
+                    existing.dataset.viewOnce = msg.view_once ? '1' : '0';
                     existing.dataset.attachmentId = msg.attachments?.[0]?.id || '';
 
                     const cardTitle = existing.querySelector('.card-title');
@@ -314,6 +316,7 @@ export class MessagePoller {
                              data-cid="${this.escapeAttr(msg.ipfs_cid)}"
                              data-message-type="${this.escapeAttr(msg.message_type || 'text')}"
                              data-attachment-id="${msg.attachments?.[0]?.id || ''}"
+                             data-view-once="${msg.view_once ? '1' : '0'}"
                              data-is-edited="${isEdited}">
                             ${replyPreview}
                             <div class="${isOwn ? 'my-card-body' : 'card-body'}">
@@ -440,6 +443,7 @@ export class MessagePoller {
                          data-cid="${this.escapeAttr(msg.ipfs_cid)}"
                          data-message-type="${this.escapeAttr(msg.message_type || 'text')}"
                          data-attachment-id="${msg.attachments?.[0]?.id || ''}"
+                         data-view-once="${msg.view_once ? '1' : '0'}"
                          data-is-edited="${msg.is_edited === true}">
                         ${replyPreview}
                         <div class="${msg.sender.id === this.config.userId ? 'my-card-body' : 'card-body'}">

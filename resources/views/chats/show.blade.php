@@ -3512,6 +3512,7 @@ body.chat-page .telegram-chat-layout .chat-container {
                 data-id="{{ $message->id }}"
                 data-ipfs-cid="{{ $message->ipfs_cid }}"
                 data-message-type="{{ $message->message_type ?? 'text' }}"
+                data-view-once="{{ $message->view_once ? '1' : '0' }}"
                 data-attachment-id="{{ $message->attachments->first()?->id ?? '' }}"
             >
 
@@ -3781,6 +3782,11 @@ body.chat-page .telegram-chat-layout .chat-container {
                 <option value="604800">7 дней</option>
             </select>
         </div>
+
+        <label class="chat-view-once-option" style="display:flex;align-items:center;gap:7px;margin:0 0 8px 8px;font-size:.85rem;opacity:.9;">
+            <input id="messageViewOnce" type="checkbox">
+            Просмотр один раз (только для изображения или видео)
+        </label>
 
         <div class="input-group">
 
