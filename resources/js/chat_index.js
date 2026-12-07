@@ -94,9 +94,20 @@ onMessengerPageMounted(() => {
     const storiesBar = document.getElementById('chatStoriesBar');
     if (!storiesBar) return;
 
+    const userId = Number(storiesBar.dataset.userId);
+    const csrfToken = storiesBar.dataset.csrf;
+    let deviceContextPromise = null;
+    const getDeviceContext = () => {
+        if (!deviceContextPromise) {
+            deviceContextPromise = ensureCurrentDevice({ userId, csrfToken }, nacl);
+        }
+        return deviceContextPromise;
+    };
+
     initChatStories({
-        userId: Number(storiesBar.dataset.userId),
-        csrfToken: storiesBar.dataset.csrf,
+        userId,
+        csrfToken,
+        getDeviceContext,
         labels: {
             myStory: storiesBar.dataset.labelMyStory,
             views: storiesBar.dataset.labelStoryViews,
