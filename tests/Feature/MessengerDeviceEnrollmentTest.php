@@ -122,6 +122,82 @@ class MessengerDeviceEnrollmentTest extends TestCase
         $this->assertDatabaseHas('chat_devices', ['id' => $deviceId, 'revoked_at' => null]);
     }
 
+    public function test_invalid_device_challenge_response_cannot_authorize_revocation(): void
+    {
+        $user = $this->createUser();
+        $keypair = sodium_crypto_box_keypair();
+        $payload = $this->devicePayload();
+        $payload['public_key'] = base64_encode(sodium_crypto_box_publickey($keypair));
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        $headers = ['X-DAODES-DEVICE-ID' => $payload['device_id']];
+        $this->actingAs($user)
+            ->withHeaders($headers)
+            ->postJson('/messenger/devices/current/challenge')
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->withHeaders($headers)
+            ->postJson('/messenger/devices/current/verify', [
+                'challenge_response' => base64_encode(random_bytes(32)),
+            ])
+            ->assertForbidden();
+
+        $deviceId = (int) DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $payload['device_id'])
+            ->value('id');
+
+        $this->actingAs($user)
+            ->withHeaders($headers)
+            ->deleteJson("/messenger/devices/{$deviceId}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('chat_devices', ['id' => $deviceId, 'revoked_at' => null]);
+    }
+
+    public function test_device_revocation_proof_is_bound_to_the_current_browser(): void
+    {
+        $user = $this->createUser();
+        $firstKeypair = sodium_crypto_box_keypair();
+        $secondKeypair = sodium_crypto_box_keypair();
+        $firstPayload = $this->devicePayload();
+        $firstPayload['public_key'] = base64_encode(sodium_crypto_box_publickey($firstKeypair));
+        $secondPayload = $this->devicePayload();
+        $secondPayload['public_key'] = base64_encode(sodium_crypto_box_publickey($secondKeypair));
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $firstPayload)
+            ->assertCreated();
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $secondPayload)
+            ->assertCreated();
+
+        $this->verifyCurrentDevice(
+            $user,
+            $firstPayload['device_id'],
+            sodium_crypto_box_secretkey($firstKeypair)
+        );
+
+        $secondDeviceId = (int) DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $secondPayload['device_id'])
+            ->value('id');
+
+        $this->actingAs($user)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $secondPayload['device_id']])
+            ->deleteJson("/messenger/devices/{$secondDeviceId}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('chat_devices', ['id' => $secondDeviceId, 'revoked_at' => null]);
+    }
+
     public function test_revocation_is_account_scoped_and_removes_device_envelopes(): void
     {
         $owner = $this->createUser();
