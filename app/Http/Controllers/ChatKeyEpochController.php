@@ -9,6 +9,53 @@ use Illuminate\Support\Facades\DB;
 class ChatKeyEpochController extends Controller
 {
     /**
+     * Return the current epoch and active public device keys for a member to
+     * prepare a complete client-side rotation envelope set.
+     */
+    public function rotationContext(Request $request, Chat $chat)
+    {
+        abort_unless(
+            $chat->users()->where('users.id', auth()->id())->exists(),
+            403,
+            'Вы не являетесь участником этого чата.'
+        );
+
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $currentDevice = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
+        abort_unless($currentDevice, 403, 'Текущее устройство не зарегистрировано.');
+
+        $participantIds = DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->pluck('user_id');
+
+        $devices = DB::table('chat_devices')
+            ->whereIn('user_id', $participantIds)
+            ->whereNull('revoked_at')
+            ->orderBy('id')
+            ->get(['id', 'user_id', 'public_key']);
+
+        abort_unless($devices->contains(fn ($device) => (int) $device->id === (int) $currentDevice->id), 403);
+
+        $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->first();
+
+        return response()->json([
+            'status' => 'success',
+            'current_epoch' => (int) ($epoch->current_epoch ?? 1),
+            'rotation_required' => (bool) ($epoch->rotation_required ?? false),
+            'devices' => $devices->map(fn ($device) => [
+                'id' => (int) $device->id,
+                'user_id' => (int) $device->user_id,
+                'public_key' => $device->public_key,
+            ])->values(),
+        ]);
+    }
+
+    /**
      * Publish a new chat-key epoch encrypted for every active device in the chat.
      * Previous envelopes remain available so existing history stays readable.
      */
@@ -142,8 +189,22 @@ class ChatKeyEpochController extends Controller
                 ->where('chat_id', $chat->id)
                 ->update([
                     'current_epoch' => $nextEpoch,
+                    'rotation_required' => false,
                     'updated_at' => $now,
                 ]);
+
+            // Pending ciphertext was encrypted with the previous key. Keep it
+            // available for the sender to edit, but never deliver it after rotation.
+            if (DB::getSchemaBuilder()->hasTable('chat_scheduled_messages')) {
+                DB::table('chat_scheduled_messages')
+                    ->where('chat_id', $chat->id)
+                    ->whereIn('status', ['pending', 'processing'])
+                    ->update([
+                        'status' => 'failed',
+                        'last_error' => 'Ключ чата обновлён. Откройте отложенное сообщение и сохраните его заново.',
+                        'updated_at' => $now,
+                    ]);
+            }
 
             return $nextEpoch;
         });
