@@ -18,6 +18,11 @@ class Message extends Model
         'topic_id',
         'message_type',
         'edited_at',
+        'expires_at',
+    ];
+
+    protected $casts = [
+        'expires_at' => 'datetime',
     ];
 
     public function chat()
