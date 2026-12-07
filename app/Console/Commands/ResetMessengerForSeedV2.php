@@ -16,7 +16,8 @@ class ResetMessengerForSeedV2 extends Command
         {--apply : Execute the destructive reset (dry-run is the default)}
         {--backup= : Absolute or relative path to a verified database backup}
         {--confirm= : Must equal RESET-MESSENGER}
-        {--unpin-ipfs : Unpin only Messenger CIDs with no references elsewhere in the database}\n        {--purge-legacy-seeds : Purge old server-side seed words only after every account has migrated to Seed v2}';
+        {--unpin-ipfs : Unpin only Messenger CIDs with no references elsewhere in the database}
+        {--purge-legacy-seeds : Purge old server-side seed words only after every account has migrated to Seed v2}';
 
     protected $description = 'Dry-run or perform the one-time Messenger data reset required by DAODES Seed v2.';
 
