@@ -285,12 +285,20 @@ class ChatController extends Controller
             ]);
 
             $chat->users()->attach($user->id, ['role' => 'owner', 'joined_at' => now()]);
+
+            DB::table('chat_key_epochs')->insert([
+                'chat_id' => $chat->id,
+                'current_epoch' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
             $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
 
             foreach ($devices as $device) {
                 $keyData = $payloadByDevice->get((int) $device->id);
                 ChatDeviceKey::create([
                     'chat_id' => $chat->id,
+                    'key_epoch' => 1,
                     'user_id' => $user->id,
                     'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],
@@ -436,11 +444,19 @@ class ChatController extends Controller
             $chat->users()->attach($participantIds->all(), ['role' => 'member', 'joined_at' => now()]);
             $chat->users()->updateExistingPivot($initiatorId, ['role' => 'owner', 'joined_at' => now()]);
 
+            DB::table('chat_key_epochs')->insert([
+                'chat_id' => $chat->id,
+                'current_epoch' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
             foreach ($activeDevices as $device) {
                 $keyData = $payloadByDevice->get((int) $device->id);
                 ChatDeviceKey::create([
                     'chat_id' => $chat->id,
+                    'key_epoch' => 1,
                     'user_id' => (int) $device->user_id,
                     'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],
@@ -641,10 +657,12 @@ class ChatController extends Controller
 
             abort_unless($device, 403, 'Устройство не зарегистрировано или доступ отозван.');
 
+            $currentEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chatId)->value('current_epoch') ?: 1);
             $deviceKey = DB::table('chat_device_keys')
                 ->where('chat_id', $chatId)
                 ->where('user_id', $userId)
                 ->where('device_id', $device->id)
+                ->where('key_epoch', $currentEpoch)
                 ->first();
 
             if ($deviceKey) {
@@ -655,6 +673,7 @@ class ChatController extends Controller
                     'initiator_public_key' => $deviceKey->sender_public_key,
                     'key_scope' => 'device',
                     'device_id' => $deviceUuid,
+                    'key_epoch' => $currentEpoch,
                 ]);
             }
         }
@@ -760,6 +779,7 @@ class ChatController extends Controller
                 $keyData = $payloadByDevice->get((int) $device->id);
                 ChatDeviceKey::create([
                     'chat_id' => $chat->id,
+                    'key_epoch' => (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1),
                     'user_id' => $userId,
                     'device_id' => (int) $device->id,
                     'encrypted_key' => $keyData['encrypted_key'],

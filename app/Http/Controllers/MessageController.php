@@ -493,8 +493,10 @@ class MessageController extends Controller
             }
 
             $message = DB::transaction(function () use ($chat, $cid, $replyToId, $topicId, $validated, $uploads, $uploadIds, $mentionedUserIds, $messageType) {
+                $keyEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1);
                 $message = Message::create([
                     'chat_id' => $chat->id,
+                    'key_epoch' => $keyEpoch,
                     'sender_id' => Auth::id(),
                     'ipfs_cid' => $cid,
                     'reply_to_message_id' => $replyToId,
@@ -934,8 +936,13 @@ class MessageController extends Controller
             $newPayload = $request->nonce . '|' . $request->message;
             $newCid = (new Message())->uploadMessageToIPFS($newPayload);
 
+            $currentEpoch = (int) (DB::table('chat_key_epochs')
+                ->where('chat_id', $message->chat_id)
+                ->value('current_epoch') ?: 1);
+
             $message->update([
                 'ipfs_cid' => $newCid,
+                'key_epoch' => $currentEpoch,
                 'edited_at' => 1,
             ]);
 
