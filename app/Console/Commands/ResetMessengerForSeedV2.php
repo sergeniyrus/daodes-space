@@ -37,8 +37,12 @@ class ResetMessengerForSeedV2 extends Command
         $accountsNeedingSeedV2 = Schema::hasTable('user_profiles')
             ? DB::table('users')
                 ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'users.id')
-                ->whereNull('user_profiles.seed_version')
-                ->orWhere('user_profiles.seed_version', '!=', 2)
+                ->where(function ($query) {
+                    $query->whereNull('user_profiles.seed_version')
+                        ->orWhere('user_profiles.seed_version', '!=', 2)
+                        ->orWhereNull('user_profiles.public_key')
+                        ->orWhere('user_profiles.public_key', '');
+                })
                 ->count()
             : DB::table('users')->count();
 
