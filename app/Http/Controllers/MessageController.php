@@ -293,6 +293,7 @@ class MessageController extends Controller
                 'reply_to_message_id' => $msg->reply_to_message_id,
                 'topic_id' => $msg->topic_id,
                 'message_type' => $msg->message_type ?? 'text',
+                'key_epoch' => (int) ($msg->key_epoch ?: 1),
                 'view_once' => (bool) $msg->view_once,
                 'attachments' => $msg->attachments->map(fn($attachment) => [
                     'id' => $attachment->id,
@@ -614,6 +615,7 @@ class MessageController extends Controller
                     'id' => $message->id,
                     'sender' => $sender->name,
                     'ipfs_cid' => $message->ipfs_cid,
+                    'key_epoch' => (int) ($message->key_epoch ?: 1),
                     'reply_to_message_id' => $message->reply_to_message_id,
                     'topic_id' => $message->topic_id,
                     'message_type' => $message->message_type,
@@ -1406,6 +1408,7 @@ class MessageController extends Controller
                     'name' => $message->sender->name,
                 ],
                 'content' => $payload,
+                'key_epoch' => (int) ($message->key_epoch ?: 1),
             ];
         });
 
