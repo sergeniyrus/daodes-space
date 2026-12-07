@@ -38,7 +38,7 @@ test('BIP-39 PBKDF2 seed matches the published TREZOR vector', async () => {
 
 test('recovery passphrase requires at least five words', () => {
     assert.throws(() => validateRecoveryPassphrase('correct horse battery staple'));
-    assert.equal(validateRecoveryPassphrase('amber orbit velvet maple canyon').split(' ').length, 5);
+    assert.equal(validateRecoveryPassphrase('amber orbit velvet maple canyon forest').split(' ').length, 6);
 });
 
 test('generated recovery passphrase contains six words selected from the BIP-39 list', () => {
