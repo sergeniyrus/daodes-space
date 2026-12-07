@@ -332,6 +332,13 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
+        if (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ключи этого чата обновляются после отзыва устройства. Повторите отправку после завершения ротации.',
+            ], 423);
+        }
+
         if ($this->isBlockedPersonalChat($chat)) {
             return response()->json([
                 'status' => 'error',
@@ -932,6 +939,13 @@ class MessageController extends Controller
 
         if ($message->sender_id !== Auth::id()) {
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
+        if (DB::table('chat_key_epochs')->where('chat_id', $message->chat_id)->where('rotation_required', true)->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ключи этого чата обновляются. Редактирование будет доступно после ротации.',
+            ], 423);
         }
 
         try {
