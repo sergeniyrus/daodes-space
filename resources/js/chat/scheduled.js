@@ -40,10 +40,10 @@ export function initScheduledMessages(config, crypto) {
         return btoa(binary);
     };
 
-    const decrypt = (cipherText, nonceText) => {
+    const decrypt = (cipherText, nonceText, keyEpoch = 1) => {
         const nonce = new Uint8Array(atob(nonceText).split('').map(char => char.charCodeAt(0)));
         const cipher = new Uint8Array(atob(cipherText).split('').map(char => char.charCodeAt(0)));
-        const plain = window.nacl.secretbox.open(cipher, nonce, crypto.chatKey);
+        const plain = window.nacl.secretbox.open(cipher, nonce, crypto.getKey(keyEpoch) || crypto.chatKey);
         return plain ? new TextDecoder().decode(plain) : 'Не удалось расшифровать';
     };
 
@@ -77,7 +77,7 @@ export function initScheduledMessages(config, crypto) {
 
             const details = document.createElement('div');
             const preview = document.createElement('strong');
-            preview.textContent = decrypt(item.encrypted_message, item.nonce).slice(0, 120);
+            preview.textContent = decrypt(item.encrypted_message, item.nonce, item.key_epoch || 1).slice(0, 120);
             const date = document.createElement('small');
             date.textContent = new Date(item.scheduled_for).toLocaleString();
             const status = document.createElement('small');
@@ -91,7 +91,7 @@ export function initScheduledMessages(config, crypto) {
             edit.type = 'button';
             edit.textContent = 'Изменить';
             edit.addEventListener('click', () => {
-                const plaintext = decrypt(item.encrypted_message, item.nonce);
+                const plaintext = decrypt(item.encrypted_message, item.nonce, item.key_epoch || 1);
                 if (plaintext === 'Не удалось расшифровать') {
                     window.alert('Не удалось расшифровать сообщение для редактирования.');
                     return;
