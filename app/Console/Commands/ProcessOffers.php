@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
-use Carbon\\Carbon;
-use Dompdf\\Dompdf;
-use GuzzleHttp\\Client;
-use Illuminate\\Support\\Facades\\Log;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use Dompdf\Dompdf;
+use GuzzleHttp\Client;
+use Illuminate\Support\Facades\Log;
 
 class ProcessOffers extends Command
 {
@@ -128,7 +128,7 @@ class ProcessOffers extends Command
                     }
                 }
             }
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Log::channel('offers')->error('Offers processing failed', [
                 'offer_id' => $offerId,
                 'error' => $e->getMessage(),
@@ -176,7 +176,7 @@ class ProcessOffers extends Command
             file_put_contents($pdfFilePath, $dompdf->output());
 
             return $pdfFilePath;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             return null;
         }
     }
@@ -211,7 +211,7 @@ class ProcessOffers extends Command
             }
 
             return null;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             return null;
         }
     }
