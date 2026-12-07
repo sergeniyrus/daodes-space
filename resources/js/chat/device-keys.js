@@ -1,6 +1,7 @@
 import nacl from 'tweetnacl';
 import { b64ToU8, u8ToB64 } from './utils.js';
-import { loadAccountPrivateKey } from './account-key-storage.js';
+import { loadDevicePrivateKey } from './device-key-storage.js';
+import { deriveAccountKeyPair } from '../crypto/seed-v2.js';
 
 const requestJson = async (url, config, body = null) => {
     const response = await fetch(url, {
@@ -18,20 +19,76 @@ const requestJson = async (url, config, body = null) => {
     return data;
 };
 
-/**
- * Ensure this browser has its own registered X25519/NaCl device keypair.
- * The private key is stored locally only as a secretbox encrypted with the
- * account seed-derived private key already held by the client.
- */
+const requestRecoveryKey = () => new Promise((resolve, reject) => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'max-width:560px;width:calc(100% - 32px);padding:24px;border:1px solid gold;border-radius:14px;background:#0b0c18;color:#fff;';
+    dialog.innerHTML = `
+        <form>
+            <h2 style="color:gold;margin:0 0 12px;">Подтверждение Seed v2</h2>
+            <p style="line-height:1.5;color:#a0ff08;">Для этого действия введите 24 слова BIP-39 и отдельную passphrase. Секреты останутся в памяти браузера и не будут отправлены.</p>
+            <label style="display:block;margin:12px 0 6px;">24 слова BIP-39</label>
+            <textarea name="mnemonic" required autocomplete="off" autocapitalize="off" spellcheck="false" style="box-sizing:border-box;width:100%;min-height:90px;padding:10px;background:#171717;color:#fff;border:1px solid gold;border-radius:8px;"></textarea>
+            <label style="display:block;margin:12px 0 6px;">Секретная passphrase</label>
+            <textarea name="passphrase" required autocomplete="off" autocapitalize="off" spellcheck="false" style="box-sizing:border-box;width:100%;min-height:70px;padding:10px;background:#171717;color:#fff;border:1px solid gold;border-radius:8px;"></textarea>
+            <div data-error role="alert" style="min-height:1.4em;color:#ff7777;margin:10px 0;"></div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button type="button" data-cancel style="padding:9px 14px;background:#222;color:#fff;border:1px solid #777;border-radius:8px;">Отмена</button>
+                <button type="submit" data-submit style="padding:9px 14px;background:#0b0c18;color:#fff;border:1px solid gold;border-radius:8px;">Подтвердить</button>
+            </div>
+        </form>`;
+    document.body.append(dialog);
+
+    const form = dialog.querySelector('form');
+    const error = dialog.querySelector('[data-error]');
+    const submit = dialog.querySelector('[data-submit]');
+    let settled = false;
+
+    const cancel = () => {
+        if (settled) return;
+        settled = true;
+        dialog.close();
+        dialog.remove();
+        reject(new Error('Подтверждение отменено.'));
+    };
+
+    dialog.querySelector('[data-cancel]').addEventListener('click', cancel);
+    dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        cancel();
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        error.textContent = '';
+        submit.disabled = true;
+        try {
+            const keys = await deriveAccountKeyPair(
+                form.elements.mnemonic.value,
+                form.elements.passphrase.value
+            );
+            if (settled) {
+                keys.secret_key.fill(0);
+                return;
+            }
+            settled = true;
+            dialog.close();
+            dialog.remove();
+            resolve(keys);
+        } catch (exception) {
+            error.textContent = exception?.message || 'Не удалось проверить секреты.';
+            submit.disabled = false;
+        }
+    });
+
+    dialog.showModal();
+});
+
 export async function ensureCurrentDevice(config, naclInstance = nacl) {
     const userId = Number(config.userId);
-    const uuidKey = `messengerDeviceId_${userId}`;
-    const deviceUuid = localStorage.getItem(uuidKey);
+    const deviceUuid = localStorage.getItem(`messengerDeviceId_${userId}`);
 
-    // Enrollment must be an explicit seed-setup action. Never silently create a
-    // replacement device here: that would let a revoked browser re-enroll itself.
     if (!deviceUuid) {
-        throw new Error('Это устройство не зарегистрировано. Откройте /setup-keys и подтвердите сид-фразу для регистрации.');
+        throw new Error('Это устройство не зарегистрировано. Откройте /setup-keys и подтвердите Seed v2.');
     }
 
     const devices = await requestJson('/messenger/devices', config);
@@ -40,80 +97,61 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
     );
 
     if (!device) {
-        throw new Error('Это устройство отозвано или не зарегистрировано. Чтобы продолжить, откройте /setup-keys и выполните явную регистрацию.');
+        throw new Error('Это устройство отозвано или не зарегистрировано. Откройте /setup-keys и выполните регистрацию.');
     }
 
-    const encryptedKeyName = `devicePrivateKeyEncrypted_${userId}_`;
-    const nonceName = `devicePrivateKeyNonce_${userId}_`;
-    const publicName = `devicePublicKey_${userId}_`;
-    const encrypted = localStorage.getItem(encryptedKeyName + deviceUuid);
-    const nonce = localStorage.getItem(nonceName + deviceUuid);
-    const publicKey = localStorage.getItem(publicName + deviceUuid);
-
-    if (!encrypted || !nonce || !publicKey) {
-        throw new Error('Локальный ключ этого устройства не найден. Повторно зарегистрируйте браузер через /setup-keys.');
-    }
-
-    const accountPrivateKey = await loadAccountPrivateKey(userId);
-    if (!accountPrivateKey) {
-        throw new Error('Не найден локальный ключ аккаунта. Откройте /setup-keys и подтвердите сид-фразу.');
-    }
-    if (accountPrivateKey.length !== naclInstance.box.secretKeyLength) {
-        throw new Error('Сохранённый приватный ключ аккаунта имеет неверный формат.');
-    }
-
-    const privateKey = naclInstance.secretbox.open(
-        b64ToU8(encrypted),
-        b64ToU8(nonce),
-        accountPrivateKey
-    );
+    const privateKey = await loadDevicePrivateKey(userId, deviceUuid);
     if (!privateKey || privateKey.length !== naclInstance.box.secretKeyLength) {
-        throw new Error('Не удалось открыть локальный ключ устройства. Повторно зарегистрируйте браузер через /setup-keys.');
+        throw new Error('Локальный ключ устройства не найден или повреждён. Повторно зарегистрируйте устройство через /setup-keys.');
+    }
+
+    const derivedPublicKey = u8ToB64(naclInstance.scalarMult.base(privateKey));
+    if (derivedPublicKey !== device.public_key) {
+        privateKey.fill(0);
+        throw new Error('Локальный ключ устройства не соответствует публичному ключу сервера.');
     }
 
     return {
         deviceId: deviceUuid,
         devicePrivateKey: privateKey,
-        devicePublicKey: b64ToU8(publicKey),
+        devicePublicKey: b64ToU8(device.public_key),
     };
 }
 
 /**
- * Require a fresh cryptographic proof of the account key for sensitive actions.
- * No seed phrase or plaintext private key is sent to the server.
+ * Require a fresh proof of account recovery material for sensitive actions.
+ * The account root secret is derived for this operation only and is never persisted.
  */
 export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
-    const userId = Number(config.userId);
-    const accountPrivateKey = await loadAccountPrivateKey(userId);
-    if (!accountPrivateKey) throw new Error('Локальный ключ аккаунта не найден. Сначала подтвердите сид-фразу.');
-    if (accountPrivateKey.length !== naclInstance.box.secretKeyLength) {
-        throw new Error('Сохранённый приватный ключ аккаунта имеет неверный формат.');
+    const accountKeys = await requestRecoveryKey();
+    try {
+        const publicKeyData = await requestJson('/profile/public-key', config);
+        const accountPublicB64 = typeof publicKeyData === 'string'
+            ? publicKeyData
+            : (publicKeyData.public_key || publicKeyData.publicKey);
+        if (!accountPublicB64 || accountKeys.public_key !== accountPublicB64) {
+            throw new Error('Секреты восстановления не соответствуют публичному ключу аккаунта.');
+        }
+
+        const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
+        const challenge = naclInstance.box.open(
+            b64ToU8(challengeData.encrypted_challenge),
+            b64ToU8(challengeData.nonce),
+            b64ToU8(challengeData.server_public_key),
+            accountKeys.secret_key
+        );
+        if (!challenge) throw new Error('Не удалось подтвердить владение ключом аккаунта.');
+
+        await requestJson('/setup-keys/verify', config, {
+            public_key: accountPublicB64,
+            challenge_response: u8ToB64(challenge),
+        });
+        return true;
+    } finally {
+        accountKeys.secret_key.fill(0);
     }
-
-    const publicKeyData = await requestJson('/profile/public-key', config);
-    const accountPublicB64 = typeof publicKeyData === 'string'
-        ? publicKeyData
-        : (publicKeyData.public_key || publicKeyData.publicKey);
-    if (!accountPublicB64) throw new Error('Публичный ключ аккаунта не найден.');
-
-    const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
-    const challenge = naclInstance.box.open(
-        b64ToU8(challengeData.encrypted_challenge),
-        b64ToU8(challengeData.nonce),
-        b64ToU8(challengeData.server_public_key),
-        accountPrivateKey
-    );
-    if (!challenge) throw new Error('Не удалось подтвердить владение ключом аккаунта.');
-
-    await requestJson('/setup-keys/verify', config, {
-        public_key: accountPublicB64,
-        challenge_response: u8ToB64(challenge),
-    });
-
-    return true;
 }
 
-// Expose the helper for the standalone chat creation Blade entrypoint.
 if (typeof window !== 'undefined') {
-    window.ensureCurrentDevice = (config) => ensureCurrentDevice(config, nacl);
+    window.ensureCurrentDevice = config => ensureCurrentDevice(config, nacl);
 }
