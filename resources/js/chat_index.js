@@ -107,9 +107,9 @@ onMessengerPageMounted(() => {
     button.addEventListener('click', async () => {
         const userId = Number(button.dataset.userId);
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-        const privateKeyValue = localStorage.getItem(`userPrivateKey_${userId}`);
+        const currentDeviceId = localStorage.getItem(`messengerDeviceId_${userId}`);
 
-        if (!privateKeyValue || !csrf) {
+        if (!currentDeviceId || !csrf) {
             window.alert('Не найден ключ шифрования. Сначала настройте ключи устройства.');
             window.location.href = '/setup-keys?new_device=1';
             return;
