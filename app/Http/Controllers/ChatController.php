@@ -390,11 +390,12 @@ class ChatController extends Controller
 
     private function findPersonalChatWithUser(int $otherUserId): ?Chat
     {
+        $participantIds = [(int) Auth::id(), $otherUserId];
+
         return Chat::where('type', 'personal')
-            ->whereHas('users', fn ($query) => $query->where('users.id', Auth::id()))
-            ->whereHas('users', fn ($query) => $query->where('users.id', $otherUserId))
-            ->withCount('users')
-            ->having('users_count', 2)
+            ->whereHas('users', fn ($query) => $query->where('users.id', $participantIds[0]))
+            ->whereHas('users', fn ($query) => $query->where('users.id', $participantIds[1]))
+            ->whereDoesntHave('users', fn ($query) => $query->whereNotIn('users.id', $participantIds))
             ->first();
     }
 
