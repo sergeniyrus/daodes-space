@@ -163,14 +163,44 @@ async function confirmWithSeed() {
     try {
         const keys = deriveBoxKeyPairFromSeedPhrase(phrase);
 
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+        const challengeResponse = await fetch('/setup-keys/challenge', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({ public_key: keys.public_key })
+        });
+        const challengeData = await challengeResponse.json();
+        if (!challengeResponse.ok) {
+            throw new Error(challengeData.message || 'Не удалось проверить владение ключом');
+        }
+
+        const challenge = nacl.box.open(
+            b64ToU8(challengeData.encrypted_challenge),
+            b64ToU8(challengeData.nonce),
+            b64ToU8(challengeData.server_public_key),
+            b64ToU8(keys.secret_key)
+        );
+        if (!challenge) {
+            throw new Error('{{ __("auth.invalid_seed_phrase") }}');
+        }
+
         const res = await fetch('/setup-keys/verify', {
             method: 'POST',
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
             },
-            body: JSON.stringify({ public_key: keys.public_key })
+            body: JSON.stringify({
+                public_key: keys.public_key,
+                challenge_response: u8ToB64(challenge)
+            })
         });
 
         const data = await res.json();
