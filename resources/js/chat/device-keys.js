@@ -107,6 +107,43 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
     return { deviceId: deviceUuid, devicePrivateKey: pair.secretKey, devicePublicKey: pair.publicKey };
 }
 
+/**
+ * Require a fresh cryptographic proof of the account key for sensitive actions.
+ * No seed phrase or plaintext private key is sent to the server.
+ */
+export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
+    const userId = Number(config.userId);
+    const accountPrivateB64 = localStorage.getItem(`userPrivateKey_${userId}`);
+    if (!accountPrivateB64) throw new Error('Локальный ключ аккаунта не найден. Сначала подтвердите сид-фразу.');
+
+    const accountPrivateKey = b64ToU8(accountPrivateB64);
+    if (accountPrivateKey.length !== naclInstance.box.secretKeyLength) {
+        throw new Error('Сохранённый приватный ключ аккаунта имеет неверный формат.');
+    }
+
+    const publicKeyData = await requestJson('/profile/public-key', config);
+    const accountPublicB64 = typeof publicKeyData === 'string'
+        ? publicKeyData
+        : (publicKeyData.public_key || publicKeyData.publicKey);
+    if (!accountPublicB64) throw new Error('Публичный ключ аккаунта не найден.');
+
+    const challengeData = await requestJson('/setup-keys/challenge', config, { public_key: accountPublicB64 });
+    const challenge = naclInstance.box.open(
+        b64ToU8(challengeData.encrypted_challenge),
+        b64ToU8(challengeData.nonce),
+        b64ToU8(challengeData.server_public_key),
+        accountPrivateKey
+    );
+    if (!challenge) throw new Error('Не удалось подтвердить владение ключом аккаунта.');
+
+    await requestJson('/setup-keys/verify', config, {
+        public_key: accountPublicB64,
+        challenge_response: u8ToB64(challenge),
+    });
+
+    return true;
+}
+
 // Expose the helper for the standalone chat creation Blade entrypoint.
 if (typeof window !== 'undefined') {
     window.ensureCurrentDevice = (config) => ensureCurrentDevice(config, nacl);

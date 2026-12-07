@@ -33,6 +33,76 @@ class ChatDeviceController extends Controller
     }
 
     /**
+     * Browser page for managing enrolled Messenger devices.
+     */
+    public function manage()
+    {
+        $devices = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id')
+            ->get([
+                'id',
+                'device_uuid',
+                'device_name',
+                'last_seen_at',
+                'revoked_at',
+                'created_at',
+            ]);
+
+        return view('chats.devices', compact('devices'));
+    }
+
+    /**
+     * Revoke one device after a fresh proof of account-key possession.
+     * Keep the device row for audit; remove only its server-side chat-key envelopes.
+     */
+    public function revoke(Request $request, int $device)
+    {
+        $verifiedAt = (int) $request->session()->get('messenger_device_seed_verified_at', 0);
+        abort_if(
+            $verifiedAt < now()->subMinutes(5)->timestamp || $verifiedAt > now()->timestamp,
+            403,
+            'Повторно подтвердите владение ключом аккаунта.'
+        );
+
+        $result = DB::transaction(function () use ($device) {
+            $record = DB::table('chat_devices')
+                ->where('id', $device)
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($record, 404, 'Устройство не найдено.');
+            abort_if($record->revoked_at, 409, 'Устройство уже отозвано.');
+
+            DB::table('chat_devices')
+                ->where('id', $record->id)
+                ->update([
+                    'revoked_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            $deletedEnvelopes = DB::table('chat_device_keys')
+                ->where('device_id', $record->id)
+                ->delete();
+
+            return [
+                'device_name' => $record->device_name ?: 'DAODES Web',
+                'deleted_envelopes' => $deletedEnvelopes,
+            ];
+        });
+
+        $request->session()->forget('messenger_device_seed_verified_at');
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Устройство отозвано. Серверные ключи этого устройства удалены.',
+            'deleted_envelopes' => $result['deleted_envelopes'],
+        ]);
+    }
+
+    /**
      * Store a device public key and its private-key backup encrypted client-side
      * with the account seed-derived key. The server never receives plaintext keys.
      */

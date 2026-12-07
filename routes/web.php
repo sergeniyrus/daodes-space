@@ -258,8 +258,12 @@ Route::middleware('auth')->group(function () {
     // Зашифрованные ключи и реестр устройств Messenger.
     Route::get('/messenger/devices', [ChatDeviceController::class, 'index'])
         ->middleware('throttle:30,1')->name('messenger.devices.index');
+    Route::get('/messenger/devices/manage', [ChatDeviceController::class, 'manage'])
+        ->middleware('throttle:30,1')->name('messenger.devices.manage');
     Route::post('/messenger/devices', [ChatDeviceController::class, 'store'])
         ->middleware('throttle:10,1')->name('messenger.devices.store');
+    Route::delete('/messenger/devices/{device}', [ChatDeviceController::class, 'revoke'])
+        ->whereNumber('device')->middleware('throttle:5,1')->name('messenger.devices.revoke');
 
     Route::post('/users/device-public-keys', [UserKeyController::class, 'getDevicePublicKeys'])
         ->middleware('throttle:30,1')->name('users.device-public-keys');
