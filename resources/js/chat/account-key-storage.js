@@ -96,8 +96,9 @@ export async function storeAccountPrivateKey(userId, privateKey) {
         await new Promise((resolve, reject) => {
             const transaction = database.transaction(STORE_NAME, 'readwrite');
             const request = transaction.objectStore(STORE_NAME).add(record, recordKey(userId));
-            request.onsuccess = resolve;
             request.onerror = () => reject(request.error);
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось сохранить ключ аккаунта.'));
             transaction.onabort = () => reject(transaction.error || new Error('Не удалось сохранить ключ аккаунта.'));
         });
     } catch (error) {
