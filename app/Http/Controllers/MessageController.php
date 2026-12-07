@@ -721,6 +721,13 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
+        if (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->where('rotation_required', true)->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ключи этого чата обновляются. Загрузка вложений будет доступна после ротации.',
+            ], 423);
+        }
+
         if (
             $chat->type === 'channel'
             && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)
