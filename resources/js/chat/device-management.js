@@ -1,6 +1,7 @@
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice, verifyAccountKeyPossession } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
+import { loadAccountPrivateKey } from './account-key-storage.js';
 
 const root = document.querySelector('[data-messenger-devices]');
 if (root) {
@@ -52,9 +53,8 @@ if (root) {
 
         let recipientPrivateKey = deviceContext.devicePrivateKey;
         if (keyData.key_scope !== 'device') {
-            const accountKey = localStorage.getItem(`userPrivateKey_${userId}`);
-            if (!accountKey) throw new Error('Не найден приватный ключ аккаунта для старого чата.');
-            recipientPrivateKey = b64ToU8(accountKey);
+            recipientPrivateKey = await loadAccountPrivateKey(userId);
+            if (!recipientPrivateKey) throw new Error('Не найден приватный ключ аккаунта для старого чата. Подтвердите сид-фразу.');
         }
 
         const currentChatKey = nacl.box.open(

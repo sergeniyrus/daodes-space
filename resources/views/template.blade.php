@@ -57,7 +57,8 @@
         'resources/css/main.css',
         'resources/css/ckeditor.css',
         'resources/css/organizations.css',
-        'resources/js/bt_top.js'
+        'resources/js/bt_top.js',
+        'resources/js/chat/account-key-storage.js'
     ])
 
     {{-- Стили из дочерних шаблонов --}}
@@ -133,26 +134,53 @@
             } else {
                 document.addEventListener("DOMContentLoaded", () => {
                     const CURRENT_USER_ID = {{ auth()->id() }};
-                    const privateKey = localStorage.getItem(`userPrivateKey_${CURRENT_USER_ID}`);
+                    const deviceId = localStorage.getItem(`messengerDeviceId_${CURRENT_USER_ID}`);
 
-                    if (!privateKey) {
+                    if (!deviceId) {
                         sessionStorage.setItem("url.intended", location.href);
                         window.location.href = "/setup-keys?new_device=1";
                         return;
                     }
 
-                    fetch("{{ route('profile.has-public-key') }}", {
+                    fetch("/messenger/devices", {
                             credentials: "include",
                             headers: { "Accept": "application/json" }
                         })
-                        .then(r => r.json())
+                        .then(r => {
+                            if (!r.ok) throw new Error("Не удалось проверить устройство");
+                            return r.json();
+                        })
+                        .then(deviceData => {
+                            const activeDevice = (deviceData.devices || []).find(device =>
+                                device.device_uuid === deviceId && !device.revoked_at
+                            );
+
+                            if (!activeDevice) {
+                                sessionStorage.setItem("url.intended", location.href);
+                                window.location.href = "/setup-keys?new_device=1";
+                                return null;
+                            }
+
+                            window.DAODESAccountKeyStorage?.migrateLegacy(CURRENT_USER_ID).catch(error => {
+                                console.error('[KEYCHECK] Account key migration failed:', error);
+                            });
+
+                            return fetch("{{ route('profile.has-public-key') }}", {
+                                credentials: "include",
+                                headers: { "Accept": "application/json" }
+                            }).then(r => r.json());
+                        })
                         .then(data => {
-                            if (!data.has_public_key) {
+                            if (data && !data.has_public_key) {
                                 sessionStorage.setItem("url.intended", location.href);
                                 window.location.href = "/setup-keys";
                             }
                         })
-                        .catch(err => console.error("[KEYCHECK ERROR]", err));
+                        .catch(err => {
+                            console.error("[KEYCHECK ERROR]", err);
+                            sessionStorage.setItem("url.intended", location.href);
+                            window.location.href = "/setup-keys?new_device=1";
+                        });
                 });
             }
         </script>

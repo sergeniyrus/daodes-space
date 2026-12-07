@@ -1,5 +1,6 @@
 import nacl from 'tweetnacl';
 import { b64ToU8, u8ToB64 } from './utils.js';
+import { loadAccountPrivateKey } from './account-key-storage.js';
 
 const requestJson = async (url, config, body = null) => {
     const response = await fetch(url, {
@@ -53,12 +54,10 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
         throw new Error('Локальный ключ этого устройства не найден. Повторно зарегистрируйте браузер через /setup-keys.');
     }
 
-    const accountPrivateB64 = localStorage.getItem(`userPrivateKey_${userId}`);
-    if (!accountPrivateB64) {
-        throw new Error('Не найден ключ аккаунта для открытия ключа устройства. Откройте /setup-keys.');
+    const accountPrivateKey = await loadAccountPrivateKey(userId);
+    if (!accountPrivateKey) {
+        throw new Error('Не найден локальный ключ аккаунта. Откройте /setup-keys и подтвердите сид-фразу.');
     }
-
-    const accountPrivateKey = b64ToU8(accountPrivateB64);
     if (accountPrivateKey.length !== naclInstance.box.secretKeyLength) {
         throw new Error('Сохранённый приватный ключ аккаунта имеет неверный формат.');
     }
@@ -85,10 +84,8 @@ export async function ensureCurrentDevice(config, naclInstance = nacl) {
  */
 export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
     const userId = Number(config.userId);
-    const accountPrivateB64 = localStorage.getItem(`userPrivateKey_${userId}`);
-    if (!accountPrivateB64) throw new Error('Локальный ключ аккаунта не найден. Сначала подтвердите сид-фразу.');
-
-    const accountPrivateKey = b64ToU8(accountPrivateB64);
+    const accountPrivateKey = await loadAccountPrivateKey(userId);
+    if (!accountPrivateKey) throw new Error('Локальный ключ аккаунта не найден. Сначала подтвердите сид-фразу.');
     if (accountPrivateKey.length !== naclInstance.box.secretKeyLength) {
         throw new Error('Сохранённый приватный ключ аккаунта имеет неверный формат.');
     }

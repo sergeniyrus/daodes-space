@@ -2,6 +2,8 @@ import { initChatStories } from './chat/stories.js';
 
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice } from './chat/device-keys.js';
+import { loadAccountPrivateKey } from './chat/account-key-storage.js';
+import { u8ToB64 } from './chat/utils.js';
 
 const onMessengerPageMounted = callback => {
     document.addEventListener('messenger:page-mounted', callback);
@@ -10,90 +12,49 @@ const onMessengerPageMounted = callback => {
     }
 };
 
-(function () {
-    // === Base64 ⇄ Uint8Array ===
-    function b64ToU8(b64) {
-        return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    }
-    function u8ToB64(u8) {
-        return btoa(String.fromCharCode(...u8));
-    }
+(async function () {
+    const savedMessagesButton = document.getElementById('openSavedMessages');
+    const userId = Number(savedMessagesButton?.dataset.userId || 0);
+    if (!userId) return;
 
-    const csrf = document.querySelector('meta[name="csrf-token"]').content;
-
-    // === Проверяем приватный ключ ===
-    let privKey = localStorage.getItem("userPrivateKey");
-
-    if (!privKey) {
-        console.log("🔑 Нет приватного ключа — генерируем новый");
-
-        const pair = nacl.box.keyPair();
-        privKey = u8ToB64(pair.secretKey);
-        const pubKey = u8ToB64(pair.publicKey);
-
-        localStorage.setItem("userPrivateKey", privKey);
-
-        fetch("/profile/set-public-key", {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-TOKEN": csrf,
-            },
-            body: JSON.stringify({ public_key: pubKey }),
+    try {
+        const hasKeyResponse = await fetch('/profile/has-public-key', {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
         });
+        const hasKeyData = await hasKeyResponse.json();
+        if (!hasKeyResponse.ok) throw new Error('Не удалось проверить публичный ключ аккаунта.');
 
-        return;
-    }
-
-    // === Проверяем публичный ключ на сервере ===
-    fetch("/profile/has-public-key", {
-        method: "GET",
-        credentials: "include",
-        headers: { Accept: "application/json" },
-    })
-        .then((r) => r.json())
-        .then((data) => {
-            if (data.has_public_key) {
-                console.log("🟢 Публичный ключ уже есть на сервере");
+        if (!hasKeyData.has_public_key) {
+            const accountPrivateKey = await loadAccountPrivateKey(userId);
+            if (!accountPrivateKey) {
+                sessionStorage.setItem('url.intended', location.href);
+                location.href = '/setup-keys?new_device=1';
                 return;
             }
 
-            console.log(
-                "🔴 Сервер не имеет публичного ключа — восстанавливаем",
-            );
-
-            const secret = b64ToU8(privKey);
-
-            if (secret.length !== 32) {
-                console.error("❌ Приватный ключ повреждён. Удаляю…");
-                localStorage.removeItem("userPrivateKey");
-                return;
-            }
-
-            const pair = nacl.box.keyPair.fromSecretKey(secret);
-            const pubKey = u8ToB64(pair.publicKey);
-
-            fetch("/profile/set-public-key", {
-                method: "POST",
-                credentials: "include",
+            // The profile public key must match the seed-derived account key.
+            // Never generate a random replacement key here.
+            const publicKey = u8ToB64(nacl.scalarMult.base(accountPrivateKey));
+            const saveResponse = await fetch('/profile/set-public-key', {
+                method: 'POST',
+                credentials: 'same-origin',
                 headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRF-TOKEN": csrf,
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    Accept: 'application/json',
                 },
-                body: JSON.stringify({ public_key: pubKey }),
-            }).then((res) => {
-                if (res.ok) {
-                    console.log(
-                        "🟢 Публичный ключ успешно восстановлен и сохранён",
-                    );
-                } else {
-                    console.error("❌ Ошибка при сохранении:", res.status);
-                }
+                body: JSON.stringify({ public_key: publicKey }),
             });
-        })
-        .catch((err) => console.error("🚨 Ошибка запроса:", err));
+            if (!saveResponse.ok) throw new Error('Не удалось сохранить публичный ключ аккаунта.');
+        }
+
+    } catch (error) {
+        console.error('[KEYCHECK] Account key check failed:', error);
+    }
 })();
+;
+
 
 
 // Создание «Избранного»: ключ чата генерируется и шифруется только в браузере.
@@ -107,9 +68,9 @@ onMessengerPageMounted(() => {
     button.addEventListener('click', async () => {
         const userId = Number(button.dataset.userId);
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-        const privateKeyValue = localStorage.getItem(`userPrivateKey_${userId}`);
+        const currentDeviceId = localStorage.getItem(`messengerDeviceId_${userId}`);
 
-        if (!privateKeyValue || !csrf) {
+        if (!currentDeviceId || !csrf) {
             window.alert('Не найден ключ шифрования. Сначала настройте ключи устройства.');
             window.location.href = '/setup-keys?new_device=1';
             return;

@@ -1,5 +1,7 @@
 import nacl from 'tweetnacl';
 
+import { loadAccountPrivateKey } from './account-key-storage.js';
+
 function b64ToU8(value) {
     return Uint8Array.from(atob(value), char => char.charCodeAt(0));
 }
@@ -17,8 +19,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     if (!list) return;
     const endpoint = chatId ? `/chats/${chatId}/stories` : '/stories';
 
-    const privateKeyValue = localStorage.getItem(`userPrivateKey_${userId}`);
-    const privateKey = privateKeyValue ? b64ToU8(privateKeyValue) : null;
+    let privateKey = null;
 
     const requestHeaders = {
         'X-CSRF-TOKEN': csrfToken,
@@ -423,5 +424,13 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         }
     });
 
-    loadStories().catch(showError);
+    if (addButton) addButton.disabled = true;
+    loadAccountPrivateKey(userId)
+        .then(key => {
+            if (!key) throw new Error('Не найден ключ аккаунта для расшифровки историй. Подтвердите сид-фразу.');
+            privateKey = key;
+            if (addButton) addButton.disabled = false;
+            return loadStories();
+        })
+        .catch(showError);
 }
