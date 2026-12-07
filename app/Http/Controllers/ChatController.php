@@ -658,15 +658,23 @@ class ChatController extends Controller
             abort_unless($device, 403, 'Устройство не зарегистрировано или доступ отозван.');
 
             $currentEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chatId)->value('current_epoch') ?: 1);
-            $deviceKey = DB::table('chat_device_keys')
+            $deviceKeys = DB::table('chat_device_keys')
                 ->where('chat_id', $chatId)
                 ->where('user_id', $userId)
                 ->where('device_id', $device->id)
-                ->where('key_epoch', $currentEpoch)
-                ->first();
+                ->orderBy('key_epoch')
+                ->get();
 
+            $deviceKey = $deviceKeys->firstWhere('key_epoch', $currentEpoch);
             if ($deviceKey) {
                 DB::table('chat_devices')->where('id', $device->id)->update(['last_seen_at' => now()]);
+                $keyEpochs = $deviceKeys->map(fn ($key) => [
+                    'key_epoch' => (int) $key->key_epoch,
+                    'encrypted_key' => $key->encrypted_key,
+                    'nonce' => $key->nonce,
+                    'initiator_public_key' => $key->sender_public_key,
+                ])->values();
+
                 return response()->json([
                     'encrypted_key' => $deviceKey->encrypted_key,
                     'nonce' => $deviceKey->nonce,
@@ -674,6 +682,7 @@ class ChatController extends Controller
                     'key_scope' => 'device',
                     'device_id' => $deviceUuid,
                     'key_epoch' => $currentEpoch,
+                    'key_epochs' => $keyEpochs,
                 ]);
             }
         }
@@ -706,6 +715,13 @@ class ChatController extends Controller
             'nonce' => $record->nonce,
             'initiator_public_key' => $keySenderPublicKey,
             'key_scope' => 'account',
+            'key_epoch' => 1,
+            'key_epochs' => [[
+                'key_epoch' => 1,
+                'encrypted_key' => $record->encrypted_key,
+                'nonce' => $record->nonce,
+                'initiator_public_key' => $keySenderPublicKey,
+            ]],
         ]);
     }
 
