@@ -1771,3 +1771,95 @@
     font-size: .88rem;
     line-height: 1.45;
 }
+
+
+/* Final messenger refinements: taller reaction grid, pinned meeting and mute text. */
+.reaction-picker[hidden] { display: none !important; }
+.reaction-picker {
+    min-height: 132px !important;
+    max-height: min(60vh, 480px) !important;
+    overflow-y: auto !important;
+    align-content: center;
+    grid-auto-rows: minmax(48px, auto);
+}
+.reaction-picker .reaction-choice {
+    min-height: 52px !important;
+}
+.chat-pinned-meeting-slot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 10px 0 14px;
+    padding: 10px 13px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 215, 0, .3);
+    border-left: 3px solid #ffd700;
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(255, 215, 0, .09), rgba(0, 229, 255, .035));
+}
+.chat-pinned-meeting-slot[hidden] { display: none !important; }
+.chat-pinned-meeting-slot .pinned-messages-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    color: #ffd700;
+    font-weight: 700;
+}
+.chat-pinned-meeting-slot .pinned-message-jump {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1 1 auto;
+    color: #f8fafc;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.chat-pinned-meeting-slot .pinned-message-jump > span:nth-child(2) {
+    min-width: 0;
+    color: #fff;
+    font-weight: 700;
+}
+.chat-pinned-meeting-slot .chat-pinned-meeting-meta {
+    margin-left: auto;
+    color: #e2e8f0;
+    font-size: .82rem;
+    white-space: nowrap;
+}
+.chat-header-tools .chat-mute-status,
+.telegram-chat-layout .chat-mute-status {
+    color: #fff !important;
+}
+.chat-header-tools .chat-mute-status[hidden],
+.telegram-chat-layout .chat-mute-status[hidden] {
+    display: none !important;
+}
+.telegram-chat-layout .chat-mute-controls::before,
+.telegram-chat-layout .chat-mute-status::before {
+    content: none !important;
+    display: none !important;
+}
+@media (max-width: 720px) {
+    .chat-pinned-meeting-slot {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 5px 9px;
+        margin: 7px 0 10px;
+        padding: 8px 10px;
+    }
+    .chat-pinned-meeting-slot .pinned-message-jump {
+        flex-wrap: wrap;
+        gap: 5px 8px;
+    }
+    .chat-pinned-meeting-slot .chat-pinned-meeting-meta {
+        margin-left: 0;
+        white-space: normal;
+    }
+}

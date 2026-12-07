@@ -927,6 +927,10 @@ const initializeChatPage = async () => {
         const reaction = reactionButton.dataset.reaction;
         if (!messageId || !reaction) return;
 
+        const picker = document.querySelector('.reaction-picker[data-message-id="' + messageId + '"]')
+            || messageElement.querySelector('.reaction-picker');
+        if (picker) restoreReactionPicker(picker);
+
         reactionButton.disabled = true;
         try {
             const response = await fetch(`/messages/${messageId}/reactions`, {
@@ -951,9 +955,6 @@ const initializeChatPage = async () => {
                 activePill?.classList.add('active');
             }
 
-            const picker = document.querySelector('.reaction-picker[data-message-id="' + messageId + '"]')
-                || messageElement.querySelector('.reaction-picker');
-            if (picker) restoreReactionPicker(picker);
         } catch (error) {
             console.error('Message reaction failed:', error);
             window.alert(error.message || 'Не удалось сохранить реакцию');
@@ -1228,7 +1229,8 @@ const initializeChatPage = async () => {
                 muteStatus.textContent = muted
                     ? (config.translations?.mutedUntil || 'Уведомления отключены до :date')
                         .replace(':date', new Date(config.mutedUntil).toLocaleString())
-                    : (config.translations?.notificationsEnabled || 'Уведомления включены');
+                    : '';
+                muteStatus.hidden = !muted;
             }
         };
 

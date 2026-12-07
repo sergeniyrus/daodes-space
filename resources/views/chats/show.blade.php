@@ -3310,11 +3310,9 @@ body.chat-page .telegram-chat-layout .chat-container {
                     <button type="button" data-mute-duration="43200">{{ __('chats.mute_30_days') }}</button>
                     <button type="button" data-mute-duration="">{{ __('chats.mute_off') }}</button>
                 </div>
-                <span class="chat-mute-status" id="chatMuteStatus" aria-live="polite">
-                    @if ($mutedUntil && \Illuminate\Support\Carbon::parse($mutedUntil)->isFuture())
-                        {{ __('chats.muted_until', ['date' => \Illuminate\Support\Carbon::parse($mutedUntil)->format('d.m.Y H:i')]) }}
-                    @else
-                        {{ __('chats.notifications_enabled') }}
+                <span class="chat-mute-status" id="chatMuteStatus" aria-live="polite" @if (!$mutedUntil || !\\Illuminate\\Support\\Carbon::parse($mutedUntil)->isFuture()) hidden @endif>
+                    @if ($mutedUntil && \\Illuminate\\Support\\Carbon::parse($mutedUntil)->isFuture())
+                        {{ __('chats.muted_until', ['date' => \\Illuminate\\Support\\Carbon::parse($mutedUntil)->format('d.m.Y H:i')]) }}
                     @endif
                 </span>
             </div>
@@ -3338,8 +3336,16 @@ body.chat-page .telegram-chat-layout .chat-container {
             </div>
         </div>
 
+        <div id="chatUpcomingMeetingSlot" class="chat-pinned-meeting-slot" hidden>
+            <span class="pinned-messages-heading"><i class="fa fa-thumb-tack" aria-hidden="true"></i> Закреплённая встреча</span>
+            <button type="button" id="chatUpcomingMeetingIndicator" class="pinned-message-jump" hidden>
+                <span aria-hidden="true">📅</span>
+                <span id="chatUpcomingMeetingTitle"></span>
+                <small id="chatUpcomingMeetingMeta" class="chat-pinned-meeting-meta"></small>
+            </button>
+        </div>
+
     </div>
-    <div id="chatUpcomingMeetingSlot" class="chat-upcoming-meeting-slot" hidden></div>
 
 
     @if (in_array($chat->type, ['group', 'channel'], true))
