@@ -20,6 +20,23 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     const endpoint = chatId ? `/chats/${chatId}/stories` : '/stories';
 
     let privateKey = null;
+    let privateKeyPromise = null;
+
+    const ensurePrivateKey = async () => {
+        if (privateKey && privateKey.length === nacl.box.secretKeyLength) return privateKey;
+        if (!privateKeyPromise) {
+            privateKeyPromise = loadAccountPrivateKey(userId).then(key => {
+                if (!key || key.length !== nacl.box.secretKeyLength) {
+                    throw new Error('Не удалось разблокировать ключ для историй. Проверьте Seed v2.');
+                }
+                privateKey = key;
+                return privateKey;
+            }).finally(() => {
+                privateKeyPromise = null;
+            });
+        }
+        return privateKeyPromise;
+    };
 
     const requestHeaders = {
         'X-CSRF-TOKEN': csrfToken,
@@ -83,9 +100,7 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
     }
 
     async function publishStory(file) {
-        if (!privateKey || privateKey.length !== nacl.box.secretKeyLength) {
-            throw new Error('Не найден приватный ключ устройства. Откройте настройку ключей.');
-        }
+        await ensurePrivateKey();
         if (file.size > 50 * 1024 * 1024) throw new Error('Максимальный размер истории — 50 МБ');
 
         const mediaType = file.type.startsWith('image/') ? 'image'
@@ -424,13 +439,6 @@ export function initChatStories({ userId, csrfToken, labels = {}, chatId = null,
         }
     });
 
-    if (addButton) addButton.disabled = true;
-    loadAccountPrivateKey(userId)
-        .then(key => {
-            if (!key) throw new Error('Не найден ключ аккаунта для расшифровки историй. Подтвердите сид-фразу.');
-            privateKey = key;
-            if (addButton) addButton.disabled = false;
-            return loadStories();
-        })
-        .catch(showError);
+    if (addButton) addButton.disabled = false;
+    loadStories().catch(showError);
 }
