@@ -1,12 +1,13 @@
+import { initializeDaodesEditors, onDomReady } from './ckeditor-config.js';
 
 let editor_ru, editor_en;
 
-document.addEventListener('DOMContentLoaded', function () {
-    ClassicEditor.create(document.querySelector('#editor-ru'))
-        .then(editor => editor_ru = editor)
-        .catch(console.error);
+onDomReady(async () => {
+    await initializeDaodesEditors({
+        editor_ru: '#editor-ru',
+        editor_en: '#editor-en',
+    });
 
-    ClassicEditor.create(document.querySelector('#editor-en'))
-        .then(editor => editor_en = editor)
-        .catch(console.error);
+    editor_ru = window.editor_ru ?? null;
+    editor_en = window.editor_en ?? null;
 });

@@ -69,6 +69,9 @@ jobs:
           node --check resources/js/chat/config.js
           node --check resources/js/chat/stories.js
           node --check resources/js/chat/ui.js
+          node --check resources/js/ckeditor-config.js
+          node --check resources/js/ckeditor-init.js
+          node --check resources/js/ckeditor.js
 
       - name: Build frontend
         run: npm run build
