@@ -356,6 +356,7 @@ class MessageController extends Controller
         $validated = $request->validate([
             'message' => 'required|string',
             'nonce'   => 'required|string',
+            'key_epoch' => 'required|integer|min:1',
             'reply_to_message_id' => 'nullable|integer|exists:messages,id',
             'topic_id' => 'nullable|integer|exists:chat_topics,id',
             'message_type' => 'nullable|string|in:text,voice,media,file,poll,video_note',
@@ -501,7 +502,20 @@ class MessageController extends Controller
             }
 
             $message = DB::transaction(function () use ($chat, $cid, $replyToId, $topicId, $validated, $uploads, $uploadIds, $mentionedUserIds, $messageType) {
-                $keyEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chat->id)->value('current_epoch') ?: 1);
+                DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+                $epochRecord = DB::table('chat_key_epochs')
+                    ->where('chat_id', $chat->id)
+                    ->lockForUpdate()
+                    ->first();
+                $keyEpoch = (int) ($epochRecord->current_epoch ?? 1);
+
+                if ($epochRecord?->rotation_required) {
+                    return ['write_blocked' => 'rotation'];
+                }
+                if ($keyEpoch !== (int) $validated['key_epoch']) {
+                    return ['write_blocked' => 'stale_epoch'];
+                }
+
                 $message = Message::create([
                     'chat_id' => $chat->id,
                     'key_epoch' => $keyEpoch,
@@ -554,6 +568,26 @@ class MessageController extends Controller
 
                 return $message;
             });
+
+            if (is_array($message) && isset($message['write_blocked'])) {
+                try {
+                    app(IPFSService::class)->unpinFile($cid);
+                } catch (\\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+
+                if (!empty($mentionAllReserved)) {
+                    Cache::forget($mentionAllCacheKey);
+                }
+
+                $rotationPending = $message['write_blocked'] === 'rotation';
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $rotationPending
+                        ? 'Ключи этого чата обновляются. Повторите отправку после завершения ротации.'
+                        : 'Версия ключа чата изменилась. Повторите отправку.',
+                ], $rotationPending ? 423 : 409);
+            }
 
             // Инвалидируем кэш чата — список сообщений изменился
             $this->invalidateChatCache($chat->id);
