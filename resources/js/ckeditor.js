@@ -1,5 +1,7 @@
-ClassicEditor
-        .create(document.querySelector('#editor'))
-        .catch(error => {
-            console.error(error);
-        });
+import { initializeDaodesEditors, onDomReady } from './ckeditor-config.js';
+
+onDomReady(() => {
+    initializeDaodesEditors({
+        editor: '#editor',
+    });
+});
