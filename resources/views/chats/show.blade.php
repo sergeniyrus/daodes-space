@@ -3512,6 +3512,7 @@ body.chat-page .telegram-chat-layout .chat-container {
                 data-id="{{ $message->id }}"
                 data-ipfs-cid="{{ $message->ipfs_cid }}"
                 data-message-type="{{ $message->message_type ?? 'text' }}"
+                data-key-epoch="{{ $message->key_epoch ?: 1 }}"
                 data-view-once="{{ $message->view_once ? '1' : '0' }}"
                 data-attachment-id="{{ $message->attachments->first()?->id ?? '' }}"
             >
