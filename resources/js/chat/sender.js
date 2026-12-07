@@ -96,9 +96,11 @@ export class MessageSender {
                 body: JSON.stringify(body),
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
 
-            if (data.status !== 'success') throw new Error('Server error');
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || this.config.translations.sendError || 'Не удалось отправить сообщение');
+            }
 
             if (isEditing) {
                 this.commitEdit(data, nonceB64, encrypted, text, editingAttachmentPayload, this.ui.editingMessageType || 'text');
