@@ -1196,6 +1196,7 @@
         </section>
 
         <form class="chat-list-toolbar" method="GET" action="{{ route('chats.index') }}" role="search">
+            <input type="hidden" name="filter" value="{{ $filter }}">
             <label class="chat-list-search">
                 <i class="fa fa-search" aria-hidden="true"></i>
                 <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Поиск по чатам и участникам..." aria-label="Поиск по чатам и участникам">
@@ -1350,7 +1351,6 @@
 
 
 
-        @endif
 
         {{-- =====================================================
              ЛИЧНЫЕ СООБЩЕНИЯ
