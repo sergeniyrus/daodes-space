@@ -235,6 +235,12 @@ class ResetMessengerForSeedV2 extends Command
             ->get();
 
         $references = [];
+        $cidChunks = array_chunk(array_keys($cids), 100);
+        $patterns = array_map(
+            fn (array $chunk) => '~(?:' . implode('|', array_map(fn (string $cid) => preg_quote($cid, '~'), $chunk)) . ')~',
+            $cidChunks
+        );
+
         foreach ($columns as $column) {
             $table = (string) $column->TABLE_NAME;
             $name = (string) $column->COLUMN_NAME;
@@ -243,9 +249,9 @@ class ResetMessengerForSeedV2 extends Command
                     $value = $row->{$name};
                     if (!is_string($value) || $value === '') continue;
 
-                    foreach (array_keys($cids) as $cid) {
-                        if (str_contains($value, $cid)) {
-                            $references[$cid][$table . '.' . $name] = true;
+                    foreach ($patterns as $pattern) {
+                        if (preg_match($pattern, $value, $matches) === 1) {
+                            $references[$matches[0]][$table . '.' . $name] = true;
                         }
                     }
                 }
