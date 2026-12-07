@@ -1250,7 +1250,7 @@ const initializeChatPage = async () => {
                 if (!targetChatKey) throw new Error('Не удалось расшифровать ключ целевого чата');
 
                 let outgoingPayload = rawPayload;
-                const body = { message_type: messageType };
+                const body = { message_type: messageType, key_epoch: Number(keyData.key_epoch || 1) };
 
                 if (messageType === 'poll') {
                     const pollResponse = await fetch('/messages/' + messageId + '/poll-results', {
@@ -1807,6 +1807,7 @@ const initializeChatPage = async () => {
                             message: u8ToB64(encryptedMessage),
                             nonce: u8ToB64(messageNonce),
                             message_type: 'voice',
+                            key_epoch: crypto.currentEpoch || 1,
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
                         const voiceExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
@@ -1992,6 +1993,7 @@ const initializeChatPage = async () => {
                             message: u8ToB64(encryptedMessage),
                             nonce: u8ToB64(messageNonce),
                             message_type: 'video_note',
+                            key_epoch: crypto.currentEpoch || 1,
                             attachment_upload_ids: [uploadResult.upload_id],
                         };
                         const videoNoteExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
@@ -2119,6 +2121,7 @@ const initializeChatPage = async () => {
                     message: u8ToB64(encryptedMessage),
                     nonce: u8ToB64(messageNonce),
                     message_type: ['image', 'video'].includes(mediaType) ? 'media' : 'file',
+                    key_epoch: crypto.currentEpoch || 1,
                     attachment_upload_ids: [uploadResult.upload_id],
                     view_once: ['image', 'video'].includes(mediaType) && Boolean(document.getElementById('messageViewOnce')?.checked),
                 };
