@@ -32,7 +32,8 @@ class ChatController extends Controller
             $query->where(function ($nested) use ($search) {
                 $nested->where('name', 'like', '%' . $search . '%')
                     ->orWhereHas('participants', function ($participants) use ($search) {
-                        $participants->where('users.name', 'like', '%' . $search . '%');
+                        $participants->where('users.id', '!=', $user->id)
+                            ->where('users.name', 'like', '%' . $search . '%');
                     });
             });
         };
