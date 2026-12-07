@@ -785,17 +785,32 @@ const initializeChatPage = async () => {
         const beforeCursor = input.value.slice(0, input.selectionStart);
         const match = beforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
 
-        if (!match || !mentionUsers.length) {
+        if (!match) {
             mentionSuggestions.hidden = true;
             return;
         }
 
         const query = match[1].toLowerCase();
+        const canMentionAll = ['group', 'channel'].includes(config.chatType)
+            && ['owner', 'admin', 'moderator'].includes(config.currentRole)
+            && 'all'.startsWith(query);
         const matches = mentionUsers
             .filter(user => user.nickname && user.nickname.toLowerCase().startsWith(query))
             .slice(0, 8);
 
         mentionSuggestions.replaceChildren();
+        if (canMentionAll) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'chat-mention-suggestion';
+            option.dataset.nickname = 'all';
+            const nickname = document.createElement('strong');
+            nickname.textContent = '@all';
+            const description = document.createElement('small');
+            description.textContent = 'Все участники';
+            option.append(nickname, description);
+            mentionSuggestions.appendChild(option);
+        }
         matches.forEach(user => {
             const option = document.createElement('button');
             option.type = 'button';
@@ -812,7 +827,7 @@ const initializeChatPage = async () => {
             mentionSuggestions.appendChild(option);
         });
 
-        mentionSuggestions.hidden = matches.length === 0;
+        mentionSuggestions.hidden = matches.length === 0 && !canMentionAll;
     });
 
     mentionSuggestions?.addEventListener('click', event => {
