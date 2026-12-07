@@ -435,6 +435,7 @@ class OrganizationMenuController extends Controller
         return redirect()
             ->route(
                 $this->menuIndexRoute(), $organization)
+            ->withFragment('menu-section-' . $section->id)
             ->with('success', 'Блюдо успешно добавлено.');
     }
 
@@ -579,6 +580,7 @@ class OrganizationMenuController extends Controller
         return redirect()
             ->route(
                 $this->menuIndexRoute(), $organization)
+            ->withFragment('menu-section-' . $targetSection->id)
             ->with(
                 'success',
                 $sectionChanged
@@ -622,6 +624,7 @@ class OrganizationMenuController extends Controller
         return redirect()
             ->route(
                 $this->menuIndexRoute(), $organization)
+            ->withFragment('menu-section-' . $section->id)
             ->with('success', 'Порядок блюда «' . $item->name . '» изменён.');
     }
 
@@ -655,6 +658,7 @@ class OrganizationMenuController extends Controller
         return redirect()
             ->route(
                 $this->menuIndexRoute(), $organization)
+            ->withFragment('menu-section-' . $section->id)
             ->with(
                 'success',
                 $item->is_active
@@ -719,6 +723,7 @@ class OrganizationMenuController extends Controller
         );
 
         return redirect()->route($this->menuIndexRoute(), $organization)
+            ->withFragment('menu-section-' . $section->id)
             ->with('success', $isAvailable ? 'Блюдо «' . $item->name . '» возвращено в меню.' : 'Блюдо «' . $item->name . '» добавлено в стоп-лист.');
     }
 
@@ -775,6 +780,7 @@ class OrganizationMenuController extends Controller
                 $this->menuIndexRoute(),
                 $organization
             )
+            ->withFragment('menu-section-' . $section->id)
             ->with(
                 'success',
                 'Блюдо удалено.'
