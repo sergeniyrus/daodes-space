@@ -261,7 +261,7 @@ export class ChatUI {
             menu.appendChild(forwardBtn);
         }
         menu.appendChild(delBtn);
-        if (this.config.chatType === 'personal' || ['owner', 'admin', 'moderator'].includes(this.config.currentRole)) {
+        if (this.canManagePins) {
             menu.appendChild(pinBtn);
         }
         document.body.appendChild(menu);
