@@ -56,6 +56,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: DAODES Seed v2 cryptography tests
+        run: npm run test:seed-crypto
+
       - name: JavaScript syntax checks
         run: |
           node --check resources/js/chat/index.js
