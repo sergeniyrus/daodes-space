@@ -55,10 +55,26 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->postJson('/messenger/devices', $payload)
             ->assertCreated();
 
-        $response = $this->actingAs($other)->getJson('/messenger/devices')->assertOk();
+        $ownerResponse = $this->actingAs($owner)->getJson('/messenger/devices')->assertOk();
+        $ownerResponse->assertJsonCount(1, 'devices')
+            ->assertJsonPath('devices.0.device_uuid', $payload['device_id'])
+            ->assertJsonPath('devices.0.public_key', $payload['public_key']);
+        $this->assertStringNotContainsString('encrypted_private_key', $ownerResponse->getContent());
 
-        $response->assertJsonCount(0, 'devices');
-        $this->assertStringNotContainsString('encrypted_private_key', $response->getContent());
+        $otherResponse = $this->actingAs($other)->getJson('/messenger/devices')->assertOk();
+        $otherResponse->assertJsonCount(0, 'devices');
+    }
+
+    public function test_expired_seed_verification_cannot_register_a_device(): void
+    {
+        $user = $this->createUser();
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->subMinutes(11)->timestamp])
+            ->postJson('/messenger/devices', $this->devicePayload())
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('chat_devices', 0);
     }
 
     public function test_revoked_device_uuid_cannot_be_reenrolled(): void
