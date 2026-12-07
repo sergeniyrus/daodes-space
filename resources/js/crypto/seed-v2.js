@@ -74,8 +74,12 @@ export async function validateMnemonic(phrase) {
 export function validateRecoveryPassphrase(passphrase) {
     const normalized = String(passphrase).normalize('NFKD').trim().split(/\s+/u).join(' ');
     const words = normalized.split(/\s+/u).filter(Boolean);
-    if (words.length < 6 || words.some(word => [...word].length < 3)) {
-        throw new Error('Секретная passphrase должна содержать не менее шести случайных слов. Одно обычное слово небезопасно.');
+    if (
+        words.length < 6
+        || words.some(word => !WORD_INDEX.has(word))
+        || new Set(words).size !== words.length
+    ) {
+        throw new Error('Passphrase должна состоять минимум из шести разных слов списка BIP-39. Для высокой энтропии используйте генератор случайных слов.');
     }
     return normalized;
 }
@@ -84,9 +88,16 @@ export function generateRecoveryPassphrase(wordCount = 6) {
     if (!Number.isInteger(wordCount) || wordCount < 6 || wordCount > 12) {
         throw new RangeError('Количество слов passphrase должно быть от 6 до 12.');
     }
-    const random = crypto.getRandomValues(new Uint32Array(wordCount));
-    // 2^32 is exactly divisible by 2048, so modulo selection has no bias.
-    return Array.from(random, value => BIP39_ENGLISH_WORDS[value % BIP39_ENGLISH_WORDS.length]).join(' ');
+    const selected = new Set();
+    while (selected.size < wordCount) {
+        const random = crypto.getRandomValues(new Uint32Array(wordCount - selected.size));
+        // 2^32 is exactly divisible by 2048, so modulo selection has no bias.
+        for (const value of random) {
+            selected.add(BIP39_ENGLISH_WORDS[value % BIP39_ENGLISH_WORDS.length]);
+            if (selected.size === wordCount) break;
+        }
+    }
+    return [...selected].join(' ');
 }
 
 /**
