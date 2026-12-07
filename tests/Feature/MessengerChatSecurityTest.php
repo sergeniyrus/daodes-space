@@ -309,6 +309,29 @@ class MessengerChatSecurityTest extends TestCase
         $this->assertDatabaseCount('chat_device_keys', 2);
     }
 
+    public function test_new_messages_are_blocked_until_device_revocation_rotation_finishes(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Rotation send lock test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 1,
+            'rotation_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->postJson("/chats/{$chat->id}/messages", [])
+            ->assertStatus(423);
+
+        $this->assertDatabaseCount('messages', 0);
+    }
+
     private function createDevice(User $user, ?string $uuid = null): int
     {
         return (int) DB::table('chat_devices')->insertGetId([
