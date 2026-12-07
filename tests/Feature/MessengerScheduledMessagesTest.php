@@ -119,6 +119,7 @@ class MessengerScheduledMessagesTest extends TestCase
         $payload = [
             'encrypted_message' => base64_encode('ciphertext'),
             'nonce' => base64_encode(str_repeat('n', 24)),
+            'key_epoch' => 2,
             'scheduled_for' => now()->addMinutes(10)->toIso8601String(),
         ];
 
