@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Chat;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -108,7 +110,7 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->postJson('/messenger/devices', $payload)
             ->assertCreated();
 
-        $deviceId = (int) \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+        $deviceId = (int) DB::table('chat_devices')
             ->where('user_id', $user->id)
             ->where('device_uuid', $payload['device_id'])
             ->value('id');
@@ -131,19 +133,18 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->postJson('/messenger/devices', $payload)
             ->assertCreated();
 
-        $deviceId = (int) \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+        $deviceId = (int) DB::table('chat_devices')
             ->where('user_id', $owner->id)
             ->where('device_uuid', $payload['device_id'])
             ->value('id');
 
-        $chatId = (int) \\Illuminate\\Support\\Facades\\DB::table('chats')->insertGetId([
+        $chat = Chat::create([
             'name' => 'Device revocation test',
             'type' => 'group',
             'initiator_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
-        \\Illuminate\\Support\\Facades\\DB::table('chat_device_keys')->insert([
+        $chatId = (int) $chat->id;
+        DB::table('chat_device_keys')->insert([
             'chat_id' => $chatId,
             'user_id' => $owner->id,
             'device_id' => $deviceId,
@@ -171,7 +172,7 @@ class MessengerDeviceEnrollmentTest extends TestCase
 
         $this->assertDatabaseMissing('chat_device_keys', ['device_id' => $deviceId]);
         $this->assertDatabaseHas('chat_devices', ['id' => $deviceId]);
-        $this->assertNotNull(\\Illuminate\\Support\\Facades\\DB::table('chat_devices')->where('id', $deviceId)->value('revoked_at'));
+        $this->assertNotNull(DB::table('chat_devices')->where('id', $deviceId)->value('revoked_at'));
     }
 
     public function test_revoked_device_is_hidden_from_active_device_public_key_lookup(): void
@@ -184,7 +185,7 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->postJson('/messenger/devices', $payload)
             ->assertCreated();
 
-        \\Illuminate\\Support\\Facades\\DB::table('chat_devices')
+        DB::table('chat_devices')
             ->where('user_id', $user->id)
             ->where('device_uuid', $payload['device_id'])
             ->update(['revoked_at' => now()]);
