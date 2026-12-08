@@ -624,6 +624,12 @@
             object-fit:cover;
         }
 
+
+        /* Не даём текстовой колонке прилипать к увеличенному фото в F11. */
+        .tv7-content > div:first-child {
+            padding-left:clamp(10px,1vw,18px);
+        }
+
 </style>
 </head>
 <body>
