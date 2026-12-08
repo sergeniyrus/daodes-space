@@ -577,6 +577,58 @@
                 padding: 4px 7px;
             }
         }
+
+        /* TV4: крупная типографика, верхнее выравнивание карточек и читаемый вес. */
+        @media (min-width: 801px) {
+            .tv-screen--4 .tv-item,
+            .tv-screen--4 .tv-shawarma-row {
+                align-items: start;
+            }
+            .tv-screen--4 .tv-item-name,
+            .tv-screen--4 .tv-shawarma-name {
+                font-size: clamp(22px, 2.55vh, 36px);
+                line-height: 1.08;
+            }
+            .tv-screen--4 .tv-item-description,
+            .tv-screen--4 .tv-shawarma-description {
+                font-size: clamp(16px, 1.95vh, 26px);
+                line-height: 1.12;
+            }
+            .tv-screen--4 .tv-item-meta {
+                padding-top: 2px;
+            }
+            .tv-screen--4 .tv-item-weight,
+            .tv-screen--4 .tv-shawarma-weight {
+                font-size: clamp(15px, 1.55vh, 21px);
+                line-height: 1.15;
+                font-weight: 700;
+            }
+            .tv-screen--4 .tv-shawarma-option {
+                align-items: flex-start;
+                padding-top: 2px;
+            }
+        }
+        @media (max-width: 800px) {
+            .tv-screen--4 .tv-item,
+            .tv-screen--4 .tv-shawarma-row {
+                align-items: start;
+            }
+            .tv-screen--4 .tv-item-name,
+            .tv-screen--4 .tv-shawarma-name {
+                font-size: 22px;
+                line-height: 1.1;
+            }
+            .tv-screen--4 .tv-item-description,
+            .tv-screen--4 .tv-shawarma-description {
+                font-size: 17px;
+                line-height: 1.15;
+            }
+            .tv-screen--4 .tv-item-weight,
+            .tv-screen--4 .tv-shawarma-weight {
+                font-size: 16px;
+                font-weight: 700;
+            }
+        }
     </style>
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
