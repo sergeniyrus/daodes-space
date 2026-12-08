@@ -276,6 +276,78 @@
             border-color: rgba(226, 190, 112, .35);
             background: rgba(8, 24, 20, .88);
         }
+        /* TV4: отдельная выразительная градиентная палитра для каждого раздела */
+        .tv-screen--4 .tv-section::after {
+            content: "";
+            position: absolute;
+            z-index: 0;
+            inset: 0;
+            pointer-events: none;
+            opacity: .72;
+            background: radial-gradient(ellipse at 100% 0%, var(--section-glow, rgba(72, 160, 130, .2)), transparent 58%);
+        }
+        .tv-screen--4 .tv-section-title,
+        .tv-screen--4 .tv-items {
+            position: relative;
+            z-index: 1;
+        }
+        .tv-screen--4 .tv-section--shawarma {
+            --section-glow: rgba(255, 151, 67, .27);
+            border-color: rgba(244, 164, 91, .48);
+            background: linear-gradient(125deg, rgba(92, 48, 27, .96) 0%, rgba(52, 34, 26, .94) 48%, rgba(23, 29, 23, .95) 100%);
+        }
+        .tv-screen--4 .tv-section--shawarma::before {
+            background: linear-gradient(90deg, #ffbd70, #f07843, #ffe0a3);
+        }
+        .tv-screen--4 .tv-section--shawarma .tv-shawarma-row {
+            border-color: rgba(255, 190, 125, .22);
+            background: linear-gradient(105deg, rgba(115, 64, 37, .82), rgba(62, 42, 31, .88));
+        }
+        .tv-screen--4 .tv-section--hotdogs {
+            --section-glow: rgba(255, 92, 112, .25);
+            border-color: rgba(255, 133, 133, .45);
+            background: linear-gradient(125deg, rgba(91, 35, 48, .96) 0%, rgba(53, 29, 39, .94) 52%, rgba(24, 27, 25, .95) 100%);
+        }
+        .tv-screen--4 .tv-section--hotdogs::before {
+            background: linear-gradient(90deg, #ffbd75, #ff647b, #ffd1a0);
+        }
+        .tv-screen--4 .tv-section--hotdogs .tv-item {
+            border-color: rgba(255, 153, 153, .2);
+            background: linear-gradient(105deg, rgba(117, 49, 61, .78), rgba(62, 35, 43, .88));
+        }
+        .tv-screen--4 .tv-section--pasta {
+            --section-glow: rgba(177, 129, 255, .27);
+            border-color: rgba(183, 151, 255, .46);
+            background: linear-gradient(125deg, rgba(66, 43, 99, .96) 0%, rgba(39, 31, 62, .94) 52%, rgba(21, 26, 26, .95) 100%);
+        }
+        .tv-screen--4 .tv-section--pasta::before {
+            background: linear-gradient(90deg, #e0b7ff, #a58aff, #f4d0ff);
+        }
+        .tv-screen--4 .tv-section--pasta .tv-item {
+            border-color: rgba(194, 169, 255, .22);
+            background: linear-gradient(105deg, rgba(83, 58, 119, .8), rgba(48, 39, 69, .88));
+        }
+        .tv-screen--4 .tv-section--wok {
+            --section-glow: rgba(58, 211, 190, .26);
+            border-color: rgba(90, 218, 196, .46);
+            background: linear-gradient(125deg, rgba(17, 83, 79, .96) 0%, rgba(17, 51, 53, .94) 52%, rgba(18, 28, 27, .95) 100%);
+        }
+        .tv-screen--4 .tv-section--wok::before {
+            background: linear-gradient(90deg, #8ff5d8, #35cdbb, #c0ffe8);
+        }
+        .tv-screen--4 .tv-section--wok .tv-item {
+            border-color: rgba(105, 230, 207, .2);
+            background: linear-gradient(105deg, rgba(22, 100, 91, .78), rgba(23, 57, 57, .88));
+        }
+        .tv-screen--4 .tv-section--shawarma .tv-section-title { color: #ffe0b0; }
+        .tv-screen--4 .tv-section--hotdogs .tv-section-title { color: #ffd0cf; }
+        .tv-screen--4 .tv-section--pasta .tv-section-title { color: #e5d5ff; }
+        .tv-screen--4 .tv-section--wok .tv-section-title { color: #c0fff0; }
+        .tv-screen--4 .tv-section--shawarma .tv-item-price,
+        .tv-screen--4 .tv-section--shawarma .tv-shawarma-price { color: #ffe0a0; background: rgba(151, 83, 29, .34); border-color: rgba(255, 196, 115, .42); }
+        .tv-screen--4 .tv-section--hotdogs .tv-item-price { color: #ffd0a8; background: rgba(151, 53, 65, .34); border-color: rgba(255, 155, 151, .4); }
+        .tv-screen--4 .tv-section--pasta .tv-item-price { color: #e5d5ff; background: rgba(103, 70, 155, .36); border-color: rgba(195, 164, 255, .4); }
+        .tv-screen--4 .tv-section--wok .tv-item-price { color: #bffff0; background: rgba(23, 125, 111, .34); border-color: rgba(107, 235, 208, .4); }
         @media (max-width: 1100px) {
             .tv-screen--4 .tv-page { padding: 14px; }
             .tv-screen--4 .tv-section { padding: 12px; }
