@@ -586,7 +586,7 @@
         .menu-section {
             border:1px solid rgba(133,99,63,.20) !important;
             border-radius:18px !important;
-            background:rgba(243,237,226,.78) !important;
+            background:rgba(243,237,226,.58) !important;
             box-shadow:0 5px 16px rgba(67,55,39,.09) !important;
         }
         .section-header {
@@ -598,7 +598,7 @@
         .menu-card {
             border:1px solid rgba(133,99,63,.16) !important;
             border-radius:13px !important;
-            background:#fff9ef !important;
+            background:rgba(255,249,239,.76) !important;
             box-shadow:0 3px 10px rgba(74,57,38,.08) !important;
         }
         .item-name { color:#38332d !important; }

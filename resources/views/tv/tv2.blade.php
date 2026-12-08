@@ -546,7 +546,7 @@
         .menu-section {
             border: 1px solid #D8CCB9;
             border-radius: 18px;
-            background: rgba(243, 237, 226, 0.78);
+            background: rgba(243, 237, 226, 0.58);
             box-shadow: 0 5px 16px rgba(67, 55, 39, .09);
         }
 
@@ -557,7 +557,7 @@
         .menu-card {
             border: 1px solid #E5DCCF;
             border-radius: 13px;
-            background: #FFF9EF;
+            background: rgba(255, 249, 239, 0.76);
             box-shadow: 0 2px 8px rgba(67, 55, 39, .07);
         }
 
