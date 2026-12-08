@@ -73,30 +73,8 @@
             text-shadow: 0 5px 24px rgba(0,0,0,.4);
         }
         .tv7-title span { color: #ffb16e; }
-        .tv7-section { margin: 0 0 14px; }
-        .tv7-section-title {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            margin: 0 0 16px;
-            color: #ffe0bd;
-            font-size: clamp(21px, 1.7vw, 31px);
-            font-weight: 950;
-            letter-spacing: .055em;
-            text-transform: uppercase;
-            text-shadow: 0 3px 15px rgba(0,0,0,.38);
-        }
-        .tv7-section-title::after {
-            content: "";
-            height: 2px;
-            flex: 1;
-            border-radius: 2px;
-            background: linear-gradient(90deg, rgba(255, 168, 102, .66), transparent);
-        }
-        .tv7-section--grill .tv7-section-title { color: #e2d5ff; }
-        .tv7-section--grill .tv7-section-title::after {
-            background: linear-gradient(90deg, rgba(184, 145, 255, .7), transparent);
-        }
+        .tv7-section { margin: 0 0 clamp(12px, 1.2vh, 18px); }
+        /* Section headings intentionally omitted; both menus start with dish cards. */
         .tv7-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -104,6 +82,8 @@
         }
         .tv7-card {
             position: relative;
+            height: clamp(245px, 28vh, 330px);
+            min-height: 245px;
             display: grid;
             grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
             min-width: 0;
@@ -134,9 +114,10 @@
         }
         .tv7-photo {
             position: relative;
+            height: calc(100% - 16px);
             z-index: 1;
             align-self: stretch;
-            min-height: 210px;
+            min-height: 0;
             margin: 8px;
             overflow: hidden;
             border-radius: 14px;
@@ -156,7 +137,7 @@
             display: block;
             width: 100%;
             height: 100%;
-            min-height: 210px;
+            min-height: 0;
             border-radius: inherit;
             object-fit: cover;
         }
@@ -165,7 +146,8 @@
             align-items: center;
             justify-content: center;
             width: 100%;
-            min-height: 210px;
+            height: 100%;
+            min-height: 0;
             padding: 16px;
             color: rgba(238, 255, 249, .78);
             font-size: 13px;
@@ -253,15 +235,15 @@
         }
         @media (max-width: 1050px) {
             .tv7-grid { grid-template-columns: 1fr; }
-            .tv7-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); }
+            .tv7-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); height: clamp(245px, 34vh, 330px); }
         }
         @media (max-width: 620px) {
             .tv7-page { padding: 14px; }
             .tv7-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
             .tv7-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
             .tv7-title { font-size: clamp(22px, 6.4vw, 36px); }
-            .tv7-card { grid-template-columns: 1fr; }
-            .tv7-photo, .tv7-photo img, .tv7-photo-placeholder { min-height: 190px; max-height: 230px; }
+            .tv7-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
+            .tv7-photo, .tv7-photo img, .tv7-photo-placeholder { height: 210px; min-height: 190px; max-height: 230px; }
             .tv7-content { padding: 15px; }
             .tv7-name { font-size: 23px; }
             .tv7-meta { margin-top: 13px; }
@@ -287,8 +269,6 @@
             @endphp
 
             <section class="tv7-section {{ $isGrillSection ? 'tv7-section--grill' : 'tv7-section--hotdogs' }}">
-                <h2 class="tv7-section-title">{{ $section->name }}</h2>
-
                 <div class="tv7-grid">
                     @forelse ($section->items as $item)
                         <article class="tv7-card">
