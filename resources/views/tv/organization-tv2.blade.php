@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ $organization->name }} — TV2</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        body {
+            min-height: 100vh;
+        }
+
+        /* SCREEN */
+
+        .tv-screen {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            min-height: 600px;
+            overflow: hidden;
+
+            background-image: @if($backgroundUrl) url('{{ $backgroundUrl }}') @else url('/images/org/2/tv-backgrounds/2_1.jpeg?v=1') @endif;
+            background-size: {{ $backgroundUrl ? ($backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit) : 'cover' }};
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* TV2 LOGO — FIXED TO THE BOTTOM LEFT, LIKE TV3 */
+        .tv-brand-logo {
+            position: absolute;
+            left: 30px;
+            bottom: 25px;
+            z-index: 5;
+            width: clamp(180px, 16vw, 300px);
+            max-height: 125px;
+            height: auto;
+            object-fit: contain;
+            object-position: center;
+            opacity: .96;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .35));
+            pointer-events: none;
+            user-select: none;
+        }
+
+        @media (max-width: 800px) {
+            .tv-brand-logo {
+                left: 10px;
+                bottom: 8px;
+                width: clamp(100px, 18vw, 180px);
+                max-height: 75px;
+            }
+        }
+
+        .tv-content {
+            width: 100%;
+            height: 100%;
+            padding: 30px 30px;
+
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* MAIN COLUMNS */
+
+        .menu-columns {
+            flex: 1;
+            min-height: 0;
+
+            display: grid;
+
+            grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr) minmax(0, 1fr);
+
+            gap: 18px;
+        }
+
+        /* COLUMN LAYOUT */
+
+        .menu-column {
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .left-column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* CENTRAL COLUMN — 70 / 30 */
+
+        .middle-column {
+            display: flex;
+            flex-direction: column;
+            grid-template-rows: 7fr 3fr;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        /* RIGHT COLUMN — 45 / 55 */
+
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            grid-template-rows: 60fr 40fr;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        /* CATEGORY */
+
+        .menu-section {
+            min-width: 0;
+            min-height: 0;
+
+            display: flex;
+            flex-direction: column;
+
+            padding: 10px;
+
+            border: 1px solid rgba(218, 183, 111, 0.35);
+            border-radius: 15px;
+
+            background: rgba(35, 47, 40, 0.52);
+
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+
+            overflow: hidden;
+        }
+
+        /* CATEGORY HEADER */
+
+        .section-header {
+            flex-shrink: 0;
+
+            /* margin-bottom: 5px; */
+            padding: 3px 5px 5px;
+
+            border-bottom: none;
+        }
+
+        .section-title {
+            margin: 0;
+
+            font-size: clamp(22px, 1.7vw, 32px);
+            line-height: 1.2;
+
+            font-weight: 900;
+
+            color: #ffaa00;
+            text-transform: uppercase;
+        }
+
+        /* CATEGORY ITEMS */
+
+        .section-items {
+            flex: 1;
+            min-height: 0;
+
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+
+            gap: 8px;
+
+            overflow: hidden;
+        }
+
+        /* MENU CARD */
+
+        .menu-card {
+            flex: 0 0 auto;
+
+            min-width: 0;
+            min-height: 0;
+
+            display: flex;
+            align-items: stretch;
+
+            padding: 5px 12px;
+
+            border: 1px solid rgba(218, 183, 111, 0.22);
+            border-radius: 10px;
+
+            background: rgba(42, 55, 48, 0.62);
+
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+
+            overflow: hidden;
+        }
+
+        .item-info {
+            width: 100%;
+            min-width: 0;
+
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* DISH HEADING */
+
+        .item-heading {
+            flex-shrink: 0;
+
+            display: flex;
+            align-items: center;
+
+            gap: 8px;
+            min-width: 0;
+
+            margin-bottom: 5px;
+        }
+
+        .item-name {
+            min-width: 0;
+
+            font-size: clamp(18px, 1.3vw, 28px);
+            line-height: 1.2;
+            font-weight: 900;
+
+            color: #76d8fb;
+        }
+
+        .item-heading .item-name {
+            flex: 1 1 auto;
+
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* WEIGHT */
+
+        .item-inline-weight {
+            flex-shrink: 0;
+
+            font-size: clamp(16px, 1.05vw, 20px);
+            font-weight: 700;
+
+            color: #00ff15;
+            white-space: nowrap;
+        }
+
+        /* PRICE */
+
+        .item-inline-price {
+            flex-shrink: 0;
+
+            font-size: clamp(20px, 1.4vw, 29px);
+            font-weight: 900;
+
+            color: #ffaa00;
+            white-space: nowrap;
+        }
+
+        /* DESCRIPTION */
+
+        .item-description {
+            margin-bottom: 5px;
+
+            font-size: clamp(13px, 0.85vw, 17px);
+            line-height: 1.35;
+
+            /* color: #f1ead8;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); */
+
+            overflow: hidden;
+
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        /* TV2 — DESCRIPTION IN SETS AND SNACKS */
+.left-column .item-description {
+    font-size: clamp(15px, 1.05vw, 20px);
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+}
+
+/* TV2 — SANDWICHES DESCRIPTION */
+.right-column .menu-section:last-child .item-description {
+    font-size: clamp(15px, 1.05vw, 20px);
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+}
+
+        /* VARIANTS */
+
+        .item-variants {
+            margin-top: auto;
+
+            display: flex;
+            flex-direction: column;
+
+            gap: 3px;
+        }
+
+        .variant-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .item-weight {
+            min-width: 0;
+
+            font-size: clamp(16px, 1.05vw, 20px);
+            font-weight: 700;
+
+            color: #a8cfc2;
+
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .item-price {
+            flex-shrink: 0;
+
+            font-size: clamp(20px, 1.4vw, 29px);
+            font-weight: 900;
+
+            color: #ffaa00;
+
+            white-space: nowrap;
+        }
+
+        .currency {
+            font-size: 0.75em;
+        }
+
+        /* COMPACT PRODUCTS */
+
+        .menu-card.compact-card {
+            padding: 7px 12px;
+            min-height: 0;
+        }
+
+        .compact-card .item-info {
+            justify-content: center;
+        }
+
+        .compact-card .item-heading {
+            margin-bottom: 0;
+        }
+
+        /* SETS */
+
+        .menu-card.set-card {
+            padding: 7px 12px;
+        }
+
+        .set-card .item-heading {
+            margin-bottom: 3px;
+        }
+
+        .set-card .item-name {
+            flex: 1 1 auto;
+        }
+
+        .set-card .item-inline-weight,
+        .set-card .item-inline-price {
+            flex-shrink: 0;
+        }
+
+        /* SAUCES — EXPAND TO FIT THE LONGEST ROW */
+
+        .middle-column .menu-section:last-child {
+            width: max-content;
+            min-width: 100%;
+            max-width: calc(100% + 220px);
+            align-self: flex-start;
+        }
+
+        .middle-column .menu-section:last-child .section-items {
+            align-items: flex-start;
+        }
+
+        .middle-column .menu-section:last-child .menu-card {
+            width: max-content;
+            min-width: 100%;
+            max-width: 100%;
+        }
+
+        .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+            white-space: nowrap;
+        }
+
+        .middle-column .menu-section:last-child .section-header {
+            margin-bottom: 8px;
+            padding-bottom: 7px;
+        }
+
+        .middle-column .menu-section:last-child .section-title {
+            font-size: clamp(19px, 1.3vw, 26px);
+        }
+
+        .middle-column .menu-section:last-child .section-items {
+            gap: 5px;
+        }
+
+        .middle-column .menu-section:last-child .menu-card {
+            padding: 5px 9px;
+        }
+
+        .middle-column .menu-section:last-child .item-name {
+            font-size: clamp(18px, 1.3vw, 28px);
+        }
+
+        .middle-column .menu-section:last-child .item-inline-price,
+        .middle-column .menu-section:last-child .item-price {
+            font-size: clamp(20px, 1.4vw, 29px);
+        }
+
+        .middle-column .menu-section:last-child .variant-row .item-weight {
+            margin-left: auto;
+        }
+
+        /* COMBINED SAUCES — TWO LINES */
+
+        .middle-column .menu-section:last-child .sauce-combined-card {
+            padding: 5px 9px;
+        }
+
+        .middle-column .menu-section:last-child .sauce-combined-card .item-info {
+            justify-content: center;
+        }
+
+        .middle-column .menu-section:last-child .sauce-combined-card .item-heading {
+            align-items: center;
+            margin-bottom: 0;
+        }
+
+        .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+            /* white-space: pre-line; */
+            overflow: hidden;
+            text-overflow: clip;
+            line-height: 1.3;
+            font-size: clamp(18px, 1.3vw, 28px);
+        }
+
+        /* EMPTY MENU */
+
+        .menu-empty {
+            width: 100%;
+            height: 100%;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            font-size: 30px;
+            font-weight: 700;
+
+            color: #ffd27a;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 1200px) {
+
+            .tv-content {
+                padding: 25px;
+            }
+
+            .menu-columns {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 10px;
+            }
+
+            .middle-column,
+            .right-column {
+                gap: 10px;
+            }
+
+            .menu-section {
+                padding: 10px;
+            }
+
+            .menu-card {
+                padding: 8px 10px;
+            }
+
+            .item-name {
+                font-size: 18px;
+            }
+
+            .item-price,
+            .item-inline-price {
+                font-size: 19px;
+            }
+
+            .item-inline-weight,
+            .item-weight {
+                font-size: 15px;
+            }
+        }
+
+        @media (max-width: 800px) {
+
+            html,
+            body {
+                height: auto;
+                overflow: auto;
+            }
+
+            .tv-screen {
+                height: auto;
+                min-height: 100vh;
+                overflow: visible;
+            }
+
+            .tv-content {
+                padding: 15px;
+            }
+
+            .menu-columns {
+                grid-template-columns: 1fr;
+            }
+
+            .menu-section {
+                min-height: auto;
+            }
+
+            .section-items {
+                overflow: visible;
+            }
+
+            .middle-column {
+                grid-template-rows: auto auto;
+                overflow: visible;
+            }
+
+            .middle-column .menu-section:last-child {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .middle-column .menu-section:last-child .menu-card {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+                white-space: normal;
+            }
+
+            .right-column {
+                grid-template-rows: auto auto;
+                overflow: visible;
+            }
+
+            .menu-card {
+                min-height: 0;
+            }
+        }
+
+
+        /* TV2 — светлая тема в едином стиле TV5–TV7.
+           Меняются только цвета и визуальное оформление; сетка и контент сохранены. */
+        html,
+        body {
+            color: #38332D;
+            background: #E9E3D8;
+        }
+
+        .menu-section {
+            border: 1px solid #D8CCB9;
+            border-radius: 18px;
+            background: rgba(243, 237, 226, 0.58);
+            box-shadow: 0 5px 16px rgba(67, 55, 39, .09);
+        }
+
+        .section-title {
+            color: #38332D;
+        }
+
+        .menu-card {
+            border: 1px solid #E5DCCF;
+            border-radius: 13px;
+            background: rgba(255, 249, 239, 0.76);
+            box-shadow: 0 2px 8px rgba(67, 55, 39, .07);
+        }
+
+        .item-name {
+            color: #38332D;
+        }
+
+        .item-inline-weight,
+        .item-weight {
+            color: #78836B;
+        }
+
+        .item-inline-price,
+        .item-price {
+            color: #9B5E2E;
+        }
+
+        .item-description {
+            color: #655F56;
+            text-shadow: none;
+        }
+
+        .menu-empty {
+            color: #655F56;
+        }
+
+        .tv-brand-logo {
+            filter: drop-shadow(0 2px 4px rgba(56, 51, 45, .12));
+        }
+
+        /* Небольшие оливковые акценты вместо ярких холодных цветов. */
+        .middle-column .menu-section:last-child .item-name {
+            color: #555F49;
+        }
+
+        .middle-column .menu-section:last-child .item-inline-price,
+        .middle-column .menu-section:last-child .item-price {
+            color: #8A6A3F;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    @php
+        /*
+         * Группируем строки menu_items в карточки блюд.
+         * Одинаковые названия и варианты с количеством "N шт." попадают
+         * в одну карточку, а вес/цена остаются отдельными вариантами.
+         */
+
+        $buildSectionItems = function ($sectionId) use ($menuItems) {
+
+            $items = $menuItems
+                ->where('menu_section_id', $sectionId)
+                ->groupBy(function ($item) use ($sectionId) {
+
+                    $name = trim($item->name);
+
+                    if ($sectionId === 14) {
+                        $name = preg_replace('/^Соус\s+/ui', '', $name);
+                    }
+
+                    $name = preg_replace('/\s+\d+\s*шт\.?$/ui', '', $name);
+
+                    return mb_strtolower(trim($name));
+                })
+                ->map(function ($variants) use ($sectionId) {
+
+                    $firstVariant = $variants->first();
+                    $name = trim($firstVariant->name);
+
+                    if ($sectionId === 14) {
+                        $name = preg_replace('/^Соус\s+/ui', '', $name);
+                    }
+
+                    $name = preg_replace('/\s+\d+\s*шт\.?$/ui', '', $name);
+
+                    $description = $variants->first(function ($variant) {
+                        return !empty($variant->description);
+                    });
+
+                    return (object) [
+                        'name' => trim($name),
+                        'description' => $description ? $description->description : null,
+                        'variants' => $variants->values(),
+                    ];
+                })
+                ->values();
+
+            /*
+             * ОБЪЕДИНЕНИЕ СОУСОВ
+             *
+             * Группа 1:
+             * Сырный, чесночный
+             * Барбекю, кетчуп
+             *
+             * Группа 2:
+             * Сметана, майонез
+             * Сгущёнка
+             *
+             * Масло сливочное остаётся отдельной карточкой.
+             */
+
+            if ($sectionId === 14) {
+
+                // Нормализация названий:
+                // убираем "Соус", пробелы и приводим ё к е.
+                $normalizeSauceName = function ($name) {
+
+                    $name = preg_replace('/^Соус\s+/ui', '', trim($name));
+
+                    $name = mb_strtolower(trim($name));
+
+                    return str_replace('ё', 'е', $name);
+                };
+
+                // Названия первой группы
+                $firstSauceGroupNames = [
+                    'сырный',
+                    'чесночный',
+                    'барбекю',
+                    'кетчуп',
+                ];
+
+                // Названия второй группы
+                $secondSauceGroupNames = [
+                    'сметана',
+                    'майонез',
+                    'сгущенка',
+                ];
+
+                // Создание объединённой карточки
+                $makeCombinedSauce = function (
+                    $names,
+                    $displayName
+                ) use ($items, $normalizeSauceName) {
+
+                    $firstVariant = null;
+
+                    /*
+                     * Ищем первую существующую позицию
+                     * в порядке, заданном массивом названий.
+                     */
+                    foreach ($names as $name) {
+
+                        $sourceItem = $items->first(function ($item) use (
+                            $name,
+                            $normalizeSauceName
+                        ) {
+                            return $normalizeSauceName($item->name) === $name;
+                        });
+
+                        if ($sourceItem && $sourceItem->variants->isNotEmpty()) {
+                            $firstVariant = $sourceItem->variants->first();
+                            break;
+                        }
+                    }
+
+                    // Если ни одной позиции нет, карточку не создаём
+                    if (!$firstVariant) {
+                        return null;
+                    }
+
+                    return (object) [
+                        'name' => $displayName,
+                        'description' => null,
+                        'variants' => collect([$firstVariant]),
+                        'is_combined_sauce' => true,
+                    ];
+                };
+
+                // Создаём две объединённые карточки
+                $sauceGroups = collect([
+
+                    $makeCombinedSauce(
+                        $firstSauceGroupNames,
+                        "Сырный, Чесночный, Барбекю, Кетчуп"
+                    ),
+
+                    $makeCombinedSauce(
+                        $secondSauceGroupNames,
+                        "Сметана, Майонез, Сгущёнка"
+                    ),
+
+                ])->filter()->values();
+
+                // Список названий, которые уже объединены
+                $excludedNames = array_merge(
+                    $firstSauceGroupNames,
+                    $secondSauceGroupNames
+                );
+
+                // Удаляем исходные позиции объединённых групп
+                $remainingSauces = $items->reject(function ($item) use (
+                    $excludedNames,
+                    $normalizeSauceName
+                ) {
+
+                    return in_array(
+                        $normalizeSauceName($item->name),
+                        $excludedNames,
+                        true
+                    );
+
+                });
+
+                /*
+                 * Добавляем две объединённые карточки в начало.
+                 *
+                 * Все остальные соусы, включая масло сливочное,
+                 * остаются без изменений.
+                 */
+                $items = $sauceGroups
+                    ->concat($remainingSauces)
+                    ->values();
+            }
+
+            return $items;
+        };
+
+        $menuSections = [
+            10 => [
+                'id' => 10,
+                'title' => $sectionNames[10] ?? 'Наборы и закуски',
+                'items' => $buildSectionItems(10),
+            ],
+            15 => [
+                'id' => 15,
+                'title' => $sectionNames[15] ?? 'Горячие закуски',
+                'items' => $buildSectionItems(15),
+            ],
+            14 => [
+                'id' => 14,
+                'title' => $sectionNames[14] ?? 'Соусы',
+                'items' => $buildSectionItems(14),
+            ],
+            16 => [
+                'id' => 16,
+                'title' => $sectionNames[16] ?? 'Блины, сырники и вафли',
+                'items' => $buildSectionItems(16),
+            ],
+            17 => [
+                'id' => 17,
+                'title' => $sectionNames[17] ?? 'Сэндвичи',
+                'items' => $buildSectionItems(17),
+            ],
+        ];
+
+        $menuColumns = [
+            [
+                'class' => 'left-column',
+                'sections' => [16, 17],
+            ],
+            [
+                'class' => 'middle-column',
+                'sections' => [15, 14],
+            ],
+            [
+                'class' => 'right-column',
+                'sections' => [10],
+            ],
+        ];
+    @endphp
+
+    <div class="tv-screen">
+
+        <div class="tv-content">
+
+            <main class="menu-columns">
+
+                @foreach ($menuColumns as $column)
+
+                    <div class="menu-column {{ $column['class'] }}">
+
+                        @foreach ($column['sections'] as $sectionId)
+
+                            @php
+                                $section = $menuSections[$sectionId];
+                            @endphp
+
+                            <section class="menu-section">
+
+                                {{-- CATEGORY HEADER --}}
+
+                                <header class="section-header">
+                                    <h2 class="section-title">
+                                        {{ $section['title'] }}
+                                    </h2>
+                                </header>
+
+                                {{-- CATEGORY ITEMS --}}
+
+                                <div class="section-items">
+
+                                    @forelse ($section['items'] as $item)
+
+                                        @php
+                                            $isSet = preg_match(
+                                                '/набор\s*№?\s*[1-5]/ui',
+                                                $item->name
+                                            );
+
+                                            $isSmallSnack = preg_match(
+                                                '/арахис|фисташк|гренк|сухарик/ui',
+                                                $item->name
+                                            );
+
+                                            $hasDescription = !empty($item->description);
+
+                                            $singleVariant = $item->variants->count() === 1;
+
+                                            $firstVariant = $item->variants->first();
+
+                                            $isCombinedSauce = !empty($item->is_combined_sauce);
+
+                                            $isSandwich = $sectionId === 17;
+
+                                            $compactCard = (!$hasDescription && $singleVariant);
+                                        @endphp
+
+                                        <article class="menu-card
+                                            {{ $compactCard ? 'compact-card' : '' }}
+                                            {{ $isSet ? 'set-card' : '' }}
+                                            {{ $isSmallSnack ? 'compact-card' : '' }}
+                                            {{ $isCombinedSauce ? 'sauce-combined-card' : '' }}">
+
+                                            <div class="item-info">
+
+                                                {{-- NAME + WEIGHT + PRICE --}}
+
+                                                @if ($isSet || ($compactCard && !$hasDescription) || ($isSandwich && $singleVariant))
+
+                                                    <div class="item-heading">
+
+                                                        <div class="item-name">
+                                                            {{ $item->name }}
+                                                        </div>
+
+                                                        @if ($singleVariant)
+
+                                                            <span class="item-inline-weight">
+                                                                {{ $firstVariant->weight }}
+                                                                {{ $firstVariant->unit }}
+
+                                                                @if (preg_match('/\s+(\d+)\s*шт\.?$/ui', $firstVariant->name, $matches))
+                                                                    · {{ $matches[1] }} шт.
+                                                                @endif
+                                                            </span>
+
+                                                            <span class="item-inline-price">
+                                                                {{ number_format((float) $firstVariant->price, 0, ',', ' ') }}
+                                                                <span class="currency">₽</span>
+                                                            </span>
+
+                                                        @endif
+
+                                                    </div>
+
+                                                @else
+
+                                                    <div class="item-heading">
+                                                        <div class="item-name">
+                                                            {{ $item->name }}
+                                                        </div>
+                                                    </div>
+
+                                                @endif
+
+                                                {{-- DESCRIPTION --}}
+
+                                                @if ($hasDescription)
+
+                                                    <div class="item-description">
+                                                        {{ $item->description }}
+                                                    </div>
+
+                                                @endif
+
+                                                {{-- VARIANTS --}}
+
+                                                @if (!$compactCard && (!$isSet || !$singleVariant) && !($isSandwich && $singleVariant))
+
+                                                    <div class="item-variants">
+
+                                                        @foreach ($item->variants as $variant)
+
+                                                            <div class="variant-row">
+
+                                                                <span class="item-weight">
+                                                                    {{ $variant->weight }}
+                                                                    {{ $variant->unit }}
+
+                                                                    @if (preg_match('/\s+(\d+)\s*шт\.?$/ui', $variant->name, $matches))
+                                                                        · {{ $matches[1] }} шт.
+                                                                    @endif
+                                                                </span>
+
+                                                                <span class="item-price">
+                                                                    {{ number_format((float) $variant->price, 0, ',', ' ') }}
+                                                                    <span class="currency">₽</span>
+                                                                </span>
+
+                                                            </div>
+
+                                                        @endforeach
+
+                                                    </div>
+
+                                                @endif
+
+                                            </div>
+
+                                        </article>
+
+                                    @empty
+
+                                        <div class="menu-empty">
+                                            Раздел пока пуст
+                                        </div>
+
+                                    @endforelse
+
+                                </div>
+
+                            </section>
+
+                        @endforeach
+
+                    </div>
+
+                @endforeach
+
+            </main>
+
+        </div>
+
+        <img
+            class="tv-brand-logo"
+            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+            alt="Ёлки и иголки"
+        />
+
+    </div>
+
+    @if($rotationSeconds > 0 && $screenCount > 1)
+        <script>
+            (() => {
+                const nextScreen = {{ $screen >= $screenCount ? 1 : $screen + 1 }};
+                window.setTimeout(() => {
+                    const nextUrl = new URL(window.location.href);
+                    nextUrl.searchParams.set('screen', String(nextScreen));
+                    window.location.replace(nextUrl.toString());
+                }, {{ $rotationSeconds * 1000 }});
+            })();
+        </script>
+    @endif
+
+</body>
+
+</html>
