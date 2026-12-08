@@ -29,29 +29,15 @@ if (config.needsSeedMigration) {
     const passphraseInput = document.getElementById('seedPassphraseInput');
     const passphraseConfirm = document.getElementById('seedPassphraseConfirm');
     const backupConfirmed = document.getElementById('seedBackupConfirmed');
-    const passphraseVisibilityButton = document.getElementById('toggleSeedPassphraseVisibility');
     const copyPassphraseButton = document.getElementById('copySeedPassphraseButton');
     const passphraseNotice = document.getElementById('seedPassphraseNotice');
 
-    const notifyPassphrase = (key, kind = 'success') => {
+    const notify = (key, kind = 'success') => {
         if (!passphraseNotice) return;
         passphraseNotice.textContent = message(key);
         passphraseNotice.dataset.kind = kind;
         passphraseNotice.style.display = 'block';
     };
-
-    passphraseVisibilityButton?.addEventListener('click', () => {
-        if (!passphraseInput || !passphraseConfirm) {
-            notifyPassphrase('seed_notice_field_missing', 'error');
-            return;
-        }
-        const show = passphraseInput.type === 'password';
-        passphraseInput.type = show ? 'text' : 'password';
-        passphraseConfirm.type = show ? 'text' : 'password';
-        passphraseVisibilityButton.textContent = message(show ? 'seed_hide_passphrase' : 'seed_show_passphrase');
-        passphraseVisibilityButton.setAttribute('aria-pressed', String(show));
-        notifyPassphrase(show ? 'seed_notice_visible' : 'seed_notice_hidden');
-    });
 
     const fallbackCopy = value => {
         const helper = document.createElement('textarea');
@@ -72,7 +58,7 @@ if (config.needsSeedMigration) {
     copyPassphraseButton?.addEventListener('click', async () => {
         const value = passphraseInput?.value || '';
         if (!value.trim()) {
-            notifyPassphrase('seed_notice_empty', 'error');
+            notify('seed_notice_empty', 'error');
             passphraseInput?.focus();
             return;
         }
@@ -87,7 +73,7 @@ if (config.needsSeedMigration) {
         } catch (_) {
             copied = fallbackCopy(value);
         }
-        notifyPassphrase(copied ? 'seed_notice_copied' : 'seed_notice_copy_failed', copied ? 'success' : 'error');
+        notify(copied ? 'seed_notice_copied' : 'seed_notice_copy_failed', copied ? 'success' : 'error');
     });
 
     generateMnemonic().then(phrase => {
@@ -100,12 +86,27 @@ if (config.needsSeedMigration) {
     });
 
     document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(generatedMnemonic);
-            errorElement.textContent = message('seed_words_copied');
-        } catch {
-            errorElement.textContent = message('seed_words_copy_failed');
+        if (!generatedMnemonic) {
+            notify('seed_notice_empty', 'error');
+            return;
         }
+
+        let copied = false;
+        try {
+            if (navigator.clipboard?.writeText && window.isSecureContext) {
+                await navigator.clipboard.writeText(generatedMnemonic);
+                copied = true;
+            } else {
+                copied = fallbackCopy(generatedMnemonic);
+            }
+        } catch (_) {
+            copied = fallbackCopy(generatedMnemonic);
+        }
+
+        notify(
+            copied ? 'seed_words_copied' : 'seed_words_copy_failed',
+            copied ? 'success' : 'error'
+        );
     });
 
     document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
@@ -114,11 +115,7 @@ if (config.needsSeedMigration) {
         passphraseConfirm.value = phrase;
         passphraseInput.type = 'text';
         passphraseConfirm.type = 'text';
-        if (passphraseVisibilityButton) {
-            passphraseVisibilityButton.textContent = message('seed_hide_passphrase');
-            passphraseVisibilityButton.setAttribute('aria-pressed', 'true');
-        }
-        notifyPassphrase('seed_passphrase_generated');
+        notify('seed_passphrase_generated');
         refreshMigrationReady();
     });
 
