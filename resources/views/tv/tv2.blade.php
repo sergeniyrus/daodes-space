@@ -534,6 +534,74 @@
             }
         }
 
+
+        /* TV2 — светлая тема в едином стиле TV5–TV7.
+           Меняются только цвета и визуальное оформление; сетка и контент сохранены. */
+        html,
+        body {
+            color: #38332D;
+            background: #E9E3D8;
+        }
+
+        .tv-screen {
+            background: #E9E3D8;
+        }
+
+        .menu-section {
+            border: 1px solid #D8CCB9;
+            border-radius: 18px;
+            background: #F3EDE2;
+            box-shadow: 0 5px 16px rgba(67, 55, 39, .09);
+        }
+
+        .section-title {
+            color: #38332D;
+        }
+
+        .menu-card {
+            border: 1px solid #E5DCCF;
+            border-radius: 13px;
+            background: #FFF9EF;
+            box-shadow: 0 2px 8px rgba(67, 55, 39, .07);
+        }
+
+        .item-name {
+            color: #38332D;
+        }
+
+        .item-inline-weight,
+        .item-weight {
+            color: #78836B;
+        }
+
+        .item-inline-price,
+        .item-price {
+            color: #9B5E2E;
+        }
+
+        .item-description {
+            color: #655F56;
+            text-shadow: none;
+        }
+
+        .menu-empty {
+            color: #655F56;
+        }
+
+        .tv-brand-logo {
+            filter: drop-shadow(0 2px 4px rgba(56, 51, 45, .12));
+        }
+
+        /* Небольшие оливковые акценты вместо ярких холодных цветов. */
+        .middle-column .menu-section:last-child .item-name {
+            color: #555F49;
+        }
+
+        .middle-column .menu-section:last-child .item-inline-price,
+        .middle-column .menu-section:last-child .item-price {
+            color: #8A6A3F;
+        }
+
     </style>
 </head>
 
