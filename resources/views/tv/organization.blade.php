@@ -498,6 +498,85 @@
                 gap: 3px;
             }
         }
+
+        /* TV4: светлые карточки и тёплая палитра в едином стиле с TV5–TV7. */
+        .tv-screen--4 .tv-section {
+            border: 1px solid rgba(133,99,63,.22);
+            background: linear-gradient(145deg, rgba(255,249,239,.97), rgba(247,239,226,.96));
+            box-shadow: 0 8px 22px rgba(74,57,38,.13), inset 0 1px 0 rgba(255,255,255,.92);
+        }
+        .tv-screen--4 .tv-section::before {
+            background: linear-gradient(90deg, transparent, #9aaa7c, #c5b88b, transparent) !important;
+            opacity: .85;
+        }
+        .tv-screen--4 .tv-section::after {
+            opacity: .08;
+        }
+        .tv-screen--4 .tv-section-title,
+        .tv-screen--4 .tv-section--shawarma .tv-section-title,
+        .tv-screen--4 .tv-section--hotdogs .tv-section-title,
+        .tv-screen--4 .tv-section--pasta .tv-section-title,
+        .tv-screen--4 .tv-section--wok .tv-section-title {
+            color: #5f4935;
+            text-shadow: 0 1px 2px rgba(255,255,255,.75);
+        }
+        .tv-screen--4 .tv-item,
+        .tv-screen--4 .tv-shawarma-row,
+        .tv-screen--4 .tv-section--shawarma .tv-shawarma-row,
+        .tv-screen--4 .tv-section--hotdogs .tv-item,
+        .tv-screen--4 .tv-section--pasta .tv-item,
+        .tv-screen--4 .tv-section--wok .tv-item {
+            border: 1px solid rgba(133,99,63,.16);
+            background: #fff9ef;
+            box-shadow: 0 5px 14px rgba(74,57,38,.10), inset 0 1px 0 rgba(255,255,255,.95);
+        }
+        .tv-screen--4 .tv-item-name,
+        .tv-screen--4 .tv-shawarma-name {
+            color: #38332d;
+        }
+        .tv-screen--4 .tv-item-description,
+        .tv-screen--4 .tv-shawarma-description {
+            color: #655f56;
+        }
+        .tv-screen--4 .tv-item-weight,
+        .tv-screen--4 .tv-shawarma-weight {
+            color: #71695f;
+        }
+        .tv-screen--4 .tv-item-price,
+        .tv-screen--4 .tv-shawarma-price,
+        .tv-screen--4 .tv-section--shawarma .tv-item-price,
+        .tv-screen--4 .tv-section--hotdogs .tv-item-price,
+        .tv-screen--4 .tv-section--pasta .tv-item-price,
+        .tv-screen--4 .tv-section--wok .tv-item-price {
+            color: #9b5e2e;
+            background: #f2e8d9;
+            border: 1px solid rgba(155,112,68,.22);
+            text-shadow: none;
+        }
+        .tv-screen--4 .tv-shawarma-head {
+            color: #75634d;
+        }
+        @media (min-width: 801px) {
+            .tv-screen--4 .tv-item-name,
+            .tv-screen--4 .tv-shawarma-name {
+                font-size: clamp(15px, 1.55vh, 22px);
+                line-height: 1.12;
+            }
+            .tv-screen--4 .tv-item-description,
+            .tv-screen--4 .tv-shawarma-description {
+                font-size: clamp(11px, 1.08vh, 15px);
+                line-height: 1.16;
+            }
+            .tv-screen--4 .tv-item-weight,
+            .tv-screen--4 .tv-shawarma-weight {
+                font-size: clamp(11px, 1.02vh, 14px);
+            }
+            .tv-screen--4 .tv-item-price,
+            .tv-screen--4 .tv-shawarma-price {
+                font-size: clamp(16px, 1.72vh, 23px);
+                padding: 4px 7px;
+            }
+        }
     </style>
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
