@@ -41,29 +41,65 @@
             background-repeat: no-repeat;
         }
 
-        /* TV2 LOGO — FIXED TO THE BOTTOM LEFT, LIKE TV3 */
-        .tv-brand-logo {
-            position: absolute;
-            left: 30px;
-            bottom: 25px;
-            z-index: 5;
-            width: clamp(180px, 16vw, 300px);
-            max-height: 125px;
+        /* HEADER — same composition as TV5–TV7 */
+        .tv2-header {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: clamp(18px, 3vw, 54px);
+            margin-bottom: clamp(14px, 1.5vw, 26px);
+            padding: 0 4px 14px;
+            border-bottom: 0;
+        }
+
+        .tv2-logo {
+            display: block;
+            flex: 0 1 auto;
+            width: clamp(150px, 17vw, 270px);
+            max-height: 100px;
             height: auto;
             object-fit: contain;
-            object-position: center;
-            opacity: .96;
-            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .35));
-            pointer-events: none;
-            user-select: none;
+            object-position: left center;
+            opacity: .97;
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .18));
+        }
+
+        .tv2-heading {
+            flex: 0 1 auto;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .tv2-title {
+            margin: 0;
+            color: goldenrod;
+            font-size: clamp(34px, 4vw, 70px);
+            font-weight: 950;
+            line-height: .98;
+            letter-spacing: -.045em;
+            text-shadow:
+                0 1px 2px rgba(42,27,9,.98),
+                0 3px 5px rgba(42,27,9,.92),
+                0 6px 12px rgba(42,27,9,.82),
+                0 10px 22px rgba(42,27,9,.68),
+                0 0 18px rgba(126,82,18,.42);
         }
 
         @media (max-width: 800px) {
-            .tv-brand-logo {
-                left: 10px;
-                bottom: 8px;
-                width: clamp(100px, 18vw, 180px);
-                max-height: 75px;
+            .tv2-header {
+                gap: 12px;
+                margin-bottom: 12px;
+                padding: 0 4px 10px;
+            }
+
+            .tv2-logo {
+                width: clamp(105px, 31vw, 170px);
+                max-height: 76px;
+            }
+
+            .tv2-title {
+                font-size: clamp(24px, 7vw, 38px);
             }
         }
 
@@ -624,10 +660,6 @@
             color: #655F56;
         }
 
-        .tv-brand-logo {
-            filter: drop-shadow(0 2px 4px rgba(56, 51, 45, .12));
-        }
-
         /* Небольшие оливковые акценты вместо ярких холодных цветов. */
         .middle-column .menu-section:last-child .item-name {
             color: #555F49;
@@ -868,6 +900,17 @@
 
         <div class="tv-content">
 
+            <header class="tv2-header">
+                <img
+                    class="tv2-logo"
+                    src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                    alt="{{ $organization->name }}"
+                >
+                <div class="tv2-heading">
+                    <h1 class="tv2-title">МЕНЮ</h1>
+                </div>
+            </header>
+
             <main class="menu-columns">
 
                 @foreach ($menuColumns as $column)
@@ -1035,12 +1078,6 @@
             </main>
 
         </div>
-
-        <img
-            class="tv-brand-logo"
-            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
-            alt="Ёлки и иголки"
-        />
 
     </div>
 
