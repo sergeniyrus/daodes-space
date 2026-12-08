@@ -68,6 +68,14 @@ class OrganizationTVController extends Controller
                         return;
                     }
 
+                    if ($screen === 7) {
+                        // TV7 использует конкретные разделы организации:
+                        // 34 — хот-доги, 35 — курица гриль.
+                        $query->whereIn('id', [34, 35]);
+
+                        return;
+                    }
+
                     $query->where('tv_screen', $screen);
                 }
             )
@@ -115,6 +123,7 @@ class OrganizationTVController extends Controller
             'screenName' => match ($screen) {
                 5 => 'Шаурма и дёнер',
                 6 => 'Лапша WOK и паста',
+                7 => 'Хот-доги и курица гриль',
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
             'backgroundFit' => $backgroundFit,
@@ -127,6 +136,7 @@ class OrganizationTVController extends Controller
             match ($screen) {
                 5 => 'tv.organization-shawarma',
                 6 => 'tv.organization-wok-pasta',
+                7 => 'tv.organization-hotdogs-grill',
                 default => 'tv.organization',
             },
             $viewData
