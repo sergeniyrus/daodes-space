@@ -14,7 +14,6 @@ use App\Http\Controllers\{
     NewsController,
     OffersController,
     SeedController,
-    KeywordResetPasswordController,
     WalletController,
     VoteController,
     CommentController,
@@ -1233,33 +1232,6 @@ Route::get(
 | СБРОС ПАРОЛЯ ПО КЛЮЧЕВОМУ СЛОВУ
 |--------------------------------------------------------------------------
 */
-
-Route::middleware('guest')
-    ->prefix('password')
-    ->name('password.')
-    ->group(function () {
-
-        Route::get(
-            '/forgot',
-            [KeywordResetPasswordController::class, 'showKeywordForm']
-        )->name('keyword');
-
-        Route::post(
-            '/submit',
-            [KeywordResetPasswordController::class, 'submitKeyword']
-        )->name('submit');
-
-        Route::get(
-            '/reset',
-            [KeywordResetPasswordController::class, 'showResetForm']
-        )->name('reset');
-
-        Route::put(
-            '/update',
-            [KeywordResetPasswordController::class, 'updatePassword']
-        )->name('update');
-    });
-
 
 /*
 |--------------------------------------------------------------------------

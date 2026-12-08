@@ -202,14 +202,6 @@
                         <div class="error-message" id="name-error"></div>
                     </div>
 
-                    <!-- Поле для ключевого слова -->
-                    <div class="mt-4">
-                        <label for="keyword">{{ __('registration.keyword') }}</label>
-                        <input id="keyword" class="input_row" type="text" name="keyword" value="{{ old('keyword') }}"
-                            required autocomplete="keyword" placeholder="{{ __('registration.keyword_placeholder') }}" />
-                        <div class="error-message" id="keyword-error"></div>
-                    </div>
-
                     <!-- Поле для пароля -->
                     <div class="mt-4">
                         <label for="password">{{ __('registration.password') }}</label>
@@ -319,21 +311,6 @@
                 showError(nameError, "{{ __('registration.name_error') }}");
                 isValid = false;
             }
-
-            // Валидация ключевого слова
-            const keywordInput = document.getElementById('keyword');
-            const keywordError = document.getElementById('keyword-error');
-            if (!keywordInput.value.trim()) {
-                showError(keywordError, "{{ __('registration.keyword_required') }}");
-                isValid = false;
-            } else if (keywordInput.value.length < 3) {
-                showError(keywordError, "{{ __('registration.keyword_min', ['min' => 3]) }}");
-                isValid = false;
-            } else if (keywordInput.value.length > 50) {
-                showError(keywordError, "{{ __('registration.keyword_max', ['max' => 50]) }}");
-                isValid = false;
-            }
-
             // Валидация пароля
             const passwordInput = document.getElementById('password');
             const passwordError = document.getElementById('password-error');
@@ -385,13 +362,6 @@
                     if (!validateForm()) {
                         e.preventDefault();
                     }
-                });
-            }
-
-            // Обработчик клика по кнопке регистрации
-            if (registerButton) {
-                registerButton.addEventListener('click', function(e) {
-                    validateForm();
                 });
             }
 
