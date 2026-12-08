@@ -728,6 +728,93 @@
             .tv1-weight { font-size:9.36px !important; }
         }
 
+        /* Название и цена/вес располагаются в одной верхней строке;
+           описание занимает всю ширину двух текстовых колонок ниже. */
+        .tv1-card {
+            grid-template-rows:auto minmax(0,1fr);
+        }
+        .tv1-photo {
+            grid-column:1;
+            grid-row:1 / span 2;
+        }
+        .tv1-content > div:first-child {
+            display:contents;
+        }
+        .tv1-name,
+        .tv1-panel--pasta .tv1-name,
+        .tv1-panel--grill .tv1-name,
+        .tv1-panel--hotdogs .tv1-name {
+            grid-column:2;
+            grid-row:1;
+            align-self:center;
+            min-width:0;
+            margin:0;
+            padding:clamp(10px,.8vw,15px) 0 clamp(4px,.35vw,7px) clamp(10px,1vw,18px);
+            -webkit-line-clamp:2;
+            display:-webkit-box;
+            -webkit-box-orient:vertical;
+            overflow:hidden;
+        }
+        .tv1-name::after {
+            margin-top:clamp(3px,.25vw,5px);
+        }
+        .tv1-meta {
+            grid-column:3;
+            grid-row:1;
+            align-self:stretch;
+            height:auto;
+            padding:clamp(7px,.6vw,11px) clamp(6px,.6vw,11px);
+        }
+        .tv1-description,
+        .tv1-panel--pasta .tv1-description,
+        .tv1-panel--grill .tv1-description,
+        .tv1-panel--hotdogs .tv1-description {
+            grid-column:2 / 4;
+            grid-row:2;
+            align-self:start;
+            min-width:0;
+            margin:0;
+            padding:0 clamp(10px,1vw,18px) clamp(8px,.7vw,13px);
+            -webkit-line-clamp:3;
+        }
+        @media (max-width:760px) {
+            .tv1-card {
+                grid-template-rows:auto auto;
+            }
+            .tv1-photo {
+                grid-column:1;
+                grid-row:1;
+            }
+            .tv1-content > div:first-child {
+                display:block;
+                padding:8px;
+            }
+            .tv1-name,
+            .tv1-panel--pasta .tv1-name,
+            .tv1-panel--grill .tv1-name,
+            .tv1-panel--hotdogs .tv1-name {
+                display:block;
+                grid-column:auto;
+                grid-row:auto;
+                padding:0;
+                margin:0 0 4px;
+                overflow:visible;
+            }
+            .tv1-description,
+            .tv1-panel--pasta .tv1-description,
+            .tv1-panel--grill .tv1-description,
+            .tv1-panel--hotdogs .tv1-description {
+                grid-column:auto;
+                grid-row:auto;
+                padding:0;
+                margin-top:2px;
+            }
+            .tv1-meta {
+                grid-column:1 / -1;
+                grid-row:auto;
+            }
+        }
+
     </style>
 </head>
 <body>
