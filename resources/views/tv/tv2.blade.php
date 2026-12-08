@@ -96,6 +96,7 @@
         .left-column {
             display: flex;
             flex-direction: column;
+            gap: 10px;
         }
 
         /* CENTRAL COLUMN — 70 / 30 */
