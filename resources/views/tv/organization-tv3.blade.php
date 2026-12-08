@@ -628,29 +628,39 @@
         .beer-card .beer-percent { color:#8a6a3f !important; }
 
 
-        /* Логотип TV3: размер и отступы как на TV2, размещение справа снизу */
-        .tv3-brand-logo {
-            position: absolute;
-            right: 30px;
-            bottom: 25px;
-            z-index: 5;
-            width: clamp(180px, 16vw, 300px);
-            max-height: 125px;
+        /* Верхняя шапка TV3: логотип слева, без текстового заголовка */
+        .tv3-header {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100px;
+            margin-bottom: clamp(14px, 1.5vw, 26px);
+            padding: 0 4px 14px;
+        }
+
+        .tv3-logo {
+            display: block;
+            flex: 0 1 auto;
+            width: clamp(150px, 17vw, 270px);
+            max-height: 100px;
             height: auto;
             object-fit: contain;
-            object-position: center;
-            opacity: .96;
-            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .35));
-            pointer-events: none;
-            user-select: none;
+            object-position: left center;
+            opacity: .97;
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .18));
         }
 
         @media (max-width: 800px) {
-            .tv3-brand-logo {
-                right: 10px;
-                bottom: 8px;
-                width: clamp(100px, 18vw, 180px);
-                max-height: 75px;
+            .tv3-header {
+                min-height: 76px;
+                margin-bottom: 12px;
+                padding: 0 4px 10px;
+            }
+
+            .tv3-logo {
+                width: clamp(105px, 31vw, 170px);
+                max-height: 76px;
             }
         }
 
@@ -808,6 +818,14 @@
 
     <div class="tv-screen">
         <div class="tv-content">
+            <header class="tv3-header">
+                <img
+                    class="tv3-logo"
+                    src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                    alt="{{ $organization->name }}"
+                >
+            </header>
+
             <main class="menu-columns">
 
                 @foreach ($menuColumns as $column)
@@ -994,11 +1012,6 @@
 
             </main>
         </div>
-        <img
-            class="tv3-brand-logo"
-            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
-            alt="Ёлки и иголки"
-        />
     </div>
 
     @if($rotationSeconds > 0 && $screenCount > 1)

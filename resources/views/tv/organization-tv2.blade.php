@@ -65,27 +65,6 @@
             filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .18));
         }
 
-        .tv2-heading {
-            flex: 0 1 auto;
-            margin-left: auto;
-            text-align: right;
-        }
-
-        .tv2-title {
-            margin: 0;
-            color: goldenrod;
-            font-size: clamp(34px, 4vw, 70px);
-            font-weight: 950;
-            line-height: .98;
-            letter-spacing: -.045em;
-            text-shadow:
-                0 1px 2px rgba(42,27,9,.98),
-                0 3px 5px rgba(42,27,9,.92),
-                0 6px 12px rgba(42,27,9,.82),
-                0 10px 22px rgba(42,27,9,.68),
-                0 0 18px rgba(126,82,18,.42);
-        }
-
         @media (max-width: 800px) {
             .tv2-header {
                 gap: 12px;
@@ -98,9 +77,6 @@
                 max-height: 76px;
             }
 
-            .tv2-title {
-                font-size: clamp(24px, 7vw, 38px);
-            }
         }
 
         .tv-content {
@@ -906,9 +882,6 @@
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
                     alt="{{ $organization->name }}"
                 >
-                <div class="tv2-heading">
-                    <h1 class="tv2-title">МЕНЮ</h1>
-                </div>
             </header>
 
             <main class="menu-columns">
