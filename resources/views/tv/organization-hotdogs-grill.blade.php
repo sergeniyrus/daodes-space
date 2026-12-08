@@ -590,6 +590,40 @@
                 grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
             }
         }
+
+        
+        /* Компактнее заголовок: описание начинается выше на всех TV5–TV7. */
+        .tv7-name {
+            margin-bottom:clamp(2px,.2vw,4px);
+            padding-bottom:clamp(2px,.2vw,4px);
+        }
+        .tv7-name::after {
+            margin-top:clamp(2px,.2vw,4px);
+        }
+
+        /* Фото сохраняет почти полную высоту карточки при обычном показе и F11. */
+        .tv7-card {
+            container-type:size;
+        }
+        .tv7-photo {
+            width:auto;
+            height:calc(100cqh - 10px);
+            max-width:calc(100% - 5px);
+            max-height:none;
+            aspect-ratio:1 / 1;
+            margin:0 0 0 5px;
+            justify-self:start;
+            align-self:center;
+        }
+        .tv7-photo img,
+        .tv7-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            object-fit:cover;
+        }
+
 </style>
 </head>
 <body>
