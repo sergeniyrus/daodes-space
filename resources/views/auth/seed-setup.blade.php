@@ -56,58 +56,55 @@
 
     @if(request('new_device'))
         <div style="background:#222;border:1px solid gold;border-radius:8px;padding:12px;margin-bottom:20px;color:#a0ff08;">
-            🔑 Новое устройство. Введите оба секрета восстановления, чтобы зарегистрировать его.
+            {{ __('auth.seed_new_device_notice') }}
         </div>
     @endif
 
     @if($needsSeedMigration)
         <div style="background:#222;border:1px solid #ffb347;border-radius:8px;padding:12px;margin-bottom:20px;color:#ffcf80;">
-            Для этого аккаунта будет создан новый Seed v2. Старые чаты и каналы не будут перенесены и будут удалены отдельным этапом после резервного копирования.
+            {{ __('auth.seed_migration_notice') }}
         </div>
         <p class="seed-instruction">
-            Приложение создаст новую стандартную 24-словную фразу BIP-39. Отдельно задайте passphrase минимум из шести разных слов списка BIP-39.
-            Оба секрета останутся в браузере; сервер получит только публичный ключ.
+            {{ __('auth.seed_migration_intro') }}
         </p>
 
-        <h3>Новая сид-фраза — 24 слова BIP-39</h3>
-        <div id="seedPhraseDisplay" class="seed-setup-phrase" aria-live="polite">Генерация криптографически стойкой фразы…</div>
-        <button type="button" class="des-btn" id="copySeedPhraseButton">Скопировать 24 слова</button>
+        <h3>{{ __('auth.seed_phrase_heading') }}</h3>
+        <div id="seedPhraseDisplay" class="seed-setup-phrase" aria-live="polite">{{ __('auth.seed_generating') }}</div>
+        <button type="button" class="des-btn" id="copySeedPhraseButton">{{ __('auth.seed_copy_words') }}</button>
 
-        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">Новая секретная passphrase</label>
+        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_passphrase_label') }}</label>
         <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="Минимум 6 разных слов списка BIP-39">
-        <button type="button" class="des-btn" id="generateSeedPassphraseButton">Сгенерировать 6 случайных слов</button>
-        <button type="button" class="des-btn" id="toggleSeedPassphraseVisibility" aria-pressed="false">Показать passphrase</button>
-        <button type="button" class="des-btn" id="copySeedPassphraseButton">Скопировать passphrase</button>
+            placeholder="{{ __('auth.seed_passphrase_placeholder') }}">
+        <button type="button" class="des-btn" id="generateSeedPassphraseButton">{{ __('auth.seed_generate_passphrase') }}</button>
+        <button type="button" class="des-btn" id="toggleSeedPassphraseVisibility" aria-pressed="false">{{ __('auth.seed_show_passphrase') }}</button>
+        <button type="button" class="des-btn" id="copySeedPassphraseButton">{{ __('auth.seed_copy_passphrase') }}</button>
         <p class="seed-instruction" style="color:#ffcf80;">
-            После генерации passphrase будет показана открыто. Обязательно запишите или скопируйте её до продолжения.
-            Не сохраняйте оба секрета в одном месте.
+            {{ __('auth.seed_passphrase_save_warning') }}
         </p>
 
-        <label for="seedPassphraseConfirm" style="display:block;text-align:left;color:#a0ff08;">Повторите passphrase</label>
+        <label for="seedPassphraseConfirm" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_confirm_passphrase_label') }}</label>
         <input id="seedPassphraseConfirm" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="Повторите те же слова">
+            placeholder="{{ __('auth.seed_confirm_passphrase_placeholder') }}">
 
         <label class="seed-setup-check">
             <input type="checkbox" id="seedBackupConfirmed">
-            <span>Я сохранил(а) все 24 слова и passphrase отдельно. Потеря любого секрета означает невозможность восстановить аккаунт.</span>
+            <span>{{ __('auth.seed_backup_confirm') }}</span>
         </label>
     @else
         <p class="seed-instruction">
-            Для восстановления или регистрации нового устройства введите стандартную 24-словную фразу BIP-39 и отдельную passphrase из шести разных слов списка BIP-39.
-            Оба секрета обрабатываются локально и не отправляются на сервер.
+            {{ __('auth.seed_recovery_intro') }}
         </p>
 
-        <label for="seedPhraseInput" style="display:block;text-align:left;color:#a0ff08;">24 слова BIP-39</label>
+        <label for="seedPhraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_words_label') }}</label>
         <textarea id="seedPhraseInput" class="seed-setup-field" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="24 слова BIP-39 через пробел"></textarea>
-        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">Секретная passphrase</label>
+            placeholder="{{ __('auth.seed_words_placeholder') }}"></textarea>
+        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_passphrase_label') }}</label>
         <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="Минимум 6 разных слов списка BIP-39">
+            placeholder="{{ __('auth.seed_passphrase_placeholder') }}">
     @endif
 
     @if($needsSeedMigration)
-        <label for="seedCurrentPassword" style="display:block;text-align:left;color:#a0ff08;">Текущий пароль аккаунта для подтверждения перехода</label>
+        <label for="seedCurrentPassword" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_current_password_label') }}</label>
         <input id="seedCurrentPassword" class="seed-setup-input" type="password" autocomplete="current-password">
     @endif
 
@@ -123,82 +120,11 @@ window.DAODESSeedSetupConfig = {
     userId: @json(auth()->id()),
     intendedUrl: @json(session()->get('url.intended', '/chats')),
     needsSeedMigration: @json($needsSeedMigration),
+    messages: @json(collect(["seed_new_device_notice","seed_migration_notice","seed_migration_intro","seed_phrase_heading","seed_generating","seed_copy_words","seed_passphrase_label","seed_passphrase_placeholder","seed_generate_passphrase","seed_show_passphrase","seed_hide_passphrase","seed_copy_passphrase","seed_passphrase_save_warning","seed_confirm_passphrase_label","seed_confirm_passphrase_placeholder","seed_backup_confirm","seed_recovery_intro","seed_words_label","seed_words_placeholder","seed_current_password_label","seed_notice_visible","seed_notice_hidden","seed_notice_copied","seed_notice_empty","seed_notice_copy_failed","seed_notice_field_missing","seed_words_copied","seed_words_copy_failed","seed_passphrase_generated","seed_phrase_generation_failed","seed_generation_error","seed_backup_required","seed_passphrase_mismatch","seed_current_password_required","seed_invalid_account_secret","seed_key_verify_failed","seed_device_key_encrypt_failed","seed_device_register_failed","seed_setup_checking","seed_setup_confirm","seed_setup_success_closing","seed_setup_failed","seed_setup_request_error","seed_setup_encrypted_locally"]).mapWithKeys(fn ($key) => [$key => __('auth.' . $key)])),
 };
 </script>
 @endsection
 
 @push('scripts')
     @vite('resources/js/seed-setup.js')
-    <script>
-        (() => {
-            const passphrase = document.getElementById('seedPassphraseInput');
-            const confirmation = document.getElementById('seedPassphraseConfirm');
-            const visibilityButton = document.getElementById('toggleSeedPassphraseVisibility');
-            const copyButton = document.getElementById('copySeedPassphraseButton');
-            const notice = document.getElementById('seedPassphraseNotice');
-
-            const notify = (message, kind = 'success') => {
-                if (!notice) return;
-                notice.textContent = message;
-                notice.dataset.kind = kind;
-                notice.style.display = 'block';
-            };
-
-            visibilityButton?.addEventListener('click', () => {
-                if (!passphrase || !confirmation) {
-                    notify('Поле passphrase не найдено. Обновите страницу.', 'error');
-                    return;
-                }
-                const show = passphrase.type === 'password';
-                passphrase.type = show ? 'text' : 'password';
-                confirmation.type = show ? 'text' : 'password';
-                visibilityButton.textContent = show ? 'Скрыть passphrase' : 'Показать passphrase';
-                visibilityButton.setAttribute('aria-pressed', String(show));
-                notify(show ? 'Passphrase теперь видна на экране.' : 'Passphrase снова скрыта.');
-            });
-
-            const fallbackCopy = value => {
-                const helper = document.createElement('textarea');
-                helper.value = value;
-                helper.setAttribute('readonly', '');
-                helper.style.position = 'fixed';
-                helper.style.opacity = '0';
-                helper.style.pointerEvents = 'none';
-                document.body.appendChild(helper);
-                helper.select();
-                helper.setSelectionRange(0, helper.value.length);
-                let copied = false;
-                try { copied = document.execCommand('copy'); } catch (_) {}
-                helper.remove();
-                return copied;
-            };
-
-            copyButton?.addEventListener('click', async () => {
-                const value = passphrase?.value || '';
-                if (!value.trim()) {
-                    notify('Сначала сгенерируйте или введите passphrase.', 'error');
-                    passphrase?.focus();
-                    return;
-                }
-
-                let copied = false;
-                try {
-                    if (navigator.clipboard?.writeText && window.isSecureContext) {
-                        await navigator.clipboard.writeText(value);
-                        copied = true;
-                    } else {
-                        copied = fallbackCopy(value);
-                    }
-                } catch (_) {
-                    copied = fallbackCopy(value);
-                }
-
-                if (copied) {
-                    notify('Скопировано: passphrase помещена в буфер обмена. Теперь вставьте её в надёжное место и сохраните отдельно от 24 слов.');
-                } else {
-                    notify('Браузер не разрешил копирование. Нажмите «Показать passphrase» и перепишите её вручную.', 'error');
-                }
-            });
-        })();
-    </script>
 @endpush
