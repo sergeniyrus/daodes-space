@@ -53,35 +53,64 @@ if (config.needsSeedMigration) {
         helper.value = value;
         helper.setAttribute('readonly', '');
         helper.style.position = 'fixed';
-        helper.style.left = '-9999px';
+        helper.style.top = '0';
+        helper.style.left = '0';
+        helper.style.width = '2px';
+        helper.style.height = '2px';
+        helper.style.padding = '0';
+        helper.style.border = '0';
+        helper.style.outline = '0';
+        helper.style.boxShadow = 'none';
+        helper.style.background = 'transparent';
+        helper.style.opacity = '0';
         document.body.appendChild(helper);
-        helper.focus();
-        helper.select();
-        helper.setSelectionRange(0, helper.value.length);
+
         let copied = false;
-        try { copied = document.execCommand('copy'); } catch (_) {}
-        helper.remove();
+        try {
+            helper.focus();
+            helper.select();
+            helper.setSelectionRange(0, helper.value.length);
+            copied = document.execCommand('copy') === true;
+        } catch (_) {
+            copied = false;
+        } finally {
+            helper.remove();
+        }
+
         return copied;
     };
 
+    const copyToClipboard = async value => {
+        // Start the modern clipboard request directly in the click handler,
+        // before any other asynchronous work can consume the user activation.
+        if (navigator.clipboard?.writeText && window.isSecureContext) {
+            try {
+                await navigator.clipboard.writeText(value);
+                return true;
+            } catch (_) {
+                // Fall through to the legacy selection-based implementation.
+            }
+        }
+
+        return fallbackCopy(value);
+    };
+
+    const showCopyAlert = copied => {
+        window.alert(copied
+            ? 'Скопировано в буфер обмена!'
+            : 'Не удалось скопировать в буфер обмена. Выделите текст и скопируйте вручную.');
+    };
+
     copyPassphraseButton?.addEventListener('click', async () => {
-        const value = passphraseInput?.value || '';
+        const value = passphraseInput?.value ?? '';
         if (!value.trim()) {
-            notify('seed_notice_empty', 'error');
+            window.alert('Сначала введите или сгенерируйте секретную passphrase.');
             passphraseInput?.focus();
             return;
         }
-        notify('seed_notice_copying');
-        // execCommand must run synchronously inside the click gesture; awaiting first
-        // can cause browsers to revoke the user activation required for clipboard access.
-        let copied = fallbackCopy(value);
-        if (!copied && navigator.clipboard?.writeText && window.isSecureContext) {
-            try {
-                await navigator.clipboard.writeText(value);
-                copied = true;
-            } catch (_) {}
-        }
-        notify(copied ? 'seed_notice_copied' : 'seed_notice_copy_failed', copied ? 'success' : 'error');
+
+        const copied = await copyToClipboard(value);
+        showCopyAlert(copied);
     });
 
     generateMnemonic().then(phrase => {
@@ -95,24 +124,12 @@ if (config.needsSeedMigration) {
 
     document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
         if (!generatedMnemonic) {
-            notify('seed_notice_empty', 'error');
+            window.alert('24 слова ещё генерируются. Повторите попытку через секунду.');
             return;
         }
 
-        notify('seed_notice_copying');
-        // Keep the legacy copy attempt synchronous while the click activation is valid.
-        let copied = fallbackCopy(generatedMnemonic);
-        if (!copied && navigator.clipboard?.writeText && window.isSecureContext) {
-            try {
-                await navigator.clipboard.writeText(generatedMnemonic);
-                copied = true;
-            } catch (_) {}
-        }
-
-        notify(
-            copied ? 'seed_words_copied' : 'seed_words_copy_failed',
-            copied ? 'success' : 'error'
-        );
+        const copied = await copyToClipboard(generatedMnemonic);
+        showCopyAlert(copied);
     });
 
     document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
