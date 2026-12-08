@@ -863,7 +863,7 @@
 
                                                                     <span class="item-weight">
                                                                         @if ($variant->weight !== null)
-                                                                            {{ $variant->weight }}
+                                                                            {{ number_format((float) $variant->weight, 0, ',', ' ') }}
                                                                         @endif
                                                                         {{ $variant->unit }}
                                                                     </span>
@@ -909,7 +909,7 @@
 
                                                             <span class="item-weight">
                                                                 @if ($item->variants->first()->weight !== null)
-                                                                    {{ $item->variants->first()->weight }}
+                                                                    {{ number_format((float) $item->variants->first()->weight, 0, ',', ' ') }}
                                                                 @endif
                                                                 {{ $item->variants->first()->unit }}
                                                             </span>
@@ -956,7 +956,7 @@
 
                                                                     <span class="item-weight">
                                                                         @if ($variant->weight !== null)
-                                                                            {{ $variant->weight }}
+                                                                            {{ number_format((float) $variant->weight, 0, ',', ' ') }}
                                                                         @endif
                                                                         {{ $variant->unit }}
                                                                     </span>
