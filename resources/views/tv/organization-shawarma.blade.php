@@ -630,7 +630,12 @@
         .tv5-title span {
             color:inherit !important;
         }
-    </style>
+    
+        /* Убираем линию-разделитель между шапкой и карточками блюд. */
+        .tv5-header {
+            border-bottom:0 !important;
+        }
+</style>
 </head>
 <body>
     <main class="tv5-page">
