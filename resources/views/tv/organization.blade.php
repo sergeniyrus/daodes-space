@@ -12,10 +12,10 @@
             min-height: 100vh;
             color: #fff;
             font-family: Arial, Helvetica, sans-serif;
-            background-color: {{ $screen === 4 ? '#f5f7f2' : '#0a1a1a' }};
-            background-image: @if($screen !== 4 && $backgroundUrl) url('{{ $backgroundUrl }}'), @endif
-                linear-gradient(135deg, {{ $screen === 4 ? '#fbfcf8, #edf3ee 55%, #f8f4eb' : '#0a1a1a, #101a18 55%, #0a1a1a' }});
-            background-size: @if($screen !== 4 && $backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif cover;
+            background-color: #0a1a1a;
+            background-image: @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
+                linear-gradient(135deg, #0a1a1a, #101a18 55%, #0a1a1a);
+            background-size: @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif cover;
             background-position: center;
             background-attachment: fixed;
         }
@@ -134,89 +134,74 @@
             border: 1px dashed rgba(212,175,55,.5); border-radius: 16px;
             background: rgba(5,18,14,.75);
         }
-        /* TV4 — СВЕТЛОЕ, ВОЗДУШНОЕ ОФОРМЛЕНИЕ БЕЗ ФОТОФОНА */
-        body.tv-screen--4 {
-            color: #304137;
-            background-color: #f5f7f2;
-            background-image: linear-gradient(135deg, #fbfcf8, #edf3ee 55%, #f8f4eb);
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
-        }
+        /* TV4: визуальная система TV2 без фирменного логотипа */
         .tv-screen--4 .tv-page {
-            padding: clamp(16px, 2vw, 32px);
+            padding: 30px;
         }
         .tv-screen--4 .tv-sections {
-            gap: clamp(14px, 1.5vw, 24px);
+            gap: 18px;
         }
         .tv-screen--4 .tv-column {
-            gap: clamp(12px, 1.1vw, 18px);
+            gap: 10px;
         }
         .tv-screen--4 .tv-section {
-            padding: clamp(12px, 1.15vw, 18px);
-            border: 1px solid #e0e9df;
-            border-radius: 18px;
-            background: rgba(255, 255, 255, .86);
-            box-shadow: 0 7px 24px rgba(49, 77, 57, .075);
-            backdrop-filter: blur(5px);
+            padding: 10px;
+            border: 1px solid rgba(218, 183, 111, .35);
+            border-radius: 15px;
+            background: rgba(35, 47, 40, .52);
+            box-shadow: 0 4px 18px rgba(0, 0, 0, .3);
         }
         .tv-screen--4 .tv-section-title {
-            margin: 0 0 10px;
-            padding: 2px 5px 7px;
-            color: #42634d;
-            font-size: clamp(21px, 1.65vw, 31px);
-            letter-spacing: .35px;
+            margin: 0 0 5px;
+            padding: 3px 5px 5px;
+            color: #ffaa00;
+            font-size: clamp(20px, 1.55vw, 30px);
+            line-height: 1.2;
             text-shadow: none;
         }
         .tv-screen--4 .tv-items {
-            gap: 9px;
+            gap: 8px;
         }
         .tv-screen--4 .tv-item {
-            padding: 9px 13px;
-            border: 1px solid #e8eee6;
-            border-radius: 13px;
-            background: rgba(255, 255, 255, .96);
-            box-shadow: 0 3px 11px rgba(52, 76, 57, .055);
+            padding: 5px 12px;
+            border: 1px solid rgba(218, 183, 111, .22);
+            border-radius: 10px;
+            background: rgba(42, 55, 48, .62);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .22);
         }
         .tv-screen--4 .tv-item-name,
         .tv-screen--4 .tv-shawarma-name {
-            color: #344f3c;
-            font-size: clamp(17px, 1.22vw, 25px);
-            line-height: 1.22;
+            color: #76d8fb;
+            font-size: clamp(17px, 1.2vw, 26px);
+            line-height: 1.2;
         }
         .tv-screen--4 .tv-item-description,
         .tv-screen--4 .tv-shawarma-description {
-            color: #68766c;
-            font-size: clamp(14px, .98vw, 18px);
-            line-height: 1.38;
+            color: #f1ead8;
+            font-size: clamp(15px, 1.05vw, 20px);
+            line-height: 1.4;
         }
         .tv-screen--4 .tv-item-weight,
         .tv-screen--4 .tv-shawarma-weight {
-            color: #748579;
-            font-size: clamp(14px, .95vw, 18px);
+            color: #00ff15;
+            font-size: clamp(15px, 1vw, 19px);
             font-weight: 700;
         }
         .tv-screen--4 .tv-item-price,
         .tv-screen--4 .tv-shawarma-price {
-            color: #b87936;
-            font-size: clamp(19px, 1.35vw, 27px);
-            font-weight: 900;
+            color: #ffaa00;
+            font-size: clamp(19px, 1.35vw, 28px);
         }
         .tv-screen--4 .tv-shawarma-head {
-            color: #718777;
+            color: #ffaa00;
         }
         .tv-screen--4 .tv-shawarma-row {
             min-height: 0;
-            padding: 8px 13px;
-            border: 1px solid #e8eee6;
-            border-radius: 13px;
-            background: rgba(255, 255, 255, .96);
-            box-shadow: 0 3px 11px rgba(52, 76, 57, .055);
-        }
-        .tv-screen--4 .tv-empty {
-            color: #54705a;
-            border-color: #dce8dc;
-            background: rgba(255, 255, 255, .85);
+            padding: 5px 12px;
+            border: 1px solid rgba(218, 183, 111, .22);
+            border-radius: 10px;
+            background: rgba(42, 55, 48, .62);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .22);
         }
         @media (max-width: 800px) {
             .tv-screen--4 .tv-page {
