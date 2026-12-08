@@ -8,7 +8,6 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
-use App\Http\Controllers\KeywordResetPasswordController;
 // use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,17 +28,21 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::get('forgot-password', [KeywordResetPasswordController::class, 'showKeywordForm'])
+    Route::get('forgot-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'show'])
                 ->name('password.request');
 
-    Route::post('forgot-password', [KeywordResetPasswordController::class, 'submitKeyword'])
+    Route::post('forgot-password/challenge', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'challenge'])
                 ->middleware('throttle:5,1')
                 ->name('partner.password.submit');
 
-    Route::get('reset-password', [KeywordResetPasswordController::class, 'showResetForm'])
+    Route::post('forgot-password/verify', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'verify'])
+                ->middleware('throttle:5,1')
+                ->name('partner.password.verify');
+
+    Route::get('reset-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'showResetForm'])
                 ->name('partner.password.reset');
 
-    Route::post('reset-password', [KeywordResetPasswordController::class, 'updatePassword'])
+    Route::post('reset-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'updatePassword'])
                 ->middleware('throttle:5,1')
                 ->name('partner.password.update');
 });

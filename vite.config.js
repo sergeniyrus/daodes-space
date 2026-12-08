@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/seed-registration.js',
                 'resources/js/seed-setup.js',
+                'resources/js/password-recovery.js',
                 'resources/js/bt_top.js',
                 'resources/js/chat_index.js',
                 'resources/js/chat/index.js',
