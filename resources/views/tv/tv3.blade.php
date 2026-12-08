@@ -14,11 +14,11 @@
         ========================================================= */
 
         :root {
-            --font-category: clamp(17px, 1.25vw, 24px);
-            --font-name: clamp(15px, 1vw, 20px);
-            --font-description: clamp(12px, 0.78vw, 16px);
-            --font-meta: clamp(12px, 0.75vw, 15px);
-            --font-price: clamp(15px, 0.95vw, 19px);
+            --font-category: clamp(20px, 1.45vw, 28px);
+            --font-name: clamp(18px, 1.2vw, 24px);
+            --font-description: clamp(15px, 0.95vw, 19px);
+            --font-meta: clamp(15px, 0.9vw, 18px);
+            --font-price: clamp(18px, 1.15vw, 23px);
 
             --color-gold: #ffd27a;
             --color-turquoise: #76d8fb;
@@ -285,10 +285,14 @@
         .variant-row {
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-end;
 
-            gap: 10px;
+            gap: 8px;
             min-width: 0;
+        }
+
+        .variant-row .item-weight {
+            margin-left: auto;
         }
 
         .item-weight {
@@ -424,14 +428,14 @@
 
         .milkshake-label {
             margin-bottom: 5px;
-            font-size: clamp(16px, 0.9vw, 20px);
+            font-size: clamp(19px, 1.05vw, 23px);
             font-weight: 900;
             color: var(--color-gold);
             text-transform: uppercase;
         }
 
         .milkshake-flavor {
-            font-size: clamp(17px, 1.05vw, 23px);
+            font-size: clamp(20px, 1.2vw, 26px);
             line-height: 1.35;
             font-weight: 600;
             color: var(--color-text);
@@ -477,7 +481,7 @@
             align-items: center;
             justify-content: center;
 
-            font-size: 30px;
+            font-size: 34px;
             font-weight: 700;
 
             color: var(--color-gold);
