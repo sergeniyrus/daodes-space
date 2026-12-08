@@ -383,6 +383,119 @@
             .tv-item-description { font-size: 13px; }
             .tv-item-price { font-size: 21px; }
         }
+
+        /* TV4: компактная раскладка на всю высоту ТВ без прокрутки. */
+        @media (min-width: 801px) {
+            html:has(.tv-screen--4),
+            body.tv-screen--4 {
+                height: 100%;
+                min-height: 0;
+                overflow: hidden;
+            }
+            .tv-screen--4 .tv-page {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
+                padding: clamp(7px, .65vw, 12px);
+                overflow: hidden;
+            }
+            .tv-screen--4 .tv-sections {
+                flex: 1 1 auto;
+                height: 100%;
+                min-height: 0;
+                align-items: stretch;
+                gap: clamp(7px, .65vw, 12px);
+            }
+            .tv-screen--4 .tv-column {
+                height: 100%;
+                min-height: 0;
+                gap: clamp(5px, .55vh, 9px);
+            }
+            .tv-screen--4 .tv-section {
+                display: flex;
+                flex: var(--tv4-grow, 1) 1 0;
+                flex-direction: column;
+                min-height: 0;
+                padding: clamp(7px, .65vw, 12px);
+                border-radius: 13px;
+            }
+            .tv-screen--4 .tv-section::before {
+                left: 12px;
+                right: 12px;
+            }
+            .tv-screen--4 .tv-section-title {
+                flex: 0 0 auto;
+                gap: 7px;
+                margin: 0 0 clamp(4px, .45vh, 7px);
+                padding: 1px 2px 2px;
+                border-bottom: 0;
+                font-size: clamp(17px, 1.45vw, 25px);
+                line-height: 1.05;
+            }
+            .tv-screen--4 .tv-items,
+            .tv-screen--4 .tv-section--shawarma .tv-items {
+                display: flex;
+                flex: 1 1 auto;
+                flex-direction: column;
+                min-height: 0;
+                gap: clamp(2px, .3vh, 5px);
+            }
+            .tv-screen--4 .tv-item,
+            .tv-screen--4 .tv-shawarma-row {
+                flex: 1 1 0;
+                min-height: 0;
+                gap: 7px;
+                padding: clamp(3px, .42vh, 6px) clamp(6px, .55vw, 10px);
+                border-radius: 9px;
+            }
+            .tv-screen--4 .tv-item > div:first-child {
+                min-width: 0;
+            }
+            .tv-screen--4 .tv-item-name,
+            .tv-screen--4 .tv-shawarma-name {
+                font-size: clamp(12px, 1.28vh, 18px);
+                line-height: 1.08;
+                overflow-wrap: anywhere;
+            }
+            .tv-screen--4 .tv-item-description,
+            .tv-screen--4 .tv-shawarma-description {
+                margin-top: 2px;
+                font-size: clamp(10px, .98vh, 13px);
+                line-height: 1.12;
+                overflow-wrap: anywhere;
+            }
+            .tv-screen--4 .tv-item-meta {
+                flex: 0 0 auto;
+                gap: 2px;
+            }
+            .tv-screen--4 .tv-item-weight,
+            .tv-screen--4 .tv-shawarma-weight {
+                font-size: clamp(10px, .95vh, 13px);
+            }
+            .tv-screen--4 .tv-item-price,
+            .tv-screen--4 .tv-shawarma-price {
+                min-width: 0;
+                padding: 3px 6px;
+                border-radius: 7px;
+                font-size: clamp(13px, 1.42vh, 19px);
+            }
+            .tv-screen--4 .tv-shawarma-head {
+                flex: 0 0 auto;
+                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                padding: 0 7px 3px;
+                font-size: clamp(9px, .82vh, 11px);
+            }
+            .tv-screen--4 .tv-shawarma-row {
+                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                column-gap: clamp(4px, .45vw, 8px);
+            }
+            .tv-screen--4 .tv-shawarma-option {
+                gap: 3px;
+            }
+        }
     </style>
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
