@@ -586,7 +586,7 @@
         .menu-section {
             border:1px solid rgba(133,99,63,.20) !important;
             border-radius:18px !important;
-            background:#f3ede2 !important;
+            background:rgba(243,237,226,.78) !important;
             box-shadow:0 5px 16px rgba(67,55,39,.09) !important;
         }
         .section-header {
