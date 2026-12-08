@@ -44,20 +44,28 @@
         }
         .tv5-header {
             display: flex;
-            align-items: flex-end;
+            align-items: center;
             justify-content: space-between;
-            gap: 24px;
+            gap: clamp(18px, 3vw, 54px);
             margin-bottom: clamp(20px, 2vw, 36px);
             padding: 0 4px 20px;
             border-bottom: 1px solid rgba(255, 202, 132, .24);
         }
-        .tv5-eyebrow {
-            margin-bottom: 9px;
-            color: #f0a76b;
-            font-size: clamp(11px, .85vw, 15px);
-            font-weight: 900;
-            letter-spacing: .24em;
-            text-transform: uppercase;
+        .tv5-logo {
+            display: block;
+            flex: 0 1 auto;
+            width: clamp(170px, 20vw, 310px);
+            max-height: 118px;
+            height: auto;
+            object-fit: contain;
+            object-position: left center;
+            opacity: .97;
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .48));
+        }
+        .tv5-heading {
+            flex: 0 1 auto;
+            margin-left: auto;
+            text-align: right;
         }
         .tv5-title {
             margin: 0;
@@ -69,17 +77,6 @@
             text-shadow: 0 5px 24px rgba(0,0,0,.4);
         }
         .tv5-title span { color: #ffb36e; }
-        .tv5-mark {
-            flex: 0 0 auto;
-            padding: 10px 16px;
-            border: 1px solid rgba(112, 220, 184, .38);
-            border-radius: 999px;
-            color: #b7f2dc;
-            background: rgba(15, 71, 58, .34);
-            font-size: clamp(11px, .85vw, 15px);
-            font-weight: 900;
-            letter-spacing: .13em;
-        }
         .tv5-section { margin: 0 0 22px; }
         .tv5-section-title {
             display: flex;
@@ -117,17 +114,23 @@
         .tv5-card::before {
             content: "";
             position: absolute;
+            z-index: 3;
             top: 0;
             left: 18px;
             right: 18px;
             height: 2px;
+            pointer-events: none;
             background: linear-gradient(90deg, transparent, #ffbd7d, #e97849, #70d6b3, transparent);
             opacity: .9;
         }
         .tv5-photo {
             position: relative;
+            z-index: 1;
+            align-self: stretch;
             min-height: 210px;
+            margin: 8px;
             overflow: hidden;
+            border-radius: 14px;
             background: linear-gradient(145deg, #9c5730, #3c2a22 55%, #1b3d34);
         }
         .tv5-photo::after {
@@ -142,6 +145,7 @@
             width: 100%;
             height: 100%;
             min-height: 210px;
+            border-radius: inherit;
             object-fit: cover;
         }
         .tv5-photo-placeholder {
@@ -241,8 +245,9 @@
         }
         @media (max-width: 620px) {
             .tv5-page { padding: 14px; }
-            .tv5-header { align-items: flex-start; flex-direction: column; gap: 14px; }
-            .tv5-title { font-size: clamp(32px, 10vw, 48px); }
+            .tv5-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
+            .tv5-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
+            .tv5-title { font-size: clamp(24px, 7vw, 38px); }
             .tv5-card { grid-template-columns: 1fr; }
             .tv5-photo, .tv5-photo img, .tv5-photo-placeholder { min-height: 190px; max-height: 230px; }
             .tv5-content { padding: 15px; }
@@ -255,11 +260,14 @@
 <body>
     <main class="tv5-page">
         <header class="tv5-header">
-            <div>
-                <div class="tv5-eyebrow">{{ $organization->name }} · меню</div>
+            <img
+                class="tv5-logo"
+                src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                alt="{{ $organization->name }}"
+            >
+            <div class="tv5-heading">
                 <h1 class="tv5-title">ШАУРМА <span>&</span> ДЁНЕР</h1>
             </div>
-            <div class="tv5-mark">TV · 05</div>
         </header>
 
         @forelse ($sections as $section)
