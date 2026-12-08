@@ -126,8 +126,8 @@ if (config.needsSeedMigration) {
     backupConfirmed?.addEventListener('change', refreshMigrationReady);
 }
 
-const showError = message => {
-    errorElement.textContent = message;
+const showError = errorMessage => {
+    errorElement.textContent = errorMessage;
     button.disabled = false;
     button.textContent = message('seed_setup_confirm');
 };
