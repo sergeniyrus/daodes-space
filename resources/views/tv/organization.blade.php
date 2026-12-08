@@ -294,50 +294,50 @@
         .tv-screen--4 .tv-section--shawarma {
             --section-glow: rgba(255, 151, 67, .27);
             border-color: rgba(244, 164, 91, .48);
-            background: linear-gradient(125deg, rgba(92, 48, 27, .96) 0%, rgba(52, 34, 26, .94) 48%, rgba(23, 29, 23, .95) 100%);
+            background: linear-gradient(125deg, rgba(92, 48, 27, .58) 0%, rgba(52, 34, 26, .58) 48%, rgba(23, 29, 23, .58) 100%);
         }
         .tv-screen--4 .tv-section--shawarma::before {
             background: linear-gradient(90deg, #ffbd70, #f07843, #ffe0a3);
         }
         .tv-screen--4 .tv-section--shawarma .tv-shawarma-row {
             border-color: rgba(255, 190, 125, .22);
-            background: linear-gradient(105deg, rgba(115, 64, 37, .82), rgba(62, 42, 31, .88));
+            background: linear-gradient(105deg, rgba(115, 64, 37, .76), rgba(62, 42, 31, .76));
         }
         .tv-screen--4 .tv-section--hotdogs {
             --section-glow: rgba(255, 92, 112, .25);
             border-color: rgba(255, 133, 133, .45);
-            background: linear-gradient(125deg, rgba(91, 35, 48, .96) 0%, rgba(53, 29, 39, .94) 52%, rgba(24, 27, 25, .95) 100%);
+            background: linear-gradient(125deg, rgba(91, 35, 48, .58) 0%, rgba(53, 29, 39, .58) 52%, rgba(24, 27, 25, .58) 100%);
         }
         .tv-screen--4 .tv-section--hotdogs::before {
             background: linear-gradient(90deg, #ffbd75, #ff647b, #ffd1a0);
         }
         .tv-screen--4 .tv-section--hotdogs .tv-item {
             border-color: rgba(255, 153, 153, .2);
-            background: linear-gradient(105deg, rgba(117, 49, 61, .78), rgba(62, 35, 43, .88));
+            background: linear-gradient(105deg, rgba(117, 49, 61, .76), rgba(62, 35, 43, .76));
         }
         .tv-screen--4 .tv-section--pasta {
             --section-glow: rgba(177, 129, 255, .27);
             border-color: rgba(183, 151, 255, .46);
-            background: linear-gradient(125deg, rgba(66, 43, 99, .96) 0%, rgba(39, 31, 62, .94) 52%, rgba(21, 26, 26, .95) 100%);
+            background: linear-gradient(125deg, rgba(66, 43, 99, .58) 0%, rgba(39, 31, 62, .58) 52%, rgba(21, 26, 26, .58) 100%);
         }
         .tv-screen--4 .tv-section--pasta::before {
             background: linear-gradient(90deg, #e0b7ff, #a58aff, #f4d0ff);
         }
         .tv-screen--4 .tv-section--pasta .tv-item {
             border-color: rgba(194, 169, 255, .22);
-            background: linear-gradient(105deg, rgba(83, 58, 119, .8), rgba(48, 39, 69, .88));
+            background: linear-gradient(105deg, rgba(83, 58, 119, .76), rgba(48, 39, 69, .76));
         }
         .tv-screen--4 .tv-section--wok {
             --section-glow: rgba(58, 211, 190, .26);
             border-color: rgba(90, 218, 196, .46);
-            background: linear-gradient(125deg, rgba(17, 83, 79, .96) 0%, rgba(17, 51, 53, .94) 52%, rgba(18, 28, 27, .95) 100%);
+            background: linear-gradient(125deg, rgba(17, 83, 79, .58) 0%, rgba(17, 51, 53, .58) 52%, rgba(18, 28, 27, .58) 100%);
         }
         .tv-screen--4 .tv-section--wok::before {
             background: linear-gradient(90deg, #8ff5d8, #35cdbb, #c0ffe8);
         }
         .tv-screen--4 .tv-section--wok .tv-item {
             border-color: rgba(105, 230, 207, .2);
-            background: linear-gradient(105deg, rgba(22, 100, 91, .78), rgba(23, 57, 57, .88));
+            background: linear-gradient(105deg, rgba(22, 100, 91, .76), rgba(23, 57, 57, .76));
         }
         .tv-screen--4 .tv-section--shawarma .tv-section-title { color: #ffe0b0; }
         .tv-screen--4 .tv-section--hotdogs .tv-section-title { color: #ffd0cf; }
@@ -379,8 +379,8 @@
             .tv-section { padding: 13px; }
             .tv-section-title { font-size: 21px; }
             .tv-item { padding: 10px; }
-            .tv-item-name { font-size: 17px; }
-            .tv-item-description { font-size: 13px; }
+            .tv-item-name { font-size: 18px; }
+            .tv-item-description { font-size: 14px; }
             .tv-item-price { font-size: 21px; }
         }
 
@@ -502,7 +502,7 @@
         /* TV4: светлые карточки и тёплая палитра в едином стиле с TV5–TV7. */
         .tv-screen--4 .tv-section {
             border: 1px solid rgba(133,99,63,.22);
-            background: linear-gradient(145deg, rgba(255,249,239,.97), rgba(247,239,226,.96));
+            background: linear-gradient(145deg, rgba(255,249,239,.58), rgba(247,239,226,.58));
             box-shadow: 0 8px 22px rgba(74,57,38,.13), inset 0 1px 0 rgba(255,255,255,.92);
         }
         .tv-screen--4 .tv-section::before {
@@ -527,8 +527,8 @@
         .tv-screen--4 .tv-section--pasta .tv-item,
         .tv-screen--4 .tv-section--wok .tv-item {
             border: 1px solid rgba(133,99,63,.16);
-            background: #fff9ef;
-            box-shadow: 0 5px 14px rgba(74,57,38,.10), inset 0 1px 0 rgba(255,255,255,.95);
+            background: rgba(255,249,239,.76);
+            box-shadow: 0 5px 14px rgba(74,57,38,.10), inset 0 1px 0 rgba(255,255,255,.76);
         }
         .tv-screen--4 .tv-item-name,
         .tv-screen--4 .tv-shawarma-name {
@@ -559,12 +559,12 @@
         @media (min-width: 801px) {
             .tv-screen--4 .tv-item-name,
             .tv-screen--4 .tv-shawarma-name {
-                font-size: clamp(15px, 1.55vh, 22px);
+                font-size: clamp(17px, 1.85vh, 26px);
                 line-height: 1.12;
             }
             .tv-screen--4 .tv-item-description,
             .tv-screen--4 .tv-shawarma-description {
-                font-size: clamp(11px, 1.08vh, 15px);
+                font-size: clamp(12px, 1.35vh, 18px);
                 line-height: 1.16;
             }
             .tv-screen--4 .tv-item-weight,
