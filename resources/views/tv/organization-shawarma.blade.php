@@ -635,7 +635,61 @@
         .tv5-header {
             border-bottom:0 !important;
         }
-</style>
+
+
+        /* Единая светлая ресторанная тема: TV5 — тёплый песочный акцент. */
+        body {
+            color:#39332c !important;
+            background-color:#e9e3d8 !important;
+            background-image:
+                radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.72) 0%, transparent 42%),
+                radial-gradient(ellipse at 88% 18%, rgba(214,184,145,.22) 0%, transparent 42%),
+                linear-gradient(125deg,#e9e3d8 0%,#eee8df 52%,#e4ddd1 100%) !important;
+            background-attachment:fixed;
+        }
+        body::before { display:none !important; }
+        .tv5-header { border-bottom:0 !important; }
+        .tv5-title {
+            color:#38332d !important;
+            text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
+        }
+        .tv5-title span { color:inherit !important; }
+        .tv5-card {
+            background:#fff9ef !important;
+            border:1px solid rgba(133,99,63,.18) !important;
+            box-shadow:0 7px 20px rgba(74,57,38,.13), inset 0 1px 0 rgba(255,255,255,.9) !important;
+        }
+        .tv5-card::before {
+            background:linear-gradient(90deg,transparent,#c49a6c,#d8b58c,transparent) !important;
+            opacity:.8 !important;
+        }
+        .tv5-name { color:#38332d !important; }
+        .tv5-name::after {
+            background:linear-gradient(90deg,#c49a6c,rgba(196,154,108,.12)) !important;
+            box-shadow:none !important;
+        }
+        .tv5-description { color:#655f56 !important; }
+        .tv5-option {
+            background:#f2e8d9 !important;
+            border:1px solid rgba(155,112,68,.2) !important;
+        }
+        .tv5-option--more {
+            background:#e9eee4 !important;
+            border-color:rgba(105,135,94,.25) !important;
+        }
+        .tv5-option-label { color:#8d6038 !important; }
+        .tv5-option--more .tv5-option-label { color:#59734f !important; }
+        .tv5-option-weight { color:#71695f !important; }
+        .tv5-option-price { color:#9b5e2e !important; }
+        .tv5-option--more .tv5-option-price { color:#627b50 !important; }
+        .tv5-photo, .tv5-photo-placeholder { background:#e8dfd2 !important; }
+        .tv5-photo-placeholder { color:#786b5d !important; }
+        .tv5-empty {
+            color:#5f554a !important;
+            background:#fff9ef !important;
+            border-color:rgba(155,112,68,.3) !important;
+        }
+    </style>
 </head>
 <body>
     <main class="tv5-page">
