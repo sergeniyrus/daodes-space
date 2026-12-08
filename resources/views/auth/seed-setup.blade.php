@@ -125,6 +125,76 @@ window.DAODESSeedSetupConfig = {
     needsSeedMigration: @json($needsSeedMigration),
     messages: @json($seedSetupMessages),
 };
+
+// Обработчики копирования намеренно независимы от Vite-модуля Seed V2.
+// Даже если модуль не загрузился из-за ошибки импорта, кнопки остаются рабочими.
+(() => {
+    const successMessage = 'Скопировано в буфер обмена!';
+    const failureMessage = 'Не удалось скопировать в буфер обмена. Выделите текст и скопируйте вручную.';
+
+    const fallbackCopy = value => {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.top = '0';
+        helper.style.left = '0';
+        helper.style.width = '1px';
+        helper.style.height = '1px';
+        helper.style.padding = '0';
+        helper.style.border = '0';
+        helper.style.opacity = '0.01';
+        document.body.appendChild(helper);
+
+        let copied = false;
+        try {
+            helper.focus();
+            helper.select();
+            helper.setSelectionRange(0, helper.value.length);
+            copied = document.execCommand('copy');
+        } catch (error) {
+            copied = false;
+        } finally {
+            helper.remove();
+        }
+        return copied;
+    };
+
+    const copyText = value => {
+        if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(value).then(
+                () => true,
+                () => fallbackCopy(value)
+            );
+        }
+        return Promise.resolve(fallbackCopy(value));
+    };
+
+    document.getElementById('copySeedPassphraseButton')?.addEventListener('click', async () => {
+        const input = document.getElementById('seedPassphraseInput');
+        const value = input?.value ?? '';
+        if (!value.trim()) {
+            window.alert('Сначала введите или сгенерируйте секретную passphrase.');
+            input?.focus();
+            return;
+        }
+
+        const copied = await copyText(value);
+        window.alert(copied ? successMessage : failureMessage);
+    });
+
+    document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
+        const phrase = document.getElementById('seedPhraseDisplay')?.textContent?.trim() ?? '';
+        const generatingText = window.DAODESSeedSetupConfig?.messages?.seed_generating ?? '';
+        if (!phrase || phrase === generatingText.trim()) {
+            window.alert('24 слова ещё генерируются. Повторите попытку через секунду.');
+            return;
+        }
+
+        const copied = await copyText(phrase);
+        window.alert(copied ? successMessage : failureMessage);
+    });
+})();
 </script>
 @endsection
 
