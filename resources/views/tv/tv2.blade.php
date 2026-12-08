@@ -81,7 +81,7 @@
 
             display: grid;
 
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr) minmax(0, 1fr);
 
             gap: 18px;
         }
