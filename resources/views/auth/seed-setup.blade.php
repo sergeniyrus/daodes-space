@@ -73,17 +73,16 @@
         <button type="button" class="des-btn" id="copySeedPhraseButton">{{ __('auth.seed_copy_words') }}</button>
 
         <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_passphrase_label') }}</label>
-        <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+        <input id="seedPassphraseInput" class="seed-setup-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="{{ __('auth.seed_passphrase_placeholder') }}">
         <button type="button" class="des-btn" id="generateSeedPassphraseButton">{{ __('auth.seed_generate_passphrase') }}</button>
-        <button type="button" class="des-btn" id="toggleSeedPassphraseVisibility" aria-pressed="false">{{ __('auth.seed_show_passphrase') }}</button>
         <button type="button" class="des-btn" id="copySeedPassphraseButton">{{ __('auth.seed_copy_passphrase') }}</button>
         <p class="seed-instruction" style="color:#ffcf80;">
             {{ __('auth.seed_passphrase_save_warning') }}
         </p>
 
         <label for="seedPassphraseConfirm" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_confirm_passphrase_label') }}</label>
-        <input id="seedPassphraseConfirm" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+        <input id="seedPassphraseConfirm" class="seed-setup-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="{{ __('auth.seed_confirm_passphrase_placeholder') }}">
 
         <label class="seed-setup-check">
@@ -99,7 +98,7 @@
         <textarea id="seedPhraseInput" class="seed-setup-field" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="{{ __('auth.seed_words_placeholder') }}"></textarea>
         <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_passphrase_label') }}</label>
-        <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+        <input id="seedPassphraseInput" class="seed-setup-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="{{ __('auth.seed_passphrase_placeholder') }}">
     @endif
 
