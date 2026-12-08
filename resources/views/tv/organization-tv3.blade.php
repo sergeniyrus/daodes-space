@@ -693,91 +693,84 @@
         | НАЗВАНИЯ РАЗДЕЛОВ ПОЛУЧАЕМ ИЗ БАЗЫ ДАННЫХ
         |--------------------------------------------------------------------------
         */
-        $menuSections = [
-            'homemade' => [
-                'id' => 5,
-                'items' => collect(),
-            ],
-            'cocktails' => [
-                'id' => 6,
-                'items' => collect(),
-                'milkshake_flavors' => collect(),
-            ],
-            'soft' => [
-                'id' => 7,
-                'items' => collect(),
-            ],
-            'coffee' => [
-                'id' => 11,
-                'items' => collect(),
-            ],
-            'desserts' => [
-                'id' => 8,
-                'items' => collect(),
-            ],
-            'beer' => [
-                'id' => 12,
-                'items' => collect(),
-            ],
-            'confectionery' => [
-                'id' => 13,
-                'items' => collect(),
-            ],
+        // В организации собственные ID разделов. Находим их по названиям,
+        // а не используем ID старого общего меню TV3.
+        $sectionDefinitions = [
+            'homemade' => ['match' => '/варим\\s+сами/u'],
+            'cocktails' => ['match' => '/коктейл/u'],
+            'soft' => ['match' => '/напит/u'],
+            'coffee' => ['match' => '/кофе/u'],
+            'desserts' => ['match' => '/морожен/u'],
+            'beer' => ['match' => '/пиво/u'],
+            'confectionery' => ['match' => '/кондитер/u'],
         ];
 
-        /*
-        |--------------------------------------------------------------------------
-        | НАПОЛНЕНИЕ КАТЕГОРИЙ И ОСОБАЯ ОБРАБОТКА МОЛОЧНОГО КОКТЕЙЛЯ
-        |--------------------------------------------------------------------------
-        */
-        foreach ($menuSections as $sectionKey => $section) {
+        $menuSections = [];
+
+        foreach ($sectionDefinitions as $sectionKey => $definition) {
+            $organizationSection = $sections->first(function ($section) use ($definition) {
+                return preg_match($definition['match'], mb_strtolower(trim($section->name)));
+            });
+
+            if (!$organizationSection) {
+                continue;
+            }
+
             $sectionItems = $groupedItems
-                ->filter(function ($item) use ($section) {
-                    return (int) $item->menu_section_id === (int) $section['id'];
+                ->filter(function ($item) use ($organizationSection) {
+                    return (int) $item->menu_section_id === (int) $organizationSection->id;
                 })
                 ->values();
 
+            $menuSection = [
+                'id' => (int) $organizationSection->id,
+                'items' => $sectionItems,
+            ];
+
             if ($sectionKey === 'cocktails') {
-                $milkshakeFlavors = $sectionItems
+                $menuSection['milkshake_flavors'] = $sectionItems
                     ->filter(function ($item) {
                         $name = mb_strtolower(trim($item->name));
                         return $name !== 'молочный коктейль' && $name !== 'мохито';
                     })
                     ->map(function ($item) {
-                        $flavor = preg_replace(
-                            '/^молочный\s+коктейль[\s\-–—:]*/iu',
+                        return trim(preg_replace(
+                            '/^молочный\\s+коктейль[\\s\\-–—:]*/iu',
                             '',
                             trim($item->name)
-                        );
-
-                        return trim($flavor);
+                        ));
                     })
-                    ->filter(function ($flavor) {
-                        return $flavor !== '';
-                    })
+                    ->filter(fn ($flavor) => $flavor !== '')
                     ->unique()
                     ->values();
 
-                $sectionItems = $sectionItems
+                $menuSection['items'] = $sectionItems
                     ->reject(function ($item) {
                         $name = mb_strtolower(trim($item->name));
                         return $name !== 'молочный коктейль' && $name !== 'мохито';
                     })
                     ->values();
-
-                $section['milkshake_flavors'] = $milkshakeFlavors;
             }
 
-            $section['items'] = $sectionItems;
-            $menuSections[$sectionKey] = $section;
+            $menuSections[$sectionKey] = $menuSection;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | ЧЕТЫРЕ КОЛОНКИ TV3
-        | КОКТЕЙЛИ — ПОД МОРОЖЕНЫМ, РАЗДЕЛ 13 — НА МЕСТЕ КОКТЕЙЛЕЙ
-        |--------------------------------------------------------------------------
-        */
+        // Неизвестные категории TV3 также показываем, а не теряем.
+        $knownSectionIds = collect($menuSections)->pluck('id')->all();
+        $extraSections = $sections
+            ->reject(fn ($section) => in_array((int) $section->id, $knownSectionIds, true))
+            ->values();
+
+        foreach ($extraSections as $index => $extraSection) {
+            $key = 'extra-' . $index;
+            $menuSections[$key] = [
+                'id' => (int) $extraSection->id,
+                'items' => $groupedItems
+                    ->filter(fn ($item) => (int) $item->menu_section_id === (int) $extraSection->id)
+                    ->values(),
+            ];
+        }
+
         $menuColumns = [
             [
                 'class' => 'left-column',
@@ -796,6 +789,21 @@
                 'sections' => ['beer'],
             ],
         ];
+
+        foreach ($menuColumns as &$column) {
+            $column['sections'] = array_values(array_filter(
+                $column['sections'],
+                fn ($key) => isset($menuSections[$key])
+            ));
+        }
+        unset($column);
+
+        if ($extraSections->isNotEmpty()) {
+            $menuColumns[0]['sections'] = array_merge(
+                $menuColumns[0]['sections'],
+                $extraSections->keys()->map(fn ($index) => 'extra-' . $index)->all()
+            );
+        }
     @endphp
 
     <div class="tv-screen">
