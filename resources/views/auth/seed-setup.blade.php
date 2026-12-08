@@ -69,6 +69,12 @@
         <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="Минимум 6 разных слов списка BIP-39">
         <button type="button" class="des-btn" id="generateSeedPassphraseButton">Сгенерировать 6 случайных слов</button>
+        <button type="button" class="des-btn" id="toggleSeedPassphraseVisibility" aria-pressed="false">Показать passphrase</button>
+        <button type="button" class="des-btn" id="copySeedPassphraseButton">Скопировать passphrase</button>
+        <p class="seed-instruction" style="color:#ffcf80;">
+            После генерации passphrase будет показана открыто. Обязательно запишите или скопируйте её до продолжения.
+            Не сохраняйте оба секрета в одном месте.
+        </p>
 
         <label for="seedPassphraseConfirm" style="display:block;text-align:left;color:#a0ff08;">Повторите passphrase</label>
         <input id="seedPassphraseConfirm" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"

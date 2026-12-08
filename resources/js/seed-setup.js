@@ -46,11 +46,41 @@ if (config.needsSeedMigration) {
         }
     });
 
+    const passphraseVisibilityButton = document.getElementById('toggleSeedPassphraseVisibility');
+    const copyPassphraseButton = document.getElementById('copySeedPassphraseButton');
+
+    passphraseVisibilityButton?.addEventListener('click', () => {
+        const isVisible = passphraseInput.type === 'text';
+        passphraseInput.type = isVisible ? 'password' : 'text';
+        passphraseConfirm.type = isVisible ? 'password' : 'text';
+        passphraseVisibilityButton.textContent = isVisible ? 'Показать passphrase' : 'Скрыть passphrase';
+        passphraseVisibilityButton.setAttribute('aria-pressed', String(!isVisible));
+    });
+
+    copyPassphraseButton?.addEventListener('click', async () => {
+        if (!passphraseInput.value) {
+            errorElement.textContent = 'Сначала задайте или сгенерируйте passphrase.';
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(passphraseInput.value);
+            errorElement.textContent = 'Passphrase скопирована. Сохраните её отдельно от 24 слов.';
+        } catch {
+            errorElement.textContent = 'Не удалось скопировать. Покажите passphrase и запишите её вручную.';
+        }
+    });
+
     document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
         const phrase = generateRecoveryPassphrase(6);
         passphraseInput.value = phrase;
         passphraseConfirm.value = phrase;
-        errorElement.textContent = 'Создана новая случайная passphrase. Сохраните её отдельно от 24 слов.';
+        passphraseInput.type = 'text';
+        passphraseConfirm.type = 'text';
+        if (passphraseVisibilityButton) {
+            passphraseVisibilityButton.textContent = 'Скрыть passphrase';
+            passphraseVisibilityButton.setAttribute('aria-pressed', 'true');
+        }
+        errorElement.textContent = 'Passphrase показана открыто. Сохраните её отдельно от 24 слов.';
         refreshMigrationReady();
     });
 
