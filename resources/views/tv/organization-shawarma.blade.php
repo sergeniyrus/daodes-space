@@ -12,11 +12,11 @@
             min-height: 100vh;
             color: #fff8ed;
             font-family: Inter, Arial, Helvetica, sans-serif;
-            background-color: #17100d;
+            background-color: #59402f;
             background-image:
                 @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
-                radial-gradient(ellipse at 12% 0%, #63351f 0%, transparent 42%),
-                linear-gradient(135deg, #1a100d 0%, #251711 52%, #101715 100%);
+                radial-gradient(ellipse at 12% 0%, #b97848 0%, transparent 46%),
+                linear-gradient(135deg, #503526 0%, #67432e 52%, #31443b 100%);
             background-size:
                 @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif
                 cover, cover;
@@ -31,7 +31,7 @@
             pointer-events: none;
             background:
                 radial-gradient(ellipse at 88% 12%, rgba(35, 155, 125, .17), transparent 38%),
-                linear-gradient(120deg, rgba(14, 9, 7, .82), rgba(17, 12, 10, .72) 55%, rgba(8, 18, 16, .82));
+                linear-gradient(120deg, rgba(35, 23, 16, .42), rgba(39, 27, 20, .34) 55%, rgba(17, 34, 28, .42));
             backdrop-filter: saturate(.88);
         }
         .tv5-page {
@@ -108,7 +108,7 @@
             overflow: hidden;
             border: 1px solid rgba(255, 196, 137, .22);
             border-radius: 20px;
-            background: linear-gradient(125deg, rgba(83, 47, 31, .94), rgba(42, 31, 26, .96) 58%, rgba(24, 35, 30, .96));
+            background: linear-gradient(125deg, rgba(133, 83, 51, .94), rgba(91, 65, 49, .95) 58%, rgba(55, 75, 63, .95));
             box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
         }
         .tv5-card::before {
@@ -189,12 +189,12 @@
         .tv5-options {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 9px;
-            margin-top: 16px;
+            gap: 8px;
+            margin-top: 10px;
         }
         .tv5-option {
             min-width: 0;
-            padding: 11px 12px;
+            padding: 8px 10px;
             border: 1px solid rgba(255, 203, 148, .2);
             border-radius: 13px;
             background: linear-gradient(145deg, rgba(117, 69, 43, .48), rgba(65, 46, 35, .58));
@@ -205,7 +205,8 @@
         }
         .tv5-option-label {
             display: block;
-            margin-bottom: 6px;
+            display: inline;
+            margin: 0 8px 0 0;
             color: #f5c18d;
             font-size: clamp(10px, .72vw, 13px);
             font-weight: 950;
@@ -213,6 +214,8 @@
             line-height: 1.15;
         }
         .tv5-option--more .tv5-option-label { color: #9ce8ca; }
+        .tv5-option-weight { display: inline; margin: 0 8px 0 0; }
+        .tv5-option-price { display: inline; font-size: clamp(18px, 1.45vw, 27px); }
         .tv5-option-weight {
             display: block;
             margin-bottom: 5px;
@@ -337,9 +340,7 @@
                                     @if ($standardItem)
                                         <div class="tv5-option">
                                             <span class="tv5-option-label">СТАНДАРТ</span>
-                                            <span class="tv5-option-weight">
-                                                {{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '—' }} {{ $standardItem->unit }}
-                                            </span>
+                                            <span class="tv5-option-weight">{{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '—' }} {{ $standardItem->unit }}</span>
                                             <span class="tv5-option-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
                                         </div>
                                     @endif
@@ -347,9 +348,7 @@
                                     @if ($moreMeatItem)
                                         <div class="tv5-option tv5-option--more">
                                             <span class="tv5-option-label">БОЛЬШЕ МЯСА</span>
-                                            <span class="tv5-option-weight">
-                                                {{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '—' }} {{ $moreMeatItem->unit }}
-                                            </span>
+                                            <span class="tv5-option-weight">{{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '—' }} {{ $moreMeatItem->unit }}</span>
                                             <span class="tv5-option-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
                                         </div>
                                     @endif
