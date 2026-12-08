@@ -630,7 +630,11 @@
             padding-left:clamp(10px,1vw,18px);
         }
 
-</style>
+        /* Амперсанд в заголовке не выделяется отдельным цветом. */
+        .tv7-title span {
+            color:inherit !important;
+        }
+    </style>
 </head>
 <body>
     <main class="tv7-page">
