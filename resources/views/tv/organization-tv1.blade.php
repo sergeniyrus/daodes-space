@@ -415,6 +415,242 @@
             .tv1-weight { font-size: 13px; }
             .tv1-price { font-size: 21px; }
         }
+        /* TV1: единая светлая ресторанная тема и карточки как на TV5–TV7. */
+        body {
+            color:#39332c !important;
+            background-color:#e9e3d8 !important;
+            @if($backgroundUrl)
+                background-image:url('{{ $backgroundUrl }}') !important;
+                background-size:{{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }} !important;
+            @else
+                background-image:
+                    radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.72) 0%, transparent 42%),
+                    radial-gradient(ellipse at 88% 18%, rgba(214,184,145,.22) 0%, transparent 42%),
+                    linear-gradient(125deg,#e9e3d8 0%,#eee8df 52%,#e4ddd1 100%) !important;
+            @endif
+            background-position:center center !important;
+            background-repeat:no-repeat !important;
+            background-attachment:fixed;
+        }
+        body::before { display:none !important; }
+
+        .tv1-header {
+            justify-content:space-between;
+            min-height:clamp(88px,13vh,150px);
+            margin-bottom:clamp(10px,1vw,18px);
+            padding:0 4px;
+            border:0 !important;
+        }
+        .tv1-logo {
+            width:auto;
+            max-width:32%;
+            height:90%;
+            max-height:clamp(70px,11vh,132px);
+            object-fit:contain;
+            filter:drop-shadow(0 3px 8px rgba(42,27,9,.2));
+        }
+        .tv1-heading {
+            min-width:0;
+            margin-left:auto;
+            text-align:right;
+        }
+        .tv1-title {
+            margin:0;
+            color:goldenrod !important;
+            font-size:clamp(28px,3.2vw,60px);
+            font-weight:950;
+            line-height:1;
+            letter-spacing:-.035em;
+            text-shadow:
+                0 1px 2px rgba(42,27,9,.98),
+                0 3px 5px rgba(42,27,9,.92),
+                0 6px 12px rgba(42,27,9,.82),
+                0 10px 22px rgba(42,27,9,.68),
+                0 0 18px rgba(126,82,18,.42) !important;
+        }
+
+        /* Разделы остаются в исходных трёх колонках, меняется только оформление. */
+        .tv1-panel {
+            border:1px solid rgba(133,99,63,.2) !important;
+            border-radius:20px;
+            background:rgba(255,249,239,.68) !important;
+            box-shadow:0 7px 20px rgba(74,57,38,.11), inset 0 1px 0 rgba(255,255,255,.78) !important;
+            backdrop-filter:blur(7px);
+        }
+        .tv1-panel--pasta,
+        .tv1-panel--grill,
+        .tv1-panel--hotdogs {
+            border-color:rgba(133,99,63,.2) !important;
+            background:rgba(255,249,239,.68) !important;
+        }
+        .tv1-section-title,
+        .tv1-panel--pasta .tv1-section-title,
+        .tv1-panel--grill .tv1-section-title,
+        .tv1-panel--hotdogs .tv1-section-title {
+            color:#8d6038 !important;
+            font-size:clamp(19px,1.55vw,29px);
+            letter-spacing:.045em;
+            text-shadow:none;
+        }
+        .tv1-section-title::after,
+        .tv1-panel--pasta .tv1-section-title::after,
+        .tv1-panel--grill .tv1-section-title::after,
+        .tv1-panel--hotdogs .tv1-section-title::after {
+            height:1px;
+            background:linear-gradient(90deg,rgba(196,154,108,.65),transparent) !important;
+        }
+
+        /* Карточка TV5–TV7: фото слева, название/описание по центру,
+           цена и вес в отдельной правой колонке. */
+        .tv1-card {
+            container-type:size;
+            grid-template-columns:minmax(105px,34%) minmax(0,1fr) minmax(100px,20%);
+            border:1px solid rgba(133,99,63,.18) !important;
+            border-radius:clamp(12px,1.1vw,20px);
+            background:#fff9ef !important;
+            box-shadow:0 7px 20px rgba(74,57,38,.13), inset 0 1px 0 rgba(255,255,255,.9) !important;
+        }
+        .tv1-card::before {
+            background:linear-gradient(90deg,transparent,#c49a6c,#d8b58c,transparent) !important;
+            opacity:.8 !important;
+        }
+        .tv1-photo {
+            width:auto;
+            height:calc(100cqh - 10px);
+            max-width:calc(100% - 5px);
+            max-height:none;
+            aspect-ratio:1 / 1;
+            margin:0 0 0 5px;
+            justify-self:start;
+            align-self:center;
+            border-radius:16px;
+            background:#e8dfd2 !important;
+        }
+        .tv1-photo::after { display:none !important; content:none !important; }
+        .tv1-photo img {
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            object-fit:cover;
+            filter:none !important;
+            opacity:1 !important;
+        }
+        .tv1-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-height:0;
+            color:#786b5d !important;
+            background:#e8dfd2 !important;
+        }
+        .tv1-content { display:contents; }
+        .tv1-content > div:first-child {
+            grid-column:2;
+            grid-row:1;
+            align-self:stretch;
+            min-width:0;
+            padding:clamp(11px,1vw,19px) clamp(10px,1vw,18px);
+        }
+        .tv1-name,
+        .tv1-panel--pasta .tv1-name,
+        .tv1-panel--grill .tv1-name,
+        .tv1-panel--hotdogs .tv1-name {
+            position:relative;
+            margin:0 0 clamp(2px,.2vw,4px);
+            padding-bottom:clamp(2px,.2vw,4px);
+            color:#38332d !important;
+            font-size:clamp(19px,1.65vw,31px);
+            line-height:1.08;
+        }
+        .tv1-name::after {
+            content:"";
+            display:block;
+            width:clamp(110px,13vw,230px);
+            height:3px;
+            margin-top:clamp(2px,.2vw,4px);
+            border-radius:3px;
+            background:linear-gradient(90deg,#c49a6c,rgba(196,154,108,.12)) !important;
+        }
+        .tv1-description,
+        .tv1-panel--pasta .tv1-description,
+        .tv1-panel--grill .tv1-description,
+        .tv1-panel--hotdogs .tv1-description {
+            margin-top:2px;
+            color:#655f56 !important;
+            font-size:clamp(14px,1.12vw,21px);
+            line-height:1.3;
+            -webkit-line-clamp:4;
+        }
+        .tv1-meta {
+            grid-column:3;
+            grid-row:1;
+            display:flex;
+            flex-direction:column;
+            flex-wrap:nowrap;
+            align-items:center;
+            justify-content:center;
+            min-width:0;
+            height:100%;
+            margin:0;
+            padding:clamp(8px,.8vw,15px);
+            border:0 !important;
+            border-radius:0;
+            background:transparent !important;
+            text-align:center;
+        }
+        .tv1-price,
+        .tv1-panel--pasta .tv1-price,
+        .tv1-panel--grill .tv1-price,
+        .tv1-panel--hotdogs .tv1-price {
+            order:1;
+            width:100%;
+            color:#9b5e2e !important;
+            font-size:clamp(25px,2.2vw,43px);
+            line-height:1.05;
+            text-align:center;
+            text-shadow:none;
+        }
+        .tv1-weight,
+        .tv1-panel--pasta .tv1-weight,
+        .tv1-panel--grill .tv1-weight,
+        .tv1-panel--hotdogs .tv1-weight {
+            order:2;
+            width:100%;
+            margin:clamp(6px,.55vw,10px) 0 0;
+            color:#71695f !important;
+            font-size:clamp(14px,1.15vw,22px);
+            font-weight:750;
+            text-align:center;
+            white-space:normal;
+        }
+        .tv1-empty {
+            color:#5f554a !important;
+            background:#fff9ef !important;
+            border:1px solid rgba(133,99,63,.2);
+            border-radius:14px;
+        }
+
+        @media (max-width:1100px) {
+            .tv1-card { grid-template-columns:minmax(80px,28%) minmax(0,1fr) minmax(78px,20%); }
+            .tv1-content > div:first-child { padding:8px; }
+            .tv1-name { font-size:clamp(15px,1.8vw,22px); }
+            .tv1-description { font-size:clamp(11px,1.1vw,15px); }
+            .tv1-price { font-size:clamp(18px,2vw,26px); }
+            .tv1-weight { font-size:clamp(11px,1.1vw,15px); }
+        }
+        @media (max-width:760px) {
+            .tv1-header { min-height:90px; }
+            .tv1-logo { max-width:30%; height:85%; }
+            .tv1-title { font-size:clamp(20px,5vw,34px); }
+            .tv1-card { grid-template-columns:minmax(100px,32%) minmax(0,1fr); }
+            .tv1-photo { width:calc(100% - 8px); height:auto; max-height:calc(100% - 8px); margin:0 0 0 4px; }
+            .tv1-content { display:flex; padding:8px; }
+            .tv1-meta { display:flex; flex-direction:row; grid-column:1 / -1; grid-row:auto; height:auto; justify-content:space-between; text-align:left; }
+            .tv1-price,.tv1-weight { width:auto; text-align:left; }
+            .tv1-price { font-size:21px; }
+            .tv1-weight { margin:0; font-size:13px; }
+        }
+
     </style>
 </head>
 <body>
@@ -432,6 +668,9 @@
                 src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
                 alt="{{ $organization->name }}"
             >
+            <div class="tv1-heading">
+                <h1 class="tv1-title">НАШИ НОВИНКИ</h1>
+            </div>
         </header>
 
         <div class="tv1-columns">
