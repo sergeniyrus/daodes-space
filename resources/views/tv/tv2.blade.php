@@ -847,7 +847,7 @@
         $menuColumns = [
             [
                 'class' => 'left-column',
-                'sections' => [10],
+                'sections' => [16, 17],
             ],
             [
                 'class' => 'middle-column',
@@ -855,7 +855,7 @@
             ],
             [
                 'class' => 'right-column',
-                'sections' => [16, 17],
+                'sections' => [10],
             ],
         ];
     @endphp
