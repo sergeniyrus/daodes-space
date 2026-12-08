@@ -39,6 +39,14 @@
 }
 .des-btn:disabled { opacity: .6; cursor: not-allowed; }
 #seedSetupError { color: #ff6666; min-height: 1.5em; margin: 12px 0; }
+#seedPassphraseNotice {
+    display: none; padding: 12px; margin: 12px 0; border-radius: 8px;
+    border: 1px solid #65d68a; background: #10251a; color: #a7f3bd;
+    text-align: left; line-height: 1.5;
+}
+#seedPassphraseNotice[data-kind="error"] {
+    border-color: #ff7777; background: #2a1515; color: #ffb3b3;
+}
 </style>
 
 <div id="setup-keys-page" style="display:none;"></div>
@@ -103,6 +111,7 @@
         <input id="seedCurrentPassword" class="seed-setup-input" type="password" autocomplete="current-password">
     @endif
 
+    <div id="seedPassphraseNotice" role="status" aria-live="polite"></div>
     <div id="seedSetupError" role="alert"></div>
     <button type="button" id="confirmSeedV2Button" class="des-btn" @if($needsSeedMigration) disabled @endif>
         {{ __('auth.confirm_seed') }}
@@ -120,4 +129,76 @@ window.DAODESSeedSetupConfig = {
 
 @push('scripts')
     @vite('resources/js/seed-setup.js')
+    <script>
+        (() => {
+            const passphrase = document.getElementById('seedPassphraseInput');
+            const confirmation = document.getElementById('seedPassphraseConfirm');
+            const visibilityButton = document.getElementById('toggleSeedPassphraseVisibility');
+            const copyButton = document.getElementById('copySeedPassphraseButton');
+            const notice = document.getElementById('seedPassphraseNotice');
+
+            const notify = (message, kind = 'success') => {
+                if (!notice) return;
+                notice.textContent = message;
+                notice.dataset.kind = kind;
+                notice.style.display = 'block';
+            };
+
+            visibilityButton?.addEventListener('click', () => {
+                if (!passphrase || !confirmation) {
+                    notify('Поле passphrase не найдено. Обновите страницу.', 'error');
+                    return;
+                }
+                const show = passphrase.type === 'password';
+                passphrase.type = show ? 'text' : 'password';
+                confirmation.type = show ? 'text' : 'password';
+                visibilityButton.textContent = show ? 'Скрыть passphrase' : 'Показать passphrase';
+                visibilityButton.setAttribute('aria-pressed', String(show));
+                notify(show ? 'Passphrase теперь видна на экране.' : 'Passphrase снова скрыта.');
+            });
+
+            const fallbackCopy = value => {
+                const helper = document.createElement('textarea');
+                helper.value = value;
+                helper.setAttribute('readonly', '');
+                helper.style.position = 'fixed';
+                helper.style.opacity = '0';
+                helper.style.pointerEvents = 'none';
+                document.body.appendChild(helper);
+                helper.select();
+                helper.setSelectionRange(0, helper.value.length);
+                let copied = false;
+                try { copied = document.execCommand('copy'); } catch (_) {}
+                helper.remove();
+                return copied;
+            };
+
+            copyButton?.addEventListener('click', async () => {
+                const value = passphrase?.value || '';
+                if (!value.trim()) {
+                    notify('Сначала сгенерируйте или введите passphrase.', 'error');
+                    passphrase?.focus();
+                    return;
+                }
+
+                let copied = false;
+                try {
+                    if (navigator.clipboard?.writeText && window.isSecureContext) {
+                        await navigator.clipboard.writeText(value);
+                        copied = true;
+                    } else {
+                        copied = fallbackCopy(value);
+                    }
+                } catch (_) {
+                    copied = fallbackCopy(value);
+                }
+
+                if (copied) {
+                    notify('Скопировано: passphrase помещена в буфер обмена. Теперь вставьте её в надёжное место и сохраните отдельно от 24 слов.');
+                } else {
+                    notify('Браузер не разрешил копирование. Нажмите «Показать passphrase» и перепишите её вручную.', 'error');
+                }
+            });
+        })();
+    </script>
 @endpush
