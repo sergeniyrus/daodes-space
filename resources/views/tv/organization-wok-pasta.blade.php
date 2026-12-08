@@ -406,6 +406,99 @@
             .tv6-price { font-size:clamp(13px,2vw,18px); }
         }
 
+    
+        /* Финальная настройка читаемости и пропорций карточек. */
+        body {
+            background-color:#c8dce9 !important;
+            background-image:
+                radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.52) 0%, transparent 42%),
+                radial-gradient(ellipse at 88% 18%, rgba(255,220,174,.34) 0%, transparent 42%),
+                linear-gradient(125deg,#b9d8e8 0%,#cbd8e7 38%,#c4ddcf 72%,#e6cfb2 100%) !important;
+        }
+        .tv6-title {
+            color:#fffaf0;
+            text-shadow:
+                0 2px 3px rgba(15,28,43,.9),
+                0 5px 12px rgba(15,28,43,.72),
+                0 0 22px rgba(15,28,43,.48);
+        }
+        .tv6-card { grid-template-columns:minmax(105px,25%) minmax(0,1fr) minmax(118px,20%); }
+        .tv6-photo {
+            width:calc(100% - 14px);
+            height:auto;
+            max-height:calc(100% - 14px);
+            aspect-ratio:1 / 1;
+            margin:0;
+            justify-self:center;
+            align-self:center;
+            overflow:hidden;
+        }
+        .tv6-photo img,
+        .tv6-photo-placeholder {
+            display:block;
+            width:100%;
+            height:100%;
+            min-height:0;
+            object-fit:cover;
+        }
+        .tv6-content > div:first-child {
+            align-self:stretch;
+            padding-top:clamp(11px,1vw,19px);
+        }
+        .tv6-name {
+            position:relative;
+            margin:0 0 clamp(8px,.7vw,13px);
+            padding-bottom:clamp(7px,.55vw,11px);
+        }
+        .tv6-name::after {
+            content:"";
+            display:block;
+            width:clamp(42px,5vw,86px);
+            height:3px;
+            margin-top:clamp(6px,.55vw,10px);
+            border-radius:3px;
+            background:linear-gradient(90deg,currentColor,rgba(255,255,255,.18));
+            box-shadow:0 2px 7px rgba(0,0,0,.2);
+        }
+        .tv6-description {
+            font-size:clamp(16px,1.3vw,24px);
+            line-height:1.3;
+        }
+        @media (max-width:620px) {
+            .tv6-photo {
+                width:calc(100% - 8px);
+                max-height:calc(100% - 8px);
+                margin:0;
+            }
+            .tv6-content > div:first-child { padding-top:8px; }
+            .tv6-description { font-size:clamp(11px,1.7vw,15px); }
+        }
+
+        .tv6-meta {
+            align-items:center;
+            justify-content:center;
+            text-align:center;
+            border-left:0;
+            padding:clamp(8px,.8vw,15px);
+        }
+        .tv6-price {
+            order:1;
+            width:100%;
+            text-align:center;
+            font-size:clamp(27px,2.45vw,47px);
+        }
+        .tv6-weight {
+            order:2;
+            width:100%;
+            margin:clamp(6px,.55vw,10px) 0 0;
+            text-align:center;
+            font-size:clamp(15px,1.3vw,24px);
+        }
+        @media (max-width:620px) {
+            .tv6-price { font-size:clamp(15px,2.5vw,21px); }
+            .tv6-weight { font-size:clamp(10px,1.7vw,14px); }
+        }
+
     </style>
 </head>
 <body>
