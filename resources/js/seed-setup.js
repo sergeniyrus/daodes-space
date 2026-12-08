@@ -34,9 +34,18 @@ if (config.needsSeedMigration) {
 
     const notify = (key, kind = 'success') => {
         if (!passphraseNotice) return;
-        passphraseNotice.textContent = message(key);
+        const fallbacks = {
+            seed_notice_copying: 'Копирование в буфер обмена…',
+            seed_notice_copied: 'Passphrase скопирована в буфер обмена.',
+            seed_words_copied: '24 слова скопированы в буфер обмена.',
+            seed_notice_empty: 'Нет данных для копирования.',
+            seed_notice_copy_failed: 'Не удалось скопировать. Выделите текст и скопируйте вручную.',
+            seed_words_copy_failed: 'Не удалось скопировать 24 слова. Выделите их и скопируйте вручную.',
+        };
+        passphraseNotice.textContent = message(key, fallbacks[key] || key);
         passphraseNotice.dataset.kind = kind;
         passphraseNotice.style.display = 'block';
+        passphraseNotice.setAttribute('role', 'status');
     };
 
     const fallbackCopy = value => {
@@ -62,16 +71,15 @@ if (config.needsSeedMigration) {
             passphraseInput?.focus();
             return;
         }
-        let copied = false;
-        try {
-            if (navigator.clipboard?.writeText && window.isSecureContext) {
+        notify('seed_notice_copying');
+        // execCommand must run synchronously inside the click gesture; awaiting first
+        // can cause browsers to revoke the user activation required for clipboard access.
+        let copied = fallbackCopy(value);
+        if (!copied && navigator.clipboard?.writeText && window.isSecureContext) {
+            try {
                 await navigator.clipboard.writeText(value);
                 copied = true;
-            } else {
-                copied = fallbackCopy(value);
-            }
-        } catch (_) {
-            copied = fallbackCopy(value);
+            } catch (_) {}
         }
         notify(copied ? 'seed_notice_copied' : 'seed_notice_copy_failed', copied ? 'success' : 'error');
     });
@@ -91,16 +99,14 @@ if (config.needsSeedMigration) {
             return;
         }
 
-        let copied = false;
-        try {
-            if (navigator.clipboard?.writeText && window.isSecureContext) {
+        notify('seed_notice_copying');
+        // Keep the legacy copy attempt synchronous while the click activation is valid.
+        let copied = fallbackCopy(generatedMnemonic);
+        if (!copied && navigator.clipboard?.writeText && window.isSecureContext) {
+            try {
                 await navigator.clipboard.writeText(generatedMnemonic);
                 copied = true;
-            } else {
-                copied = fallbackCopy(generatedMnemonic);
-            }
-        } catch (_) {
-            copied = fallbackCopy(generatedMnemonic);
+            } catch (_) {}
         }
 
         notify(
