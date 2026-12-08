@@ -680,6 +680,11 @@
             object-fit:cover !important;
             object-position:center;
         }
+
+        /* Убираем линию-разделитель между шапкой и карточками блюд. */
+        .tv7-header {
+            border-bottom:0 !important;
+        }
 </style>
 </head>
 <body>
