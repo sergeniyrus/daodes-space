@@ -258,6 +258,137 @@
             .tv5-options { gap: 7px; }
             .tv5-option { padding: 10px; }
         }
+    
+        /* Единая компоновка TV5–TV7: шапка 15%, меню — три равных ряда. */
+        html, body { width:100%; height:100%; min-height:100%; overflow:hidden; }
+        body {
+            height:100vh;
+            min-height:100vh;
+            background-color:#eaf7ff !important;
+            background-image:
+                radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.98) 0%, transparent 42%),
+                radial-gradient(ellipse at 88% 18%, rgba(255,229,190,.82) 0%, transparent 42%),
+                linear-gradient(125deg,#d9f3ff 0%,#f4f8ff 38%,#e7f8ed 72%,#fff0d9 100%) !important;
+            background-attachment:fixed;
+        }
+        body::before { display:none !important; }
+        .tv5-page {
+            width:min(100%,2200px);
+            height:100vh;
+            min-height:100vh;
+            max-height:100vh;
+            padding:clamp(8px,.8vw,16px);
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            grid-template-rows:15% repeat(3,minmax(0,1fr));
+            column-gap:clamp(8px,.8vw,16px);
+            row-gap:clamp(7px,.7vh,12px);
+            overflow:hidden;
+        }
+        .tv5-header {
+            grid-column:1 / -1;
+            grid-row:1;
+            min-height:0;
+            height:100%;
+            margin:0;
+            padding:0 clamp(8px,1vw,18px);
+            border-bottom:1px solid rgba(255,255,255,.65);
+            gap:clamp(12px,2vw,36px);
+        }
+        .tv5-logo {
+            width:auto;
+            max-width:32%;
+            max-height:90%;
+            height:90%;
+            object-fit:contain;
+        }
+        .tv5-heading { min-width:0; }
+        .tv5-title {
+            font-size:clamp(28px,3.2vw,60px);
+            line-height:1;
+            text-shadow:0 2px 10px rgba(30,55,75,.18);
+        }
+        .tv5-section { display:contents; }
+        .tv5-grid { display:contents; }
+        .tv5-card {
+            height:100%;
+            min-height:0;
+            min-width:0;
+            grid-template-columns:minmax(105px,25%) minmax(0,1fr) minmax(118px,20%);
+            border-radius:clamp(12px,1.1vw,20px);
+        }
+        .tv5-photo {
+            height:calc(100% - 14px);
+            min-height:0;
+            margin:7px;
+            align-self:stretch;
+        }
+        .tv5-photo img,
+        .tv5-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-height:0;
+        }
+        .tv5-content { display:contents; }
+        .tv5-content > div:first-child {
+            grid-column:2;
+            grid-row:1;
+            align-self:center;
+            min-width:0;
+            padding:clamp(8px,.85vw,16px);
+        }
+        .tv5-name {
+            font-size:clamp(19px,1.65vw,31px);
+            line-height:1.08;
+        }
+        .tv5-description {
+            margin-top:clamp(7px,.7vw,13px);
+            font-size:clamp(14px,1.12vw,21px);
+            line-height:1.28;
+        }
+        .tv5-empty { grid-column:1 / -1; min-height:0; }
+        @media (max-width:620px) {
+            .tv5-page {
+                padding:6px;
+                grid-template-columns:repeat(2,minmax(0,1fr));
+                grid-template-rows:15% repeat(3,minmax(0,1fr));
+                gap:5px;
+            }
+            .tv5-header { flex-direction:row; padding:0 5px; gap:7px; }
+            .tv5-logo { width:auto; max-width:30%; height:85%; max-height:85%; }
+            .tv5-title { font-size:clamp(17px,4vw,27px); }
+            .tv5-card { grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,21%); }
+            .tv5-photo { margin:4px; height:calc(100% - 8px); }
+            .tv5-content > div:first-child { padding:5px; }
+            .tv5-name { font-size:clamp(12px,2vw,17px); }
+            .tv5-description { font-size:clamp(10px,1.5vw,13px); margin-top:4px; }
+        }
+
+        .tv5-card { grid-template-columns:minmax(105px,25%) minmax(0,1fr) minmax(130px,22%); }
+        .tv5-content > div:first-child { grid-column:2; grid-row:1; }
+        .tv5-options {
+            grid-column:3; grid-row:1;
+            display:flex; flex-direction:column; justify-content:flex-start;
+            min-width:0; height:100%; gap:clamp(5px,.6vh,10px);
+            margin:0; padding:clamp(7px,.65vw,12px) clamp(6px,.55vw,10px) clamp(7px,.65vw,12px) 0;
+        }
+        .tv5-option {
+            display:flex; flex-direction:column; justify-content:flex-start;
+            flex:1 1 0; min-height:0; padding:clamp(5px,.55vw,10px);
+            border-radius:10px;
+        }
+        .tv5-option-label { display:block; margin:0 0 3px; font-size:clamp(9px,.68vw,13px); }
+        .tv5-option-weight { display:block; order:-1; margin:0 0 5px; font-size:clamp(11px,.82vw,15px); }
+        .tv5-option-price { display:block; margin-top:auto; font-size:clamp(18px,1.65vw,31px); }
+        @media (max-width:620px) {
+            .tv5-card { grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%); }
+            .tv5-options { padding:5px 4px 5px 0; gap:4px; }
+            .tv5-option { padding:4px; }
+            .tv5-option-price { font-size:clamp(12px,2vw,17px); }
+            .tv5-option-weight { font-size:clamp(9px,1.5vw,12px); }
+            .tv5-option-label { font-size:8px; }
+        }
+
     </style>
 </head>
 <body>
