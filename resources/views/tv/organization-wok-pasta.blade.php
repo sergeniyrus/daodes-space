@@ -664,7 +664,57 @@
         .tv6-header {
             border-bottom:0 !important;
         }
-</style>
+
+
+        /* Единая светлая ресторанная тема: TV6 — лёгкий оливковый акцент. */
+        body {
+            color:#39332c !important;
+            background-color:#e9e3d8 !important;
+            background-image:
+                radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.72) 0%, transparent 42%),
+                radial-gradient(ellipse at 88% 18%, rgba(190,201,169,.22) 0%, transparent 42%),
+                linear-gradient(125deg,#e9e3d8 0%,#eee8df 52%,#e4ddd1 100%) !important;
+            background-attachment:fixed;
+        }
+        body::before { display:none !important; }
+        .tv6-header { border-bottom:0 !important; }
+        .tv6-title {
+            color:#38332d !important;
+            text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
+        }
+        .tv6-title span { color:inherit !important; }
+        .tv6-card {
+            background:#fff9ef !important;
+            border:1px solid rgba(133,99,63,.18) !important;
+            box-shadow:0 7px 20px rgba(74,57,38,.13), inset 0 1px 0 rgba(255,255,255,.9) !important;
+        }
+        .tv6-card::before {
+            background:linear-gradient(90deg,transparent,#9aaa7c,#c5b88b,transparent) !important;
+            opacity:.8 !important;
+        }
+        .tv6-name { color:#38332d !important; }
+        .tv6-name::after {
+            background:linear-gradient(90deg,#9aaa7c,rgba(154,170,124,.12)) !important;
+            box-shadow:none !important;
+        }
+        .tv6-description { color:#655f56 !important; }
+        .tv6-price { color:#9b5e2e !important; }
+        .tv6-weight { color:#71695f !important; }
+        .tv6-meta { background:transparent !important; }
+        .tv6-photo, .tv6-photo-placeholder { background:#e8dfd2 !important; }
+        .tv6-photo-placeholder { color:#786b5d !important; }
+        .tv6-empty {
+            color:#5f554a !important;
+            background:#fff9ef !important;
+            border-color:rgba(133,99,63,.3) !important;
+        }
+        .tv6-section--wok .tv6-card::before {
+            background:linear-gradient(90deg,transparent,#8eaa78,#c3c99b,transparent) !important;
+        }
+        .tv6-section--pasta .tv6-card::before {
+            background:linear-gradient(90deg,transparent,#c49a6c,#d9bd96,transparent) !important;
+        }
+    </style>
 </head>
 <body>
     <main class="tv6-page">
