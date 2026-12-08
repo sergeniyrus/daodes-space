@@ -155,7 +155,11 @@ class OrganizationTVController extends Controller
             'screen' => $screen,
             'screenCount' => $screenCount,
             'screenName' => match ($screen) {
-                1 => 'Лапша WOK, паста, курица гриль и хот-доги',
+                // У организации 2 TV1 имеет фиксированную специализацию; остальные организации
+                // используют имя экрана, сохранённое в настройках.
+                1 => (int) $organization->id === 2
+                    ? 'Лапша WOK, паста, курица гриль и хот-доги'
+                    : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV1'),
                 2 => 'TV2',
                 3 => 'TV3',
                 5 => 'Шаурма и дёнер',
