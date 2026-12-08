@@ -40,22 +40,22 @@
             width: min(100%, 2200px);
             min-height: 100vh;
             margin: 0 auto;
-            padding: clamp(18px, 2.2vw, 42px);
+            padding: clamp(10px, 1.1vw, 22px);
         }
         .tv6-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: clamp(18px, 3vw, 54px);
-            margin-bottom: clamp(20px, 2vw, 36px);
-            padding: 0 4px 20px;
+            margin-bottom: clamp(10px, 1.2vh, 18px);
+            padding: 0 4px 10px;
             border-bottom: 1px solid rgba(126, 225, 203, .24);
         }
         .tv6-logo {
             display: block;
             flex: 0 1 auto;
-            width: clamp(170px, 20vw, 310px);
-            max-height: 118px;
+            width: clamp(135px, 16vw, 235px);
+            max-height: 76px;
             height: auto;
             object-fit: contain;
             object-position: left center;
@@ -105,9 +105,9 @@
         .tv6-card {
             position: relative;
             display: grid;
-            grid-template-columns: minmax(125px, 29%) minmax(0, 1fr);
-            height: clamp(170px, 21vh, 245px);
-            min-height: 170px;
+            grid-template-columns: minmax(105px, 25%) minmax(0, 1fr);
+            height: clamp(145px, 16.5vh, 190px);
+            min-height: 145px;
             min-width: 0;
             overflow: hidden;
             border: 1px solid rgba(111, 225, 199, .25);
@@ -138,8 +138,9 @@
             position: relative;
             z-index: 1;
             align-self: stretch;
-            min-height: 210px;
-            margin: 8px;
+            height: calc(100% - 12px);
+            min-height: 0;
+            margin: 6px;
             overflow: hidden;
             border-radius: 14px;
             background: linear-gradient(145deg, #237d70, #244c4b 55%, #252b48);
@@ -158,7 +159,7 @@
             display: block;
             width: 100%;
             height: 100%;
-            min-height: 210px;
+            min-height: 0;
             border-radius: inherit;
             object-fit: cover;
         }
@@ -167,8 +168,9 @@
             align-items: center;
             justify-content: center;
             width: 100%;
-            min-height: 210px;
-            padding: 16px;
+            height: 100%;
+            min-height: 0;
+            padding: 10px;
             color: rgba(238, 255, 249, .78);
             font-size: 13px;
             font-weight: 900;
@@ -189,12 +191,12 @@
             flex-direction: column;
             justify-content: space-between;
             min-width: 0;
-            padding: clamp(14px, 1.25vw, 24px);
+            padding: clamp(9px, .8vw, 15px);
         }
         .tv6-name {
             margin: 0;
             color: #edfff9;
-            font-size: clamp(20px, 1.75vw, 32px);
+            font-size: clamp(17px, 1.35vw, 25px);
             font-weight: 950;
             line-height: 1.08;
             letter-spacing: -.02em;
@@ -202,10 +204,10 @@
         }
         .tv6-section--pasta .tv6-name { color: #f3edff; }
         .tv6-description {
-            margin-top: 8px;
+            margin-top: 5px;
             color: #c8e5dc;
-            font-size: clamp(12px, .95vw, 17px);
-            line-height: 1.35;
+            font-size: clamp(11px, .78vw, 15px);
+            line-height: 1.22;
         }
         .tv6-section--pasta .tv6-description { color: #ddd1f2; }
         .tv6-meta {
@@ -214,8 +216,8 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-top: 8px;
-            padding: 7px 10px;
+            margin-top: 5px;
+            padding: 5px 8px;
             border: 1px solid rgba(126, 235, 207, .25);
             border-radius: 13px;
             background: linear-gradient(145deg, rgba(18, 113, 96, .42), rgba(22, 65, 60, .58));
@@ -226,14 +228,14 @@
         }
         .tv6-weight {
             color: #b9e8d9;
-            font-size: clamp(13px, .95vw, 17px);
+            font-size: clamp(11px, .8vw, 15px);
             font-weight: 750;
             white-space: nowrap;
         }
         .tv6-section--pasta .tv6-weight { color: #ded0f7; }
         .tv6-price {
             color: #aaffdf;
-            font-size: clamp(20px, 1.55vw, 29px);
+            font-size: clamp(17px, 1.25vw, 24px);
             font-weight: 950;
             line-height: 1;
             white-space: nowrap;
@@ -255,14 +257,14 @@
         }
         @media (max-width: 1050px) {
             .tv6-grid { grid-template-columns: 1fr; }
-             .tv6-card { grid-template-columns: minmax(125px, 29%) minmax(0, 1fr); height: clamp(170px, 23vh, 245px); }
+             .tv6-card { grid-template-columns: minmax(105px, 25%) minmax(0, 1fr); height: clamp(145px, 18vh, 190px); }
         }
         @media (max-width: 620px) {
             .tv6-page { padding: 14px; }
             .tv6-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
             .tv6-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
             .tv6-title { font-size: clamp(22px, 6.4vw, 36px); }
-            .tv6-card { grid-template-columns: 1fr; }
+            .tv6-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
             .tv6-photo, .tv6-photo img, .tv6-photo-placeholder { min-height: 0; max-height: 230px; }
             .tv6-content { padding: 15px; }
             .tv6-name { font-size: 23px; }
