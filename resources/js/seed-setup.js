@@ -29,7 +29,6 @@ if (config.needsSeedMigration) {
     const passphraseInput = document.getElementById('seedPassphraseInput');
     const passphraseConfirm = document.getElementById('seedPassphraseConfirm');
     const backupConfirmed = document.getElementById('seedBackupConfirmed');
-    const copyPassphraseButton = document.getElementById('copySeedPassphraseButton');
     const passphraseNotice = document.getElementById('seedPassphraseNotice');
 
     const notify = (key, kind = 'success') => {
@@ -48,71 +47,6 @@ if (config.needsSeedMigration) {
         passphraseNotice.setAttribute('role', 'status');
     };
 
-    const fallbackCopy = value => {
-        const helper = document.createElement('textarea');
-        helper.value = value;
-        helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.top = '0';
-        helper.style.left = '0';
-        helper.style.width = '2px';
-        helper.style.height = '2px';
-        helper.style.padding = '0';
-        helper.style.border = '0';
-        helper.style.outline = '0';
-        helper.style.boxShadow = 'none';
-        helper.style.background = 'transparent';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-
-        let copied = false;
-        try {
-            helper.focus();
-            helper.select();
-            helper.setSelectionRange(0, helper.value.length);
-            copied = document.execCommand('copy') === true;
-        } catch (_) {
-            copied = false;
-        } finally {
-            helper.remove();
-        }
-
-        return copied;
-    };
-
-    const copyToClipboard = async value => {
-        // Start the modern clipboard request directly in the click handler,
-        // before any other asynchronous work can consume the user activation.
-        if (navigator.clipboard?.writeText && window.isSecureContext) {
-            try {
-                await navigator.clipboard.writeText(value);
-                return true;
-            } catch (_) {
-                // Fall through to the legacy selection-based implementation.
-            }
-        }
-
-        return fallbackCopy(value);
-    };
-
-    const showCopyAlert = copied => {
-        window.alert(copied
-            ? 'Скопировано в буфер обмена!'
-            : 'Не удалось скопировать в буфер обмена. Выделите текст и скопируйте вручную.');
-    };
-
-    copyPassphraseButton?.addEventListener('click', async () => {
-        const value = passphraseInput?.value ?? '';
-        if (!value.trim()) {
-            window.alert('Сначала введите или сгенерируйте секретную passphrase.');
-            passphraseInput?.focus();
-            return;
-        }
-
-        const copied = await copyToClipboard(value);
-        showCopyAlert(copied);
-    });
-
     generateMnemonic().then(phrase => {
         generatedMnemonic = phrase;
         phraseDisplay.textContent = phrase;
@@ -120,16 +54,6 @@ if (config.needsSeedMigration) {
     }).catch(error => {
         phraseDisplay.textContent = message('seed_phrase_generation_failed');
         errorElement.textContent = error?.message || message('seed_generation_error');
-    });
-
-    document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
-        if (!generatedMnemonic) {
-            window.alert('24 слова ещё генерируются. Повторите попытку через секунду.');
-            return;
-        }
-
-        const copied = await copyToClipboard(generatedMnemonic);
-        showCopyAlert(copied);
     });
 
     document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
