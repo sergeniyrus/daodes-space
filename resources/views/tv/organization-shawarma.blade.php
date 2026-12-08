@@ -69,7 +69,7 @@
         }
         .tv5-title {
             margin: 0;
-            color: #fff0d9;
+            color: #fff0d;
             font-size: clamp(34px, 4vw, 70px);
             font-weight: 950;
             line-height: .98;
@@ -657,7 +657,7 @@
         body::before { display:none !important; }
         .tv5-header { border-bottom:0 !important; }
         .tv5-title {
-            color:#38332d !important;
+            color:goldenrod !important;
             text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
         }
         .tv5-title span { color:inherit !important; }

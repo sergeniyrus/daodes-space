@@ -686,7 +686,7 @@
         body::before { display:none !important; }
         .tv6-header { border-bottom:0 !important; }
         .tv6-title {
-            color:#38332d !important;
+            color:goldenrod !important;
             text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
         }
         .tv6-title span { color:inherit !important; }

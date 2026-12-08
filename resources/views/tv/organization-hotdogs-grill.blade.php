@@ -707,7 +707,7 @@
         body::before { display:none !important; }
         .tv7-header { border-bottom:0 !important; }
         .tv7-title {
-            color:#38332d !important;
+            color:goldenrod !important;
             text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
         }
         .tv7-title span { color:inherit !important; }
