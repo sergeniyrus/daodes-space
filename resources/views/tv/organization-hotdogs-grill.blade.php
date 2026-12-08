@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1b1110">
+    <title>{{ $organization->name }} — {{ $screenName }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { width: 100%; min-height: 100%; margin: 0; }
+        body {
+            min-height: 100vh;
+            color: #f4fff9;
+            font-family: Inter, Arial, Helvetica, sans-serif;
+            background-color: #1b1110;
+            background-image:
+                @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
+                radial-gradient(ellipse at 12% 0%, #63321c 0%, transparent 42%),
+                linear-gradient(135deg, #211310 0%, #3b2119 52%, #241a12 100%);
+            background-size:
+                @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif
+                cover, cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 88% 12%, rgba(255, 116, 58, .18), transparent 38%),
+                linear-gradient(120deg, rgba(7, 17, 16, .84), rgba(8, 20, 20, .72) 55%, rgba(13, 12, 24, .82));
+            backdrop-filter: saturate(.9);
+        }
+        .tv7-page {
+            position: relative;
+            z-index: 1;
+            width: min(100%, 2200px);
+            min-height: 100vh;
+            margin: 0 auto;
+            padding: clamp(18px, 2.2vw, 42px);
+        }
+        .tv7-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: clamp(18px, 3vw, 54px);
+            margin-bottom: clamp(20px, 2vw, 36px);
+            padding: 0 4px 20px;
+            border-bottom: 1px solid rgba(255, 174, 111, .26);
+        }
+        .tv7-logo {
+            display: block;
+            flex: 0 1 auto;
+            width: clamp(170px, 20vw, 310px);
+            max-height: 118px;
+            height: auto;
+            object-fit: contain;
+            object-position: left center;
+            opacity: .97;
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .48));
+        }
+        .tv7-heading { flex: 0 1 auto; margin-left: auto; text-align: right; }
+        .tv7-title {
+            margin: 0;
+            color: #fff1e5;
+            font-size: clamp(32px, 3.8vw, 68px);
+            font-weight: 950;
+            line-height: .98;
+            letter-spacing: -.045em;
+            text-shadow: 0 5px 24px rgba(0,0,0,.4);
+        }
+        .tv7-title span { color: #ffb16e; }
+        .tv7-section { margin: 0 0 26px; }
+        .tv7-section-title {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 0 0 16px;
+            color: #ffe0bd;
+            font-size: clamp(21px, 1.7vw, 31px);
+            font-weight: 950;
+            letter-spacing: .055em;
+            text-transform: uppercase;
+            text-shadow: 0 3px 15px rgba(0,0,0,.38);
+        }
+        .tv7-section-title::after {
+            content: "";
+            height: 2px;
+            flex: 1;
+            border-radius: 2px;
+            background: linear-gradient(90deg, rgba(255, 168, 102, .66), transparent);
+        }
+        .tv7-section--grill .tv7-section-title { color: #e2d5ff; }
+        .tv7-section--grill .tv7-section-title::after {
+            background: linear-gradient(90deg, rgba(184, 145, 255, .7), transparent);
+        }
+        .tv7-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: clamp(12px, 1.15vw, 22px);
+        }
+        .tv7-card {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid rgba(255, 166, 100, .28);
+            border-radius: 20px;
+            background: linear-gradient(125deg, rgba(105, 48, 27, .95), rgba(58, 35, 27, .97) 58%, rgba(37, 31, 28, .97));
+            box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
+        }
+        .tv7-card::before {
+            content: "";
+            position: absolute;
+            z-index: 3;
+            top: 0;
+            left: 18px;
+            right: 18px;
+            height: 2px;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, #ffd09a, #f17b43, #ffe5bd, transparent);
+            opacity: .95;
+        }
+        .tv7-section--grill .tv7-card {
+            border-color: rgba(192, 166, 255, .3);
+            background: linear-gradient(125deg, rgba(73, 48, 112, .96), rgba(43, 37, 72, .96) 58%, rgba(28, 31, 48, .97));
+        }
+        .tv7-section--grill .tv7-card::before {
+            background: linear-gradient(90deg, transparent, #e0c2ff, #a58aff, #f1d7ff, transparent);
+        }
+        .tv7-photo {
+            position: relative;
+            z-index: 1;
+            align-self: stretch;
+            min-height: 210px;
+            margin: 8px;
+            overflow: hidden;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #b96836, #633e2e 55%, #3d2c25);
+        }
+        .tv7-section--grill .tv7-photo {
+            background: linear-gradient(145deg, #8761b5, #493d70 55%, #282b48);
+        }
+        .tv7-photo::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent 60%, rgba(13, 24, 23, .28));
+        }
+        .tv7-photo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 210px;
+            border-radius: inherit;
+            object-fit: cover;
+        }
+        .tv7-photo-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 210px;
+            padding: 16px;
+            color: rgba(238, 255, 249, .78);
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: .16em;
+            text-align: center;
+            text-transform: uppercase;
+            background:
+                radial-gradient(circle at 50% 35%, rgba(255, 197, 138, .22), transparent 38%),
+                linear-gradient(145deg, #8b4e2e, #44302a 60%, #392c28);
+        }
+        .tv7-section--grill .tv7-photo-placeholder {
+            background:
+                radial-gradient(circle at 50% 35%, rgba(222, 194, 255, .22), transparent 38%),
+                linear-gradient(145deg, #7656a2, #393451 60%, #292d49);
+        }
+        .tv7-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-width: 0;
+            padding: clamp(14px, 1.25vw, 24px);
+        }
+        .tv7-name {
+            margin: 0;
+            color: #edfff9;
+            font-size: clamp(20px, 1.75vw, 32px);
+            font-weight: 950;
+            line-height: 1.08;
+            letter-spacing: -.02em;
+            overflow-wrap: anywhere;
+        }
+        .tv7-section--grill .tv7-name { color: #f3edff; }
+        .tv7-description {
+            margin-top: 8px;
+            color: #c8e5dc;
+            font-size: clamp(12px, .95vw, 17px);
+            line-height: 1.35;
+        }
+        .tv7-section--grill .tv7-description { color: #ddd1f2; }
+        .tv7-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 16px;
+            padding: 12px 14px;
+            border: 1px solid rgba(126, 235, 207, .25);
+            border-radius: 13px;
+            background: linear-gradient(145deg, rgba(18, 113, 96, .42), rgba(22, 65, 60, .58));
+        }
+        .tv7-section--grill .tv7-meta {
+            border-color: rgba(203, 178, 255, .28);
+            background: linear-gradient(145deg, rgba(112, 78, 166, .4), rgba(57, 48, 91, .62));
+        }
+        .tv7-weight {
+            color: #ffe0bd;
+            font-size: clamp(13px, .95vw, 17px);
+            font-weight: 750;
+        }
+        .tv7-section--grill .tv7-weight { color: #ded0f7; }
+        .tv7-price {
+            color: #ffd39a;
+            font-size: clamp(22px, 1.8vw, 33px);
+            font-weight: 950;
+            line-height: 1;
+            white-space: nowrap;
+            text-shadow: 0 2px 12px rgba(255, 173, 92, .16);
+        }
+        .tv7-section--grill .tv7-price {
+            color: #e4d0ff;
+            text-shadow: 0 2px 12px rgba(192, 145, 255, .16);
+        }
+        .tv7-empty {
+            grid-column: 1 / -1;
+            padding: 44px 24px;
+            border: 1px dashed rgba(255, 178, 112, .38);
+            border-radius: 18px;
+            color: #ffe7cf;
+            background: rgba(43, 24, 17, .8);
+            font-size: clamp(18px, 1.5vw, 27px);
+            text-align: center;
+        }
+        @media (max-width: 1050px) {
+            .tv7-grid { grid-template-columns: 1fr; }
+            .tv7-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); }
+        }
+        @media (max-width: 620px) {
+            .tv7-page { padding: 14px; }
+            .tv7-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
+            .tv7-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
+            .tv7-title { font-size: clamp(22px, 6.4vw, 36px); }
+            .tv7-card { grid-template-columns: 1fr; }
+            .tv7-photo, .tv7-photo img, .tv7-photo-placeholder { min-height: 190px; max-height: 230px; }
+            .tv7-content { padding: 15px; }
+            .tv7-name { font-size: 23px; }
+            .tv7-meta { margin-top: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="tv7-page">
+        <header class="tv7-header">
+            <img
+                class="tv7-logo"
+                src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                alt="{{ $organization->name }}"
+            >
+            <div class="tv7-heading">
+                <h1 class="tv7-title">ХОТ-ДОГИ <span>&</span> КУРИЦА ГРИЛЬ</h1>
+            </div>
+        </header>
+
+        @forelse ($sections as $section)
+            @php
+                $isGrillSection = (int) $section->id === 35;
+            @endphp
+
+            <section class="tv7-section {{ $isGrillSection ? 'tv7-section--grill' : 'tv7-section--hotdogs' }}">
+                <h2 class="tv7-section-title">{{ $section->name }}</h2>
+
+                <div class="tv7-grid">
+                    @forelse ($section->items as $item)
+                        <article class="tv7-card">
+                            <div class="tv7-photo">
+                                @if ($item->image_url)
+                                    <img
+                                        src="{{ $item->image_url }}"
+                                        alt="{{ $item->name }}"
+                                        loading="lazy"
+                                    >
+                                @else
+                                    <div class="tv7-photo-placeholder">Фото блюда</div>
+                                @endif
+                            </div>
+
+                            <div class="tv7-content">
+                                <div>
+                                    <h3 class="tv7-name">{{ $item->name }}</h3>
+                                    @if ($item->description)
+                                        <div class="tv7-description">{{ $item->description }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="tv7-meta">
+                                    <span class="tv7-weight">
+                                        @if ($item->weight !== null)
+                                            {{ number_format((float) $item->weight, 0, ',', ' ') }}
+                                        @endif
+                                        {{ $item->unit }}
+                                    </span>
+                                    <span class="tv7-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                </div>
+                            </div>
+                        </article>
+                    @empty
+                        <div class="tv7-empty">В этом разделе пока нет доступных блюд</div>
+                    @endforelse
+                </div>
+            </section>
+        @empty
+            <div class="tv7-empty">Разделы «Хот-доги» и «Курица гриль» пока не найдены или временно недоступны.</div>
+        @endforelse
+    </main>
+
+    @if($rotationSeconds > 0 && $screenCount > 1)
+        <script>
+            (() => {
+                const nextScreen = {{ $screen >= $screenCount ? 1 : $screen + 1 }};
+                window.setTimeout(() => {
+                    const nextUrl = new URL(window.location.href);
+                    nextUrl.searchParams.set('screen', String(nextScreen));
+                    window.location.replace(nextUrl.toString());
+                }, {{ $rotationSeconds * 1000 }});
+            })();
+        </script>
+    @endif
+</body>
+</html>
