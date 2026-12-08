@@ -520,10 +520,13 @@
             grid-template-columns:minmax(105px,min(38cqh,34%)) minmax(0,1fr) minmax(118px,20%);
         }
         .tv6-photo {
-            width:calc(100% - 14px);
+            /* Равный зазор 7px по всему периметру; квадрат вписывается в фото-колонку и высоту карточки. */
+            width:min(calc(100% - 14px), calc(100cqh - 14px));
             height:auto;
             max-height:none;
             aspect-ratio:1 / 1;
+            margin:0;
+            border-radius:20px;
             justify-self:center;
             align-self:center;
         }
