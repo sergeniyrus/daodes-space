@@ -156,7 +156,7 @@
         .section-title {
             margin: 0;
 
-            font-size: clamp(20px, 1.55vw, 30px);
+            font-size: clamp(22px, 1.7vw, 32px);
             line-height: 1.2;
 
             font-weight: 900;
@@ -228,7 +228,7 @@
         .item-name {
             min-width: 0;
 
-            font-size: clamp(17px, 1.2vw, 26px);
+            font-size: clamp(18px, 1.3vw, 28px);
             line-height: 1.2;
             font-weight: 900;
 
@@ -248,7 +248,7 @@
         .item-inline-weight {
             flex-shrink: 0;
 
-            font-size: clamp(15px, 1vw, 19px);
+            font-size: clamp(16px, 1.05vw, 20px);
             font-weight: 700;
 
             color: #00ff15;
@@ -260,7 +260,7 @@
         .item-inline-price {
             flex-shrink: 0;
 
-            font-size: clamp(19px, 1.35vw, 28px);
+            font-size: clamp(20px, 1.4vw, 29px);
             font-weight: 900;
 
             color: #ffaa00;
@@ -272,7 +272,7 @@
         .item-description {
             margin-bottom: 5px;
 
-            font-size: clamp(12px, 0.78vw, 15px);
+            font-size: clamp(13px, 0.85vw, 17px);
             line-height: 1.35;
 
             /* color: #f1ead8;
@@ -389,7 +389,7 @@
         }
 
         .middle-column .menu-section:last-child .section-title {
-            font-size: clamp(17px, 1.2vw, 23px);
+            font-size: clamp(19px, 1.3vw, 26px);
         }
 
         .middle-column .menu-section:last-child .section-items {
@@ -401,12 +401,16 @@
         }
 
         .middle-column .menu-section:last-child .item-name {
-            font-size: clamp(13px, 0.9vw, 18px);
+            font-size: clamp(18px, 1.3vw, 28px);
         }
 
         .middle-column .menu-section:last-child .item-inline-price,
         .middle-column .menu-section:last-child .item-price {
-            font-size: clamp(17px, 1.15vw, 23px);
+            font-size: clamp(20px, 1.4vw, 29px);
+        }
+
+        .middle-column .menu-section:last-child .variant-row .item-weight {
+            margin-left: auto;
         }
 
         /* COMBINED SAUCES — TWO LINES */
@@ -475,17 +479,17 @@
             }
 
             .item-name {
-                font-size: 17px;
+                font-size: 18px;
             }
 
             .item-price,
             .item-inline-price {
-                font-size: 18px;
+                font-size: 19px;
             }
 
             .item-inline-weight,
             .item-weight {
-                font-size: 14px;
+                font-size: 15px;
             }
         }
 
@@ -875,6 +879,8 @@
 
                                             $isCombinedSauce = !empty($item->is_combined_sauce);
 
+                                            $isSandwich = $sectionId === 17;
+
                                             $compactCard = (!$hasDescription && $singleVariant);
                                         @endphp
 
@@ -888,7 +894,7 @@
 
                                                 {{-- NAME + WEIGHT + PRICE --}}
 
-                                                @if ($isSet || ($compactCard && !$hasDescription))
+                                                @if ($isSet || ($compactCard && !$hasDescription) || ($isSandwich && $singleVariant))
 
                                                     <div class="item-heading">
 
@@ -938,7 +944,7 @@
 
                                                 {{-- VARIANTS --}}
 
-                                                @if (!$compactCard && (!$isSet || !$singleVariant))
+                                                @if (!$compactCard && (!$isSet || !$singleVariant) && !($isSandwich && $singleVariant))
 
                                                     <div class="item-variants">
 
