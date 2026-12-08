@@ -256,7 +256,7 @@
     <main class="tv5-page">
         <header class="tv5-header">
             <div>
-                <div class="tv5-eyebrow">Ёлки Иголки · меню</div>
+                <div class="tv5-eyebrow">{{ $organization->name }} · меню</div>
                 <h1 class="tv5-title">ШАУРМА <span>&</span> ДЁНЕР</h1>
             </div>
             <div class="tv5-mark">TV · 05</div>
