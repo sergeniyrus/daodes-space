@@ -187,8 +187,8 @@
             document.getElementById('password-error').textContent = "{{ __('validation.required', ['attribute' => 'password']) }}";
             document.getElementById('password-error').style.display = 'block';
             isValid = false;
-        } else if (passwordInput.value.length < 8) {
-            document.getElementById('password-error').textContent = "{{ __('validation.min.string', ['attribute' => 'password', 'min' => 8]) }}";
+        } else if (passwordInput.value.length < 12) {
+            document.getElementById('password-error').textContent = "{{ __('validation.min.string', ['attribute' => 'password', 'min' => 12]) }}";
             document.getElementById('password-error').style.display = 'block';
             isValid = false;
         }
