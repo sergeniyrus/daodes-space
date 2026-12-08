@@ -559,6 +559,33 @@
                 padding-left:4px;
             }
         }
+
+        /* Единый интервал между фото и текстом при обычном и полноэкранном просмотре. */
+        .tv5-card {
+            grid-template-columns:minmax(105px,29%) minmax(0,1fr) minmax(118px,20%);
+        }
+        .tv5-photo {
+            width:calc(100% - 10px);
+            max-width:100%;
+            max-height:calc(100% - 10px);
+            height:auto;
+            aspect-ratio:1 / 1;
+            margin:0 0 0 5px;
+        }
+        .tv5-content > div:first-child {
+            padding-left:4px;
+        }
+        .tv5-name::after {
+            height:3px;
+        }
+        .tv5-description {
+            margin-top:2px;
+        }
+        @media (max-width:620px) {
+            .tv5-card {
+                grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
+            }
+        }
 </style>
 </head>
 <body>
