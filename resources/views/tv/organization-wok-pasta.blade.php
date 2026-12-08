@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101b19">
+    <title>{{ $organization->name }} — {{ $screenName }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { width: 100%; min-height: 100%; margin: 0; }
+        body {
+            min-height: 100vh;
+            color: #f4fff9;
+            font-family: Inter, Arial, Helvetica, sans-serif;
+            background-color: #101b19;
+            background-image:
+                @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
+                radial-gradient(ellipse at 12% 0%, #174e48 0%, transparent 42%),
+                linear-gradient(135deg, #101c1a 0%, #142a29 52%, #17152a 100%);
+            background-size:
+                @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif
+                cover, cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 88% 12%, rgba(87, 116, 255, .16), transparent 38%),
+                linear-gradient(120deg, rgba(7, 17, 16, .84), rgba(8, 20, 20, .72) 55%, rgba(13, 12, 24, .82));
+            backdrop-filter: saturate(.9);
+        }
+        .tv6-page {
+            position: relative;
+            z-index: 1;
+            width: min(100%, 2200px);
+            min-height: 100vh;
+            margin: 0 auto;
+            padding: clamp(18px, 2.2vw, 42px);
+        }
+        .tv6-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: clamp(18px, 3vw, 54px);
+            margin-bottom: clamp(20px, 2vw, 36px);
+            padding: 0 4px 20px;
+            border-bottom: 1px solid rgba(126, 225, 203, .24);
+        }
+        .tv6-logo {
+            display: block;
+            flex: 0 1 auto;
+            width: clamp(170px, 20vw, 310px);
+            max-height: 118px;
+            height: auto;
+            object-fit: contain;
+            object-position: left center;
+            opacity: .97;
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, .48));
+        }
+        .tv6-heading { flex: 0 1 auto; margin-left: auto; text-align: right; }
+        .tv6-title {
+            margin: 0;
+            color: #e8fff8;
+            font-size: clamp(32px, 3.8vw, 68px);
+            font-weight: 950;
+            line-height: .98;
+            letter-spacing: -.045em;
+            text-shadow: 0 5px 24px rgba(0,0,0,.4);
+        }
+        .tv6-title span { color: #76e3c4; }
+        .tv6-section { margin: 0 0 26px; }
+        .tv6-section-title {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 0 0 16px;
+            color: #caffee;
+            font-size: clamp(21px, 1.7vw, 31px);
+            font-weight: 950;
+            letter-spacing: .055em;
+            text-transform: uppercase;
+            text-shadow: 0 3px 15px rgba(0,0,0,.38);
+        }
+        .tv6-section-title::after {
+            content: "";
+            height: 2px;
+            flex: 1;
+            border-radius: 2px;
+            background: linear-gradient(90deg, rgba(111, 230, 199, .62), transparent);
+        }
+        .tv6-section--pasta .tv6-section-title { color: #e2d5ff; }
+        .tv6-section--pasta .tv6-section-title::after {
+            background: linear-gradient(90deg, rgba(184, 145, 255, .7), transparent);
+        }
+        .tv6-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: clamp(12px, 1.15vw, 22px);
+        }
+        .tv6-card {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid rgba(111, 225, 199, .25);
+            border-radius: 20px;
+            background: linear-gradient(125deg, rgba(18, 83, 75, .94), rgba(23, 49, 48, .96) 58%, rgba(24, 37, 45, .96));
+            box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
+        }
+        .tv6-card::before {
+            content: "";
+            position: absolute;
+            z-index: 3;
+            top: 0;
+            left: 18px;
+            right: 18px;
+            height: 2px;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, #8ff5d8, #35cdbb, #b8fff0, transparent);
+            opacity: .95;
+        }
+        .tv6-section--pasta .tv6-card {
+            border-color: rgba(192, 166, 255, .3);
+            background: linear-gradient(125deg, rgba(73, 48, 112, .96), rgba(43, 37, 72, .96) 58%, rgba(28, 31, 48, .97));
+        }
+        .tv6-section--pasta .tv6-card::before {
+            background: linear-gradient(90deg, transparent, #e0c2ff, #a58aff, #f1d7ff, transparent);
+        }
+        .tv6-photo {
+            position: relative;
+            z-index: 1;
+            align-self: stretch;
+            min-height: 210px;
+            margin: 8px;
+            overflow: hidden;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #237d70, #244c4b 55%, #252b48);
+        }
+        .tv6-section--pasta .tv6-photo {
+            background: linear-gradient(145deg, #8761b5, #493d70 55%, #282b48);
+        }
+        .tv6-photo::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent 60%, rgba(13, 24, 23, .28));
+        }
+        .tv6-photo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 210px;
+            border-radius: inherit;
+            object-fit: cover;
+        }
+        .tv6-photo-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 210px;
+            padding: 16px;
+            color: rgba(238, 255, 249, .78);
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: .16em;
+            text-align: center;
+            text-transform: uppercase;
+            background:
+                radial-gradient(circle at 50% 35%, rgba(142, 255, 222, .2), transparent 38%),
+                linear-gradient(145deg, #286e64, #253d40 60%, #292d49);
+        }
+        .tv6-section--pasta .tv6-photo-placeholder {
+            background:
+                radial-gradient(circle at 50% 35%, rgba(222, 194, 255, .22), transparent 38%),
+                linear-gradient(145deg, #7656a2, #393451 60%, #292d49);
+        }
+        .tv6-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-width: 0;
+            padding: clamp(14px, 1.25vw, 24px);
+        }
+        .tv6-name {
+            margin: 0;
+            color: #edfff9;
+            font-size: clamp(20px, 1.75vw, 32px);
+            font-weight: 950;
+            line-height: 1.08;
+            letter-spacing: -.02em;
+            overflow-wrap: anywhere;
+        }
+        .tv6-section--pasta .tv6-name { color: #f3edff; }
+        .tv6-description {
+            margin-top: 8px;
+            color: #c8e5dc;
+            font-size: clamp(12px, .95vw, 17px);
+            line-height: 1.35;
+        }
+        .tv6-section--pasta .tv6-description { color: #ddd1f2; }
+        .tv6-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 16px;
+            padding: 12px 14px;
+            border: 1px solid rgba(126, 235, 207, .25);
+            border-radius: 13px;
+            background: linear-gradient(145deg, rgba(18, 113, 96, .42), rgba(22, 65, 60, .58));
+        }
+        .tv6-section--pasta .tv6-meta {
+            border-color: rgba(203, 178, 255, .28);
+            background: linear-gradient(145deg, rgba(112, 78, 166, .4), rgba(57, 48, 91, .62));
+        }
+        .tv6-weight {
+            color: #b9e8d9;
+            font-size: clamp(13px, .95vw, 17px);
+            font-weight: 750;
+        }
+        .tv6-section--pasta .tv6-weight { color: #ded0f7; }
+        .tv6-price {
+            color: #aaffdf;
+            font-size: clamp(22px, 1.8vw, 33px);
+            font-weight: 950;
+            line-height: 1;
+            white-space: nowrap;
+            text-shadow: 0 2px 12px rgba(87, 255, 202, .12);
+        }
+        .tv6-section--pasta .tv6-price {
+            color: #e4d0ff;
+            text-shadow: 0 2px 12px rgba(192, 145, 255, .16);
+        }
+        .tv6-empty {
+            grid-column: 1 / -1;
+            padding: 44px 24px;
+            border: 1px dashed rgba(139, 232, 209, .35);
+            border-radius: 18px;
+            color: #d7fff1;
+            background: rgba(14, 37, 34, .78);
+            font-size: clamp(18px, 1.5vw, 27px);
+            text-align: center;
+        }
+        @media (max-width: 1050px) {
+            .tv6-grid { grid-template-columns: 1fr; }
+            .tv6-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); }
+        }
+        @media (max-width: 620px) {
+            .tv6-page { padding: 14px; }
+            .tv6-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
+            .tv6-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
+            .tv6-title { font-size: clamp(22px, 6.4vw, 36px); }
+            .tv6-card { grid-template-columns: 1fr; }
+            .tv6-photo, .tv6-photo img, .tv6-photo-placeholder { min-height: 190px; max-height: 230px; }
+            .tv6-content { padding: 15px; }
+            .tv6-name { font-size: 23px; }
+            .tv6-meta { margin-top: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="tv6-page">
+        <header class="tv6-header">
+            <img
+                class="tv6-logo"
+                src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                alt="{{ $organization->name }}"
+            >
+            <div class="tv6-heading">
+                <h1 class="tv6-title">ЛАПША WOK <span>&</span> ПАСТА</h1>
+            </div>
+        </header>
+
+        @forelse ($sections as $section)
+            @php
+                $isPastaSection = str_contains(mb_strtolower($section->name), 'паста');
+            @endphp
+
+            <section class="tv6-section {{ $isPastaSection ? 'tv6-section--pasta' : 'tv6-section--wok' }}">
+                <h2 class="tv6-section-title">{{ $section->name }}</h2>
+
+                <div class="tv6-grid">
+                    @forelse ($section->items as $item)
+                        <article class="tv6-card">
+                            <div class="tv6-photo">
+                                @if ($item->image_url)
+                                    <img
+                                        src="{{ $item->image_url }}"
+                                        alt="{{ $item->name }}"
+                                        loading="lazy"
+                                    >
+                                @else
+                                    <div class="tv6-photo-placeholder">Фото блюда</div>
+                                @endif
+                            </div>
+
+                            <div class="tv6-content">
+                                <div>
+                                    <h3 class="tv6-name">{{ $item->name }}</h3>
+                                    @if ($item->description)
+                                        <div class="tv6-description">{{ $item->description }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="tv6-meta">
+                                    <span class="tv6-weight">
+                                        @if ($item->weight !== null)
+                                            {{ number_format((float) $item->weight, 0, ',', ' ') }}
+                                        @endif
+                                        {{ $item->unit }}
+                                    </span>
+                                    <span class="tv6-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                </div>
+                            </div>
+                        </article>
+                    @empty
+                        <div class="tv6-empty">В этом разделе пока нет доступных блюд</div>
+                    @endforelse
+                </div>
+            </section>
+        @empty
+            <div class="tv6-empty">Разделы «Лапша WOK» и «Паста» пока не найдены или временно недоступны.</div>
+        @endforelse
+    </main>
+
+    @if($rotationSeconds > 0 && $screenCount > 1)
+        <script>
+            (() => {
+                const nextScreen = {{ $screen >= $screenCount ? 1 : $screen + 1 }};
+                window.setTimeout(() => {
+                    const nextUrl = new URL(window.location.href);
+                    nextUrl.searchParams.set('screen', String(nextScreen));
+                    window.location.replace(nextUrl.toString());
+                }, {{ $rotationSeconds * 1000 }});
+            })();
+        </script>
+    @endif
+</body>
+</html>
