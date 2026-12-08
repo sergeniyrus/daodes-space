@@ -578,6 +578,49 @@
                 grid-column: 1 / -1;
             }
         }
+    
+        /* TV3 — светлая ресторанная тема в едином стиле TV5–TV7.
+           Сохраняем исходную сетку, категории, карточки и Blade-логику. */
+        html, body { color:#39332c !important; background:#e9e3d8 !important; }
+        .tv-screen { background:#e9e3d8 !important; }
+        .tv-content { color:#39332c; }
+        .menu-section {
+            border:1px solid rgba(133,99,63,.20) !important;
+            border-radius:18px !important;
+            background:#f3ede2 !important;
+            box-shadow:0 5px 16px rgba(67,55,39,.09) !important;
+        }
+        .section-header {
+            margin-bottom:8px !important;
+            padding:4px 5px 7px !important;
+            border-bottom:0 !important;
+        }
+        .section-title { color:#6f4a2d !important; text-shadow:none !important; }
+        .menu-card {
+            border:1px solid rgba(133,99,63,.16) !important;
+            border-radius:13px !important;
+            background:#fff9ef !important;
+            box-shadow:0 3px 10px rgba(74,57,38,.08) !important;
+        }
+        .item-name { color:#38332d !important; }
+        .item-weight { color:#78836b !important; }
+        .item-price, .beer-percent { color:#9b5e2e !important; }
+        .item-description, .milkshake-flavor {
+            color:#655f56 !important;
+            text-shadow:none !important;
+        }
+        .milkshake-flavors { border-top:1px solid rgba(133,99,63,.16) !important; }
+        .milkshake-label { color:#697653 !important; }
+        .menu-empty { color:#655f56 !important; }
+        .homemade-section .section-title,
+        .soft-section .section-title,
+        .coffee-section .section-title { color:#596548 !important; }
+        .cocktails-section .section-title,
+        .desserts-section .section-title,
+        .beer-section .section-title { color:#765236 !important; }
+        .cocktails-section .menu-card { border-color:rgba(154,170,124,.28) !important; }
+        .beer-card .beer-percent { color:#8a6a3f !important; }
+
     </style>
 </head>
 
