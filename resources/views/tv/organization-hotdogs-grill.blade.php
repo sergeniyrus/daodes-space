@@ -82,8 +82,8 @@
         }
         .tv7-card {
             position: relative;
-            height: clamp(245px, 28vh, 330px);
-            min-height: 245px;
+            height: clamp(185px, 21vh, 255px);
+            min-height: 185px;
             display: grid;
             grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
             min-width: 0;
@@ -235,14 +235,14 @@
         }
         @media (max-width: 1050px) {
             .tv7-grid { grid-template-columns: 1fr; }
-            .tv7-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); height: clamp(245px, 34vh, 330px); }
+            .tv7-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); height: clamp(185px, 23vh, 255px); }
         }
         @media (max-width: 620px) {
             .tv7-page { padding: 14px; }
             .tv7-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
             .tv7-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
             .tv7-title { font-size: clamp(22px, 6.4vw, 36px); }
-            .tv7-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
+             .tv7-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
             .tv7-photo, .tv7-photo img, .tv7-photo-placeholder { height: 210px; min-height: 190px; max-height: 230px; }
             .tv7-content { padding: 15px; }
             .tv7-name { font-size: 23px; }
