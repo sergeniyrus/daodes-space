@@ -516,10 +516,12 @@
         /* Масштабирование фото при изменении размера окна, включая полноэкранный F11. */
         .tv6-card {
             container-type:size;
+            /* Ширина фотоколонки растёт вместе с высотой карточки в fullscreen. */
+            grid-template-columns:minmax(105px,min(38cqh,34%)) minmax(0,1fr) minmax(118px,20%);
         }
         .tv6-photo {
-            width:min(calc(100% - 14px), calc(100cqh - 14px));
-            height:min(calc(100% - 14px), calc(100cqh - 14px));
+            width:calc(100% - 14px);
+            height:auto;
             max-height:none;
             aspect-ratio:1 / 1;
             justify-self:center;
@@ -533,7 +535,12 @@
             min-height:0;
             object-fit:cover;
         }
-    </style>
+            @media (max-width:620px) {
+            .tv6-card {
+                grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
+            }
+        }
+</style>
 </head>
 <body>
     <main class="tv6-page">
