@@ -499,6 +499,40 @@
             .tv6-weight { font-size:clamp(10px,1.7vw,14px); }
         }
 
+    
+        /* Убираем визуальную полосу/подложку между описанием и блоком цены/веса. */
+        .tv6-content,
+        .tv6-content > div:first-child,
+        .tv6-meta {
+            border:0 !important;
+            box-shadow:none !important;
+        }
+        .tv6-meta {
+            background:transparent !important;
+            border-left:0 !important;
+            border-radius:0 !important;
+        }
+
+        /* Масштабирование фото при изменении размера окна, включая полноэкранный F11. */
+        .tv6-card {
+            container-type:size;
+        }
+        .tv6-photo {
+            width:min(calc(100% - 14px), calc(100cqh - 14px));
+            height:min(calc(100% - 14px), calc(100cqh - 14px));
+            max-height:none;
+            aspect-ratio:1 / 1;
+            justify-self:center;
+            align-self:center;
+        }
+        .tv6-photo img,
+        .tv6-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            object-fit:cover;
+        }
     </style>
 </head>
 <body>
