@@ -143,8 +143,11 @@ class OrganizationTVController extends Controller
                 }
             }
         }
-        $backgroundFit = in_array($screenConfig['background_fit'] ?? 'cover', ['cover', 'contain', 'stretch'], true)
-            ? $screenConfig['background_fit']
+        // Старые/неполные настройки экрана могут не содержать background_fit.
+        // Используем безопасное значение по умолчанию и не обращаемся к отсутствующему ключу.
+        $configuredBackgroundFit = $screenConfig['background_fit'] ?? 'cover';
+        $backgroundFit = in_array($configuredBackgroundFit, ['cover', 'contain', 'stretch'], true)
+            ? $configuredBackgroundFit
             : 'cover';
 
         $viewData = [
