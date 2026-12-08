@@ -621,27 +621,29 @@
         .beer-card .beer-percent { color:#8a6a3f !important; }
 
 
-        /* Логотип в левом нижнем углу экрана TV3 */
+        /* Логотип TV3: размер и отступы как на TV2, размещение справа снизу */
         .tv3-brand-logo {
             position: absolute;
-            left: 18px;
-            bottom: 14px;
+            right: 30px;
+            bottom: 25px;
             z-index: 5;
-            width: clamp(100px, 9vw, 165px);
-            max-height: 72px;
+            width: clamp(180px, 16vw, 300px);
+            max-height: 125px;
             height: auto;
             object-fit: contain;
-            opacity: .94;
-            filter: drop-shadow(0 2px 5px rgba(40, 35, 28, .22));
+            object-position: center;
+            opacity: .96;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .35));
             pointer-events: none;
+            user-select: none;
         }
 
         @media (max-width: 800px) {
             .tv3-brand-logo {
-                left: 10px;
+                right: 10px;
                 bottom: 8px;
-                width: clamp(76px, 18vw, 120px);
-                max-height: 54px;
+                width: clamp(100px, 18vw, 180px);
+                max-height: 75px;
             }
         }
 
