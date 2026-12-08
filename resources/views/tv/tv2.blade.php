@@ -322,7 +322,7 @@
         .item-weight {
             min-width: 0;
 
-            font-size: clamp(15px, 1vw, 19px);
+            font-size: clamp(16px, 1.05vw, 20px);
             font-weight: 700;
 
             color: #a8cfc2;
@@ -335,7 +335,7 @@
         .item-price {
             flex-shrink: 0;
 
-            font-size: clamp(19px, 1.35vw, 28px);
+            font-size: clamp(20px, 1.4vw, 29px);
             font-weight: 900;
 
             color: #ffaa00;
@@ -433,7 +433,7 @@
             overflow: hidden;
             text-overflow: clip;
             line-height: 1.3;
-            font-size: clamp(13px, 0.9vw, 18px);
+            font-size: clamp(18px, 1.3vw, 28px);
         }
 
         /* EMPTY MENU */
