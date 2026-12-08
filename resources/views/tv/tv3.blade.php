@@ -62,7 +62,7 @@
             min-height: 600px;
             overflow: hidden;
 
-            background: url('/images/org/2/tv-backgrounds/tv3.png?v=2') center / cover no-repeat;
+            background: url('/images/org/2/tv-backgrounds/2_1.jpeg?v=1') center / cover no-repeat;
         }
 
         .tv-content {
@@ -620,6 +620,31 @@
         .cocktails-section .menu-card { border-color:rgba(154,170,124,.28) !important; }
         .beer-card .beer-percent { color:#8a6a3f !important; }
 
+
+        /* Логотип в левом нижнем углу экрана TV3 */
+        .tv3-brand-logo {
+            position: absolute;
+            left: 18px;
+            bottom: 14px;
+            z-index: 5;
+            width: clamp(100px, 9vw, 165px);
+            max-height: 72px;
+            height: auto;
+            object-fit: contain;
+            opacity: .94;
+            filter: drop-shadow(0 2px 5px rgba(40, 35, 28, .22));
+            pointer-events: none;
+        }
+
+        @media (max-width: 800px) {
+            .tv3-brand-logo {
+                left: 10px;
+                bottom: 8px;
+                width: clamp(76px, 18vw, 120px);
+                max-height: 54px;
+            }
+        }
+
     </style>
 </head>
 
@@ -952,6 +977,11 @@
 
             </main>
         </div>
+        <img
+            class="tv3-brand-logo"
+            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+            alt="Ёлки и иголки"
+        />
     </div>
 
 </body>
