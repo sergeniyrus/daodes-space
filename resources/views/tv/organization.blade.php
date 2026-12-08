@@ -578,6 +578,31 @@
             }
         }
 
+
+        /* TV4: больше прозрачности, чтобы фон читался сквозь панели и карточки. */
+        .tv-screen--4::before {
+            background:
+                radial-gradient(ellipse at 12% 8%, rgba(34, 112, 91, .08), transparent 42%),
+                linear-gradient(135deg, rgba(3, 12, 10, .12), rgba(5, 19, 16, .08) 52%, rgba(10, 15, 13, .12));
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+        }
+        .tv-screen--4 .tv-section,
+        .tv-screen--4 .tv-section--shawarma,
+        .tv-screen--4 .tv-section--hotdogs,
+        .tv-screen--4 .tv-section--pasta,
+        .tv-screen--4 .tv-section--wok {
+            background: linear-gradient(145deg, rgba(255,249,239,.48), rgba(247,239,226,.48));
+        }
+        .tv-screen--4 .tv-item,
+        .tv-screen--4 .tv-shawarma-row,
+        .tv-screen--4 .tv-section--shawarma .tv-shawarma-row,
+        .tv-screen--4 .tv-section--hotdogs .tv-item,
+        .tv-screen--4 .tv-section--pasta .tv-item,
+        .tv-screen--4 .tv-section--wok .tv-item {
+            background: rgba(255,249,239,.64);
+        }
+
         /* TV4: крупная типографика, верхнее выравнивание карточек и читаемый вес. */
         @media (min-width: 801px) {
             .tv-screen--4 .tv-item,
