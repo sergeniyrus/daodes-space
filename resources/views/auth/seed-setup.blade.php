@@ -97,8 +97,8 @@
 
         <label for="seedPhraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_words_label') }}</label>
         <textarea id="seedPhraseInput" class="seed-setup-field" autocomplete="off" autocapitalize="off" spellcheck="false"
-            placeholder="{{ __('auth.seed_words_label') }} через пробел"></textarea>
-        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">Секретная passphrase</label>
+            placeholder="{{ __('auth.seed_words_placeholder') }}"></textarea>
+        <label for="seedPassphraseInput" style="display:block;text-align:left;color:#a0ff08;">{{ __('auth.seed_passphrase_label') }}</label>
         <input id="seedPassphraseInput" class="seed-setup-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="{{ __('auth.seed_passphrase_placeholder') }}">
     @endif
