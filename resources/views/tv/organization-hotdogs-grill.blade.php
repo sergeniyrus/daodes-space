@@ -431,11 +431,11 @@
         .tv7-name::after {
             content:"";
             display:block;
-            width:clamp(42px,5vw,86px);
-            height:3px;
+            width:clamp(84px,10vw,172px);
+            height:6px;
             margin-top:clamp(6px,.55vw,10px);
             border-radius:3px;
-            background:linear-gradient(90deg,currentColor,rgba(255,255,255,.18));
+            background:linear-gradient(90deg,#ffd09a,rgba(255,208,154,.18));
             box-shadow:0 2px 7px rgba(0,0,0,.2);
         }
         .tv7-description {
@@ -492,6 +492,10 @@
         }
 
         /* Масштабирование фото при изменении размера окна, включая полноэкранный F11. */
+        .tv7-content {
+            padding-left:8px;
+        }
+
         .tv7-card {
             container-type:size;
             /* Ширина фотоколонки растёт вместе с высотой карточки в fullscreen. */
