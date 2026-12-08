@@ -134,86 +134,163 @@
             border: 1px dashed rgba(212,175,55,.5); border-radius: 16px;
             background: rgba(5,18,14,.75);
         }
-        /* TV4: визуальная система TV2 без фирменного логотипа */
+        /* TV4: современная контрастная тема в атмосфере TV2 */
+        .tv-screen--4 {
+            color-scheme: dark;
+        }
+        .tv-screen--4::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 12% 8%, rgba(34, 112, 91, .24), transparent 42%),
+                linear-gradient(135deg, rgba(3, 12, 10, .82), rgba(5, 19, 16, .66) 52%, rgba(10, 15, 13, .82));
+            -webkit-backdrop-filter: saturate(.82);
+            backdrop-filter: saturate(.82);
+        }
         .tv-screen--4 .tv-page {
-            padding: 30px;
+            position: relative;
+            z-index: 1;
+            padding: clamp(16px, 1.65vw, 30px);
         }
         .tv-screen--4 .tv-sections {
-            gap: 18px;
+            gap: clamp(12px, 1.25vw, 22px);
         }
         .tv-screen--4 .tv-column {
-            gap: 10px;
+            gap: clamp(10px, .9vw, 16px);
         }
         .tv-screen--4 .tv-section {
-            padding: 10px;
-            border: 1px solid rgba(218, 183, 111, .35);
-            border-radius: 15px;
-            background: rgba(35, 47, 40, .52);
-            box-shadow: 0 4px 18px rgba(0, 0, 0, .3);
+            position: relative;
+            overflow: hidden;
+            padding: clamp(12px, 1.05vw, 19px);
+            border: 1px solid rgba(226, 190, 112, .34);
+            border-radius: 18px;
+            background: linear-gradient(145deg, rgba(18, 38, 31, .91), rgba(8, 24, 20, .88));
+            box-shadow: 0 12px 30px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .055);
+        }
+        .tv-screen--4 .tv-section::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 18px;
+            right: 18px;
+            height: 2px;
+            border-radius: 0 0 3px 3px;
+            background: linear-gradient(90deg, transparent, rgba(232, 190, 104, .8), rgba(91, 190, 160, .55), transparent);
         }
         .tv-screen--4 .tv-section-title {
-            margin: 0 0 5px;
-            padding: 3px 5px 5px;
-            color: #ffaa00;
-            font-size: clamp(20px, 1.55vw, 30px);
-            line-height: 1.2;
-            text-shadow: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 0 0 12px;
+            padding: 3px 4px 10px;
+            color: #f5d58a;
+            border-bottom: 1px solid rgba(226, 190, 112, .2);
+            font-size: clamp(21px, 1.7vw, 32px);
+            font-weight: 900;
+            line-height: 1.12;
+            letter-spacing: .035em;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, .42);
         }
         .tv-screen--4 .tv-items {
             gap: 8px;
         }
         .tv-screen--4 .tv-item {
-            padding: 5px 12px;
-            border: 1px solid rgba(218, 183, 111, .22);
-            border-radius: 10px;
-            background: rgba(42, 55, 48, .62);
-            box-shadow: 0 3px 10px rgba(0, 0, 0, .22);
+            min-width: 0;
+            gap: 12px;
+            padding: clamp(9px, .72vw, 13px) clamp(11px, .9vw, 16px);
+            border: 1px solid rgba(188, 207, 190, .13);
+            border-radius: 13px;
+            background: linear-gradient(105deg, rgba(29, 51, 42, .88), rgba(19, 38, 32, .82));
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .035);
+            transition: border-color .2s ease, background .2s ease;
         }
         .tv-screen--4 .tv-item-name,
         .tv-screen--4 .tv-shawarma-name {
-            color: #76d8fb;
-            font-size: clamp(17px, 1.2vw, 26px);
-            line-height: 1.2;
+            color: #f5f2e8;
+            font-size: clamp(17px, 1.25vw, 25px);
+            font-weight: 800;
+            line-height: 1.16;
+            letter-spacing: .005em;
         }
         .tv-screen--4 .tv-item-description,
         .tv-screen--4 .tv-shawarma-description {
-            color: #f1ead8;
-            font-size: clamp(15px, 1.05vw, 20px);
-            line-height: 1.4;
+            margin-top: 4px;
+            color: #c6d3c9;
+            font-size: clamp(12px, .92vw, 17px);
+            line-height: 1.28;
+        }
+        .tv-screen--4 .tv-item-meta {
+            gap: 5px;
         }
         .tv-screen--4 .tv-item-weight,
         .tv-screen--4 .tv-shawarma-weight {
-            color: #00ff15;
-            font-size: clamp(15px, 1vw, 19px);
-            font-weight: 700;
+            color: #a9c8bb;
+            font-size: clamp(12px, .9vw, 16px);
+            font-weight: 600;
+            letter-spacing: .015em;
         }
         .tv-screen--4 .tv-item-price,
         .tv-screen--4 .tv-shawarma-price {
-            color: #ffaa00;
-            font-size: clamp(19px, 1.35vw, 28px);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 82px;
+            padding: 5px 10px;
+            border: 1px solid rgba(242, 190, 91, .3);
+            border-radius: 10px;
+            color: #ffd27b;
+            background: rgba(130, 82, 24, .2);
+            font-size: clamp(18px, 1.4vw, 27px);
+            font-weight: 900;
+            line-height: 1;
+            text-shadow: 0 1px 8px rgba(255, 187, 74, .16);
+            white-space: nowrap;
         }
         .tv-screen--4 .tv-shawarma-head {
-            color: #ffaa00;
+            padding: 0 12px 7px;
+            color: #b7d9ca;
+            font-size: clamp(10px, .76vw, 14px);
+            font-weight: 800;
+            letter-spacing: .09em;
         }
         .tv-screen--4 .tv-shawarma-row {
             min-height: 0;
-            padding: 5px 12px;
-            border: 1px solid rgba(218, 183, 111, .22);
-            border-radius: 10px;
-            background: rgba(42, 55, 48, .62);
-            box-shadow: 0 3px 10px rgba(0, 0, 0, .22);
+            padding: 9px 12px;
+            border: 1px solid rgba(188, 207, 190, .13);
+            border-radius: 13px;
+            background: linear-gradient(105deg, rgba(29, 51, 42, .88), rgba(19, 38, 32, .82));
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .16);
+        }
+        .tv-screen--4 .tv-shawarma-option {
+            gap: 6px;
+        }
+        .tv-screen--4 .tv-shawarma-price {
+            min-width: 74px;
+            padding: 5px 8px;
+        }
+        .tv-screen--4 .tv-empty {
+            color: #f5d58a;
+            border-color: rgba(226, 190, 112, .35);
+            background: rgba(8, 24, 20, .88);
+        }
+        @media (max-width: 1100px) {
+            .tv-screen--4 .tv-page { padding: 14px; }
+            .tv-screen--4 .tv-section { padding: 12px; }
+            .tv-screen--4 .tv-shawarma-head,
+            .tv-screen--4 .tv-shawarma-row {
+                grid-template-columns: minmax(0, 1fr) minmax(112px, .42fr) minmax(112px, .42fr);
+                column-gap: 8px;
+            }
         }
         @media (max-width: 800px) {
-            .tv-screen--4 .tv-page {
-                padding: 15px;
-            }
             .tv-screen--4 .tv-sections {
                 grid-template-columns: 1fr;
-                gap: 10px;
+                gap: 12px;
             }
-            .tv-screen--4 .tv-column {
-                gap: 10px;
-            }
+            .tv-screen--4 .tv-column { gap: 12px; }
         }
         @media (max-width: 1100px) { .tv-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 650px) {
