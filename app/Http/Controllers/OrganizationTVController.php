@@ -68,6 +68,14 @@ class OrganizationTVController extends Controller
                         return;
                     }
 
+                    if ($screen === 1 && (int) $organization->id === 2) {
+                        // TV1 организации: WOK, паста, курица гриль и хот-доги.
+                        // Порядок и размещение разделов задаются в отдельном шаблоне.
+                        $query->whereIn('id', [18, 19, 35, 34]);
+
+                        return;
+                    }
+
                     if ($screen === 2) {
                         // TV2 организации повторяет состав старого TV2:
                         // наборы и закуски, соусы, горячие закуски,
@@ -144,6 +152,7 @@ class OrganizationTVController extends Controller
             'screen' => $screen,
             'screenCount' => $screenCount,
             'screenName' => match ($screen) {
+                1 => 'Лапша WOK, паста, курица гриль и хот-доги',
                 2 => 'TV2',
                 3 => 'TV3',
                 5 => 'Шаурма и дёнер',
@@ -161,6 +170,7 @@ class OrganizationTVController extends Controller
 
         return view(
             match ($screen) {
+                1 => (int) $organization->id === 2 ? 'tv.organization-tv1' : 'tv.organization',
                 2 => 'tv.organization-tv2',
                 3 => 'tv.organization-tv3',
                 5 => 'tv.organization-shawarma',
