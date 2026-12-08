@@ -44,7 +44,20 @@ class OrganizationTVController extends Controller
 
         $sections = $organization->menuSections()
             ->where('is_active', true)
-            ->where('tv_screen', $screen)
+            ->when(
+                $screen === 5,
+                function ($query) {
+                    // TV5 показывает только активный раздел шаурмы/дёнера,
+                    // независимо от прежнего номера экрана у этого раздела.
+                    $query->where(function ($sectionQuery) {
+                        $sectionQuery
+                            ->whereRaw('LOWER(name) LIKE ?', ['%шаурма%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%дёнер%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%донер%']);
+                    });
+                },
+                fn ($query) => $query->where('tv_screen', $screen)
+            )
             ->with([
                 'items' => function ($query) {
                     $query->where('is_active', true)
@@ -82,16 +95,23 @@ class OrganizationTVController extends Controller
             ? $screenConfig['background_fit']
             : 'cover';
 
-        return view('tv.organization', [
+        $viewData = [
             'organization' => $organization,
             'screen' => $screen,
             'screenCount' => $screenCount,
-            'screenName' => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
+            'screenName' => $screen === 5
+                ? 'Шаурма и дёнер'
+                : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen),
             'backgroundFit' => $backgroundFit,
             'rotationSeconds' => max(0, min(3600, (int) ($screenConfig['rotation_seconds'] ?? 0))),
             'sections' => $sections,
             'backgroundUrl' => $backgroundUrl,
-        ]);
+        ];
+
+        return view(
+            $screen === 5 ? 'tv.organization-shawarma' : 'tv.organization',
+            $viewData
+        );
     }
 
 
