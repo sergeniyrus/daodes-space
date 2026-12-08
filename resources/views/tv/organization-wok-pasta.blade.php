@@ -12,11 +12,11 @@
             min-height: 100vh;
             color: #f4fff9;
             font-family: Inter, Arial, Helvetica, sans-serif;
-            background-color: #101b19;
+            background-color: #42635a;
             background-image:
                 @if($backgroundUrl) url('{{ $backgroundUrl }}'), @endif
-                radial-gradient(ellipse at 12% 0%, #174e48 0%, transparent 42%),
-                linear-gradient(135deg, #101c1a 0%, #142a29 52%, #17152a 100%);
+                radial-gradient(ellipse at 12% 0%, #5aab98 0%, transparent 46%),
+                linear-gradient(135deg, #355e53 0%, #47756b 52%, #51476f 100%);
             background-size:
                 @if($backgroundUrl) {{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }}, @endif
                 cover, cover;
@@ -31,7 +31,7 @@
             pointer-events: none;
             background:
                 radial-gradient(ellipse at 88% 12%, rgba(87, 116, 255, .16), transparent 38%),
-                linear-gradient(120deg, rgba(7, 17, 16, .84), rgba(8, 20, 20, .72) 55%, rgba(13, 12, 24, .82));
+                linear-gradient(120deg, rgba(17, 37, 32, .4), rgba(18, 42, 39, .32) 55%, rgba(31, 25, 49, .4));
             backdrop-filter: saturate(.9);
         }
         .tv6-page {
@@ -73,9 +73,9 @@
             text-shadow: 0 5px 24px rgba(0,0,0,.4);
         }
         .tv6-title span { color: #76e3c4; }
-        .tv6-section { margin: 0 0 26px; }
-        .tv6-section-title {
-            display: flex;
+        .tv6-section { margin: 0 0 14px; }
+         .tv6-section-title {
+            display: none;
             align-items: center;
             gap: 14px;
             margin: 0 0 16px;
@@ -110,7 +110,7 @@
             overflow: hidden;
             border: 1px solid rgba(111, 225, 199, .25);
             border-radius: 20px;
-            background: linear-gradient(125deg, rgba(18, 83, 75, .94), rgba(23, 49, 48, .96) 58%, rgba(24, 37, 45, .96));
+            background: linear-gradient(125deg, rgba(73, 139, 119, .94), rgba(65, 111, 102, .95) 58%, rgba(92, 82, 130, .95));
             box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
         }
         .tv6-card::before {
@@ -208,12 +208,12 @@
         .tv6-section--pasta .tv6-description { color: #ddd1f2; }
         .tv6-meta {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            margin-top: 16px;
-            padding: 12px 14px;
+            gap: 8px;
+            margin-top: 8px;
+            padding: 7px 10px;
             border: 1px solid rgba(126, 235, 207, .25);
             border-radius: 13px;
             background: linear-gradient(145deg, rgba(18, 113, 96, .42), rgba(22, 65, 60, .58));
@@ -226,11 +226,12 @@
             color: #b9e8d9;
             font-size: clamp(13px, .95vw, 17px);
             font-weight: 750;
+            white-space: nowrap;
         }
         .tv6-section--pasta .tv6-weight { color: #ded0f7; }
         .tv6-price {
             color: #aaffdf;
-            font-size: clamp(22px, 1.8vw, 33px);
+            font-size: clamp(20px, 1.55vw, 29px);
             font-weight: 950;
             line-height: 1;
             white-space: nowrap;
@@ -286,7 +287,7 @@
             @endphp
 
             <section class="tv6-section {{ $isPastaSection ? 'tv6-section--pasta' : 'tv6-section--wok' }}">
-                <h2 class="tv6-section-title">{{ $section->name }}</h2>
+                {{-- Section names hidden: the main title already identifies the menu. --}}
 
                 <div class="tv6-grid">
                     @forelse ($section->items as $item)
