@@ -650,6 +650,8 @@
                 radial-gradient(ellipse at 88% 18%, rgba(214,184,145,.22) 0%, transparent 42%),
                 linear-gradient(125deg,#e9e3d8 0%,#eee8df 52%,#e4ddd1 100%) !important;
             @endif
+            background-position:center center !important;
+            background-repeat:no-repeat !important;
             background-attachment:fixed;
         }
         body::before { display:none !important; }
