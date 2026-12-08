@@ -709,3 +709,22 @@
     @endif
 </body>
 </html>
+
+
+        /* Фото хот-догов и курицы: больше места в обычном окне без изменения рядов. */
+        .tv7-card {
+            grid-template-columns:minmax(105px,34%) minmax(0,1fr) minmax(118px,20%);
+        }
+        .tv7-photo {
+            width:calc(100% - 10px);
+            height:auto;
+            max-width:100%;
+            max-height:calc(100% - 10px);
+            aspect-ratio:1 / 1;
+            margin:0 0 0 5px;
+        }
+        @media (max-width:620px) {
+            .tv7-card {
+                grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
+            }
+        }
