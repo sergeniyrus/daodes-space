@@ -941,7 +941,7 @@
                                                         @if ($singleVariant)
 
                                                             <span class="item-inline-weight">
-                                                                {{ $firstVariant->weight }}
+                                                                {{ $firstVariant->weight !== null ? number_format((float) $firstVariant->weight, 0, ',', ' ') : '' }}
                                                                 {{ $firstVariant->unit }}
 
                                                                 @if (preg_match('/\s+(\d+)\s*шт\.?$/ui', $firstVariant->name, $matches))
@@ -989,7 +989,7 @@
                                                             <div class="variant-row">
 
                                                                 <span class="item-weight">
-                                                                    {{ $variant->weight }}
+                                                                    {{ $variant->weight !== null ? number_format((float) $variant->weight, 0, ',', ' ') : '' }}
                                                                     {{ $variant->unit }}
 
                                                                     @if (preg_match('/\s+(\d+)\s*шт\.?$/ui', $variant->name, $matches))
