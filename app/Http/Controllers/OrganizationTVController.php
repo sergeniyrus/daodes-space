@@ -56,7 +56,7 @@ class OrganizationTVController extends Controller
                             ->orWhereRaw('LOWER(name) LIKE ?', ['%донер%']);
                     });
                 },
-                function ($query) use ($screen) {
+                function ($query) use ($screen, $organization) {
                     if ($screen === 6) {
                         // TV6 — отдельное меню только для лапши WOK и пасты.
                         $query->where(function ($sectionQuery) {
@@ -64,6 +64,14 @@ class OrganizationTVController extends Controller
                                 ->whereRaw('LOWER(name) LIKE ?', ['%wok%'])
                                 ->orWhereRaw('LOWER(name) LIKE ?', ['%паста%']);
                         });
+
+                        return;
+                    }
+
+                    if ($screen === 1 && (int) $organization->id === 2) {
+                        // TV1 организации: WOK, паста, курица гриль и хот-доги.
+                        // Порядок и размещение разделов задаются в отдельном шаблоне.
+                        $query->whereIn('id', [18, 19, 35, 34]);
 
                         return;
                     }
@@ -144,6 +152,7 @@ class OrganizationTVController extends Controller
             'screen' => $screen,
             'screenCount' => $screenCount,
             'screenName' => match ($screen) {
+                1 => 'Лапша WOK, паста, курица гриль и хот-доги',
                 2 => 'TV2',
                 3 => 'TV3',
                 5 => 'Шаурма и дёнер',
@@ -161,6 +170,7 @@ class OrganizationTVController extends Controller
 
         return view(
             match ($screen) {
+                1 => (int) $organization->id === 2 ? 'tv.organization-tv1' : 'tv.organization',
                 2 => 'tv.organization-tv2',
                 3 => 'tv.organization-tv3',
                 5 => 'tv.organization-shawarma',
