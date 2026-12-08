@@ -641,10 +641,15 @@
         body {
             color:#39332c !important;
             background-color:#e9e3d8 !important;
+            @if($backgroundUrl)
+                background-image:url('{{ $backgroundUrl }}') !important;
+                background-size:{{ $backgroundFit === 'stretch' ? '100% 100%' : $backgroundFit }} !important;
+            @else
             background-image:
                 radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.72) 0%, transparent 42%),
                 radial-gradient(ellipse at 88% 18%, rgba(214,184,145,.22) 0%, transparent 42%),
                 linear-gradient(125deg,#e9e3d8 0%,#eee8df 52%,#e4ddd1 100%) !important;
+            @endif
             background-attachment:fixed;
         }
         body::before { display:none !important; }
