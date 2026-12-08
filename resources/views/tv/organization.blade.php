@@ -386,7 +386,9 @@
 
         /* TV4: компактная раскладка на всю высоту ТВ без прокрутки. */
         @media (min-width: 801px) {
-            html:has(.tv-screen--4),
+            html {
+                height: 100%;
+            }
             body.tv-screen--4 {
                 height: 100%;
                 min-height: 0;
