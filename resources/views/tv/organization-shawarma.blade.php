@@ -389,6 +389,103 @@
             .tv5-option-label { font-size:8px; }
         }
 
+    
+        /* Финальная настройка читаемости и пропорций карточек. */
+        body {
+            background-color:#c8dce9 !important;
+            background-image:
+                radial-gradient(ellipse at 12% 8%, rgba(255,255,255,.52) 0%, transparent 42%),
+                radial-gradient(ellipse at 88% 18%, rgba(255,220,174,.34) 0%, transparent 42%),
+                linear-gradient(125deg,#b9d8e8 0%,#cbd8e7 38%,#c4ddcf 72%,#e6cfb2 100%) !important;
+        }
+        .tv5-title {
+            color:#fffaf0;
+            text-shadow:
+                0 2px 3px rgba(15,28,43,.9),
+                0 5px 12px rgba(15,28,43,.72),
+                0 0 22px rgba(15,28,43,.48);
+        }
+        .tv5-card { grid-template-columns:minmax(105px,25%) minmax(0,1fr) minmax(118px,20%); }
+        .tv5-photo {
+            width:calc(100% - 14px);
+            height:auto;
+            max-height:calc(100% - 14px);
+            aspect-ratio:1 / 1;
+            margin:0;
+            justify-self:center;
+            align-self:center;
+            overflow:hidden;
+        }
+        .tv5-photo img,
+        .tv5-photo-placeholder {
+            display:block;
+            width:100%;
+            height:100%;
+            min-height:0;
+            object-fit:cover;
+        }
+        .tv5-content > div:first-child {
+            align-self:stretch;
+            padding-top:clamp(11px,1vw,19px);
+        }
+        .tv5-name {
+            position:relative;
+            margin:0 0 clamp(8px,.7vw,13px);
+            padding-bottom:clamp(7px,.55vw,11px);
+        }
+        .tv5-name::after {
+            content:"";
+            display:block;
+            width:clamp(42px,5vw,86px);
+            height:3px;
+            margin-top:clamp(6px,.55vw,10px);
+            border-radius:3px;
+            background:linear-gradient(90deg,currentColor,rgba(255,255,255,.18));
+            box-shadow:0 2px 7px rgba(0,0,0,.2);
+        }
+        .tv5-description {
+            font-size:clamp(16px,1.3vw,24px);
+            line-height:1.3;
+        }
+        @media (max-width:620px) {
+            .tv5-photo {
+                width:calc(100% - 8px);
+                max-height:calc(100% - 8px);
+                margin:0;
+            }
+            .tv5-content > div:first-child { padding-top:8px; }
+            .tv5-description { font-size:clamp(11px,1.7vw,15px); }
+        }
+
+        .tv5-options {
+            align-items:stretch;
+            justify-content:center;
+        }
+        .tv5-option {
+            align-items:center;
+            justify-content:center;
+            text-align:center;
+        }
+        .tv5-option-label { order:0; text-align:center; }
+        .tv5-option-price {
+            order:1;
+            width:100%;
+            margin:5px 0 4px;
+            text-align:center;
+            font-size:clamp(23px,2.15vw,41px);
+        }
+        .tv5-option-weight {
+            order:2;
+            width:100%;
+            margin:0;
+            text-align:center;
+            font-size:clamp(14px,1.15vw,22px);
+        }
+        @media (max-width:620px) {
+            .tv5-option-price { font-size:clamp(14px,2.3vw,20px); }
+            .tv5-option-weight { font-size:clamp(10px,1.7vw,14px); }
+        }
+
     </style>
 </head>
 <body>
