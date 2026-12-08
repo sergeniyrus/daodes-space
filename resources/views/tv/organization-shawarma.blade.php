@@ -486,6 +486,27 @@
             .tv5-option-weight { font-size:clamp(10px,1.7vw,14px); }
         }
 
+    
+        /* Масштабирование фото при изменении размера окна, включая полноэкранный F11. */
+        .tv5-card {
+            container-type:size;
+        }
+        .tv5-photo {
+            width:min(calc(100% - 14px), calc(100cqh - 14px));
+            height:min(calc(100% - 14px), calc(100cqh - 14px));
+            max-height:none;
+            aspect-ratio:1 / 1;
+            justify-self:center;
+            align-self:center;
+        }
+        .tv5-photo img,
+        .tv5-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            object-fit:cover;
+        }
     </style>
 </head>
 <body>
