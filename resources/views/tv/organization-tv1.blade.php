@@ -706,6 +706,28 @@
             .tv1-price { font-size:16.8px !important; }
         }
 
+        /* Цена и вес дополнительно уменьшены на 10% относительно текущих размеров. */
+        .tv1-price,
+        .tv1-panel--pasta .tv1-price,
+        .tv1-panel--grill .tv1-price,
+        .tv1-panel--hotdogs .tv1-price {
+            font-size:clamp(18px,1.584vw,30.96px) !important;
+        }
+        .tv1-weight,
+        .tv1-panel--pasta .tv1-weight,
+        .tv1-panel--grill .tv1-weight,
+        .tv1-panel--hotdogs .tv1-weight {
+            font-size:clamp(10.08px,.828vw,15.84px) !important;
+        }
+        @media (max-width:1100px) {
+            .tv1-price { font-size:clamp(12.96px,1.44vw,18.72px) !important; }
+            .tv1-weight { font-size:clamp(7.92px,.792vw,10.8px) !important; }
+        }
+        @media (max-width:760px) {
+            .tv1-price { font-size:15.12px !important; }
+            .tv1-weight { font-size:9.36px !important; }
+        }
+
     </style>
 </head>
 <body>
