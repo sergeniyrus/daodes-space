@@ -477,6 +477,40 @@
             .tv7-weight { font-size:clamp(10px,1.7vw,14px); }
         }
 
+    
+        /* Убираем визуальную полосу/подложку между описанием и блоком цены/веса. */
+        .tv7-content,
+        .tv7-content > div:first-child,
+        .tv7-meta {
+            border:0 !important;
+            box-shadow:none !important;
+        }
+        .tv7-meta {
+            background:transparent !important;
+            border-left:0 !important;
+            border-radius:0 !important;
+        }
+
+        /* Масштабирование фото при изменении размера окна, включая полноэкранный F11. */
+        .tv7-card {
+            container-type:size;
+        }
+        .tv7-photo {
+            width:min(calc(100% - 14px), calc(100cqh - 14px));
+            height:min(calc(100% - 14px), calc(100cqh - 14px));
+            max-height:none;
+            aspect-ratio:1 / 1;
+            justify-self:center;
+            align-self:center;
+        }
+        .tv7-photo img,
+        .tv7-photo-placeholder {
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            object-fit:cover;
+        }
     </style>
 </head>
 <body>
