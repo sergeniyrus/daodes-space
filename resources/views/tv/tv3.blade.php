@@ -774,11 +774,11 @@
         $menuColumns = [
             [
                 'class' => 'left-column',
-                'sections' => ['homemade', 'soft'],
+                'sections' => ['homemade', 'confectionery'],
             ],
             [
                 'class' => 'middle-column',
-                'sections' => ['confectionery'],
+                'sections' => ['soft'],
             ],
             [
                 'class' => 'coffee-column',
