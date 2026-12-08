@@ -24,11 +24,14 @@ class SeedV2PasswordRecoveryTest extends TestCase
             'username' => $user->name,
         ])->assertOk()->json();
 
+        $challengeKeyPair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            sodium_crypto_box_secretkey($keyPair),
+            base64_decode($challengeResponse['server_public_key'], true)
+        );
         $challenge = sodium_crypto_box_open(
-            base64_decode($challengeResponse['encrypted_challenge']),
-            base64_decode($challengeResponse['nonce']),
-            base64_decode($challengeResponse['server_public_key']),
-            sodium_crypto_box_secretkey($keyPair)
+            base64_decode($challengeResponse['encrypted_challenge'], true),
+            base64_decode($challengeResponse['nonce'], true),
+            $challengeKeyPair
         );
         $this->assertNotFalse($challenge);
 
