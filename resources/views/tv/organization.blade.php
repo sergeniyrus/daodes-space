@@ -379,8 +379,8 @@
             .tv-section { padding: 13px; }
             .tv-section-title { font-size: 21px; }
             .tv-item { padding: 10px; }
-            .tv-item-name { font-size: 18px; }
-            .tv-item-description { font-size: 14px; }
+            .tv-item-name { font-size: 20px; }
+            .tv-item-description { font-size: 16px; }
             .tv-item-price { font-size: 21px; }
         }
 
@@ -559,12 +559,12 @@
         @media (min-width: 801px) {
             .tv-screen--4 .tv-item-name,
             .tv-screen--4 .tv-shawarma-name {
-                font-size: clamp(17px, 1.85vh, 26px);
+                font-size: clamp(19px, 2.15vh, 30px);
                 line-height: 1.12;
             }
             .tv-screen--4 .tv-item-description,
             .tv-screen--4 .tv-shawarma-description {
-                font-size: clamp(12px, 1.35vh, 18px);
+                font-size: clamp(14px, 1.65vh, 22px);
                 line-height: 1.16;
             }
             .tv-screen--4 .tv-item-weight,
