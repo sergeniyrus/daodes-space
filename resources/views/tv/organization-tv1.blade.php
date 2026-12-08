@@ -108,6 +108,10 @@
             backdrop-filter: blur(7px);
         }
 
+        .tv1-middle .tv1-panel {
+            flex: var(--section-weight, 1) 1 0;
+        }
+
         .tv1-panel--pasta {
             border-color: rgba(192, 166, 255, .3);
             background: linear-gradient(145deg, rgba(73, 48, 112, .68), rgba(35, 34, 57, .76));
