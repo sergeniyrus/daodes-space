@@ -56,7 +56,20 @@ class OrganizationTVController extends Controller
                             ->orWhereRaw('LOWER(name) LIKE ?', ['%донер%']);
                     });
                 },
-                fn ($query) => $query->where('tv_screen', $screen)
+                function ($query) use ($screen) {
+                    if ($screen === 6) {
+                        // TV6 — отдельное меню только для лапши WOK и пасты.
+                        $query->where(function ($sectionQuery) {
+                            $sectionQuery
+                                ->whereRaw('LOWER(name) LIKE ?', ['%wok%'])
+                                ->orWhereRaw('LOWER(name) LIKE ?', ['%паста%']);
+                        });
+
+                        return;
+                    }
+
+                    $query->where('tv_screen', $screen);
+                }
             )
             ->with([
                 'items' => function ($query) {
@@ -99,9 +112,11 @@ class OrganizationTVController extends Controller
             'organization' => $organization,
             'screen' => $screen,
             'screenCount' => $screenCount,
-            'screenName' => $screen === 5
-                ? 'Шаурма и дёнер'
-                : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen),
+            'screenName' => match ($screen) {
+                5 => 'Шаурма и дёнер',
+                6 => 'Лапша WOK и паста',
+                default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
+            },
             'backgroundFit' => $backgroundFit,
             'rotationSeconds' => max(0, min(3600, (int) ($screenConfig['rotation_seconds'] ?? 0))),
             'sections' => $sections,
@@ -109,7 +124,11 @@ class OrganizationTVController extends Controller
         ];
 
         return view(
-            $screen === 5 ? 'tv.organization-shawarma' : 'tv.organization',
+            match ($screen) {
+                5 => 'tv.organization-shawarma',
+                6 => 'tv.organization-wok-pasta',
+                default => 'tv.organization',
+            },
             $viewData
         );
     }
