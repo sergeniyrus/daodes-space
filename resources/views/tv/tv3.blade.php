@@ -582,7 +582,6 @@
         /* TV3 — светлая ресторанная тема в едином стиле TV5–TV7.
            Сохраняем исходную сетку, категории, карточки и Blade-логику. */
         html, body { color:#39332c !important; background:#e9e3d8 !important; }
-        .tv-screen { background:#e9e3d8 !important; }
         .tv-content { color:#39332c; }
         .menu-section {
             border:1px solid rgba(133,99,63,.20) !important;

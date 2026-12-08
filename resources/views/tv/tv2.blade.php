@@ -543,10 +543,6 @@
             background: #E9E3D8;
         }
 
-        .tv-screen {
-            background: #E9E3D8;
-        }
-
         .menu-section {
             border: 1px solid #D8CCB9;
             border-radius: 18px;
