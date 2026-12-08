@@ -658,7 +658,12 @@
         .tv5-header { border-bottom:0 !important; }
         .tv5-title {
             color:goldenrod !important;
-            text-shadow:0 2px 8px rgba(67,51,34,.13) !important;
+            text-shadow:
+                0 1px 2px rgba(42,27,9,.98),
+                0 3px 5px rgba(42,27,9,.92),
+                0 6px 12px rgba(42,27,9,.82),
+                0 10px 22px rgba(42,27,9,.68),
+                0 0 18px rgba(126,82,18,.42) !important;
         }
         .tv5-title span { color:inherit !important; }
         .tv5-card {
