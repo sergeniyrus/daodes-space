@@ -651,8 +651,12 @@
             .tv1-weight { margin:0; font-size:13px; }
         }
 
-        /* Все текстовые размеры TV1 уменьшены ровно на 20%. */
-        .tv1-title { font-size:clamp(22.4px,2.56vw,48px) !important; }
+        /* Текст карточек и разделов уменьшен на 20%, заголовок «НАШИ НОВИНКИ» намеренно выделен крупнее. */
+        .tv1-title {
+            font-size:clamp(36px,3.8vw,72px) !important;
+            font-weight:950;
+            letter-spacing:-.025em;
+        }
         .tv1-section-title,
         .tv1-panel--pasta .tv1-section-title,
         .tv1-panel--grill .tv1-section-title,
@@ -695,7 +699,7 @@
             .tv1-weight { font-size:clamp(8.8px,.88vw,12px) !important; }
         }
         @media (max-width:760px) {
-            .tv1-title { font-size:clamp(16px,4vw,27.2px) !important; }
+            .tv1-title { font-size:clamp(30px,6vw,42px) !important; }
             .tv1-name { font-size:clamp(13.6px,3.2vw,19.2px) !important; }
             .tv1-description { font-size:clamp(9.6px,2.24vw,12.8px) !important; }
             .tv1-weight { font-size:10.4px !important; }
