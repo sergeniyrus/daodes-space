@@ -659,7 +659,12 @@
         .tv6-title span {
             color:inherit !important;
         }
-    </style>
+    
+        /* Убираем линию-разделитель между шапкой и карточками блюд. */
+        .tv6-header {
+            border-bottom:0 !important;
+        }
+</style>
 </head>
 <body>
     <main class="tv6-page">
