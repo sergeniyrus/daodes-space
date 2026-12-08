@@ -105,7 +105,9 @@
         .tv6-card {
             position: relative;
             display: grid;
-            grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+            grid-template-columns: minmax(125px, 29%) minmax(0, 1fr);
+            height: clamp(170px, 21vh, 245px);
+            min-height: 170px;
             min-width: 0;
             overflow: hidden;
             border: 1px solid rgba(111, 225, 199, .25);
@@ -253,7 +255,7 @@
         }
         @media (max-width: 1050px) {
             .tv6-grid { grid-template-columns: 1fr; }
-            .tv6-card { grid-template-columns: minmax(160px, 30%) minmax(0, 1fr); }
+             .tv6-card { grid-template-columns: minmax(125px, 29%) minmax(0, 1fr); height: clamp(170px, 23vh, 245px); }
         }
         @media (max-width: 620px) {
             .tv6-page { padding: 14px; }
@@ -261,7 +263,7 @@
             .tv6-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
             .tv6-title { font-size: clamp(22px, 6.4vw, 36px); }
             .tv6-card { grid-template-columns: 1fr; }
-            .tv6-photo, .tv6-photo img, .tv6-photo-placeholder { min-height: 190px; max-height: 230px; }
+            .tv6-photo, .tv6-photo img, .tv6-photo-placeholder { min-height: 0; max-height: 230px; }
             .tv6-content { padding: 15px; }
             .tv6-name { font-size: 23px; }
             .tv6-meta { margin-top: 13px; }
