@@ -381,7 +381,28 @@
             flex-shrink: 0;
         }
 
-        /* SAUCES — COMPACT */
+        /* SAUCES — EXPAND TO FIT THE LONGEST ROW */
+
+        .middle-column .menu-section:last-child {
+            width: max-content;
+            min-width: 100%;
+            max-width: calc(100% + 220px);
+            align-self: flex-start;
+        }
+
+        .middle-column .menu-section:last-child .section-items {
+            align-items: flex-start;
+        }
+
+        .middle-column .menu-section:last-child .menu-card {
+            width: max-content;
+            min-width: 100%;
+            max-width: 100%;
+        }
+
+        .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+            white-space: nowrap;
+        }
 
         .middle-column .menu-section:last-child .section-header {
             margin-bottom: 8px;
@@ -526,6 +547,20 @@
             .middle-column {
                 grid-template-rows: auto auto;
                 overflow: visible;
+            }
+
+            .middle-column .menu-section:last-child {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .middle-column .menu-section:last-child .menu-card {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+                white-space: normal;
             }
 
             .right-column {
