@@ -38,29 +38,29 @@
             background: url('/images/org/2/tv-backgrounds/2_1.jpeg?v=1') center / cover no-repeat;
         }
 
-        /* FIRM LOGO — HIDDEN ON MOBILE, BELOW LEFT TV2 COLUMN ON DESKTOP */
+        /* TV2 LOGO — FIXED TO THE BOTTOM LEFT, LIKE TV3 */
         .tv-brand-logo {
-            display: none;
+            position: absolute;
+            left: 30px;
+            bottom: 25px;
+            z-index: 5;
+            width: clamp(180px, 16vw, 300px);
+            max-height: 125px;
+            height: auto;
+            object-fit: contain;
+            object-position: center;
+            opacity: .96;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .35));
+            pointer-events: none;
+            user-select: none;
         }
 
-        @media (min-width: 801px) {
-            .left-column .tv-brand-logo {
-                display: block;
-                position: static;
-
-                width: clamp(180px, 16vw, 300px);
-                max-height: 125px;
-                height: auto;
-
-                object-fit: contain;
-                object-position: center;
-
-                margin: 25px auto 0 0;
-                opacity: 0.96;
-                filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
-
-                pointer-events: none;
-                user-select: none;
+        @media (max-width: 800px) {
+            .tv-brand-logo {
+                left: 10px;
+                bottom: 8px;
+                width: clamp(100px, 18vw, 180px);
+                max-height: 75px;
             }
         }
 
@@ -1025,14 +1025,6 @@
 
                         @endforeach
 
-                    @if ($column['class'] === 'left-column')
-                        <img
-                            class="tv-brand-logo"
-                            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
-                            alt="Ёлки и иголки"
-                        />
-                    @endif
-
                     </div>
 
                 @endforeach
@@ -1041,6 +1033,11 @@
 
         </div>
 
+        <img
+            class="tv-brand-logo"
+            src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+            alt="Ёлки и иголки"
+        />
 
     </div>
 
