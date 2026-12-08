@@ -550,6 +550,44 @@
                 grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
             }
         }
+
+        /* Финальная корректировка расстояний, акцентов и фотографий. */
+        .tv6-card {
+            grid-template-columns:minmax(105px,min(38cqh,29%)) minmax(0,1fr) minmax(118px,20%);
+        }
+        .tv6-content > div:first-child {
+            padding-left:4px;
+        }
+        .tv6-name::after {
+            width:clamp(168px,20vw,344px);
+            height:6px;
+        }
+        .tv6-title span {
+            color:#caffee !important;
+        }
+        .tv6-photo {
+            background:#dce5eb !important;
+        }
+        .tv6-photo::after {
+            display:none !important;
+            content:none !important;
+            background:none !important;
+        }
+        .tv6-photo img {
+            filter:none !important;
+            opacity:1 !important;
+        }
+        .tv6-photo-placeholder {
+            background:#dce5eb !important;
+        }
+        @media (max-width:620px) {
+            .tv6-card {
+                grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
+            }
+            .tv6-content > div:first-child {
+                padding-left:4px;
+            }
+        }
 </style>
 </head>
 <body>
