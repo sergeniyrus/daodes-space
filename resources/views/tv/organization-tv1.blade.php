@@ -651,6 +651,57 @@
             .tv1-weight { margin:0; font-size:13px; }
         }
 
+        /* Все текстовые размеры TV1 уменьшены ровно на 20%. */
+        .tv1-title { font-size:clamp(22.4px,2.56vw,48px) !important; }
+        .tv1-section-title,
+        .tv1-panel--pasta .tv1-section-title,
+        .tv1-panel--grill .tv1-section-title,
+        .tv1-panel--hotdogs .tv1-section-title {
+            font-size:clamp(15.2px,1.24vw,23.2px) !important;
+        }
+        .tv1-name,
+        .tv1-panel--pasta .tv1-name,
+        .tv1-panel--grill .tv1-name,
+        .tv1-panel--hotdogs .tv1-name {
+            font-size:clamp(15.2px,1.32vw,24.8px) !important;
+        }
+        .tv1-description,
+        .tv1-panel--pasta .tv1-description,
+        .tv1-panel--grill .tv1-description,
+        .tv1-panel--hotdogs .tv1-description {
+            font-size:clamp(11.2px,.896vw,16.8px) !important;
+        }
+        .tv1-price,
+        .tv1-panel--pasta .tv1-price,
+        .tv1-panel--grill .tv1-price,
+        .tv1-panel--hotdogs .tv1-price {
+            font-size:clamp(20px,1.76vw,34.4px) !important;
+        }
+        .tv1-weight,
+        .tv1-panel--pasta .tv1-weight,
+        .tv1-panel--grill .tv1-weight,
+        .tv1-panel--hotdogs .tv1-weight {
+            font-size:clamp(11.2px,.92vw,17.6px) !important;
+        }
+        .tv1-photo-placeholder {
+            font-size:clamp(7.2px,.52vw,9.6px) !important;
+        }
+        .tv1-empty { font-size:clamp(10.4px,.8vw,14.4px) !important; }
+
+        @media (max-width:1100px) {
+            .tv1-name { font-size:clamp(12px,1.44vw,17.6px) !important; }
+            .tv1-description { font-size:8px !important; }
+            .tv1-price { font-size:clamp(14.4px,1.6vw,20.8px) !important; }
+            .tv1-weight { font-size:clamp(8.8px,.88vw,12px) !important; }
+        }
+        @media (max-width:760px) {
+            .tv1-title { font-size:clamp(16px,4vw,27.2px) !important; }
+            .tv1-name { font-size:clamp(13.6px,3.2vw,19.2px) !important; }
+            .tv1-description { font-size:clamp(9.6px,2.24vw,12.8px) !important; }
+            .tv1-weight { font-size:10.4px !important; }
+            .tv1-price { font-size:16.8px !important; }
+        }
+
     </style>
 </head>
 <body>
