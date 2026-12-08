@@ -498,14 +498,14 @@
             grid-template-columns:minmax(105px,min(38cqh,34%)) minmax(0,1fr) minmax(118px,20%);
         }
         .tv7-photo {
-            /* Равный зазор 7px по всему периметру; квадрат вписывается в фото-колонку и высоту карточки. */
-            width:min(calc(100% - 14px), calc(100cqh - 14px));
+            /* Фото прижато к левому краю: небольшой отступ слева, сверху и снизу. */
+            width:min(calc(100% - 5px), calc(100cqh - 10px));
             height:auto;
             max-height:none;
             aspect-ratio:1 / 1;
-            margin:0;
+            margin:0 0 0 5px;
             border-radius:20px;
-            justify-self:center;
+            justify-self:start;
             align-self:center;
         }
         .tv7-photo img,
