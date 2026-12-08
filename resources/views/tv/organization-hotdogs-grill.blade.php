@@ -661,6 +661,25 @@
                 grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,22%);
             }
         }
+
+        /* Фото хот-догов: исходный горизонтальный формат 4:3 вместо квадратной рамки. */
+        .tv7-section--hotdogs .tv7-photo {
+            width:calc(100% - 10px);
+            height:auto;
+            max-width:100%;
+            max-height:calc(100% - 10px);
+            aspect-ratio:4 / 3;
+            margin:0 0 0 5px;
+            justify-self:start;
+            align-self:center;
+            background:#dce5eb !important;
+        }
+        .tv7-section--hotdogs .tv7-photo img {
+            width:100%;
+            height:100%;
+            object-fit:cover !important;
+            object-position:center;
+        }
 </style>
 </head>
 <body>
