@@ -56,7 +56,7 @@ class OrganizationTVController extends Controller
                             ->orWhereRaw('LOWER(name) LIKE ?', ['%донер%']);
                     });
                 },
-                function ($query) use ($screen) {
+                function ($query) use ($screen, $organization) {
                     if ($screen === 6) {
                         // TV6 — отдельное меню только для лапши WOK и пасты.
                         $query->where(function ($sectionQuery) {
