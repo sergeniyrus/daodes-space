@@ -91,6 +91,11 @@ class OrganizationTVController extends Controller
             ->orderBy('id')
             ->get();
 
+        // Экраны 2 и 3 используют отдельные копии шаблонов TV2/TV3.
+        // Товары и названия разделов берутся из текущей организации.
+        $menuItems = $sections->flatMap(fn ($section) => $section->items)->values();
+        $sectionNames = $sections->pluck('name', 'id');
+
         $screenCount = max(1, (int) ($organization->tv_screens_count ?? 3));
         $screenConfigs = $organization->tv_screens_config ?? [];
         $screenConfig = $screenConfigs[$screen] ?? [];
@@ -121,6 +126,8 @@ class OrganizationTVController extends Controller
             'screen' => $screen,
             'screenCount' => $screenCount,
             'screenName' => match ($screen) {
+                2 => 'TV2',
+                3 => 'TV3',
                 5 => 'Шаурма и дёнер',
                 6 => 'Лапша WOK и паста',
                 7 => 'Хот-доги и курица гриль',
@@ -129,11 +136,15 @@ class OrganizationTVController extends Controller
             'backgroundFit' => $backgroundFit,
             'rotationSeconds' => max(0, min(3600, (int) ($screenConfig['rotation_seconds'] ?? 0))),
             'sections' => $sections,
+            'menuItems' => $menuItems,
+            'sectionNames' => $sectionNames,
             'backgroundUrl' => $backgroundUrl,
         ];
 
         return view(
             match ($screen) {
+                2 => 'tv.organization-tv2',
+                3 => 'tv.organization-tv3',
                 5 => 'tv.organization-shawarma',
                 6 => 'tv.organization-wok-pasta',
                 7 => 'tv.organization-hotdogs-grill',
