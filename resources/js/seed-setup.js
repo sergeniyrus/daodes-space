@@ -11,6 +11,8 @@ import {
 const config = window.DAODESSeedSetupConfig;
 const button = document.getElementById('confirmSeedV2Button');
 const errorElement = document.getElementById('seedSetupError');
+const messages = config.messages || {};
+const message = (key, fallback = '') => messages[key] || fallback;
 
 let generatedMnemonic = '';
 
@@ -27,27 +29,84 @@ if (config.needsSeedMigration) {
     const passphraseInput = document.getElementById('seedPassphraseInput');
     const passphraseConfirm = document.getElementById('seedPassphraseConfirm');
     const backupConfirmed = document.getElementById('seedBackupConfirmed');
+    const passphraseVisibilityButton = document.getElementById('toggleSeedPassphraseVisibility');
+    const copyPassphraseButton = document.getElementById('copySeedPassphraseButton');
+    const passphraseNotice = document.getElementById('seedPassphraseNotice');
+
+    const notifyPassphrase = (key, kind = 'success') => {
+        if (!passphraseNotice) return;
+        passphraseNotice.textContent = message(key);
+        passphraseNotice.dataset.kind = kind;
+        passphraseNotice.style.display = 'block';
+    };
+
+    passphraseVisibilityButton?.addEventListener('click', () => {
+        if (!passphraseInput || !passphraseConfirm) {
+            notifyPassphrase('seed_notice_field_missing', 'error');
+            return;
+        }
+        const show = passphraseInput.type === 'password';
+        passphraseInput.type = show ? 'text' : 'password';
+        passphraseConfirm.type = show ? 'text' : 'password';
+        passphraseVisibilityButton.textContent = message(show ? 'seed_hide_passphrase' : 'seed_show_passphrase');
+        passphraseVisibilityButton.setAttribute('aria-pressed', String(show));
+        notifyPassphrase(show ? 'seed_notice_visible' : 'seed_notice_hidden');
+    });
+
+    const fallbackCopy = value => {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.left = '-9999px';
+        document.body.appendChild(helper);
+        helper.focus();
+        helper.select();
+        helper.setSelectionRange(0, helper.value.length);
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        helper.remove();
+        return copied;
+    };
+
+    copyPassphraseButton?.addEventListener('click', async () => {
+        const value = passphraseInput?.value || '';
+        if (!value.trim()) {
+            notifyPassphrase('seed_notice_empty', 'error');
+            passphraseInput?.focus();
+            return;
+        }
+        let copied = false;
+        try {
+            if (navigator.clipboard?.writeText && window.isSecureContext) {
+                await navigator.clipboard.writeText(value);
+                copied = true;
+            } else {
+                copied = fallbackCopy(value);
+            }
+        } catch (_) {
+            copied = fallbackCopy(value);
+        }
+        notifyPassphrase(copied ? 'seed_notice_copied' : 'seed_notice_copy_failed', copied ? 'success' : 'error');
+    });
 
     generateMnemonic().then(phrase => {
         generatedMnemonic = phrase;
         phraseDisplay.textContent = phrase;
         refreshMigrationReady();
     }).catch(error => {
-        phraseDisplay.textContent = 'Не удалось создать сид-фразу. Обновите страницу.';
-        errorElement.textContent = error?.message || 'Ошибка генерации Seed v2.';
+        phraseDisplay.textContent = message('seed_phrase_generation_failed');
+        errorElement.textContent = error?.message || message('seed_generation_error');
     });
 
     document.getElementById('copySeedPhraseButton')?.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(generatedMnemonic);
-            errorElement.textContent = '24 слова скопированы. Сохраните их в надёжном месте.';
+            errorElement.textContent = message('seed_words_copied');
         } catch {
-            errorElement.textContent = 'Не удалось скопировать. Выделите 24 слова и скопируйте вручную.';
+            errorElement.textContent = message('seed_words_copy_failed');
         }
     });
-
-    // Кнопки показа и копирования обрабатываются независимым inline-скриптом
-    // в Blade, чтобы они оставались работоспособными даже при ошибке основного модуля.
 
     document.getElementById('generateSeedPassphraseButton')?.addEventListener('click', () => {
         const phrase = generateRecoveryPassphrase(6);
@@ -56,10 +115,10 @@ if (config.needsSeedMigration) {
         passphraseInput.type = 'text';
         passphraseConfirm.type = 'text';
         if (passphraseVisibilityButton) {
-            passphraseVisibilityButton.textContent = 'Скрыть passphrase';
+            passphraseVisibilityButton.textContent = message('seed_hide_passphrase');
             passphraseVisibilityButton.setAttribute('aria-pressed', 'true');
         }
-        errorElement.textContent = 'Passphrase показана открыто. Сохраните её отдельно от 24 слов.';
+        notifyPassphrase('seed_passphrase_generated');
         refreshMigrationReady();
     });
 
@@ -70,7 +129,7 @@ if (config.needsSeedMigration) {
 const showError = message => {
     errorElement.textContent = message;
     button.disabled = false;
-    button.textContent = 'Подтвердить';
+    button.textContent = message('seed_setup_confirm');
 };
 
 const requestJson = async (url, method = 'GET', body = null) => {
@@ -85,7 +144,7 @@ const requestJson = async (url, method = 'GET', body = null) => {
         ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || `Ошибка запроса: ${response.status}`);
+    if (!response.ok) throw new Error(data.message || message('seed_setup_request_error').replace(':status', response.status));
     return data;
 };
 
@@ -100,7 +159,7 @@ const createDeviceUuid = () => {
 button?.addEventListener('click', async () => {
     errorElement.textContent = '';
     button.disabled = true;
-    button.textContent = 'Проверка ключей…';
+    button.textContent = message('seed_setup_checking');
 
     let accountKeys = null;
     let pendingDeviceId = null;
@@ -114,14 +173,14 @@ button?.addEventListener('click', async () => {
 
         if (config.needsSeedMigration) {
             if (!document.getElementById('seedBackupConfirmed')?.checked) {
-                throw new Error('Сначала подтвердите, что сохранили 24 слова и passphrase.');
+                throw new Error(message('seed_backup_required'));
             }
             const normalizedPassphrase = validateRecoveryPassphrase(passphrase);
             const confirmation = validateRecoveryPassphrase(document.getElementById('seedPassphraseConfirm').value);
             if (normalizedPassphrase !== confirmation) {
-                throw new Error('Passphrase и её повторный ввод не совпадают.');
+                throw new Error(message('seed_passphrase_mismatch'));
             }
-            if (!currentPassword) throw new Error('Введите текущий пароль аккаунта.');
+            if (!currentPassword) throw new Error(message('seed_current_password_required'));
         }
 
         accountKeys = await deriveAccountKeyPair(mnemonic, passphrase);
@@ -135,7 +194,7 @@ button?.addEventListener('click', async () => {
             b64ToU8(challengeData.server_public_key),
             accountKeys.secret_key
         );
-        if (!challenge) throw new Error('Сид-фраза или passphrase не подходят этому аккаунту.');
+        if (!challenge) throw new Error(message('seed_invalid_account_secret'));
 
         const verifyBody = {
             public_key: accountKeys.public_key,
@@ -144,7 +203,7 @@ button?.addEventListener('click', async () => {
         if (config.needsSeedMigration) verifyBody.current_password = currentPassword;
 
         const verification = await requestJson('/setup-keys/verify', 'POST', verifyBody);
-        if (verification.status !== 'success') throw new Error('Не удалось подтвердить ключ аккаунта.');
+        if (verification.status !== 'success') throw new Error(message('seed_key_verify_failed'));
 
         const deviceIdKey = `messengerDeviceId_${config.userId}`;
         const devicesData = await requestJson('/messenger/devices');
@@ -183,7 +242,7 @@ button?.addEventListener('click', async () => {
             deviceNonce,
             accountKeys.secret_key
         );
-        if (!encryptedDevicePrivateKey) throw new Error('Не удалось зашифровать ключ устройства.');
+        if (!encryptedDevicePrivateKey) throw new Error(message('seed_device_key_encrypt_failed'));
 
         await storeDevicePrivateKey(
             config.userId,
@@ -199,7 +258,7 @@ button?.addEventListener('click', async () => {
             encrypted_private_key: u8ToB64(encryptedDevicePrivateKey),
             nonce: u8ToB64(deviceNonce),
         });
-        if (deviceResponse.status !== 'success') throw new Error('Не удалось зарегистрировать устройство.');
+        if (deviceResponse.status !== 'success') throw new Error(message('seed_device_register_failed'));
 
         localStorage.setItem(deviceIdKey, deviceId);
         if (previousDeviceId && previousDeviceId !== deviceId) {
@@ -211,7 +270,7 @@ button?.addEventListener('click', async () => {
         deviceKeyPair.secretKey.fill(0);
         generatedMnemonic = '';
         const phraseDisplay = document.getElementById('seedPhraseDisplay');
-        if (phraseDisplay) phraseDisplay.textContent = 'Секреты сохранены локально. Страница закрывается…';
+        if (phraseDisplay) phraseDisplay.textContent = message('seed_setup_success_closing');
         window.location.href = config.intendedUrl || '/chats';
     } catch (error) {
         if (pendingDeviceId) {
@@ -219,6 +278,6 @@ button?.addEventListener('click', async () => {
         }
         if (accountKeys?.secret_key) accountKeys.secret_key.fill(0);
         console.error('Seed v2 setup failed:', error);
-        showError(error?.message || 'Не удалось подтвердить ключи. Проверьте введённые данные.');
+        showError(error?.message || message('seed_setup_failed'));
     }
 });
