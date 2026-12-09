@@ -992,3 +992,264 @@ body:has(#messengerAppRoot .chats-page) {
         overflow: auto;
     }
 }
+
+
+/* Conversation header, topics and message composer */
+#messengerAppRoot .chat-header {
+    align-items: center;
+    background: var(--deschat-glass);
+    border-bottom: 1px solid var(--deschat-border);
+}
+
+#messengerAppRoot .chat-person-heading,
+#messengerAppRoot .chat-person-heading-info {
+    min-width: 0;
+}
+
+#messengerAppRoot .chat-header-avatar {
+    border: 1px solid var(--deschat-border-strong);
+    box-shadow: none;
+}
+
+#messengerAppRoot .chat-profile-trigger:hover .chat-title {
+    color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .chat-topics-bar,
+#messengerAppRoot .chat-topics-mobile {
+    background: var(--deschat-surface);
+    border-color: var(--deschat-border);
+    border-radius: 12px;
+}
+
+#messengerAppRoot .chat-topic-tab {
+    color: var(--deschat-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+}
+
+#messengerAppRoot .chat-topic-tab.active,
+#messengerAppRoot .chat-topic-tab:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-border);
+}
+
+#messengerAppRoot .chat-pinned-meeting-slot,
+#messengerAppRoot .chat-pinned-messages {
+    margin-bottom: 8px;
+    padding: 9px 12px;
+    background: var(--deschat-surface);
+    border: 1px solid var(--deschat-border);
+    border-radius: 12px;
+}
+
+#messengerAppRoot #messageForm {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--deschat-border);
+}
+
+#messengerAppRoot #messageForm .chat-format-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 0;
+    padding: 0 2px;
+    background: transparent;
+    border: 0;
+}
+
+#messengerAppRoot #messageForm .chat-format-toolbar button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    min-height: 30px;
+    padding: 4px 8px;
+    color: var(--deschat-muted);
+    background: var(--deschat-surface);
+    border: 1px solid var(--deschat-border);
+    border-radius: 8px;
+}
+
+#messengerAppRoot #messageForm .chat-message-expiry,
+#messengerAppRoot #messageForm .chat-view-once-option {
+    color: var(--deschat-muted);
+    font-size: .76rem !important;
+}
+
+#messengerAppRoot #messageForm .chat-message-expiry select {
+    min-height: 30px;
+    padding: 4px 8px;
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border: 1px solid var(--deschat-border);
+    border-radius: 8px;
+    font-size: .76rem;
+}
+
+#messengerAppRoot #messageForm .input-group {
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+    margin: 0;
+}
+
+#messengerAppRoot #messageForm .input-wrapper {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#messengerAppRoot #messageInput {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    max-height: 180px;
+    padding: 12px 48px 12px 14px;
+    color: var(--deschat-text) !important;
+    background: var(--deschat-surface-2) !important;
+    border: 1px solid var(--deschat-border-strong) !important;
+    border-radius: 16px !important;
+    line-height: 1.45;
+    resize: none;
+    box-shadow: none !important;
+}
+
+#messengerAppRoot #messageInput::placeholder {
+    color: var(--deschat-muted);
+}
+
+#messengerAppRoot #messageInput:focus {
+    border-color: var(--deschat-accent) !important;
+    box-shadow: 0 0 0 3px var(--deschat-accent-soft) !important;
+}
+
+#messengerAppRoot .chat-emoji-toggle {
+    position: absolute;
+    right: 8px;
+    bottom: 7px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: var(--deschat-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+#messengerAppRoot .chat-emoji-toggle:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+}
+
+#messengerAppRoot .composer-tools {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+#messengerAppRoot .composer-tools-toggle,
+#messengerAppRoot .send-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+#messengerAppRoot .composer-tools-toggle:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .send-btn {
+    flex: 0 0 44px;
+    color: #07151b;
+    background: var(--deschat-accent);
+    border-color: var(--deschat-accent);
+    border-radius: 15px;
+}
+
+#messengerAppRoot .send-btn:hover:not(:disabled) {
+    background: var(--deschat-accent-strong);
+    transform: translateY(-1px);
+}
+
+#messengerAppRoot .send-btn:disabled,
+#messengerAppRoot .composer-tools-toggle:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+}
+
+#messengerAppRoot .composer-tools-menu {
+    z-index: 20;
+    background: var(--deschat-surface-2);
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: 14px;
+    box-shadow: var(--deschat-shadow);
+}
+
+#messengerAppRoot .composer-tools-menu .composer-tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    color: var(--deschat-text);
+    background: transparent;
+    border: 0;
+    border-radius: 9px;
+    text-align: left;
+}
+
+#messengerAppRoot .composer-tools-menu .composer-tool-btn:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+}
+
+#messengerAppRoot #chatComposerStatus {
+    color: var(--deschat-muted);
+    font-size: .78rem;
+}
+
+@media (max-width: 600px) {
+    #messengerAppRoot #messageForm {
+        padding-top: 8px;
+    }
+
+    #messengerAppRoot #messageForm .input-group {
+        gap: 6px;
+    }
+
+    #messengerAppRoot .composer-tools-toggle,
+    #messengerAppRoot .send-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+    }
+
+    #messengerAppRoot .send-btn {
+        flex-basis: 40px;
+    }
+
+    #messengerAppRoot #messageInput {
+        min-height: 42px;
+        padding: 10px 42px 10px 12px;
+    }
+}
