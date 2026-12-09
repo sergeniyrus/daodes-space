@@ -1253,3 +1253,34 @@ body:has(#messengerAppRoot .chats-page) {
         padding: 10px 42px 10px 12px;
     }
 }
+
+
+#messengerAppRoot .deschat-settings-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#messengerAppRoot .deschat-settings-shortcuts h3 {
+    flex: 0 0 100%;
+}
+
+#messengerAppRoot .deschat-settings-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 7px 11px;
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border: 1px solid var(--deschat-border);
+    border-radius: 9px;
+    font-size: .8rem;
+    text-decoration: none;
+}
+
+#messengerAppRoot .deschat-settings-link:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-accent);
+}
