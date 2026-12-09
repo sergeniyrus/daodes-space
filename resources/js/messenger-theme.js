@@ -135,6 +135,20 @@
                     <button type="button" data-deschat-close>Готово</button>
                 </footer>
             </div>`;
+        const content = modal.querySelector('.deschat-settings-content');
+        const shortcuts = document.createElement('section');
+        shortcuts.className = 'deschat-settings-section deschat-settings-shortcuts';
+        shortcuts.innerHTML = '<h3><i class="fa fa-th-large" aria-hidden="true"></i> Разделы мессенджера</h3>';
+        const shortcutLabels = ['Контакты', 'Уведомления', 'Устройства', 'Чаты'];
+        menu.querySelectorAll('a').forEach(link => {
+            const label = link.textContent.trim();
+            if (!shortcutLabels.includes(label)) return;
+            const shortcut = link.cloneNode(true);
+            shortcut.className = 'deschat-settings-link';
+            shortcuts.appendChild(shortcut);
+        });
+        if (shortcuts.querySelector('a')) content.appendChild(shortcuts);
+
         root.appendChild(modal);
         applyPreferences(root);
 
