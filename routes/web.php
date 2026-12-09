@@ -260,6 +260,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:30,1')->name('messenger.devices.index');
     Route::get('/messenger/devices/manage', [ChatDeviceController::class, 'manage'])
         ->middleware('throttle:30,1')->name('messenger.devices.manage');
+    Route::get('/messenger/devices/shareable-chats', [ChatDeviceController::class, 'shareableChats'])
+        ->middleware('throttle:30,1')->name('messenger.devices.shareable-chats');
+    Route::post('/messenger/devices/{device}/chat-keys', [ChatDeviceController::class, 'shareKeys'])
+        ->whereNumber('device')->middleware('throttle:30,1')->name('messenger.devices.share-keys');
     Route::get('/messenger/devices/rotation-pending', [ChatDeviceController::class, 'pendingRotations'])
         ->middleware('throttle:30,1')->name('messenger.devices.rotation-pending');
     Route::post('/messenger/devices', [ChatDeviceController::class, 'store'])
