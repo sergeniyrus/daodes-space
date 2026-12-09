@@ -1180,6 +1180,7 @@ const initializeChatPage = async () => {
             );
             if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
         });
+        accountPrivateKey?.fill(0);
 
         const currentEpoch = Number(data.key_epoch || Math.max(...keyEpochs.map(item => Number(item.key_epoch) || 1)));
         crypto.chatKey = crypto.getKey(currentEpoch);
