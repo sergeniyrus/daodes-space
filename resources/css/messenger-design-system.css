@@ -1284,3 +1284,304 @@ body:has(#messengerAppRoot .chats-page) {
     background: var(--deschat-accent-soft);
     border-color: var(--deschat-accent);
 }
+
+
+/* Conversation messages: refined bubbles, metadata, grouping and reactions. */
+#messengerAppRoot .chat-messages {
+    background:
+        radial-gradient(ellipse at 50% 0%, var(--deschat-accent-soft), transparent 58%),
+        var(--deschat-bg);
+    border-color: var(--deschat-border);
+    box-shadow: inset 0 1px 18px rgba(0, 0, 0, .10);
+}
+
+#messengerAppRoot .message {
+    width: fit-content;
+    max-width: min(78%, 720px);
+    margin-block: 0 12px;
+    gap: 0;
+    isolation: isolate;
+}
+
+#messengerAppRoot .message.sent {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+#messengerAppRoot .message.received {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+/* Consecutive messages from the same side read as one visual group. */
+#messengerAppRoot .message.sent + .message.sent,
+#messengerAppRoot .message.received + .message.received {
+    margin-top: -7px;
+}
+
+#messengerAppRoot .message.sent + .message.sent .my-card-body {
+    border-top-right-radius: 9px;
+}
+
+#messengerAppRoot .message.received + .message.received .card-body {
+    border-top-left-radius: 9px;
+}
+
+#messengerAppRoot .message .card-body,
+#messengerAppRoot .message .my-card-body {
+    width: fit-content;
+    max-width: 100%;
+    padding: 11px 14px 9px;
+    border: 1px solid var(--deschat-border);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, .10);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+#messengerAppRoot .message .card-body {
+    color: var(--deschat-text);
+    background: linear-gradient(145deg, var(--deschat-surface-2), var(--deschat-surface));
+    border-color: var(--deschat-border);
+    border-radius: 17px 17px 17px 5px;
+}
+
+#messengerAppRoot .message .my-card-body {
+    color: var(--deschat-text);
+    background: linear-gradient(145deg, var(--deschat-accent-soft), var(--deschat-surface));
+    border-color: color-mix(in srgb, var(--deschat-accent) 30%, var(--deschat-border));
+    border-radius: 17px 17px 5px 17px;
+}
+
+#messengerAppRoot .message .card-title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    margin: 0 0 6px;
+    color: var(--deschat-accent);
+    font-size: .78rem;
+    font-weight: 720;
+    line-height: 1.25;
+}
+
+#messengerAppRoot .message .my-card-body .card-title {
+    color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .card-title small {
+    margin-left: auto;
+    color: var(--deschat-muted);
+    font-size: .68rem;
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#messengerAppRoot .message .card-title .message-status {
+    margin-left: 0;
+    color: var(--deschat-muted);
+}
+
+#messengerAppRoot .message .card-text {
+    color: var(--deschat-text);
+    font-size: .93rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+#messengerAppRoot .message .reply-preview {
+    margin: 0 0 7px;
+    padding: 7px 10px;
+    color: var(--deschat-muted);
+    background: var(--deschat-accent-soft);
+    border-left-color: var(--deschat-accent);
+    border-radius: 8px;
+}
+
+#messengerAppRoot .message .reply-indicator {
+    color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .message-read-status {
+    margin-top: 5px;
+    color: var(--deschat-accent);
+    font-size: .67rem;
+    font-weight: 650;
+    letter-spacing: .01em;
+}
+
+#messengerAppRoot .message .message-reactions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    margin: 7px 0 0;
+    max-width: 100%;
+}
+
+#messengerAppRoot .message.sent .message-reactions {
+    justify-content: flex-end;
+}
+
+#messengerAppRoot .message .reaction-pill,
+#messengerAppRoot .message .add-reaction {
+    min-height: 27px;
+    padding: 3px 8px;
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: 999px;
+    font-size: .78rem;
+    line-height: 1.2;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+#messengerAppRoot .message .add-reaction {
+    color: var(--deschat-muted);
+    background: transparent;
+}
+
+#messengerAppRoot .message .reaction-pill:hover,
+#messengerAppRoot .message .add-reaction:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .reaction-pill.active {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .reaction-picker {
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border-color: var(--deschat-border-strong);
+    box-shadow: var(--deschat-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+#messengerAppRoot .message .edit-actions {
+    top: 5px;
+    right: 7px;
+    opacity: 0;
+    transition: opacity .16s ease;
+}
+
+#messengerAppRoot .message:hover .edit-actions,
+#messengerAppRoot .message:focus-within .edit-actions {
+    opacity: 1;
+}
+
+#messengerAppRoot .message .edit-actions .dots {
+    color: var(--deschat-muted) !important;
+    font-size: 19px !important;
+}
+
+#messengerAppRoot .message .edit-actions .dots:hover,
+#messengerAppRoot .message .edit-actions .dots:focus-visible {
+    color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .message .chat-media-load,
+#messengerAppRoot .message .chat-media-download,
+#messengerAppRoot .message .chat-voice-load {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-border-strong);
+}
+
+#messengerAppRoot .message .chat-link-preview {
+    color: var(--deschat-text);
+    background: var(--deschat-surface);
+    border-color: var(--deschat-border);
+    border-left-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .chat-link-preview-content small {
+    color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .chat-link-preview-content strong {
+    color: var(--deschat-text);
+}
+
+#messengerAppRoot .message .chat-poll-question {
+    color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .chat-poll-option {
+    color: var(--deschat-text);
+    background: var(--deschat-surface);
+    border-color: var(--deschat-border);
+}
+
+#messengerAppRoot .message .chat-poll-option.selected {
+    color: var(--deschat-accent);
+    border-color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+}
+
+#messengerAppRoot .message .chat-inline-quote {
+    color: var(--deschat-muted);
+    background: var(--deschat-surface);
+    border-left-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .message .chat-inline-code {
+    color: var(--deschat-gold);
+    background: var(--deschat-bg);
+    border-color: var(--deschat-border);
+}
+
+@media (hover: none) {
+    #messengerAppRoot .message .edit-actions {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 720px) {
+    #messengerAppRoot .message {
+        max-width: min(88%, 640px);
+        margin-bottom: 10px;
+    }
+
+    #messengerAppRoot .message .card-body,
+    #messengerAppRoot .message .my-card-body {
+        padding: 10px 12px 8px;
+        border-radius: 15px 15px 15px 5px;
+    }
+
+    #messengerAppRoot .message .my-card-body {
+        border-radius: 15px 15px 5px 15px;
+    }
+
+    #messengerAppRoot .message .card-text {
+        font-size: .91rem;
+    }
+
+    #messengerAppRoot .message .edit-actions {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 420px) {
+    #messengerAppRoot .message {
+        max-width: 93%;
+    }
+
+    #messengerAppRoot .message .card-body,
+    #messengerAppRoot .message .my-card-body {
+        padding: 9px 10px 8px;
+    }
+
+    #messengerAppRoot .message .card-title {
+        font-size: .74rem;
+    }
+
+    #messengerAppRoot .message .card-title small {
+        font-size: .64rem;
+    }
+}
