@@ -67,6 +67,7 @@ class ChatDeviceController extends Controller
                 'id',
                 'device_uuid',
                 'device_name',
+                'public_key',
                 'last_seen_at',
                 'revoked_at',
                 'created_at',
