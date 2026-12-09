@@ -133,14 +133,6 @@ export function renderVoiceMessage(container, encryptedPayload, messageId, attac
 
         try {
             if (!transcriptText) {
-                if (!window.confirm(
-                    config.translations.voiceTranscriptConsent
-                    || 'Аудиозапись будет обработана локально на сервере DAODES. Она не будет отправлена стороннему API, а текст расшифровки не будет сохранён в базе данных. Продолжить?'
-                )) {
-                    transcribeButton.textContent = config.translations.voiceTranscribe || 'Открыть как текст';
-                    return;
-                }
-
                 const audioBytes = await loadAudioBytes();
                 if (audioBytes.byteLength > 25000000) {
                     throw new Error('Для распознавания размер аудио не должен превышать 25 МБ');
