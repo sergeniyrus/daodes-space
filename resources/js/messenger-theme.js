@@ -92,14 +92,17 @@
 
     const createSettings = root => {
         const menu = root.querySelector('#messengerMenu');
-        if (!menu || menu.querySelector('[data-deschat-open-settings]')) return;
+        if (root.querySelector('[data-deschat-settings]')) return;
 
-        const settingsButton = document.createElement('button');
-        settingsButton.type = 'button';
-        settingsButton.className = 'deschat-menu-settings';
-        settingsButton.dataset.deschatOpenSettings = '';
-        settingsButton.innerHTML = '<i class="fa fa-sliders" aria-hidden="true"></i><span>Настройки интерфейса</span>';
-        menu.appendChild(settingsButton);
+        let settingsButton = menu?.querySelector('[data-deschat-open-settings]') || null;
+        if (menu && !settingsButton) {
+            settingsButton = document.createElement('button');
+            settingsButton.type = 'button';
+            settingsButton.className = 'deschat-menu-settings';
+            settingsButton.dataset.deschatOpenSettings = '';
+            settingsButton.innerHTML = '<i class="fa fa-sliders" aria-hidden="true"></i><span>Настройки интерфейса</span>';
+            menu.appendChild(settingsButton);
+        }
 
         const modal = document.createElement('section');
         modal.className = 'deschat-settings-backdrop';
@@ -141,13 +144,15 @@
         shortcuts.className = 'deschat-settings-section deschat-settings-shortcuts';
         shortcuts.innerHTML = '<h3><i class="fa fa-th-large" aria-hidden="true"></i> Разделы мессенджера</h3>';
         const shortcutLabels = ['Контакты', 'Уведомления', 'Устройства', 'Чаты'];
-        menu.querySelectorAll('a').forEach(link => {
-            const label = link.textContent.trim();
-            if (!shortcutLabels.includes(label)) return;
-            const shortcut = link.cloneNode(true);
-            shortcut.className = 'deschat-settings-link';
-            shortcuts.appendChild(shortcut);
-        });
+        if (menu) {
+            menu.querySelectorAll('a').forEach(link => {
+                const label = link.textContent.trim();
+                if (!shortcutLabels.includes(label)) return;
+                const shortcut = link.cloneNode(true);
+                shortcut.className = 'deschat-settings-link';
+                shortcuts.appendChild(shortcut);
+            });
+        }
         if (shortcuts.querySelector('a')) content.appendChild(shortcuts);
 
         root.appendChild(modal);
@@ -167,11 +172,13 @@
             if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
                 previouslyFocused.focus();
             } else {
-                settingsButton.focus();
+                settingsButton?.focus();
             }
         };
 
-        settingsButton.addEventListener('click', open);
+        root.querySelectorAll('[data-deschat-open-settings]').forEach(button => {
+            button.addEventListener('click', open);
+        });
         modal.querySelectorAll('[data-deschat-close]').forEach(button => button.addEventListener('click', close));
         modal.addEventListener('click', event => {
             if (event.target === modal) close();
@@ -218,7 +225,8 @@
     };
 
     const initialize = () => {
-        const root = document.getElementById('messengerAppRoot');
+        const root = document.getElementById('messengerAppRoot')
+            || (document.body.classList.contains('deschat-standalone') ? document.body : null);
         if (!root) return;
         applyPreferences(root);
         createSettings(root);

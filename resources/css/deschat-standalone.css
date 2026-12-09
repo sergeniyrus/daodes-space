@@ -1,0 +1,806 @@
+/*
+ * DESChat standalone shell
+ * Shared visual layer for every authenticated Messenger route.
+ * Does not replace page behavior, route names, or existing feature styles.
+ */
+:root {
+    color-scheme: dark;
+    --deschat-app-bg: #09121c;
+    --deschat-app-panel: rgba(15, 27, 40, .94);
+    --deschat-app-panel-soft: rgba(20, 35, 50, .78);
+    --deschat-app-border: rgba(155, 190, 215, .15);
+    --deschat-app-text: #e8f1f8;
+    --deschat-app-muted: #93a8ba;
+    --deschat-app-accent: #38c8df;
+    --deschat-app-accent-soft: rgba(56, 200, 223, .13);
+}
+html.deschat-document,
+html:has(body.deschat-standalone) {
+    background: var(--deschat-app-bg);
+}
+body.deschat-standalone {
+    min-height: 100dvh;
+    margin: 0;
+    color: var(--deschat-app-text);
+    background:
+        radial-gradient(ellipse at 12% 0%, rgba(56, 200, 223, .09), transparent 38%),
+        radial-gradient(ellipse at 95% 100%, rgba(112, 90, 190, .08), transparent 34%),
+        var(--deschat-app-bg);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow-x: hidden;
+}
+body.deschat-standalone .mobile-hamburger-header,
+body.deschat-standalone #mobile-hamburger-menu,
+body.deschat-standalone > footer,
+body.deschat-standalone .site-footer,
+body.deschat-standalone #footer {
+    display: none !important;
+}
+body.deschat-standalone :is(h1,h2,h3,h4) {
+    color: var(--deschat-app-text);
+    letter-spacing: -.025em;
+}
+body.deschat-standalone :is(a,button) {
+    -webkit-tap-highlight-color: transparent;
+}
+body.deschat-standalone :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+    outline: 2px solid var(--deschat-app-accent);
+    outline-offset: 3px;
+}
+body.deschat-standalone ::selection {
+    color: #fff;
+    background: rgba(56, 200, 223, .28);
+}
+/* All Messenger non-chat screens receive a consistent centered app surface. */
+body.deschat-standalone:not(.chat-page) #messengerAppRoot,
+body.deschat-standalone:not(.chat-page) .daodes-contacts,
+body.deschat-standalone:not(.chat-page) .chat-create-container,
+body.deschat-standalone:not(.chat-page) > main .container,
+body.deschat-standalone:not(.chat-page) .container:has([data-revoke-device]),
+body.deschat-standalone:not(.chat-page) .list-group {
+    color: var(--deschat-app-text);
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot {
+    width: min(100%, 1480px);
+    margin-inline: auto;
+    padding: clamp(12px, 2.4vw, 30px);
+    box-sizing: border-box;
+}
+body.deschat-standalone:not(.chat-page) .daodes-contacts,
+body.deschat-standalone:not(.chat-page) .chat-create-container,
+body.deschat-standalone:not(.chat-page) .container:has([data-revoke-device]) {
+    background: linear-gradient(145deg, var(--deschat-app-panel), rgba(11, 20, 31, .96));
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 22px;
+    box-shadow: 0 22px 65px rgba(0,0,0,.24);
+}
+body.deschat-standalone:not(.chat-page) .daodes-contacts h1,
+body.deschat-standalone:not(.chat-page) .daodes-contacts h2,
+body.deschat-standalone:not(.chat-page) .chat-create-container h1 {
+    color: var(--deschat-app-text);
+}
+body.deschat-standalone:not(.chat-page) :is(.daodes-contacts, .chat-create-container, .container) :is(input:not([type=checkbox]),textarea,select) {
+    color: var(--deschat-app-text);
+    background: rgba(5, 13, 22, .72);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 11px;
+}
+body.deschat-standalone:not(.chat-page) :is(.daodes-contacts, .chat-create-container) :is(button,.contact-action,.des-btn) {
+    border-radius: 12px;
+    transition: transform .16s ease, filter .16s ease;
+}
+body.deschat-standalone:not(.chat-page) :is(.daodes-contacts, .chat-create-container) :is(button,.contact-action,.des-btn):hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+/* Chat list is an application workspace, not a document surrounded by site chrome. */
+body.deschat-standalone:not(.chat-page) .chats-page-container {
+    width: 100%;
+    max-width: none;
+    min-height: calc(100dvh - 60px);
+    margin: 0;
+    padding: clamp(14px, 2vw, 28px);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 22px;
+    background: var(--deschat-app-panel);
+    box-shadow: 0 22px 65px rgba(0,0,0,.24);
+}
+body.deschat-standalone:not(.chat-page) .chats-page-title {
+    color: var(--deschat-app-text);
+    text-shadow: none;
+    text-align: left;
+    font-size: clamp(1.35rem, 2vw, 1.8rem);
+}
+body.deschat-standalone:not(.chat-page) .chat-table {
+    background: rgba(8, 17, 27, .7);
+    border-color: var(--deschat-app-border);
+}
+body.deschat-standalone:not(.chat-page) .chat-table thead th {
+    color: var(--deschat-app-muted);
+    background: rgba(255,255,255,.025);
+    border-color: var(--deschat-app-border);
+}
+body.deschat-standalone:not(.chat-page) .chat-table tbody td {
+    border-color: var(--deschat-app-border);
+}
+body.deschat-standalone:not(.chat-page) .chat-name-link {
+    color: var(--deschat-app-accent);
+}
+body.deschat-standalone:not(.chat-page) .chat-message-count,
+body.deschat-standalone:not(.chat-page) .badge {
+    color: #06131b;
+    background: var(--deschat-app-accent);
+    border-color: transparent;
+    box-shadow: none;
+}
+/* Device, notification, story and auxiliary pages share a calm, readable surface. */
+body.deschat-standalone:not(.chat-page) .list-group-item,
+body.deschat-standalone:not(.chat-page) .chat-device-card,
+body.deschat-standalone:not(.chat-page) [data-revoke-device] {
+    border-color: var(--deschat-app-border) !important;
+}
+body.deschat-standalone:not(.chat-page) .list-group-item {
+    color: var(--deschat-app-text);
+    background: var(--deschat-app-panel-soft);
+    border-radius: 14px;
+}
+body.deschat-standalone:not(.chat-page) .chat-link {
+    color: var(--deschat-app-accent);
+}
+body.deschat-standalone.chat-page {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+body.deschat-standalone.chat-page #messengerAppRoot {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+body.deschat-standalone.chat-page .telegram-chat-layout {
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+body.deschat-standalone.chat-page .chat-container {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+body.deschat-standalone.chat-page .chat-container::before,
+body.deschat-standalone.chat-page .chat-container::after {
+    display: none;
+}
+@media (max-width: 760px) {
+    body.deschat-standalone:not(.chat-page) #messengerAppRoot {
+        padding: 10px;
+    }
+    body.deschat-standalone:not(.chat-page) .chats-page-container,
+    body.deschat-standalone:not(.chat-page) .daodes-contacts,
+    body.deschat-standalone:not(.chat-page) .chat-create-container {
+        min-height: calc(100dvh - 20px);
+        padding: 16px;
+        border-radius: 16px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.deschat-standalone *,
+    body.deschat-standalone *::before,
+    body.deschat-standalone *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Messenger-owned navigation: separate from DAODES website navigation. */
+.deschat-appbar {
+    position: relative;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 28px);
+    width: 100%;
+    min-height: 58px;
+    padding: 8px clamp(14px, 2.4vw, 30px);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--deschat-app-border);
+    background: rgba(8, 17, 27, .88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+.deschat-appbrand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+    color: var(--deschat-app-text);
+    text-decoration: none;
+    font-weight: 760;
+    letter-spacing: -.035em;
+}
+.deschat-appbrand-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    color: #04131b;
+    background: linear-gradient(140deg, #54d9e8, #28b7d1);
+    box-shadow: 0 5px 18px rgba(56, 200, 223, .18);
+    font-size: 19px;
+}
+.deschat-appbrand-name { font-size: 1.08rem; }
+.deschat-appnav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.deschat-appnav::-webkit-scrollbar { display: none; }
+.deschat-appnav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 13px;
+    color: var(--deschat-app-muted);
+    border: 1px solid transparent;
+    border-radius: 11px;
+    text-decoration: none;
+    font-size: .86rem;
+    font-weight: 550;
+    transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.deschat-appnav a:hover {
+    color: var(--deschat-app-text);
+    background: rgba(255,255,255,.045);
+}
+.deschat-appnav a.is-active {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: rgba(56, 200, 223, .16);
+}
+.deschat-appnav-icon {
+    display: inline-grid;
+    place-items: center;
+    min-width: 16px;
+    font-size: 1rem;
+    line-height: 1;
+}
+.deschat-appbar-new {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 13px;
+    color: #04131b;
+    background: var(--deschat-app-accent);
+    border: 0;
+    border-radius: 11px;
+    text-decoration: none;
+    font-size: .84rem;
+    font-weight: 700;
+}
+.deschat-appbar-new:hover { filter: brightness(1.08); }
+body.deschat-standalone.chat-page #messengerAppRoot {
+    height: calc(100dvh - 58px);
+    min-height: 0;
+}
+body.deschat-standalone.chat-page .telegram-chat-layout {
+    height: calc(100dvh - 58px);
+    max-height: calc(100dvh - 58px);
+}
+body.deschat-standalone:not(.chat-page) .chats-page-container {
+    min-height: calc(100dvh - 78px);
+}
+@media (max-width: 760px) {
+    .deschat-appbar {
+        gap: 10px;
+        min-height: 54px;
+        padding: 7px 10px;
+    }
+    .deschat-appbrand { gap: 7px; }
+    .deschat-appbrand-mark { width: 30px; height: 30px; border-radius: 9px; }
+    .deschat-appbrand-name { font-size: .95rem; }
+    .deschat-appnav { gap: 2px; }
+    .deschat-appnav a { min-height: 36px; padding: 0 9px; font-size: .78rem; }
+    .deschat-appnav-icon { display: none; }
+    .deschat-appbar-new { min-height: 36px; padding: 0 10px; }
+    .deschat-appbar-new-label { display: none; }
+    body.deschat-standalone.chat-page #messengerAppRoot,
+    body.deschat-standalone.chat-page .telegram-chat-layout {
+        height: calc(100dvh - 54px);
+        max-height: calc(100dvh - 54px);
+    }
+}
+
+/* Settings dialog is available from the standalone application bar on every Messenger page. */
+body.deschat-standalone .deschat-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100500;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: rgba(2, 8, 14, .72);
+    backdrop-filter: blur(14px);
+}
+body.deschat-standalone .deschat-settings-backdrop[hidden] { display: none; }
+body.deschat-standalone .deschat-settings-dialog {
+    width: min(100%, 680px);
+    max-height: min(90dvh, 820px);
+    overflow: auto;
+    padding: 24px;
+    color: var(--deschat-app-text);
+    background: #101d2a;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 22px;
+    box-shadow: 0 30px 90px rgba(0,0,0,.5);
+}
+body.deschat-standalone .deschat-settings-dialog :is(h2,h3) { color: var(--deschat-app-text); }
+body.deschat-standalone .deschat-settings-dialog p,
+body.deschat-standalone .deschat-settings-dialog small { color: var(--deschat-app-muted); }
+body.deschat-standalone .deschat-settings-dialog select,
+body.deschat-standalone .deschat-settings-dialog input {
+    color: var(--deschat-app-text);
+    background: #08131e;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 10px;
+}
+.deschat-appbar-settings {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    color: var(--deschat-app-muted);
+    background: rgba(255,255,255,.035);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 11px;
+    cursor: pointer;
+}
+.deschat-appbar-settings:hover { color: var(--deschat-app-accent); background: var(--deschat-app-accent-soft); }
+
+/* Page-level refinements for the existing Contacts / Create chat / Devices / Notifications screens. */
+body.deschat-standalone .daodes-contacts,
+body.deschat-standalone .chat-create-container {
+    color: var(--deschat-app-text);
+    background: linear-gradient(155deg, rgba(15,27,40,.97), rgba(8,17,27,.98));
+    border-color: var(--deschat-app-border);
+    border-radius: 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.26);
+}
+body.deschat-standalone .daodes-contacts :is(h1,h2),
+body.deschat-standalone .chat-create-header h1,
+body.deschat-standalone .chat-create-container .form-group label {
+    color: var(--deschat-app-text);
+    text-shadow: none;
+}
+body.deschat-standalone .daodes-contacts-subtitle,
+body.deschat-standalone .daodes-contact-person small,
+body.deschat-standalone .daodes-contact-empty {
+    color: var(--deschat-app-muted);
+}
+body.deschat-standalone .daodes-contact-card {
+    background: rgba(255,255,255,.025);
+    border-color: var(--deschat-app-border);
+    border-radius: 15px;
+}
+body.deschat-standalone .daodes-contact-card img {
+    border-color: var(--deschat-app-border);
+}
+body.deschat-standalone .daodes-contacts :is(input,button,.contact-action) {
+    border-radius: 11px;
+}
+body.deschat-standalone .daodes-contacts .danger {
+    color: #f18a91;
+    border-color: rgba(241,138,145,.35);
+    background: rgba(241,138,145,.07);
+}
+/* Remove the legacy oversized 160%-zoom form and make the create flow fit laptop/mobile. */
+body.deschat-standalone .chat-create-container {
+    max-width: 920px;
+    margin: 22px auto;
+    padding: clamp(16px, 3vw, 34px);
+}
+body.deschat-standalone .chat-create-container::before,
+body.deschat-standalone .chat-create-container::after,
+body.deschat-standalone .chat-create-header-line {
+    display: none;
+}
+body.deschat-standalone .chat-create-header {
+    margin-bottom: 22px;
+    text-align: left;
+}
+body.deschat-standalone .chat-create-header h1 {
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.25;
+}
+body.deschat-standalone .chat-back-wrapper {
+    margin-bottom: 18px;
+}
+body.deschat-standalone .chat-back-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    gap: 8px;
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: var(--deschat-app-border);
+    border-radius: 11px;
+    font-size: .9rem;
+}
+body.deschat-standalone .mode-toggle {
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 16px 0 24px;
+    padding: 5px;
+    background: rgba(4,12,20,.55);
+    border-color: var(--deschat-app-border);
+    border-radius: 14px;
+    box-shadow: none;
+}
+body.deschat-standalone .mode-btn {
+    min-height: 44px;
+    padding: 9px 14px;
+    color: var(--deschat-app-muted);
+    background: transparent;
+    border-color: transparent;
+    border-radius: 10px;
+    font-size: .9rem;
+}
+body.deschat-standalone .mode-btn.active {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: rgba(56,200,223,.2);
+    box-shadow: none;
+}
+body.deschat-standalone .form-group {
+    margin-bottom: 22px;
+}
+body.deschat-standalone .form-group label,
+body.deschat-standalone .participants-group > label {
+    margin-bottom: 8px;
+    color: var(--deschat-app-text);
+    font-size: .98rem;
+    letter-spacing: 0;
+    text-shadow: none;
+}
+body.deschat-standalone .form-group small,
+body.deschat-standalone .form-group .text-muted,
+body.deschat-standalone .form-text {
+    margin-top: 6px;
+    color: var(--deschat-app-muted);
+    font-size: .82rem;
+}
+body.deschat-standalone .chat-name-group,
+body.deschat-standalone .participants-group {
+    margin: 0 0 18px;
+    padding: 18px;
+    background: rgba(255,255,255,.025);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 16px;
+    box-shadow: none;
+}
+body.deschat-standalone .input_dark,
+body.deschat-standalone .chat-create-container input:not([type=checkbox]) {
+    min-height: 44px;
+    padding: 10px 13px;
+    color: var(--deschat-app-text);
+    background: rgba(4,12,20,.7);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 11px;
+    font-size: .95rem;
+}
+body.deschat-standalone .input_dark:focus {
+    border-color: var(--deschat-app-accent);
+    box-shadow: 0 0 0 3px var(--deschat-app-accent-soft);
+}
+body.deschat-standalone .selected-users {
+    gap: 8px;
+    margin: 10px 0;
+    padding: 0;
+}
+body.deschat-standalone .selected-user {
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--deschat-app-accent-soft);
+    border-color: var(--deschat-app-border);
+    border-radius: 12px;
+    box-shadow: none;
+}
+body.deschat-standalone .selected-user img {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    box-shadow: none;
+}
+body.deschat-standalone .selected-user span:nth-child(2) { font-size: .86rem; }
+body.deschat-standalone .selected-user span:last-child { width: 26px; height: 26px; font-size: 1.2rem; }
+body.deschat-standalone .user-list {
+    max-height: min(45dvh, 430px);
+    background: rgba(4,12,20,.56);
+    border-color: var(--deschat-app-border);
+    border-radius: 14px;
+    box-shadow: none;
+}
+body.deschat-standalone .user-item {
+    padding: 11px 14px;
+    border-color: var(--deschat-app-border);
+    background: transparent;
+}
+body.deschat-standalone .user-item:hover {
+    padding-left: 18px;
+    background: var(--deschat-app-accent-soft);
+}
+body.deschat-standalone .user-item img {
+    width: 42px;
+    height: 42px;
+    margin-right: 12px;
+    border-width: 1px;
+    border-color: var(--deschat-app-border);
+    box-shadow: none;
+}
+body.deschat-standalone .chat-create-container .des-btn {
+    min-height: 44px;
+    padding: 10px 18px;
+    color: #04131b;
+    background: var(--deschat-app-accent);
+    border: 0;
+    border-radius: 11px;
+    font-size: .95rem;
+}
+/* Devices screen: replace inline legacy colors without changing revocation logic. */
+body.deschat-standalone .container:has([data-revoke-device]) {
+    max-width: 980px !important;
+    margin: 20px auto !important;
+    padding: 24px !important;
+}
+body.deschat-standalone .container:has([data-revoke-device]) h1 {
+    font-size: clamp(1.35rem, 2.5vw, 1.8rem) !important;
+}
+body.deschat-standalone .container:has([data-revoke-device]) p,
+body.deschat-standalone .container:has([data-revoke-device]) div[style*="color:#6b7280"],
+body.deschat-standalone .container:has([data-revoke-device]) div[style*="color:#9ca3af"] {
+    color: var(--deschat-app-muted) !important;
+}
+body.deschat-standalone .container:has([data-revoke-device]) article {
+    padding: 14px !important;
+    background: rgba(255,255,255,.025) !important;
+    border: 1px solid var(--deschat-app-border) !important;
+    border-radius: 14px !important;
+}
+body.deschat-standalone .container:has([data-revoke-device]) article button {
+    border-radius: 10px !important;
+}
+body.deschat-standalone .container:has([data-revoke-device]) a {
+    color: var(--deschat-app-accent);
+}
+body.deschat-standalone .list-group-item {
+    border-color: var(--deschat-app-border) !important;
+}
+body.deschat-standalone .chat-link {
+    color: var(--deschat-app-accent) !important;
+}
+body.deschat-standalone .unread-count {
+    color: #04131b;
+    background: var(--deschat-app-accent);
+}
+body.deschat-standalone .no-notifications {
+    color: var(--deschat-app-muted);
+}
+@media (max-width: 600px) {
+    body.deschat-standalone .chat-create-container {
+        margin: 10px auto;
+        padding: 14px;
+    }
+    body.deschat-standalone .participants-group,
+    body.deschat-standalone .chat-name-group {
+        padding: 13px;
+    }
+    body.deschat-standalone .mode-toggle { flex-direction: row; }
+    body.deschat-standalone .mode-btn { padding-inline: 8px; }
+    body.deschat-standalone .container:has([data-revoke-device]) { padding: 14px !important; }
+}
+
+/* Persisted appearance themes also cover secondary Messenger screens where the page root is body. */
+:root:has(body.deschat-standalone[data-theme="amoled"]) {
+    --deschat-bg: #000;
+    --deschat-surface: #050505;
+    --deschat-surface-2: #0b0b0b;
+    --deschat-surface-3: #141414;
+    --deschat-glass: rgba(5,5,5,.96);
+    --deschat-border: rgba(255,255,255,.10);
+}
+:root:has(body.deschat-standalone[data-theme="pearl"]) {
+    color-scheme: light;
+    --deschat-bg: #edf2f6;
+    --deschat-surface: #f8fafc;
+    --deschat-surface-2: #fff;
+    --deschat-surface-3: #e8eef4;
+    --deschat-glass: rgba(248,250,252,.94);
+    --deschat-border: rgba(39,61,82,.13);
+    --deschat-border-strong: rgba(39,61,82,.22);
+    --deschat-text: #172535;
+    --deschat-muted: #637487;
+    --deschat-accent: #087f9b;
+    --deschat-accent-strong: #06677e;
+    --deschat-accent-soft: rgba(8,127,155,.10);
+    --deschat-gold: #9a702c;
+    --deschat-shadow: 0 18px 50px rgba(31,51,70,.12);
+    --deschat-app-bg: #edf2f6;
+    --deschat-app-panel: rgba(248,250,252,.96);
+    --deschat-app-panel-soft: rgba(255,255,255,.88);
+    --deschat-app-border: rgba(39,61,82,.13);
+    --deschat-app-text: #172535;
+    --deschat-app-muted: #637487;
+    --deschat-app-accent: #087f9b;
+    --deschat-app-accent-soft: rgba(8,127,155,.10);
+}
+:root:has(body.deschat-standalone[data-theme="nebula"]) {
+    --deschat-bg: #100e1d;
+    --deschat-surface: #19162a;
+    --deschat-surface-2: #211d37;
+    --deschat-surface-3: #2c2647;
+    --deschat-glass: rgba(25,22,42,.92);
+    --deschat-border: rgba(181,157,255,.16);
+    --deschat-accent: #b69aff;
+    --deschat-accent-strong: #9b79f5;
+    --deschat-accent-soft: rgba(182,154,255,.14);
+    --deschat-app-panel: rgba(25,22,42,.94);
+    --deschat-app-panel-soft: rgba(33,29,55,.86);
+    --deschat-app-border: rgba(181,157,255,.16);
+    --deschat-app-accent: #b69aff;
+    --deschat-app-accent-soft: rgba(182,154,255,.14);
+}
+
+/* Searchable command palette (Ctrl/Cmd+K). */
+.deschat-appbar-command {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    color: var(--deschat-app-muted);
+    background: rgba(255,255,255,.035);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 11px;
+    cursor: pointer;
+    font-size: 1.45rem;
+    line-height: 1;
+}
+.deschat-appbar-command:hover {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+}
+.deschat-command-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100600;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: min(16vh, 130px) 16px 20px;
+    background: rgba(2, 8, 14, .64);
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+}
+.deschat-command-backdrop[hidden] { display: none; }
+.deschat-command-dialog {
+    width: min(100%, 620px);
+    overflow: hidden;
+    color: var(--deschat-app-text);
+    background: #101d2a;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 19px;
+    box-shadow: 0 28px 90px rgba(0,0,0,.5);
+}
+.deschat-command-heading,
+.deschat-command-hints {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    color: var(--deschat-app-muted);
+    font-size: .78rem;
+}
+.deschat-command-heading strong {
+    color: var(--deschat-app-text);
+    font-size: .9rem;
+}
+.deschat-command-heading kbd {
+    padding: 3px 7px;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 6px;
+    font: inherit;
+}
+.deschat-command-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 12px 10px;
+    padding: 0 14px;
+    min-height: 48px;
+    color: var(--deschat-app-accent);
+    background: rgba(3,10,17,.75);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 12px;
+    font-size: 1.2rem;
+}
+.deschat-command-search-wrap input {
+    width: 100%;
+    min-width: 0;
+    color: var(--deschat-app-text);
+    background: transparent;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-size: .95rem;
+}
+.deschat-command-search-wrap input::placeholder { color: var(--deschat-app-muted); }
+.deschat-command-results {
+    max-height: min(52dvh, 430px);
+    overflow: auto;
+    padding: 4px 8px 10px;
+}
+.deschat-command-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 45px;
+    padding: 8px 12px;
+    color: var(--deschat-app-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+.deschat-command-item.is-active {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: rgba(56,200,223,.15);
+}
+.deschat-command-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    color: var(--deschat-app-muted);
+}
+.deschat-command-label { flex: 1; }
+.deschat-command-enter { color: var(--deschat-app-muted); }
+.deschat-command-empty {
+    padding: 18px;
+    color: var(--deschat-app-muted);
+    text-align: center;
+}
+.deschat-command-hints {
+    justify-content: flex-start;
+    border-top: 1px solid var(--deschat-app-border);
+}
+body.deschat-command-open { overflow: hidden; }
+@media (max-width: 760px) {
+    .deschat-appbar-command,
+    .deschat-appbar-settings { flex-basis: 34px; width: 34px; height: 34px; }
+    .deschat-command-backdrop { padding: 9vh 10px 12px; }
+    .deschat-command-dialog { border-radius: 15px; }
+    .deschat-command-hints { gap: 8px; font-size: .68rem; }
+}

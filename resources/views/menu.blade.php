@@ -124,7 +124,7 @@
     </div>
 
     <div class="mobile-chapter-container">
-        <a href="{{ url('/chats') }}" class="mobile-chapter-header">
+        <a href="{{ url('/chats') }}" class="mobile-chapter-header" target="_blank" rel="noopener noreferrer">
             <span class="mobile-chapter-title">{{ __('menu.deschat') }}</span>
         </a>
     </div>

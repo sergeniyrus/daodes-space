@@ -1,3 +1,12 @@
+@php
+    $isDeschatStandalone = request()->routeIs(
+        'chats.*',
+        'contacts.*',
+        'stories.*',
+        'messenger.devices.*'
+    ) || request()->is('chats*', 'contacts*', 'stories*', 'messenger/devices*');
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -7,7 +16,7 @@
     <meta name="theme-color" content="#0b0c18">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 
-    <title>@yield('title_page')</title>
+    <title>@if ($isDeschatStandalone) DESChat · @endif @yield('title_page')</title>
 
 <script>
     // Скрываем страницу до применения стилей
@@ -62,18 +71,29 @@
 
     {{-- Стили из дочерних шаблонов --}}
     @stack('styles')
+    @if ($isDeschatStandalone)
+        @vite('resources/css/messenger-design-system.css')
+        @vite('resources/css/deschat-standalone.css')
+        @vite('resources/js/messenger-theme.js')
+        @vite('resources/js/deschat-command-palette.js')
+    @endif
 
 </head>
 
-<body class="@yield('body_class')">
-    @unless (request()->routeIs('customer.*'))
+<body class="@yield('body_class') {{ $isDeschatStandalone ? 'deschat-standalone' : '' }}">
+    @unless (request()->routeIs('customer.*') || $isDeschatStandalone)
         @include('menu')
     @endunless
+    @if ($isDeschatStandalone)
+        @include('chats.partials.standalone-nav')
+    @endif
     @yield('main')
-    @unless (request()->routeIs('customer.*') || $__env->hasSection('hide_footer'))
+    @unless (request()->routeIs('customer.*') || $__env->hasSection('hide_footer') || $isDeschatStandalone)
         @include('footer')
     @endunless
-    @include('components.cookie-consent')
+    @unless ($isDeschatStandalone)
+        @include('components.cookie-consent')
+    @endunless
 
     {{-- Скрипты из дочерних шаблонов (в конце body — правильно!) --}}
     @stack('scripts')
