@@ -946,3 +946,24 @@ body.deschat-settings-open {
         padding: 10px;
     }
 }
+
+
+#messengerAppRoot[data-density="compact"] .chat-table tbody td {
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+#messengerAppRoot[data-density="comfortable"] .chat-table tbody td {
+    padding-top: 19px;
+    padding-bottom: 19px;
+}
+
+#messengerAppRoot[data-text-size="large"] .chat-name-link,
+#messengerAppRoot[data-text-size="large"] .telegram-chat-row strong {
+    font-size: 1.08rem !important;
+}
+
+#messengerAppRoot[data-text-size="largest"] .chat-name-link,
+#messengerAppRoot[data-text-size="largest"] .telegram-chat-row strong {
+    font-size: 1.16rem !important;
+}
