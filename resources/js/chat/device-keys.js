@@ -216,3 +216,12 @@ export async function verifyAccountKeyPossession(config, naclInstance = nacl) {
 if (typeof window !== 'undefined') {
     window.ensureCurrentDevice = config => ensureCurrentDevice(config, nacl);
 }
+
+/** Unlock the Seed v2 account key only in memory for legacy account-wrapped chat keys. */
+export async function unlockAccountPrivateKey(config, naclInstance = nacl) {
+    const key = await loadAccountPrivateKey(config);
+    if (!key || key.length !== naclInstance.box.secretKeyLength) {
+        throw new Error('Не удалось получить ключ восстановления аккаунта.');
+    }
+    return key;
+}
