@@ -455,23 +455,15 @@ body.chat-page {
         min-height: 0 !important;
     }
 
-    #messengerAppRoot .telegram-chat-sidebar,
+    #messengerAppRoot .telegram-chat-sidebar {
+        display: none;
+    }
+
     #messengerAppRoot .telegram-chat-main {
+        display: block;
         width: 100%;
         height: 100%;
         min-height: 0;
-    }
-
-    #messengerAppRoot .telegram-chat-main {
-        display: none;
-    }
-
-    #messengerAppRoot .telegram-chat-layout[data-mobile-view="chat"] .telegram-chat-sidebar {
-        display: none;
-    }
-
-    #messengerAppRoot .telegram-chat-layout[data-mobile-view="chat"] .telegram-chat-main {
-        display: block;
     }
 
     #messengerAppRoot .chat-container {
