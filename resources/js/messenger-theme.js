@@ -1,75 +1,195 @@
 /**
- * DESChat appearance preferences.
- * Preferences are local to this browser/device; message and account data are untouched.
+ * DESChat appearance and local interface preferences.
+ * Preferences are stored on this device only. No chat, account or crypto data is touched.
  */
 (() => {
     'use strict';
 
-    const root = document.getElementById('messengerAppRoot');
-    if (!root || root.dataset.themeReady === '1') return;
-
-    const storageKey = 'daodes.deschat.theme';
+    const storageKey = 'daodes.deschat.preferences.v1';
     const themes = [
-        ['midnight', 'Midnight'],
-        ['amoled', 'AMOLED'],
-        ['pearl', 'Pearl'],
-        ['nebula', 'Nebula'],
+        ['midnight', 'Midnight — графитовая'],
+        ['amoled', 'AMOLED — чёрная'],
+        ['pearl', 'Pearl — светлая'],
+        ['nebula', 'Nebula — фиолетовая'],
         ['system', 'Как в системе'],
     ];
+    const accents = [
+        ['cyan', 'DAODES Cyan'],
+        ['violet', 'Violet'],
+        ['emerald', 'Emerald'],
+        ['gold', 'Gold'],
+        ['blue', 'Ocean Blue'],
+    ];
+    const defaults = {
+        theme: 'midnight',
+        accent: 'cyan',
+        density: 'standard',
+        textSize: 'standard',
+        reduceMotion: false,
+    };
 
-    const getSavedTheme = () => {
+    const readPreferences = () => {
         try {
-            const saved = localStorage.getItem(storageKey);
-            return themes.some(([value]) => value === saved) ? saved : 'midnight';
+            const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+            return { ...defaults, ...saved };
         } catch (_) {
-            return 'midnight';
+            return { ...defaults };
         }
     };
 
-    const applyTheme = value => {
-        const selected = themes.some(([theme]) => theme === value) ? value : 'midnight';
-        const resolved = selected === 'system'
-            ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'pearl' : 'midnight')
-            : selected;
+    let preferences = readPreferences();
 
-        root.dataset.theme = resolved;
-        root.dataset.themePreference = selected;
-
+    const persist = () => {
         try {
-            localStorage.setItem(storageKey, selected);
+            localStorage.setItem(storageKey, JSON.stringify(preferences));
         } catch (_) {
-            // Private browsing or storage restrictions: keep the current session usable.
+            // Keep the interface usable if browser storage is disabled.
         }
-
-        const selector = root.querySelector('[data-deschat-theme-select]');
-        if (selector && selector.value !== selected) selector.value = selected;
     };
 
-    applyTheme(getSavedTheme());
+    const resolveTheme = theme => {
+        if (theme !== 'system') return theme;
+        return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'pearl' : 'midnight';
+    };
 
-    const menu = root.querySelector('#messengerMenu');
-    if (menu) {
-        const control = document.createElement('label');
-        control.className = 'deschat-theme-control';
-        control.innerHTML = '<span>Оформление</span><select data-deschat-theme-select aria-label="Тема оформления"></select>';
+    const applyPreferences = root => {
+        const theme = themes.some(([value]) => value === preferences.theme) ? preferences.theme : defaults.theme;
+        const accent = accents.some(([value]) => value === preferences.accent) ? preferences.accent : defaults.accent;
+        const density = ['compact', 'standard', 'comfortable'].includes(preferences.density) ? preferences.density : defaults.density;
+        const textSize = ['standard', 'large', 'largest'].includes(preferences.textSize) ? preferences.textSize : defaults.textSize;
 
-        const select = control.querySelector('select');
-        themes.forEach(([value, label]) => {
-            const option = document.createElement('option');
-            option.value = value;
-            option.textContent = label;
-            select.appendChild(option);
+        root.dataset.theme = resolveTheme(theme);
+        root.dataset.themePreference = theme;
+        root.dataset.accent = accent;
+        root.dataset.density = density;
+        root.dataset.textSize = textSize;
+        root.dataset.reduceMotion = preferences.reduceMotion ? 'true' : 'false';
+
+        const accentColors = {
+            cyan: ['#38c8df', '#17b6d2', 'rgba(56, 200, 223, .13)'],
+            violet: ['#b69aff', '#9b79f5', 'rgba(182, 154, 255, .14)'],
+            emerald: ['#50d6a0', '#2bb982', 'rgba(80, 214, 160, .13)'],
+            gold: ['#d7b76b', '#bd9846', 'rgba(215, 183, 107, .14)'],
+            blue: ['#6da9ff', '#4289ef', 'rgba(109, 169, 255, .14)'],
+        };
+        const colors = accentColors[accent];
+        root.style.setProperty('--deschat-accent', colors[0]);
+        root.style.setProperty('--deschat-accent-strong', colors[1]);
+        root.style.setProperty('--deschat-accent-soft', colors[2]);
+
+        const modal = root.querySelector('[data-deschat-settings]');
+        if (modal) {
+            modal.querySelector('[name="theme"]').value = theme;
+            modal.querySelector('[name="accent"]').value = accent;
+            modal.querySelector('[name="density"]').value = density;
+            modal.querySelector('[name="textSize"]').value = textSize;
+            modal.querySelector('[name="reduceMotion"]').checked = !!preferences.reduceMotion;
+        }
+    };
+
+    const makeOptionList = (items) => items.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+
+    const createSettings = root => {
+        const menu = root.querySelector('#messengerMenu');
+        if (!menu || menu.querySelector('[data-deschat-open-settings]')) return;
+
+        const settingsButton = document.createElement('button');
+        settingsButton.type = 'button';
+        settingsButton.className = 'deschat-menu-settings';
+        settingsButton.dataset.deschatOpenSettings = '';
+        settingsButton.innerHTML = '<i class="fa fa-sliders" aria-hidden="true"></i><span>Настройки интерфейса</span>';
+        menu.appendChild(settingsButton);
+
+        const modal = document.createElement('section');
+        modal.className = 'deschat-settings-backdrop';
+        modal.dataset.deschatSettings = '';
+        modal.hidden = true;
+        modal.innerHTML = `
+            <div class="deschat-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="deschatSettingsTitle" tabindex="-1">
+                <header class="deschat-settings-header">
+                    <div>
+                        <span class="deschat-settings-eyebrow">DAODES MESSENGER</span>
+                        <h2 id="deschatSettingsTitle">Настройки интерфейса</h2>
+                        <p>Оформление и удобство работы DESChat на этом устройстве</p>
+                    </div>
+                    <button type="button" class="deschat-settings-close" data-deschat-close aria-label="Закрыть настройки">×</button>
+                </header>
+                <div class="deschat-settings-content">
+                    <section class="deschat-settings-section">
+                        <h3><i class="fa fa-palette" aria-hidden="true"></i> Внешний вид</h3>
+                        <label class="deschat-setting-row"><span><strong>Тема</strong><small>Цветовая схема приложения</small></span><select name="theme">${makeOptionList(themes)}</select></label>
+                        <label class="deschat-setting-row"><span><strong>Акцентный цвет</strong><small>Кнопки, выделение и активные элементы</small></span><select name="accent">${makeOptionList(accents)}</select></label>
+                    </section>
+                    <section class="deschat-settings-section">
+                        <h3><i class="fa fa-sliders" aria-hidden="true"></i> Компоновка</h3>
+                        <label class="deschat-setting-row"><span><strong>Плотность интерфейса</strong><small>Размеры строк и отступы</small></span><select name="density"><option value="compact">Компактная</option><option value="standard">Стандартная</option><option value="comfortable">Свободная</option></select></label>
+                        <label class="deschat-setting-row"><span><strong>Размер текста</strong><small>Удобство чтения сообщений</small></span><select name="textSize"><option value="standard">Обычный</option><option value="large">Крупный</option><option value="largest">Очень крупный</option></select></label>
+                    </section>
+                    <section class="deschat-settings-section">
+                        <h3><i class="fa fa-universal-access" aria-hidden="true"></i> Доступность</h3>
+                        <label class="deschat-setting-row deschat-setting-toggle"><span><strong>Уменьшить анимацию</strong><small>Сократить переходы и декоративные эффекты</small></span><input type="checkbox" name="reduceMotion"></label>
+                    </section>
+                </div>
+                <footer class="deschat-settings-footer">
+                    <span>Настройки сохраняются только в этом браузере</span>
+                    <button type="button" data-deschat-close>Готово</button>
+                </footer>
+            </div>`;
+        root.appendChild(modal);
+        applyPreferences(root);
+
+        const dialog = modal.querySelector('.deschat-settings-dialog');
+        const open = () => {
+            modal.hidden = false;
+            document.body.classList.add('deschat-settings-open');
+            dialog.focus();
+        };
+        const close = () => {
+            modal.hidden = true;
+            document.body.classList.remove('deschat-settings-open');
+            settingsButton.focus();
+        };
+
+        settingsButton.addEventListener('click', open);
+        modal.querySelectorAll('[data-deschat-close]').forEach(button => button.addEventListener('click', close));
+        modal.addEventListener('click', event => {
+            if (event.target === modal) close();
         });
+        dialog.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                close();
+            }
+        });
+        modal.querySelectorAll('select').forEach(select => {
+            select.addEventListener('change', () => {
+                preferences[select.name] = select.value;
+                persist();
+                applyPreferences(root);
+            });
+        });
+        modal.querySelector('[name="reduceMotion"]').addEventListener('change', event => {
+            preferences.reduceMotion = event.target.checked;
+            persist();
+            applyPreferences(root);
+        });
+    };
 
-        select.value = root.dataset.themePreference || 'midnight';
-        select.addEventListener('change', () => applyTheme(select.value));
-        menu.appendChild(control);
+    const initialize = () => {
+        const root = document.getElementById('messengerAppRoot');
+        if (!root) return;
+        applyPreferences(root);
+        createSettings(root);
+    };
+
+    document.addEventListener('messenger:page-mounted', initialize);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initialize, { once: true });
+    } else {
+        initialize();
     }
 
-    const media = window.matchMedia?.('(prefers-color-scheme: light)');
-    media?.addEventListener?.('change', () => {
-        if (root.dataset.themePreference === 'system') applyTheme('system');
+    window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => {
+        if (preferences.theme === 'system') initialize();
     });
-
-    root.dataset.themeReady = '1';
 })();
