@@ -62,18 +62,32 @@
 
     {{-- Стили из дочерних шаблонов --}}
     @stack('styles')
+    @if ($isDeschatStandalone)
+        @vite('resources/css/deschat-standalone.css')
+    @endif
 
 </head>
 
-<body class="@yield('body_class')">
-    @unless (request()->routeIs('customer.*'))
+@php
+    $isDeschatStandalone = request()->routeIs(
+        'chats.*',
+        'contacts.*',
+        'stories.*',
+        'messenger.devices.*'
+    ) || request()->is('chats*', 'contacts*', 'stories*', 'messenger/devices*');
+@endphp
+
+<body class="@yield('body_class') {{ $isDeschatStandalone ? 'deschat-standalone' : '' }}">
+    @unless (request()->routeIs('customer.*') || $isDeschatStandalone)
         @include('menu')
     @endunless
     @yield('main')
-    @unless (request()->routeIs('customer.*') || $__env->hasSection('hide_footer'))
+    @unless (request()->routeIs('customer.*') || $__env->hasSection('hide_footer') || $isDeschatStandalone)
         @include('footer')
     @endunless
-    @include('components.cookie-consent')
+    @unless ($isDeschatStandalone)
+        @include('components.cookie-consent')
+    @endunless
 
     {{-- Скрипты из дочерних шаблонов (в конце body — правильно!) --}}
     @stack('scripts')
