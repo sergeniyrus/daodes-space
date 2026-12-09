@@ -3021,6 +3021,8 @@ body.chat-page .telegram-chat-layout .chat-container {
 
 </style>
 
+@vite('resources/css/messenger-design-system.css')
+
 
 <div class="telegram-chat-layout">
     <aside class="telegram-chat-sidebar">
@@ -4067,6 +4069,7 @@ body.chat-page .telegram-chat-layout .chat-container {
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js"></script>
     @vite('resources/js/chat/index.js')
+            @vite('resources/js/messenger-theme.js')
     @vite('resources/js/messenger-router.js')
 
 @endpush
