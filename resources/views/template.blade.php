@@ -1,3 +1,12 @@
+@php
+    $isDeschatStandalone = request()->routeIs(
+        'chats.*',
+        'contacts.*',
+        'stories.*',
+        'messenger.devices.*'
+    ) || request()->is('chats*', 'contacts*', 'stories*', 'messenger/devices*');
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -68,19 +77,13 @@
 
 </head>
 
-@php
-    $isDeschatStandalone = request()->routeIs(
-        'chats.*',
-        'contacts.*',
-        'stories.*',
-        'messenger.devices.*'
-    ) || request()->is('chats*', 'contacts*', 'stories*', 'messenger/devices*');
-@endphp
-
 <body class="@yield('body_class') {{ $isDeschatStandalone ? 'deschat-standalone' : '' }}">
     @unless (request()->routeIs('customer.*') || $isDeschatStandalone)
         @include('menu')
     @endunless
+    @if ($isDeschatStandalone)
+        @include('chats.partials.standalone-nav')
+    @endif
     @yield('main')
     @unless (request()->routeIs('customer.*') || $__env->hasSection('hide_footer') || $isDeschatStandalone)
         @include('footer')
