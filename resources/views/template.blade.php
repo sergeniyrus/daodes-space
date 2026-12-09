@@ -75,6 +75,7 @@
         @vite('resources/css/messenger-design-system.css')
         @vite('resources/css/deschat-standalone.css')
         @vite('resources/js/messenger-theme.js')
+        @vite('resources/js/deschat-command-palette.js')
     @endif
 
 </head>
