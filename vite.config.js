@@ -18,6 +18,7 @@ export default defineConfig({
                 'resources/css/category.css',
                 'resources/css/chat_index.css',
                 'resources/css/chat_show.css',
+                'resources/css/messenger-design-system.css',
                 'resources/css/organizations.css',
 
                 'resources/js/app.js',
@@ -27,6 +28,7 @@ export default defineConfig({
                 'resources/js/bt_top.js',
                 'resources/js/chat_index.js',
                 'resources/js/chat/index.js',
+                'resources/js/messenger-theme.js',
                 'resources/js/chat/device-keys.js',
                 'resources/js/chat/device-management.js',
                 'resources/js/messenger-router.js',

@@ -3021,6 +3021,8 @@ body.chat-page .telegram-chat-layout .chat-container {
 
 </style>
 
+@vite('resources/css/messenger-design-system.css')
+
 
 <div class="telegram-chat-layout">
     <aside class="telegram-chat-sidebar">
@@ -3044,6 +3046,10 @@ body.chat-page .telegram-chat-layout .chat-container {
                 <a href="{{ route('chats.notifications') }}">
                     <i class="fa fa-bell" aria-hidden="true"></i>
                     <span>Уведомления</span>
+                </a>
+                <a href="{{ route('messenger.devices.manage') }}">
+                    <i class="fa fa-shield-alt" aria-hidden="true"></i>
+                    <span>Устройства</span>
                 </a>
                 <a href="{{ route('chats.index') }}">
                     <i class="fa fa-comments" aria-hidden="true"></i>
@@ -4067,6 +4073,7 @@ body.chat-page .telegram-chat-layout .chat-container {
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@1/index.js"></script>
     @vite('resources/js/chat/index.js')
+            @vite('resources/js/messenger-theme.js')
     @vite('resources/js/messenger-router.js')
 
 @endpush

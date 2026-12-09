@@ -1137,6 +1137,8 @@
 @media(max-width:600px){.chat-list-toolbar{padding:10px}.chat-list-filters{width:100%}.chat-list-filter{flex:1 1 auto;padding:7px 8px;font-size:.78rem}}
 </style>
 
+@vite('resources/css/messenger-design-system.css')
+
 
 <div class="container chats-page">
 
@@ -1534,6 +1536,7 @@
         @push('scripts')
 
             @vite('resources/js/chat_index.js')
+            @vite('resources/js/messenger-theme.js')
             @vite('resources/js/messenger-router.js')
 
         @endpush
