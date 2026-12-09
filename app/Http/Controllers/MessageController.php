@@ -268,7 +268,7 @@ class MessageController extends Controller
         }
 
         // Кэшированные payload читаются из Cache; новые уже загружены параллельно.
-        $messages = $messagesMeta->map(function ($msg) use ($ipfsPayloads) {
+        $messages = $messagesMeta->map(function ($msg) use ($ipfsPayloads, $viewedAttachmentIds) {
             $activityOnly = (bool) ($msg->activity_only ?? false);
             $payload = null;
 
