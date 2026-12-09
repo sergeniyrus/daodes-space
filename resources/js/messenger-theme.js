@@ -63,7 +63,8 @@
         root.dataset.accent = accent;
         root.dataset.density = density;
         root.dataset.textSize = textSize;
-        root.dataset.reduceMotion = preferences.reduceMotion ? 'true' : 'false';
+        const systemPrefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        root.dataset.reduceMotion = (preferences.reduceMotion || systemPrefersReducedMotion) ? 'true' : 'false';
 
         const accentColors = {
             cyan: ['#38c8df', '#17b6d2', 'rgba(56, 200, 223, .13)'],
@@ -153,7 +154,9 @@
         applyPreferences(root);
 
         const dialog = modal.querySelector('.deschat-settings-dialog');
+        let previouslyFocused = null;
         const open = () => {
+            previouslyFocused = document.activeElement;
             modal.hidden = false;
             document.body.classList.add('deschat-settings-open');
             dialog.focus();
@@ -161,7 +164,11 @@
         const close = () => {
             modal.hidden = true;
             document.body.classList.remove('deschat-settings-open');
-            settingsButton.focus();
+            if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+                previouslyFocused.focus();
+            } else {
+                settingsButton.focus();
+            }
         };
 
         settingsButton.addEventListener('click', open);
@@ -173,6 +180,27 @@
             if (event.key === 'Escape') {
                 event.preventDefault();
                 close();
+                return;
+            }
+
+            if (event.key !== 'Tab') return;
+            const focusable = [...dialog.querySelectorAll(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )].filter(element => !element.closest('[hidden]'));
+            if (!focusable.length) {
+                event.preventDefault();
+                dialog.focus();
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
             }
         });
         modal.querySelectorAll('select').forEach(select => {
