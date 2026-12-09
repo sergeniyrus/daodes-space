@@ -16,7 +16,7 @@
     <meta name="theme-color" content="#0b0c18">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 
-    <title>@yield('title_page')</title>
+    <title>@if ($isDeschatStandalone) DESChat · @endif @yield('title_page')</title>
 
 <script>
     // Скрываем страницу до применения стилей
