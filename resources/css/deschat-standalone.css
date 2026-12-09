@@ -618,3 +618,54 @@ body.deschat-standalone .no-notifications {
     body.deschat-standalone .mode-btn { padding-inline: 8px; }
     body.deschat-standalone .container:has([data-revoke-device]) { padding: 14px !important; }
 }
+
+/* Persisted appearance themes also cover secondary Messenger screens where the page root is body. */
+:root:has(body.deschat-standalone[data-theme="amoled"]) {
+    --deschat-bg: #000;
+    --deschat-surface: #050505;
+    --deschat-surface-2: #0b0b0b;
+    --deschat-surface-3: #141414;
+    --deschat-glass: rgba(5,5,5,.96);
+    --deschat-border: rgba(255,255,255,.10);
+}
+:root:has(body.deschat-standalone[data-theme="pearl"]) {
+    color-scheme: light;
+    --deschat-bg: #edf2f6;
+    --deschat-surface: #f8fafc;
+    --deschat-surface-2: #fff;
+    --deschat-surface-3: #e8eef4;
+    --deschat-glass: rgba(248,250,252,.94);
+    --deschat-border: rgba(39,61,82,.13);
+    --deschat-border-strong: rgba(39,61,82,.22);
+    --deschat-text: #172535;
+    --deschat-muted: #637487;
+    --deschat-accent: #087f9b;
+    --deschat-accent-strong: #06677e;
+    --deschat-accent-soft: rgba(8,127,155,.10);
+    --deschat-gold: #9a702c;
+    --deschat-shadow: 0 18px 50px rgba(31,51,70,.12);
+    --deschat-app-bg: #edf2f6;
+    --deschat-app-panel: rgba(248,250,252,.96);
+    --deschat-app-panel-soft: rgba(255,255,255,.88);
+    --deschat-app-border: rgba(39,61,82,.13);
+    --deschat-app-text: #172535;
+    --deschat-app-muted: #637487;
+    --deschat-app-accent: #087f9b;
+    --deschat-app-accent-soft: rgba(8,127,155,.10);
+}
+:root:has(body.deschat-standalone[data-theme="nebula"]) {
+    --deschat-bg: #100e1d;
+    --deschat-surface: #19162a;
+    --deschat-surface-2: #211d37;
+    --deschat-surface-3: #2c2647;
+    --deschat-glass: rgba(25,22,42,.92);
+    --deschat-border: rgba(181,157,255,.16);
+    --deschat-accent: #b69aff;
+    --deschat-accent-strong: #9b79f5;
+    --deschat-accent-soft: rgba(182,154,255,.14);
+    --deschat-app-panel: rgba(25,22,42,.94);
+    --deschat-app-panel-soft: rgba(33,29,55,.86);
+    --deschat-app-border: rgba(181,157,255,.16);
+    --deschat-app-accent: #b69aff;
+    --deschat-app-accent-soft: rgba(182,154,255,.14);
+}
