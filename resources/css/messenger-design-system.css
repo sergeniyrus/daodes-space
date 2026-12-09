@@ -1831,3 +1831,109 @@ body:has(#messengerAppRoot .chats-page) {
         overflow-y: auto;
     }
 }
+
+
+/* Final accessibility and responsive interaction layer. */
+#messengerAppRoot :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--deschat-accent) !important;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px var(--deschat-accent-soft);
+}
+
+#messengerAppRoot ::selection {
+    color: var(--deschat-text);
+    background: color-mix(in srgb, var(--deschat-accent) 32%, transparent);
+}
+
+#messengerAppRoot :is(.chat-messages, .telegram-chat-list, .chats-page, .deschat-settings-content) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--deschat-surface-3) transparent;
+}
+
+#messengerAppRoot :is(.chat-messages, .telegram-chat-list, .chats-page, .deschat-settings-content)::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+#messengerAppRoot :is(.chat-messages, .telegram-chat-list, .chats-page, .deschat-settings-content)::-webkit-scrollbar-thumb {
+    background: var(--deschat-surface-3);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+}
+
+#messengerAppRoot :is(.chat-messages, .telegram-chat-list, .chats-page, .deschat-settings-content)::-webkit-scrollbar-thumb:hover {
+    background: var(--deschat-accent);
+    background-clip: padding-box;
+}
+
+#messengerAppRoot :is(button, a, input, select, textarea) {
+    -webkit-tap-highlight-color: transparent;
+}
+
+#messengerAppRoot button:disabled,
+#messengerAppRoot [aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #messengerAppRoot *,
+    #messengerAppRoot *::before,
+    #messengerAppRoot *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+@media (max-width: 720px) {
+    body.chat-page,
+    body.chat-page #messengerAppRoot,
+    body.chat-page .telegram-chat-layout,
+    body.chat-page .telegram-chat-main,
+    body.chat-page .telegram-chat-layout .chat-container {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    body.chat-page .telegram-chat-layout .chat-container {
+        padding-left: max(8px, env(safe-area-inset-left));
+        padding-right: max(8px, env(safe-area-inset-right));
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
+    #messengerAppRoot .chat-messages {
+        min-height: 0;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #messengerAppRoot .chat-stories-bar {
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+
+    #messengerAppRoot .chat-header-tools {
+        min-width: 0;
+    }
+
+    #messengerAppRoot .chat-header-tools :is(button, a) {
+        touch-action: manipulation;
+    }
+}
+
+@media (max-width: 420px) {
+    #messengerAppRoot .deschat-settings-header {
+        gap: 10px;
+    }
+
+    #messengerAppRoot .deschat-settings-content {
+        overscroll-behavior: contain;
+    }
+
+    #messengerAppRoot .chat-message-search #messageSearchPanel {
+        max-width: calc(100vw - 24px);
+    }
+}
