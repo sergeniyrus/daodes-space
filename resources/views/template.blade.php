@@ -72,7 +72,9 @@
     {{-- Стили из дочерних шаблонов --}}
     @stack('styles')
     @if ($isDeschatStandalone)
+        @vite('resources/css/messenger-design-system.css')
         @vite('resources/css/deschat-standalone.css')
+        @vite('resources/js/messenger-theme.js')
     @endif
 
 </head>
