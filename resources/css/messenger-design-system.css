@@ -1585,3 +1585,249 @@ body:has(#messengerAppRoot .chats-page) {
         font-size: .64rem;
     }
 }
+
+
+/* Shared themed surfaces for media, polls, profiles, calls and meeting dialogs. */
+#messengerAppRoot .chat-poll-modal,
+#messengerAppRoot .chat-call-modal,
+#messengerAppRoot .group-call-modal,
+#messengerAppRoot .scheduled-message-modal,
+#messengerAppRoot .chat-peer-profile-modal,
+#messengerAppRoot .chat-channel-info-modal {
+    background: rgba(3, 8, 14, .72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+#messengerAppRoot .chat-poll-form,
+#messengerAppRoot .chat-call-panel,
+#messengerAppRoot .group-call-panel,
+#messengerAppRoot .scheduled-message-panel,
+#messengerAppRoot .chat-peer-profile-card,
+#messengerAppRoot .chat-channel-info-card {
+    color: var(--deschat-text);
+    background: linear-gradient(150deg, var(--deschat-surface), var(--deschat-bg));
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: var(--deschat-radius-lg);
+    box-shadow: var(--deschat-shadow);
+}
+
+#messengerAppRoot .chat-poll-form h3,
+#messengerAppRoot .chat-call-panel h3,
+#messengerAppRoot .group-call-panel h3,
+#messengerAppRoot .scheduled-message-panel h3,
+#messengerAppRoot .chat-peer-profile-heading h3,
+#messengerAppRoot .chat-channel-info-heading h3 {
+    color: var(--deschat-text);
+}
+
+#messengerAppRoot .chat-poll-form label,
+#messengerAppRoot .scheduled-message-panel label,
+#messengerAppRoot .chat-call-status,
+#messengerAppRoot .group-call-status,
+#messengerAppRoot .chat-peer-profile-details,
+#messengerAppRoot .chat-channel-info-members {
+    color: var(--deschat-muted);
+}
+
+#messengerAppRoot .chat-poll-form input[type="text"],
+#messengerAppRoot .chat-poll-form textarea,
+#messengerAppRoot .scheduled-message-panel input,
+#messengerAppRoot .scheduled-message-panel select,
+#messengerAppRoot .chat-channel-settings form,
+#messengerAppRoot .chat-channel-settings input:not([type="checkbox"]),
+#messengerAppRoot .chat-participant-modal select,
+#messengerAppRoot .chat-member-role-select {
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border-color: var(--deschat-border-strong);
+    border-radius: 10px;
+}
+
+#messengerAppRoot .chat-poll-form input:focus,
+#messengerAppRoot .chat-poll-form textarea:focus,
+#messengerAppRoot .scheduled-message-panel input:focus,
+#messengerAppRoot .scheduled-message-panel select:focus {
+    outline: none;
+    border-color: var(--deschat-accent);
+    box-shadow: 0 0 0 3px var(--deschat-accent-soft);
+}
+
+#messengerAppRoot .chat-poll-form button,
+#messengerAppRoot .chat-call-actions button,
+#messengerAppRoot .group-call-actions button,
+#messengerAppRoot .scheduled-message-panel button,
+#messengerAppRoot .chat-meeting-row button,
+#messengerAppRoot .chat-participant-modal-actions button,
+#messengerAppRoot .chat-moderation-settings-form button,
+#messengerAppRoot .chat-moderation-panel-heading button,
+#messengerAppRoot .chat-report-actions button {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: 10px;
+    transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+
+#messengerAppRoot .chat-poll-form button:hover,
+#messengerAppRoot .chat-call-actions button:hover,
+#messengerAppRoot .group-call-actions button:hover,
+#messengerAppRoot .scheduled-message-panel button:hover,
+#messengerAppRoot .chat-meeting-row button:hover,
+#messengerAppRoot .chat-participant-modal-actions button:hover,
+#messengerAppRoot .chat-moderation-settings-form button:hover,
+#messengerAppRoot .chat-moderation-panel-heading button:hover,
+#messengerAppRoot .chat-report-actions button:hover {
+    color: var(--deschat-text);
+    background: var(--deschat-accent);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .chat-poll-form .chat-poll-checkbox,
+#messengerAppRoot .chat-members-panel,
+#messengerAppRoot .chat-member,
+#messengerAppRoot .chat-participant-modal,
+#messengerAppRoot .chat-report-item,
+#messengerAppRoot .chat-channel-info-stats span,
+#messengerAppRoot .chat-channel-info-members > div {
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border-color: var(--deschat-border);
+    border-radius: 11px;
+}
+
+#messengerAppRoot .chat-channel-info-trigger,
+#messengerAppRoot .chat-topic-create,
+#messengerAppRoot .chat-peer-profile-link {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-border-strong);
+}
+
+#messengerAppRoot .chat-channel-info-trigger:hover,
+#messengerAppRoot .chat-topic-create:hover,
+#messengerAppRoot .chat-peer-profile-link:hover {
+    color: var(--deschat-text);
+    background: var(--deschat-accent);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .chat-members-panel summary,
+#messengerAppRoot .chat-channel-info-subtitle,
+#messengerAppRoot .chat-channel-info-heading p,
+#messengerAppRoot .chat-peer-profile-details a,
+#messengerAppRoot #channelSettingsStatus,
+#messengerAppRoot #moderationSettingsStatus,
+#messengerAppRoot #chatMeetingsList .chat-meeting-row strong {
+    color: var(--deschat-accent);
+}
+
+#messengerAppRoot .chat-member-name,
+#messengerAppRoot .chat-channel-info-stats strong {
+    color: var(--deschat-text);
+}
+
+#messengerAppRoot .chat-member-role,
+#messengerAppRoot .chat-channel-info-members small,
+#messengerAppRoot .chat-report-meta,
+#messengerAppRoot .chat-meeting-row small {
+    color: var(--deschat-muted);
+}
+
+#messengerAppRoot .chat-member-remove,
+#messengerAppRoot .chat-report-actions button[data-status="rejected"],
+#messengerAppRoot .chat-call-actions button.danger,
+#messengerAppRoot .group-call-actions button.danger {
+    color: var(--deschat-danger);
+    border-color: color-mix(in srgb, var(--deschat-danger) 40%, transparent);
+    background: color-mix(in srgb, var(--deschat-danger) 9%, transparent);
+}
+
+#messengerAppRoot .chat-call-videos video,
+#messengerAppRoot .group-call-tile {
+    background: #05070c;
+    border-color: var(--deschat-border-strong);
+}
+
+#messengerAppRoot .group-call-tile-name {
+    color: #fff;
+    background: rgba(0, 0, 0, .68);
+}
+
+#messengerAppRoot .chat-meeting-duration-summary,
+#messengerAppRoot .chat-meeting-participants-note {
+    color: var(--deschat-text);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-border);
+}
+
+#messengerAppRoot .chat-meeting-invitees {
+    background: var(--deschat-bg);
+    border-color: var(--deschat-border);
+}
+
+#messengerAppRoot .chat-meeting-invitees label {
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border-color: var(--deschat-border);
+}
+
+#messengerAppRoot .chat-meeting-invitees label:has(input:checked) {
+    color: var(--deschat-text);
+    background: var(--deschat-accent-soft);
+    border-color: var(--deschat-accent);
+}
+
+#messengerAppRoot .chat-emoji-panel {
+    color: var(--deschat-text);
+    background: var(--deschat-surface);
+    border-color: var(--deschat-border-strong);
+    box-shadow: var(--deschat-shadow);
+}
+
+#messengerAppRoot .chat-mention-suggestions,
+#messengerAppRoot .chat-mute-menu,
+#messengerAppRoot .messenger-menu-panel {
+    color: var(--deschat-text);
+    background: var(--deschat-surface-2);
+    border-color: var(--deschat-border-strong);
+    box-shadow: var(--deschat-shadow);
+}
+
+#messengerAppRoot .chat-mention-suggestion,
+#messengerAppRoot .chat-mute-menu button,
+#messengerAppRoot .messenger-menu-panel a {
+    color: var(--deschat-text);
+}
+
+#messengerAppRoot .chat-mention-suggestion:hover,
+#messengerAppRoot .chat-mute-menu button:hover:not(:disabled),
+#messengerAppRoot .messenger-menu-panel a:hover {
+    color: var(--deschat-accent);
+    background: var(--deschat-accent-soft);
+}
+
+#messengerAppRoot .chat-composer-status,
+#messengerAppRoot .chat-meeting-participants-note,
+#messengerAppRoot .chat-report-meta {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+    #messengerAppRoot .chat-poll-form,
+    #messengerAppRoot .chat-call-panel,
+    #messengerAppRoot .group-call-panel,
+    #messengerAppRoot .scheduled-message-panel,
+    #messengerAppRoot .chat-peer-profile-card,
+    #messengerAppRoot .chat-channel-info-card {
+        border-radius: 18px;
+    }
+
+    #messengerAppRoot .chat-call-panel,
+    #messengerAppRoot .group-call-panel,
+    #messengerAppRoot .scheduled-message-panel {
+        max-width: 100%;
+        max-height: min(90dvh, 760px);
+        overflow-y: auto;
+    }
+}
