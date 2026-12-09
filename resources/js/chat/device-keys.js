@@ -223,5 +223,5 @@ export async function unlockAccountPrivateKey(config, naclInstance = nacl) {
     if (!key || key.length !== naclInstance.box.secretKeyLength) {
         throw new Error('Не удалось получить ключ восстановления аккаунта.');
     }
-    return key;
+    return key.slice();
 }
