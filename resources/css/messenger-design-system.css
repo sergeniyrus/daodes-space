@@ -1,0 +1,495 @@
+/*
+ * DAODES MESSENGER — DESChat design foundation
+ * Shared visual tokens and layout overrides. Keep feature styles in their
+ * existing files; this layer changes presentation only.
+ */
+
+:root {
+    color-scheme: dark;
+    --deschat-bg: #0b1118;
+    --deschat-surface: #111b26;
+    --deschat-surface-2: #172432;
+    --deschat-surface-3: #1d2c3b;
+    --deschat-glass: rgba(17, 27, 38, .88);
+    --deschat-border: rgba(166, 190, 211, .13);
+    --deschat-border-strong: rgba(166, 190, 211, .22);
+    --deschat-text: #e8f0f7;
+    --deschat-muted: #91a3b5;
+    --deschat-accent: #38c8df;
+    --deschat-accent-strong: #17b6d2;
+    --deschat-accent-soft: rgba(56, 200, 223, .13);
+    --deschat-gold: #d7b76b;
+    --deschat-danger: #f07178;
+    --deschat-success: #55c99a;
+    --deschat-radius-sm: 9px;
+    --deschat-radius-md: 14px;
+    --deschat-radius-lg: 20px;
+    --deschat-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+    --deschat-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#messengerAppRoot[data-theme="amoled"] {
+    --deschat-bg: #000;
+    --deschat-surface: #050505;
+    --deschat-surface-2: #0b0b0b;
+    --deschat-surface-3: #141414;
+    --deschat-glass: rgba(5, 5, 5, .96);
+    --deschat-border: rgba(255, 255, 255, .10);
+}
+
+#messengerAppRoot[data-theme="pearl"] {
+    color-scheme: light;
+    --deschat-bg: #edf2f6;
+    --deschat-surface: #f8fafc;
+    --deschat-surface-2: #ffffff;
+    --deschat-surface-3: #e8eef4;
+    --deschat-glass: rgba(248, 250, 252, .94);
+    --deschat-border: rgba(39, 61, 82, .13);
+    --deschat-border-strong: rgba(39, 61, 82, .22);
+    --deschat-text: #172535;
+    --deschat-muted: #637487;
+    --deschat-accent: #087f9b;
+    --deschat-accent-strong: #06677e;
+    --deschat-accent-soft: rgba(8, 127, 155, .10);
+    --deschat-gold: #9a702c;
+    --deschat-shadow: 0 18px 50px rgba(31, 51, 70, .12);
+}
+
+#messengerAppRoot[data-theme="nebula"] {
+    --deschat-bg: #100e1d;
+    --deschat-surface: #19162a;
+    --deschat-surface-2: #211d37;
+    --deschat-surface-3: #2c2647;
+    --deschat-glass: rgba(25, 22, 42, .92);
+    --deschat-border: rgba(181, 157, 255, .16);
+    --deschat-accent: #b69aff;
+    --deschat-accent-strong: #9b79f5;
+    --deschat-accent-soft: rgba(182, 154, 255, .14);
+}
+
+body:has(#messengerAppRoot) {
+    background: var(--deschat-bg) !important;
+    background-image: none !important;
+    color: var(--deschat-text);
+    font-family: var(--deschat-font);
+}
+
+#messengerAppRoot {
+    color: var(--deschat-text);
+    font-family: var(--deschat-font);
+    color-scheme: inherit;
+}
+
+#messengerAppRoot *,
+#messengerAppRoot *::before,
+#messengerAppRoot *::after {
+    box-sizing: border-box;
+}
+
+#messengerAppRoot button,
+#messengerAppRoot input,
+#messengerAppRoot select,
+#messengerAppRoot textarea {
+    font: inherit;
+}
+
+#messengerAppRoot button,
+#messengerAppRoot a,
+#messengerAppRoot select {
+    -webkit-tap-highlight-color: transparent;
+}
+
+#messengerAppRoot :focus-visible {
+    outline: 2px solid var(--deschat-accent) !important;
+    outline-offset: 2px;
+}
+
+/* Shared menu and theme control */
+#messengerAppRoot .messenger-menu-panel {
+    background: var(--deschat-surface-2) !important;
+    color: var(--deschat-text) !important;
+    border: 1px solid var(--deschat-border-strong) !important;
+    border-radius: var(--deschat-radius-md) !important;
+    box-shadow: var(--deschat-shadow) !important;
+    backdrop-filter: blur(18px);
+}
+
+#messengerAppRoot .messenger-menu-panel a {
+    color: var(--deschat-text) !important;
+    border-radius: var(--deschat-radius-sm);
+}
+
+#messengerAppRoot .messenger-menu-panel a:hover {
+    background: var(--deschat-accent-soft) !important;
+    color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .deschat-theme-control {
+    display: grid;
+    gap: 7px;
+    margin: 10px 8px 4px;
+    padding: 12px;
+    border-top: 1px solid var(--deschat-border);
+    color: var(--deschat-muted);
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+#messengerAppRoot .deschat-theme-control select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 10px;
+    color: var(--deschat-text);
+    background: var(--deschat-surface-3);
+    border: 1px solid var(--deschat-border-strong);
+    border-radius: var(--deschat-radius-sm);
+    font-size: .9rem;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+/* Chat list page */
+#messengerAppRoot .chats-page {
+    width: min(100% - 32px, 1180px) !important;
+    max-width: 1180px !important;
+    margin: 24px auto !important;
+    padding: 26px !important;
+    color: var(--deschat-text) !important;
+    background: var(--deschat-glass) !important;
+    border: 1px solid var(--deschat-border) !important;
+    border-radius: var(--deschat-radius-lg) !important;
+    box-shadow: var(--deschat-shadow) !important;
+    backdrop-filter: blur(18px);
+}
+
+#messengerAppRoot .chats-page-title,
+#messengerAppRoot .chats-section-title,
+#messengerAppRoot .chats-private-title {
+    color: var(--deschat-text) !important;
+    text-shadow: none !important;
+    letter-spacing: -.025em;
+}
+
+#messengerAppRoot .chats-page-title {
+    font-size: clamp(1.35rem, 2.2vw, 1.8rem) !important;
+    font-weight: 750;
+}
+
+#messengerAppRoot .chat-list-toolbar {
+    padding: 12px !important;
+    background: var(--deschat-surface) !important;
+    border: 1px solid var(--deschat-border) !important;
+    border-radius: var(--deschat-radius-md) !important;
+}
+
+#messengerAppRoot .chat-list-search,
+#messengerAppRoot .chat-list-filter,
+#messengerAppRoot .chat-list-reset,
+#messengerAppRoot .chat-folder-select {
+    color: var(--deschat-text) !important;
+    background: var(--deschat-surface-2) !important;
+    border-color: var(--deschat-border-strong) !important;
+    border-radius: 10px !important;
+}
+
+#messengerAppRoot .chat-list-search:focus-within,
+#messengerAppRoot .chat-list-filter.active,
+#messengerAppRoot .chat-list-filter:hover {
+    color: var(--deschat-accent) !important;
+    background: var(--deschat-accent-soft) !important;
+    border-color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .chat-list-search input {
+    color: var(--deschat-text) !important;
+}
+
+#messengerAppRoot .chat-table tbody tr,
+#messengerAppRoot .chat-table td {
+    background: var(--deschat-surface) !important;
+    border-color: var(--deschat-border) !important;
+}
+
+#messengerAppRoot .chat-table tbody tr:hover td {
+    border-color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .chat-table td:first-child a,
+#messengerAppRoot .chat-table a {
+    color: var(--deschat-text) !important;
+}
+
+#messengerAppRoot .chat-table td:first-child a:hover,
+#messengerAppRoot .chat-table a:hover {
+    color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .badge {
+    color: var(--deschat-accent) !important;
+    background: var(--deschat-accent-soft) !important;
+    border-color: var(--deschat-border-strong) !important;
+}
+
+/* Conversation: fixed viewport, independent inner scrolling */
+body.chat-page {
+    min-height: 100dvh;
+    overflow: hidden;
+}
+
+#messengerAppRoot .telegram-chat-layout {
+    display: grid !important;
+    grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
+    width: 100% !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    background: var(--deschat-bg) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+#messengerAppRoot .telegram-chat-sidebar {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background: var(--deschat-surface) !important;
+    border-right: 1px solid var(--deschat-border) !important;
+    scrollbar-width: thin;
+    scrollbar-color: var(--deschat-surface-3) transparent;
+}
+
+#messengerAppRoot .telegram-sidebar-heading {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--deschat-glass) !important;
+    border-bottom: 1px solid var(--deschat-border);
+    backdrop-filter: blur(18px);
+}
+
+#messengerAppRoot .telegram-sidebar-heading strong,
+#messengerAppRoot .telegram-sidebar-heading strong span {
+    color: var(--deschat-text) !important;
+}
+
+#messengerAppRoot .telegram-sidebar-heading strong span {
+    color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot .telegram-chat-search,
+#messengerAppRoot .telegram-chat-search input {
+    color: var(--deschat-text) !important;
+    background: var(--deschat-surface-2) !important;
+    border-color: var(--deschat-border) !important;
+}
+
+#messengerAppRoot .telegram-chat-row {
+    border-color: var(--deschat-border) !important;
+    border-radius: 12px !important;
+}
+
+#messengerAppRoot .telegram-chat-row:hover,
+#messengerAppRoot .telegram-chat-row.active {
+    background: var(--deschat-accent-soft) !important;
+    border-color: var(--deschat-border-strong) !important;
+}
+
+#messengerAppRoot .telegram-chat-row,
+#messengerAppRoot .telegram-chat-row * {
+    color: var(--deschat-text);
+}
+
+#messengerAppRoot .telegram-chat-row .telegram-chat-preview,
+#messengerAppRoot .telegram-chat-row small {
+    color: var(--deschat-muted) !important;
+}
+
+#messengerAppRoot .telegram-chat-main {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--deschat-bg) !important;
+}
+
+#messengerAppRoot .chat-container {
+    display: flex !important;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 18px clamp(14px, 2vw, 28px) !important;
+    overflow: hidden !important;
+    color: var(--deschat-text) !important;
+    background: var(--deschat-bg) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+#messengerAppRoot .chat-container::before,
+#messengerAppRoot .chat-container::after {
+    display: none !important;
+}
+
+#messengerAppRoot .chat-header {
+    flex: 0 0 auto;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--deschat-border);
+}
+
+#messengerAppRoot .chat-title,
+#messengerAppRoot .chat-header .chat-title {
+    color: var(--deschat-text) !important;
+    text-shadow: none !important;
+}
+
+#messengerAppRoot .chat-status,
+#messengerAppRoot .chat-profile-hint {
+    color: var(--deschat-muted) !important;
+}
+
+#messengerAppRoot .chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto !important;
+    overflow: auto;
+    padding: 18px 4px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--deschat-surface-3) transparent;
+}
+
+#messengerAppRoot .card-body,
+#messengerAppRoot .my-card-body {
+    color: var(--deschat-text) !important;
+    background: var(--deschat-surface-2) !important;
+    border: 1px solid var(--deschat-border) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .08);
+}
+
+#messengerAppRoot .my-card-body {
+    background: var(--deschat-accent-soft) !important;
+    border-color: color-mix(in srgb, var(--deschat-accent) 32%, transparent) !important;
+}
+
+#messengerAppRoot .chat-header-tools button,
+#messengerAppRoot .chat-header-tools a,
+#messengerAppRoot .chat-format-toolbar button,
+#messengerAppRoot .composer-tool-btn {
+    color: var(--deschat-muted) !important;
+    background: var(--deschat-surface-2) !important;
+    border-color: var(--deschat-border) !important;
+    border-radius: 10px !important;
+}
+
+#messengerAppRoot .chat-header-tools button:hover,
+#messengerAppRoot .chat-format-toolbar button:hover,
+#messengerAppRoot .composer-tool-btn:hover {
+    color: var(--deschat-accent) !important;
+    background: var(--deschat-accent-soft) !important;
+    border-color: var(--deschat-accent) !important;
+}
+
+#messengerAppRoot #messageInput,
+#messengerAppRoot .chat-composer textarea,
+#messengerAppRoot .chat-composer input {
+    color: var(--deschat-text) !important;
+    background: var(--deschat-surface-2) !important;
+    border-color: var(--deschat-border-strong) !important;
+    border-radius: 14px !important;
+}
+
+#messengerAppRoot .chat-pinned-messages,
+#messengerAppRoot .chat-pinned-meeting-slot {
+    background: var(--deschat-surface) !important;
+    border-color: var(--deschat-border) !important;
+}
+
+#messengerAppRoot [hidden] {
+    display: none !important;
+}
+
+/* Light theme readability for legacy dark inline declarations */
+#messengerAppRoot[data-theme="pearl"] .chat-table td,
+#messengerAppRoot[data-theme="pearl"] .chat-table tbody tr,
+#messengerAppRoot[data-theme="pearl"] .telegram-chat-sidebar,
+#messengerAppRoot[data-theme="pearl"] .telegram-chat-main,
+#messengerAppRoot[data-theme="pearl"] .chat-container,
+#messengerAppRoot[data-theme="pearl"] .chat-messages {
+    color: var(--deschat-text) !important;
+}
+
+@media (max-width: 900px) {
+    #messengerAppRoot .telegram-chat-layout {
+        grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    #messengerAppRoot .chats-page {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 14px !important;
+        border-radius: 0 !important;
+        border-left: 0 !important;
+        border-right: 0 !important;
+    }
+
+    #messengerAppRoot .telegram-chat-layout {
+        display: block !important;
+        height: 100dvh !important;
+        min-height: 0 !important;
+    }
+
+    #messengerAppRoot .telegram-chat-sidebar,
+    #messengerAppRoot .telegram-chat-main {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+    }
+
+    #messengerAppRoot .telegram-chat-main {
+        display: none;
+    }
+
+    #messengerAppRoot .telegram-chat-layout[data-mobile-view="chat"] .telegram-chat-sidebar {
+        display: none;
+    }
+
+    #messengerAppRoot .telegram-chat-layout[data-mobile-view="chat"] .telegram-chat-main {
+        display: block;
+    }
+
+    #messengerAppRoot .chat-container {
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    }
+
+    #messengerAppRoot .chat-messages {
+        padding: 12px 2px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #messengerAppRoot *,
+    #messengerAppRoot *::before,
+    #messengerAppRoot *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
