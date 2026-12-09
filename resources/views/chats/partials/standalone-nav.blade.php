@@ -22,6 +22,7 @@
             </a>
         @endforeach
     </nav>
+    <button class="deschat-appbar-command" type="button" data-deschat-command-open aria-label="Быстрая навигация (Ctrl+K)" title="Быстрая навигация · Ctrl+K">⌕</button>
     <button class="deschat-appbar-settings" type="button" data-deschat-open-settings aria-label="Настройки DESChat">⚙</button>
     <a class="deschat-appbar-new" href="{{ route('chats.create') }}" aria-label="Создать чат">
         <span aria-hidden="true">＋</span><span class="deschat-appbar-new-label">Новый чат</span>
