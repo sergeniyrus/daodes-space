@@ -201,3 +201,132 @@ body.deschat-standalone.chat-page .chat-container::after {
         scroll-behavior: auto !important;
     }
 }
+
+/* Messenger-owned navigation: separate from DAODES website navigation. */
+.deschat-appbar {
+    position: relative;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 28px);
+    width: 100%;
+    min-height: 58px;
+    padding: 8px clamp(14px, 2.4vw, 30px);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--deschat-app-border);
+    background: rgba(8, 17, 27, .88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+.deschat-appbrand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+    color: var(--deschat-app-text);
+    text-decoration: none;
+    font-weight: 760;
+    letter-spacing: -.035em;
+}
+.deschat-appbrand-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    color: #04131b;
+    background: linear-gradient(140deg, #54d9e8, #28b7d1);
+    box-shadow: 0 5px 18px rgba(56, 200, 223, .18);
+    font-size: 19px;
+}
+.deschat-appbrand-name { font-size: 1.08rem; }
+.deschat-appnav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.deschat-appnav::-webkit-scrollbar { display: none; }
+.deschat-appnav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 13px;
+    color: var(--deschat-app-muted);
+    border: 1px solid transparent;
+    border-radius: 11px;
+    text-decoration: none;
+    font-size: .86rem;
+    font-weight: 550;
+    transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.deschat-appnav a:hover {
+    color: var(--deschat-app-text);
+    background: rgba(255,255,255,.045);
+}
+.deschat-appnav a.is-active {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: rgba(56, 200, 223, .16);
+}
+.deschat-appnav-icon {
+    display: inline-grid;
+    place-items: center;
+    min-width: 16px;
+    font-size: 1rem;
+    line-height: 1;
+}
+.deschat-appbar-new {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 13px;
+    color: #04131b;
+    background: var(--deschat-app-accent);
+    border: 0;
+    border-radius: 11px;
+    text-decoration: none;
+    font-size: .84rem;
+    font-weight: 700;
+}
+.deschat-appbar-new:hover { filter: brightness(1.08); }
+body.deschat-standalone.chat-page #messengerAppRoot {
+    height: calc(100dvh - 58px);
+    min-height: 0;
+}
+body.deschat-standalone.chat-page .telegram-chat-layout {
+    height: calc(100dvh - 58px);
+    max-height: calc(100dvh - 58px);
+}
+body.deschat-standalone:not(.chat-page) .chats-page-container {
+    min-height: calc(100dvh - 78px);
+}
+@media (max-width: 760px) {
+    .deschat-appbar {
+        gap: 10px;
+        min-height: 54px;
+        padding: 7px 10px;
+    }
+    .deschat-appbrand { gap: 7px; }
+    .deschat-appbrand-mark { width: 30px; height: 30px; border-radius: 9px; }
+    .deschat-appbrand-name { font-size: .95rem; }
+    .deschat-appnav { gap: 2px; }
+    .deschat-appnav a { min-height: 36px; padding: 0 9px; font-size: .78rem; }
+    .deschat-appnav-icon { display: none; }
+    .deschat-appbar-new { min-height: 36px; padding: 0 10px; }
+    .deschat-appbar-new-label { display: none; }
+    body.deschat-standalone.chat-page #messengerAppRoot,
+    body.deschat-standalone.chat-page .telegram-chat-layout {
+        height: calc(100dvh - 54px);
+        max-height: calc(100dvh - 54px);
+    }
+}
