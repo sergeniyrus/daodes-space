@@ -669,3 +669,138 @@ body.deschat-standalone .no-notifications {
     --deschat-app-accent: #b69aff;
     --deschat-app-accent-soft: rgba(182,154,255,.14);
 }
+
+/* Searchable command palette (Ctrl/Cmd+K). */
+.deschat-appbar-command {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    color: var(--deschat-app-muted);
+    background: rgba(255,255,255,.035);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 11px;
+    cursor: pointer;
+    font-size: 1.45rem;
+    line-height: 1;
+}
+.deschat-appbar-command:hover {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+}
+.deschat-command-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100600;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: min(16vh, 130px) 16px 20px;
+    background: rgba(2, 8, 14, .64);
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+}
+.deschat-command-backdrop[hidden] { display: none; }
+.deschat-command-dialog {
+    width: min(100%, 620px);
+    overflow: hidden;
+    color: var(--deschat-app-text);
+    background: #101d2a;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 19px;
+    box-shadow: 0 28px 90px rgba(0,0,0,.5);
+}
+.deschat-command-heading,
+.deschat-command-hints {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    color: var(--deschat-app-muted);
+    font-size: .78rem;
+}
+.deschat-command-heading strong {
+    color: var(--deschat-app-text);
+    font-size: .9rem;
+}
+.deschat-command-heading kbd {
+    padding: 3px 7px;
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 6px;
+    font: inherit;
+}
+.deschat-command-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 12px 10px;
+    padding: 0 14px;
+    min-height: 48px;
+    color: var(--deschat-app-accent);
+    background: rgba(3,10,17,.75);
+    border: 1px solid var(--deschat-app-border);
+    border-radius: 12px;
+    font-size: 1.2rem;
+}
+.deschat-command-search-wrap input {
+    width: 100%;
+    min-width: 0;
+    color: var(--deschat-app-text);
+    background: transparent;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-size: .95rem;
+}
+.deschat-command-search-wrap input::placeholder { color: var(--deschat-app-muted); }
+.deschat-command-results {
+    max-height: min(52dvh, 430px);
+    overflow: auto;
+    padding: 4px 8px 10px;
+}
+.deschat-command-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 45px;
+    padding: 8px 12px;
+    color: var(--deschat-app-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+.deschat-command-item.is-active {
+    color: var(--deschat-app-accent);
+    background: var(--deschat-app-accent-soft);
+    border-color: rgba(56,200,223,.15);
+}
+.deschat-command-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    color: var(--deschat-app-muted);
+}
+.deschat-command-label { flex: 1; }
+.deschat-command-enter { color: var(--deschat-app-muted); }
+.deschat-command-empty {
+    padding: 18px;
+    color: var(--deschat-app-muted);
+    text-align: center;
+}
+.deschat-command-hints {
+    justify-content: flex-start;
+    border-top: 1px solid var(--deschat-app-border);
+}
+body.deschat-command-open { overflow: hidden; }
+@media (max-width: 760px) {
+    .deschat-appbar-command,
+    .deschat-appbar-settings { flex-basis: 34px; width: 34px; height: 34px; }
+    .deschat-command-backdrop { padding: 9vh 10px 12px; }
+    .deschat-command-dialog { border-radius: 15px; }
+    .deschat-command-hints { gap: 8px; font-size: .68rem; }
+}
