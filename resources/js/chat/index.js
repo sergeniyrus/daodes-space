@@ -9,7 +9,7 @@ import { ChatUI } from './ui.js';
 import { MessageSender } from './sender.js';
 import { MessagePoller } from './polling.js';
 import { u8ToB64 } from './utils.js';
-import { ensureCurrentDevice } from './device-keys.js';
+import { ensureCurrentDevice, unlockAccountPrivateKey } from './device-keys.js';
 import { validateChatAttachment, recordingFileName } from './file-validation.js';
 import { connectChatRealtime } from './realtime.js';
 import { initScheduledMessages } from './scheduled.js';
@@ -1129,7 +1129,23 @@ const initializeChatPage = async () => {
             return;
         }
 
-        const data = await r.json();
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+            const target = document.getElementById('chatMessages') || document.getElementById('chat-messages');
+            if (target) {
+                target.replaceChildren();
+                const notice = document.createElement('p');
+                notice.className = 'chat-key-load-error';
+                notice.textContent = data.message || data.error || 'Не удалось получить ключи этого чата. Проверьте подключение и регистрацию устройства.';
+                target.appendChild(notice);
+                const link = document.createElement('a');
+                link.href = '/messenger/devices/manage';
+                link.textContent = 'Открыть управление устройствами';
+                target.appendChild(link);
+            }
+            console.error('[Messenger] Chat key request failed:', r.status, data);
+            return;
+        }
 
         const decodeKey = value => new Uint8Array(atob(value).split('').map(c => c.charCodeAt(0)));
         const keyEpochs = Array.isArray(data.key_epochs) && data.key_epochs.length
@@ -1142,21 +1158,25 @@ const initializeChatPage = async () => {
                 key_scope: data.key_scope,
             }];
 
-        const hasLegacyAccountEnvelope = data.key_scope !== 'device'
-            || keyEpochs.some(envelope => envelope.key_scope === 'account');
-        if (hasLegacyAccountEnvelope) {
-            console.error('[Messenger] Legacy account-scoped chat keys are not supported by Seed v2.');
-            const errorTarget = document.getElementById('chatMessages');
-            if (errorTarget) errorTarget.textContent = 'Этот чат использует старый формат ключей и будет очищен при переходе на Seed v2.';
-            return;
-        }
+        const hasAccountEnvelope = keyEpochs.some(envelope =>
+            (envelope.key_scope || data.key_scope) === 'account'
+        );
+        const accountPrivateKey = hasAccountEnvelope
+            ? await unlockAccountPrivateKey({ userId: config.userId, csrfToken: config.csrfToken }, nacl)
+            : null;
 
         keyEpochs.forEach(envelope => {
+            const scope = envelope.key_scope || data.key_scope;
+            const recipientPrivateKey = scope === 'account'
+                ? accountPrivateKey
+                : deviceContext.devicePrivateKey;
+            if (!recipientPrivateKey) return;
+
             const epochKey = nacl.box.open(
                 decodeKey(envelope.encrypted_key),
                 decodeKey(envelope.nonce),
                 decodeKey(envelope.initiator_public_key),
-                deviceContext.devicePrivateKey
+                recipientPrivateKey
             );
             if (epochKey) crypto.setKey(envelope.key_epoch || 1, epochKey);
         });
@@ -1165,6 +1185,18 @@ const initializeChatPage = async () => {
         crypto.chatKey = crypto.getKey(currentEpoch);
         if (!crypto.chatKey) {
             console.error('Ключ текущей версии чата не получен');
+            const target = document.getElementById('chatMessages') || document.getElementById('chat-messages');
+            if (target) {
+                target.replaceChildren();
+                const notice = document.createElement('p');
+                notice.className = 'chat-key-load-error';
+                notice.textContent = 'На этом устройстве нет ключа текущей версии чата. Откройте управление устройствами на устройстве, где чат уже работает, и передайте ключи этому устройству.';
+                target.appendChild(notice);
+                const link = document.createElement('a');
+                link.href = '/messenger/devices/manage';
+                link.textContent = 'Открыть управление устройствами';
+                target.appendChild(link);
+            }
             return;
         }
 
