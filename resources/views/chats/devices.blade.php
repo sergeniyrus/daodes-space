@@ -45,6 +45,14 @@
                 @if (!$device->revoked_at)
                     <button
                         type="button"
+                        data-share-device="{{ $device->id }}"
+                        data-device-uuid="{{ $device->device_uuid }}"
+                        data-device-name="{{ $device->device_name ?: 'DAODES Web' }}"
+                        data-device-public-key="{{ $device->public_key }}"
+                        style="border:1px solid #0d9488;color:#0d9488;background:transparent;border-radius:8px;padding:9px 13px;cursor:pointer;"
+                    >Передать ключи чатов</button>
+                    <button
+                        type="button"
                         data-revoke-device="{{ $device->id }}"
                         data-device-uuid="{{ $device->device_uuid }}"
                         data-device-name="{{ $device->device_name ?: 'DAODES Web' }}"
