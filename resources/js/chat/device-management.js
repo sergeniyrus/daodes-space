@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl';
-import { ensureCurrentDevice, verifyAccountKeyPossession } from './device-keys.js';
+import { ensureCurrentDevice, verifyAccountKeyPossession, unlockAccountPrivateKey } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
 
 const root = document.querySelector('[data-messenger-devices]');
@@ -129,6 +129,106 @@ if (root) {
         } finally {
             pendingButton.disabled = false;
         }
+    });
+
+    root.querySelectorAll('[data-share-device]').forEach(button => {
+        const targetDeviceId = Number(button.dataset.shareDevice);
+        const targetUuid = button.dataset.deviceUuid;
+        if (targetUuid === currentDeviceId) {
+            button.hidden = true;
+            return;
+        }
+
+        button.addEventListener('click', async () => {
+            if (!window.confirm(`Передать зашифрованные ключи чатов на устройство «${button.dataset.deviceName || 'DAODES Web'}»? Открытые ключи чатов останутся только в памяти этого браузера.`)) return;
+
+            button.disabled = true;
+            let deviceContext = null;
+            let accountPrivateKey = null;
+            let transferred = 0;
+            const failures = [];
+            try {
+                deviceContext = await ensureCurrentDevice({ userId, csrfToken }, nacl);
+                const targetPublicKey = b64ToU8(button.dataset.devicePublicKey || '');
+                if (targetPublicKey.length !== nacl.box.publicKeyLength) {
+                    throw new Error('Публичный ключ целевого устройства некорректен.');
+                }
+
+                const deviceHeaders = { 'X-DAODES-DEVICE-ID': deviceContext.deviceId };
+                const chatData = await requestJson('/messenger/devices/shareable-chats', { headers: deviceHeaders });
+                const chats = Array.isArray(chatData.chats) ? chatData.chats : [];
+                if (!chats.length) throw new Error('На этом устройстве нет доступных ключей чатов для передачи.');
+
+                for (let index = 0; index < chats.length; index++) {
+                    const chat = chats[index];
+                    if (status) status.textContent = `Передаём ключи чата «${chat.name || chat.id}» (${index + 1}/${chats.length})…`;
+                    try {
+                        const keyData = await requestJson(`/chats/${chat.id}/my-key`, { headers: deviceHeaders });
+                        const envelopes = Array.isArray(keyData.key_epochs) && keyData.key_epochs.length
+                            ? keyData.key_epochs
+                            : [{
+                                key_epoch: keyData.key_epoch || 1,
+                                encrypted_key: keyData.encrypted_key,
+                                nonce: keyData.nonce,
+                                initiator_public_key: keyData.initiator_public_key,
+                                key_scope: keyData.key_scope,
+                            }];
+
+                        const encryptedDeviceKeys = [];
+                        for (const envelope of envelopes) {
+                            const scope = envelope.key_scope || keyData.key_scope;
+                            let recipientPrivateKey = deviceContext.devicePrivateKey;
+                            if (scope === 'account') {
+                                accountPrivateKey ||= await unlockAccountPrivateKey({ userId, csrfToken }, nacl);
+                                recipientPrivateKey = accountPrivateKey;
+                            }
+
+                            const chatKey = nacl.box.open(
+                                b64ToU8(envelope.encrypted_key),
+                                b64ToU8(envelope.nonce),
+                                b64ToU8(envelope.initiator_public_key),
+                                recipientPrivateKey
+                            );
+                            if (!chatKey) throw new Error(`Не удалось расшифровать ключ эпохи ${envelope.key_epoch || 1}.`);
+
+                            const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                            const encrypted = nacl.box(chatKey, nonce, targetPublicKey, deviceContext.devicePrivateKey);
+                            chatKey.fill(0);
+                            if (!encrypted) throw new Error('Не удалось зашифровать ключ для целевого устройства.');
+
+                            encryptedDeviceKeys.push({
+                                key_epoch: Number(envelope.key_epoch || 1),
+                                encrypted_key: u8ToB64(encrypted),
+                                nonce: u8ToB64(nonce),
+                            });
+                        }
+
+                        if (!encryptedDeviceKeys.length) throw new Error('Сервер не вернул ключи этого чата.');
+                        await requestJson(`/messenger/devices/${targetDeviceId}/chat-keys`, {
+                            method: 'POST',
+                            headers: deviceHeaders,
+                            body: JSON.stringify({ chat_id: Number(chat.id), encrypted_device_keys: encryptedDeviceKeys }),
+                        });
+                        transferred++;
+                    } catch (error) {
+                        console.error(`Key sharing failed for chat ${chat.id}:`, error);
+                        failures.push(`${chat.name || chat.id}: ${error.message}`);
+                    }
+                }
+
+                if (status) {
+                    status.textContent = failures.length
+                        ? `Передано чатов: ${transferred}. Ошибки: ${failures.join(' | ')}`
+                        : `Готово: ключи ${transferred} чатов переданы. На целевом устройстве обновите страницу чата.`;
+                }
+            } catch (error) {
+                if (status) status.textContent = error.message || 'Не удалось передать ключи чатов.';
+            } finally {
+                accountPrivateKey?.fill(0);
+                if (deviceContext?.devicePrivateKey) deviceContext.devicePrivateKey.fill(0);
+                button.disabled = false;
+            }
+        });
     });
 
     refreshPendingRotations().catch(error => {

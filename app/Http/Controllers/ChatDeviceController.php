@@ -67,6 +67,7 @@ class ChatDeviceController extends Controller
                 'id',
                 'device_uuid',
                 'device_name',
+                'public_key',
                 'last_seen_at',
                 'revoked_at',
                 'created_at',
@@ -173,6 +174,154 @@ class ChatDeviceController extends Controller
             'message' => 'Устройство отозвано. В затронутых чатах требуется обновить ключи перед следующей отправкой.',
             'deleted_envelopes' => $result['deleted_envelopes'],
             'affected_chat_ids' => $result['affected_chat_ids'],
+        ]);
+    }
+
+    /**
+     * Return chats for which the current device can securely share existing keys.
+     */
+    public function shareableChats(Request $request)
+    {
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $device = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
+        abort_unless($device, 403, 'Текущее устройство не зарегистрировано.');
+
+        $chats = DB::table('chat_user as cu')
+            ->join('chats', 'chats.id', '=', 'cu.chat_id')
+            ->leftJoin('chat_key_epochs as epochs', 'epochs.chat_id', '=', 'chats.id')
+            ->join('chat_device_keys as device_keys', function ($join) use ($device) {
+                $join->on('device_keys.chat_id', '=', 'chats.id')
+                    ->where('device_keys.user_id', '=', auth()->id())
+                    ->where('device_keys.device_id', '=', $device->id);
+            })
+            ->where('cu.user_id', auth()->id())
+            ->whereRaw('device_keys.key_epoch = COALESCE(epochs.current_epoch, 1)')
+            ->orderBy('chats.name')
+            ->get([
+                'chats.id',
+                'chats.name',
+                DB::raw('COALESCE(epochs.current_epoch, 1) as current_epoch'),
+            ]);
+
+        return response()->json(['status' => 'success', 'chats' => $chats]);
+    }
+
+    /**
+     * Store client-rewrapped chat keys for another device belonging to this user.
+     * Plaintext chat keys never leave the source browser.
+     */
+    public function shareKeys(Request $request, int $device)
+    {
+        $userId = (int) auth()->id();
+        $sourceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $source = DB::table('chat_devices')
+            ->where('user_id', $userId)
+            ->where('device_uuid', $sourceUuid)
+            ->whereNull('revoked_at')
+            ->first();
+
+        abort_unless($source, 403, 'Текущее устройство не зарегистрировано.');
+
+        $target = DB::table('chat_devices')
+            ->where('id', $device)
+            ->where('user_id', $userId)
+            ->whereNull('revoked_at')
+            ->first();
+
+        abort_unless($target, 404, 'Целевое устройство не найдено.');
+        abort_if((int) $target->id === (int) $source->id, 422, 'Нельзя передать ключи самому себе.');
+
+        $validated = $request->validate([
+            'chat_id' => ['required', 'integer', 'exists:chats,id'],
+            'encrypted_device_keys' => ['required', 'array', 'min:1', 'max:100'],
+            'encrypted_device_keys.*.key_epoch' => ['required', 'integer', 'min:1'],
+            'encrypted_device_keys.*.encrypted_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:256'],
+            'encrypted_device_keys.*.nonce' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+        ]);
+
+        $chatId = (int) $validated['chat_id'];
+        abort_unless(
+            DB::table('chat_user')->where('chat_id', $chatId)->where('user_id', $userId)->exists(),
+            403,
+            'Вы не состоите в этом чате.'
+        );
+
+        $submitted = collect($validated['encrypted_device_keys']);
+        $epochs = $submitted->pluck('key_epoch')->map(fn ($epoch) => (int) $epoch);
+        abort_if($epochs->unique()->count() !== $epochs->count(), 422, 'Повторяется версия ключа чата.');
+
+        foreach ($submitted as $keyData) {
+            $encrypted = base64_decode($keyData['encrypted_key'], true);
+            $nonce = base64_decode($keyData['nonce'], true);
+            abort_unless(
+                $encrypted !== false && strlen($encrypted) === 48
+                && $nonce !== false && strlen($nonce) === 24,
+                422,
+                'Некорректный формат зашифрованного ключа.'
+            );
+        }
+
+        $result = DB::transaction(function () use ($chatId, $userId, $source, $target, $submitted, $epochs) {
+            DB::table('chats')->where('id', $chatId)->lockForUpdate()->first();
+
+            $sourceStillActive = DB::table('chat_devices')
+                ->where('id', $source->id)->where('user_id', $userId)->whereNull('revoked_at')->exists();
+            $targetStillActive = DB::table('chat_devices')
+                ->where('id', $target->id)->where('user_id', $userId)->whereNull('revoked_at')->exists();
+            abort_unless($sourceStillActive && $targetStillActive, 409, 'Одно из устройств было отозвано.');
+
+            $availableEpochs = DB::table('chat_device_keys')
+                ->where('chat_id', $chatId)
+                ->where('user_id', $userId)
+                ->where('device_id', $source->id)
+                ->pluck('key_epoch')
+                ->map(fn ($epoch) => (int) $epoch)
+                ->all();
+
+            if (DB::table('chat_member_keys')->where('chat_id', $chatId)->where('user_id', $userId)->exists()) {
+                $availableEpochs[] = 1;
+            }
+
+            $availableEpochs = array_values(array_unique($availableEpochs));
+            sort($availableEpochs);
+            $submittedEpochs = $epochs->map(fn ($epoch) => (int) $epoch)->all();
+            sort($submittedEpochs);
+            abort_unless($availableEpochs === $submittedEpochs, 409, 'Набор версий ключей изменился. Обновите страницу устройств и повторите передачу.');
+
+            $currentEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chatId)->value('current_epoch') ?: 1);
+            abort_unless(in_array($currentEpoch, $submittedEpochs, true), 409, 'Не передан ключ текущей версии чата.');
+
+            foreach ($submitted as $keyData) {
+                DB::table('chat_device_keys')->updateOrInsert(
+                    [
+                        'chat_id' => $chatId,
+                        'user_id' => $userId,
+                        'device_id' => $target->id,
+                        'key_epoch' => (int) $keyData['key_epoch'],
+                    ],
+                    [
+                        'encrypted_key' => $keyData['encrypted_key'],
+                        'nonce' => $keyData['nonce'],
+                        'sender_public_key' => $source->public_key,
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+
+            return count($submitted);
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'chat_id' => $chatId,
+            'device_id' => $target->id,
+            'envelopes_saved' => $result,
         ]);
     }
 
