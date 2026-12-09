@@ -2212,7 +2212,21 @@ const initializeChatPage = async () => {
             location.href = '/setup-keys?new_device=1';
             return;
         }
-        window.alert(err.message || 'Не удалось получить ключ чата. Проверьте соединение и обновите страницу.');
+
+        const target = document.getElementById('chatMessages') || document.getElementById('chat-messages');
+        if (target) {
+            target.replaceChildren();
+            const notice = document.createElement('p');
+            notice.className = 'chat-key-load-error';
+            notice.textContent = err.message || 'Не удалось получить ключ чата. Проверьте соединение и обновите страницу.';
+            target.appendChild(notice);
+            const link = document.createElement('a');
+            link.href = '/messenger/devices/manage';
+            link.textContent = 'Открыть управление устройствами';
+            target.appendChild(link);
+        } else {
+            window.alert(err.message || 'Не удалось получить ключ чата. Проверьте соединение и обновите страницу.');
+        }
     }
 
     let audioUnlocked = false;
