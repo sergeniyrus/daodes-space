@@ -136,11 +136,11 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         ->middleware('throttle:10,1')
         ->name('auth.login');
 
-    Route::post('/auth/register/request-code', [\\App\\Http\\Controllers\\Api\\Mobile\\V1\\RegistrationController::class, 'requestCode'])
+    Route::post('/auth/register/request-code', [\App\Http\Controllers\Api\Mobile\V1\RegistrationController::class, 'requestCode'])
         ->middleware('throttle:5,1')
         ->name('auth.register.request-code');
 
-    Route::post('/auth/register/verify', [\\App\\Http\\Controllers\\Api\\Mobile\\V1\\RegistrationController::class, 'verifyCode'])
+    Route::post('/auth/register/verify', [\App\Http\Controllers\Api\Mobile\V1\RegistrationController::class, 'verifyCode'])
         ->middleware('throttle:10,1')
         ->name('auth.register.verify');
 
