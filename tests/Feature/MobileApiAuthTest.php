@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\SmsTransport;
 use App\Models\Customer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Database\Schema\Blueprint;
@@ -60,6 +62,54 @@ class MobileApiAuthTest extends TestCase
             'tokenable_type' => Customer::class,
             'tokenable_id' => $customer->id,
             'name' => 'DAODES Android test',
+        ]);
+    }
+
+    public function test_mobile_customer_can_request_sms_code_and_verify_for_a_mobile_token(): void
+    {
+        $plainCode = null;
+
+        $transport = Mockery::mock(SmsTransport::class);
+        $transport->shouldReceive('send')
+            ->once()
+            ->with(
+                '+436601234567',
+                Mockery::on(function (string $message) use (&$plainCode): bool {
+                    preg_match('/код входа (\\d{6})/', $message, $matches);
+                    $plainCode = $matches[1] ?? null;
+
+                    return $plainCode !== null;
+                })
+            )
+            ->andReturnNull();
+
+        $this->app->instance(SmsTransport::class, $transport);
+
+        $this->postJson('/api/mobile/v1/auth/request-code', [
+            'phone' => '+43 660 123 45 67',
+            'name' => 'Mobile OTP Test',
+        ])->assertAccepted()
+            ->assertJsonPath('phone', '+436601234567')
+            ->assertJsonPath('resend_after', 60);
+
+        $this->assertNotNull($plainCode);
+
+        $this->postJson('/api/mobile/v1/auth/verify-code', [
+            'phone' => '+436601234567',
+            'code' => $plainCode,
+            'device_name' => 'Yolki Igolki Android test',
+        ])->assertOk()
+            ->assertJsonPath('token_type', 'Bearer')
+            ->assertJsonPath('customer.phone', '+436601234567')
+            ->assertJsonStructure(['access_token', 'expires_at']);
+
+        $customer = Customer::query()->where('phone', '+436601234567')->firstOrFail();
+
+        $this->assertNotNull($customer->phone_verified_at);
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'tokenable_type' => Customer::class,
+            'tokenable_id' => $customer->id,
+            'name' => 'Yolki Igolki Android test',
         ]);
     }
 
