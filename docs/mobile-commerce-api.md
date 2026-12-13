@@ -72,3 +72,19 @@ php artisan route:list --path=api/mobile/v1
 \`\`\`
 
 Existing API and web routes are not renamed or replaced.
+
+
+## SMS registration and account recovery
+
+The mobile client can use the existing customer SMS challenge service without creating a second OTP implementation:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/register/request-code` | Request an SMS code for first registration or account recovery |
+| POST | `/auth/register/verify` | Verify the six-digit code, set a password and receive a mobile token |
+
+Request-code accepts `phone` and optional `name`. The response never contains the SMS code. The challenge is managed by `AccountPasswordRecoveryService`: the code expires after 10 minutes, can be resent after 60 seconds, and is subject to the existing per-account send and verification limits.
+
+Verification accepts `phone`, `code`, `password` (minimum 12 characters), and optional `device_name`. A successful verification confirms the phone, saves the password, and returns the same 30-day Sanctum mobile token shape as login. Invalid, expired, or consumed codes do not create a token.
+
+The existing web registration/recovery routes and the phone/password login endpoint remain unchanged.

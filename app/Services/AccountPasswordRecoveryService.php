@@ -88,9 +88,11 @@ class AccountPasswordRecoveryService
         }
 
         try {
+            $messageBrand = $accountType === 'customer' ? 'Ёлки Иголки' : 'DAODES';
+
             $this->smsTransport->send(
                 $payload['phone'],
-                'DAODES: код подтверждения ' . $payload['code'] . '. Действует 10 минут. Никому не сообщайте этот код.'
+                $messageBrand . ': код подтверждения ' . $payload['code'] . '. Действует 10 минут. Никому не сообщайте этот код.'
             );
         } catch (Throwable $exception) {
             DB::table('account_recovery_challenges')->where('id', $payload['id'])
