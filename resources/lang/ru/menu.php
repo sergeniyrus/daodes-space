@@ -7,6 +7,7 @@ return [
     'decision_making'     => 'Принятие решений',
     'task_marketplace'    => 'Биржа заданий',
     'white_paper'         => 'White Paper',
+    'wallet'              => 'DAODES Wallet',
     'deschat'             => 'DESChat',
     'team'                => 'Команда',
 
