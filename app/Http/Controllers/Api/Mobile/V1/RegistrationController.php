@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\Mobile\\V1;
+namespace App\Http\Controllers\Api\Mobile\V1;
 
-use App\\Exceptions\\CustomerOtpRateLimitException;
-use App\\Exceptions\\SmsTransportException;
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\Customer;
-use App\\Services\\AccountPasswordRecoveryService;
-use App\\Support\\EmployeePhone;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
+use App\Exceptions\CustomerOtpRateLimitException;
+use App\Exceptions\SmsTransportException;
+use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use App\Services\AccountPasswordRecoveryService;
+use App\Support\EmployeePhone;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 class RegistrationController extends Controller
