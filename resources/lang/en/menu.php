@@ -7,6 +7,7 @@ return [
     'decision_making'     => 'Decision Making',
     'task_marketplace'    => 'Task Marketplace',
     'white_paper'         => 'White Paper',
+    'wallet'              => 'DAODES Wallet',
     'deschat'             => 'DESChat',
     'team'                => 'Team',
 
