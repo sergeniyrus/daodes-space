@@ -740,6 +740,23 @@
         .tv-layout-12 .item-weight,
         .tv-layout-12 .item-inline-weight { font-size: clamp(13px, .9vw, 18px); }
 
+
+        /* Keep the legacy sauce emphasis without overriding its grid geometry. */
+        .menu-section[data-section-id="14"] {
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            align-self: stretch;
+        }
+        .menu-section[data-section-id="14"] .section-items.tv-layout-grid {
+            align-items: stretch;
+        }
+        .menu-section[data-section-id="14"] .menu-card {
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+        }
+
         @media (max-width: 800px) {
             .menu-columns { grid-template-columns: 1fr; }
             .section-items.tv-layout-grid {
