@@ -169,7 +169,7 @@ class OrganizationTVController extends Controller
                 1 => (int) $organization->id === 2
                     ? 'Лапша WOK, паста, курица гриль и хот-доги'
                     : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV1'),
-                2 => 'TV2',
+                2 => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV2',
                 3 => 'TV3',
                 5 => 'Шаурма и дёнер',
                 6 => 'Лапша WOK и паста',
@@ -178,6 +178,7 @@ class OrganizationTVController extends Controller
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
             'backgroundFit' => $backgroundFit,
+            'screenLayout' => isset($screenConfig['layout']) ? (int) $screenConfig['layout'] : null,
             'rotationSeconds' => max(0, min(3600, (int) ($screenConfig['rotation_seconds'] ?? 0))),
             'sections' => $sections,
             'menuItems' => $menuItems,
@@ -283,11 +284,17 @@ class OrganizationTVController extends Controller
      */
     public function updateScreenSettings(Request $request, Organization $organization, int $screen)
     {
-        $validated = $request->validate([
+        $rules = [
             'screen_name' => ['required', 'string', 'max:60'],
             'background_fit' => ['required', 'in:cover,contain,stretch'],
             'rotation_seconds' => ['required', 'integer', 'min:0', 'max:3600'],
-        ]);
+        ];
+
+        if ((int) $organization->id === 2 && $screen === 2) {
+            $rules['screen_layout'] = ['nullable', 'integer', 'in:0,1,2,4,6,8,9,12'];
+        }
+
+        $validated = $request->validate($rules);
 
         $beforeConfig = DB::transaction(function () use ($organization, $screen, $validated) {
             $lockedOrganization = Organization::query()
@@ -307,6 +314,15 @@ class OrganizationTVController extends Controller
                 'rotation_seconds' => (int) $validated['rotation_seconds'],
             ]);
 
+            if ((int) $lockedOrganization->id === 2 && $screen === 2
+                && array_key_exists('screen_layout', $validated)) {
+                if ($validated['screen_layout'] === null || (int) $validated['screen_layout'] === 0) {
+                    unset($screenConfigs[$screen]['layout']);
+                } else {
+                    $screenConfigs[$screen]['layout'] = (int) $validated['screen_layout'];
+                }
+            }
+
             $lockedOrganization->tv_screens_config = $screenConfigs;
             $lockedOrganization->save();
 
@@ -322,6 +338,9 @@ class OrganizationTVController extends Controller
                 'name' => trim($validated['screen_name']),
                 'background_fit' => $validated['background_fit'],
                 'rotation_seconds' => (int) $validated['rotation_seconds'],
+                ...(((int) $organization->id === 2 && $screen === 2)
+                    ? ['layout' => $validated['screen_layout'] ?? null]
+                    : []),
             ],
             'tv_screen',
             $screen
