@@ -810,6 +810,71 @@
             .tv-layout-grid > .menu-card { height: auto; min-height: 110px; }
         }
 
+        /* TV2: цвета палитры читаются из organizations.tv_screens_config. */
+        .tv2-screen-title { color: var(--tv2-screen-title); }
+        .menu-section {
+            background: var(--tv2-section-bg);
+            border-color: var(--tv2-section-border);
+            box-shadow: 0 5px 18px rgba(190, 0, 20, .16);
+        }
+        .section-title { color: var(--tv2-section-title); }
+        .menu-card {
+            background: var(--tv2-card-bg);
+            border-color: var(--tv2-card-border);
+            box-shadow: 0 3px 12px rgba(190, 0, 20, .12);
+        }
+        .item-name,
+        .menu-section[data-section-id="14"] .item-name { color: var(--tv2-item-name); }
+        .item-description { color: var(--tv2-description); }
+        .item-inline-weight,
+        .item-weight { color: var(--tv2-weight); }
+        .item-inline-price,
+        .item-price,
+        .menu-section[data-section-id="14"] .item-inline-price,
+        .menu-section[data-section-id="14"] .item-price { color: var(--tv2-price); }
+
+        /* Увеличенная типографика TV2: название, описание, вес и цена. */
+        .section-title { font-size: clamp(25px, 2vw, 38px); }
+        .tv-layout-grid .item-heading .item-name {
+            font-size: clamp(21px, 1.55vw, 31px);
+            line-height: 1.18;
+        }
+        .tv-layout-grid .item-description {
+            font-size: clamp(15px, 1.08vw, 21px);
+            line-height: 1.32;
+            -webkit-line-clamp: 3;
+        }
+        .tv-layout-grid .item-weight,
+        .tv-layout-grid .item-inline-weight {
+            font-size: clamp(16px, 1.12vw, 22px);
+        }
+        .tv-layout-grid .item-price,
+        .tv-layout-grid .item-inline-price {
+            font-size: clamp(21px, 1.55vw, 31px);
+        }
+        .tv-layout-1 .item-name { font-size: clamp(32px, 2.8vw, 52px); }
+        .tv-layout-2 .item-name,
+        .tv-layout-4 .item-name { font-size: clamp(25px, 2vw, 38px); }
+        .tv-layout-6 .item-name,
+        .tv-layout-8 .item-name,
+        .tv-layout-9 .item-name,
+        .tv-layout-12 .item-name { font-size: clamp(21px, 1.55vw, 31px); }
+        .tv-layout-1 .item-description,
+        .tv-layout-2 .item-description,
+        .tv-layout-4 .item-description { font-size: clamp(17px, 1.25vw, 24px); }
+        .tv-layout-1 .item-weight,
+        .tv-layout-1 .item-inline-weight,
+        .tv-layout-2 .item-weight,
+        .tv-layout-2 .item-inline-weight,
+        .tv-layout-4 .item-weight,
+        .tv-layout-4 .item-inline-weight { font-size: clamp(18px, 1.35vw, 26px); }
+        .tv-layout-1 .item-price,
+        .tv-layout-1 .item-inline-price,
+        .tv-layout-2 .item-price,
+        .tv-layout-2 .item-inline-price,
+        .tv-layout-4 .item-price,
+        .tv-layout-4 .item-inline-price { font-size: clamp(23px, 1.8vw, 35px); }
+
     </style>
 </head>
 
@@ -1030,7 +1095,21 @@
         }
     @endphp
 
-    <div class="tv-screen">
+    <div
+        class="tv-screen"
+        style="
+            --tv2-section-bg: {{ $tv2Colors['section_bg'] }};
+            --tv2-section-border: {{ $tv2Colors['section_border'] }};
+            --tv2-section-title: {{ $tv2Colors['section_title'] }};
+            --tv2-card-bg: {{ $tv2Colors['card_bg'] }};
+            --tv2-card-border: {{ $tv2Colors['card_border'] }};
+            --tv2-item-name: {{ $tv2Colors['item_name'] }};
+            --tv2-description: {{ $tv2Colors['description'] }};
+            --tv2-weight: {{ $tv2Colors['weight'] }};
+            --tv2-price: {{ $tv2Colors['price'] }};
+            --tv2-screen-title: {{ $tv2Colors['screen_title'] }};
+        "
+    >
 
         <div class="tv-content">
 
