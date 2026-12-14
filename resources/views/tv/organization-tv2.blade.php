@@ -48,7 +48,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 24px;
-            min-height: 100px;
+            min-height: 160px;
             margin-bottom: clamp(14px, 1.5vw, 26px);
             padding: 0 4px 14px;
         }
@@ -57,8 +57,8 @@
             min-width: 0;
             margin: 0 0 0 auto;
             color: #38332D;
-            font-size: clamp(28px, 2.5vw, 48px);
-            line-height: 1.12;
+            font-size: clamp(84px, 7.5vw, 144px);
+            line-height: 1.02;
             font-weight: 900;
             text-align: right;
             text-transform: uppercase;
@@ -79,7 +79,7 @@
 
         @media (max-width: 800px) {
             .tv2-header {
-                min-height: 76px;
+                min-height: 112px;
                 margin-bottom: 12px;
                 padding: 0 4px 10px;
                 gap: 12px;
@@ -91,7 +91,7 @@
             }
 
             .tv2-screen-title {
-                font-size: clamp(19px, 4.5vw, 28px);
+                font-size: clamp(57px, 13.5vw, 84px);
             }
 
         }
@@ -222,7 +222,7 @@
             width: clamp(64px, 7vw, 118px);
             aspect-ratio: 1 / 1;
             align-self: center;
-            margin-right: clamp(8px, .8vw, 14px);
+            margin: 4px clamp(8px, .8vw, 14px);
             overflow: hidden;
             border-radius: 9px;
             background: rgba(120, 131, 107, .12);
@@ -660,7 +660,7 @@
         .menu-card {
             border: 1px solid #E5DCCF;
             border-radius: 13px;
-            background: rgba(255, 249, 239, 0.76);
+            background: rgba(255, 249, 239, 0.68);
             box-shadow: 0 2px 8px rgba(67, 55, 39, .07);
         }
 
