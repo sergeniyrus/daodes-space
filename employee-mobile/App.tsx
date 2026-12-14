@@ -1,0 +1,365 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
+  ScrollView, StyleSheet, Text, TextInput, View,
+} from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { api, setApiToken, type Employee, type Order } from "./src/api";
+import { storage } from "./src/storage";
+
+type Mode = "login" | "activate" | "recovery";
+type Screen = "organizations" | "home" | "orders" | "team";
+
+export default function App() {
+  const [mode, setMode] = useState<Mode>("login");
+  const [screen, setScreen] = useState<Screen>("organizations");
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [role, setRole] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [orgInput, setOrgInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [overview, setOverview] = useState<Record<string, number> | null>(null);
+  const [paidToday, setPaidToday] = useState<string | number>(0);
+  const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
+
+  const selectedOrganization = useMemo(
+    () => employee?.organizations.find(item => item.id === organizationId) || null,
+    [employee, organizationId]
+  );
+
+  const loadSession = useCallback(async () => {
+    const savedToken = await storage.getToken();
+    if (!savedToken) return;
+    setApiToken(savedToken);
+    try {
+      const result = await api.me();
+      setEmployee(result.employee);
+      setScreen("organizations");
+    } catch {
+      setApiToken(null);
+      await storage.clearToken();
+    }
+  }, []);
+
+  useEffect(() => { loadSession(); }, [loadSession]);
+
+  const loadOrders = useCallback(async (id: number, currentRole: string) => {
+    const cached = await storage.getOrders(id);
+    if (cached) {
+      setOrders(cached.orders);
+      setCachedAt(cached.savedAt);
+    }
+    try {
+      const result = currentRole === "admin" ? await api.adminOrders(id) : await api.orders(id);
+      const rows = result.data?.data || [];
+      setOrders(rows);
+      setCachedAt(null);
+      await storage.saveOrders(id, rows);
+    } catch (error) {
+      if (!cached) throw error;
+      setMessage(error instanceof Error ? error.message : "Показан последний сохранённый список.");
+    }
+  }, []);
+
+  const loadOrganization = useCallback(async (id: number) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const context = await api.organizationContext(id);
+      setOrganizationId(id);
+      setRole(context.membership.role);
+      setScreen("home");
+      if (context.membership.role === "admin") {
+        const [stats, staff] = await Promise.all([api.adminOverview(id), api.adminTeam(id)]);
+        setOverview(stats.stats);
+        setPaidToday(stats.paid_today);
+        setTeam(staff.data);
+      } else {
+        await loadOrders(id, context.membership.role);
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось открыть организацию.");
+    } finally {
+      setBusy(false);
+    }
+  }, [loadOrders]);
+
+  const refresh = useCallback(async () => {
+    if (!organizationId) return;
+    setRefreshing(true);
+    setMessage("");
+    try {
+      if (role === "admin") {
+        const [stats, staff] = await Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)]);
+        setOverview(stats.stats);
+        setPaidToday(stats.paid_today);
+        setTeam(staff.data);
+        if (screen === "orders") await loadOrders(organizationId, role);
+      } else {
+        await loadOrders(organizationId, role);
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось обновить данные.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [organizationId, role, screen, loadOrders]);
+
+  const doLogin = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const result = await api.login(phone.trim(), password);
+      setApiToken(result.token);
+      await storage.saveToken(result.token);
+      setEmployee(result.employee);
+      setScreen("organizations");
+      setMode("login");
+      setPassword("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось войти.");
+    } finally { setBusy(false); }
+  };
+
+  const requestActivation = async () => {
+    const id = Number(orgInput);
+    if (!Number.isInteger(id) || id < 1) { setMessage("Укажите ID организации из приглашения."); return; }
+    setBusy(true); setMessage("");
+    try { const result = await api.requestActivation(phone.trim(), id); setMessage(result.message); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось запросить код."); }
+    finally { setBusy(false); }
+  };
+
+  const confirmActivation = async () => {
+    const id = Number(orgInput);
+    setBusy(true); setMessage("");
+    try {
+      const result = await api.activate(phone.trim(), id, code.trim(), password);
+      setMessage(result.message);
+      setMode("login");
+      setPassword("");
+      setCode("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Активация не выполнена."); }
+    finally { setBusy(false); }
+  };
+
+  const requestRecovery = async () => {
+    setBusy(true); setMessage("");
+    try { const result = await api.requestRecovery(phone.trim()); setMessage(result.message); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось запросить код."); }
+    finally { setBusy(false); }
+  };
+
+  const resetPassword = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const result = await api.resetPassword(phone.trim(), code.trim(), password);
+      setMessage(result.message);
+      setMode("login"); setPassword(""); setCode("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось изменить пароль."); }
+    finally { setBusy(false); }
+  };
+
+  const logout = async () => {
+    try { await api.logout(); } catch { /* local token is still removed */ }
+    setApiToken(null);
+    await storage.clearToken();
+    setEmployee(null); setOrganizationId(null); setOrders([]); setOverview(null); setTeam([]);
+    setMode("login"); setScreen("organizations");
+  };
+
+  const orderAction = async (order: Order, action: "claim" | "status" | "payment", status?: string) => {
+    if (!organizationId) return;
+    setBusy(true); setMessage("");
+    try {
+      if (action === "claim") await api.claim(organizationId, order.id);
+      if (action === "status" && status) await api.updateStatus(organizationId, order.id, status);
+      if (action === "payment") await api.receivePayment(organizationId, order.id);
+      await loadOrders(organizationId, role);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Действие не выполнено."); }
+    finally { setBusy(false); }
+  };
+
+  const title = selectedOrganization?.name || "DAODES Сотрудник";
+  const showAuth = !employee;
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="dark" />
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.brand}>DAODES</Text>
+          <Text style={styles.headerTitle}>{showAuth ? "Рабочее приложение" : title}</Text>
+        </View>
+        {employee ? <Pressable onPress={logout}><Text style={styles.headerAction}>Выйти</Text></Pressable> : null}
+      </View>
+
+      {showAuth ? (
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
+            <Text style={styles.heroTitle}>{mode === "login" ? "Вход сотрудника" : mode === "activate" ? "Активация доступа" : "Восстановление пароля"}</Text>
+            <Text style={styles.muted}>Используйте номер телефона, указанный менеджером организации.</Text>
+            <Field label="Телефон" value={phone} onChangeText={setPhone} placeholder="+79991234567" keyboardType="phone-pad" />
+            {mode === "activate" ? <Field label="ID организации" value={orgInput} onChangeText={setOrgInput} keyboardType="number-pad" placeholder="Например, 2" /> : null}
+            {mode !== "login" && mode !== "activate" ? <Field label="Код из SMS" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="6 цифр" /> : null}
+            {mode === "activate" ? <Field label="Код из SMS" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="6 цифр" /> : null}
+            {mode !== "recovery" || code.length > 0 ? <Field label={mode === "recovery" ? "Новый пароль" : "Пароль"} value={password} onChangeText={setPassword} secureTextEntry placeholder="Не менее 10 символов" /> : null}
+            {mode === "login" ? (
+              <>
+                <PrimaryButton title="Войти" onPress={doLogin} busy={busy} />
+                <View style={styles.linkRow}>
+                  <Text onPress={() => { setMode("activate"); setMessage(""); }} style={styles.link}>Первый вход / активация</Text>
+                  <Text onPress={() => { setMode("recovery"); setMessage(""); setCode(""); setPassword(""); }} style={styles.link}>Забыли пароль?</Text>
+                </View>
+              </>
+            ) : mode === "activate" ? (
+              <>
+                <PrimaryButton title="Запросить SMS-код" onPress={requestActivation} busy={busy} />
+                <PrimaryButton title="Подтвердить и задать пароль" onPress={confirmActivation} busy={busy} secondary />
+                <Text onPress={() => { setMode("login"); setMessage(""); }} style={styles.link}>Назад ко входу</Text>
+              </>
+            ) : (
+              <>
+                <PrimaryButton title="Запросить SMS-код" onPress={requestRecovery} busy={busy} />
+                <PrimaryButton title="Сохранить новый пароль" onPress={resetPassword} busy={busy} secondary />
+                <Text onPress={() => { setMode("login"); setMessage(""); }} style={styles.link}>Назад ко входу</Text>
+              </>
+            )}
+            {message ? <Text style={styles.message}>{message}</Text> : null}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      ) : !organizationId ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heroTitle}>Выберите организацию</Text>
+          {employee?.organizations.map(org => (
+            <Pressable key={org.id} style={styles.orgCard} onPress={() => loadOrganization(org.id)}>
+              <View style={styles.flex}><Text style={styles.cardTitle}>{org.name}</Text><Text style={styles.muted}>Роль: {roleName(org.role)}</Text></View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ))}
+          {!employee?.organizations.length ? <Text style={styles.message}>Нет активных организаций. Обратитесь к менеджеру.</Text> : null}
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+        </ScrollView>
+      ) : (
+        <>
+          <View style={styles.nav}>
+            <NavButton label="Обзор" active={screen === "home"} onPress={() => setScreen("home")} />
+            {role !== "admin" ? <NavButton label="Заказы" active={screen === "orders"} onPress={() => setScreen("orders")} /> : <>
+              <NavButton label="Заказы" active={screen === "orders"} onPress={() => setScreen("orders")} />
+              <NavButton label="Команда" active={screen === "team"} onPress={() => setScreen("team")} />
+            </>}
+            <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
+          </View>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+          >
+            {screen === "home" ? (
+              role === "admin" ? <AdminOverview stats={overview} paidToday={paidToday} /> :
+                <View style={styles.panel}><Text style={styles.heroTitle}>{roleName(role)}</Text><Text style={styles.muted}>Операционная очередь организации. Потяните экран вниз для обновления.</Text><PrimaryButton title="Открыть заказы" onPress={() => setScreen("orders")} /></View>
+            ) : screen === "team" ? (
+              <View style={styles.panel}>
+                <Text style={styles.sectionTitle}>Команда · только просмотр</Text>
+                {team.map(person => <View key={person.id} style={styles.teamRow}><View style={styles.flex}><Text style={styles.cardTitle}>{person.name}</Text><Text style={styles.muted}>{person.phone} · {roleName(person.role)}</Text></View><Text style={styles.status}>{person.status === "active" ? "Активен" : person.status === "pending" ? "Ожидает" : "Заблокирован"}</Text></View>)}
+              </View>
+            ) : (
+              <View style={styles.panel}>
+                <Text style={styles.sectionTitle}>{role === "admin" ? "Заказы организации" : role === "cook" ? "Кухня · общая очередь" : "Доставки"}</Text>
+                {cachedAt ? <Text style={styles.warning}>Офлайн-кэш от {new Date(cachedAt).toLocaleString()}</Text> : null}
+                {orders.map(order => <OrderCard key={order.id} order={order} role={role} busy={busy} onAction={orderAction} />)}
+                {!orders.length ? <Text style={styles.muted}>Активных заказов нет.</Text> : null}
+              </View>
+            )}
+            {message ? <Text style={styles.message}>{message}</Text> : null}
+          </ScrollView>
+        </>
+      )}
+      {busy ? <View style={styles.busy}><ActivityIndicator color="#fff" /></View> : null}
+    </View>
+  );
+}
+
+function Field(props: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; secureTextEntry?: boolean; keyboardType?: "default" | "phone-pad" | "number-pad" }) {
+  return <View style={styles.field}><Text style={styles.fieldLabel}>{props.label}</Text><TextInput value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder} secureTextEntry={props.secureTextEntry} keyboardType={props.keyboardType || "default"} autoCapitalize="none" style={styles.input} /></View>;
+}
+
+function PrimaryButton({ title, onPress, busy, secondary }: { title: string; onPress: () => void; busy: boolean; secondary?: boolean }) {
+  return <Pressable disabled={busy} onPress={onPress} style={[styles.button, secondary && styles.buttonSecondary, busy && styles.disabled]}><Text style={[styles.buttonText, secondary && styles.buttonSecondaryText]}>{title}</Text></Pressable>;
+}
+
+function NavButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress}><Text style={[styles.navText, active && styles.navActive]}>{label}</Text></Pressable>;
+}
+
+function AdminOverview({ stats, paidToday }: { stats: Record<string, number> | null; paidToday: string | number }) {
+  const labels: Record<string, string> = { orders_today: "Заказов сегодня", new_orders: "Новые", kitchen_orders: "На кухне", ready_orders: "Готовы", delivery_orders: "В доставке", completed_today: "Завершено сегодня", cancelled_today: "Отменено сегодня" };
+  return <View style={styles.panel}><Text style={styles.sectionTitle}>Показатели сегодня</Text>{Object.entries(labels).map(([key, label]) => <View key={key} style={styles.statRow}><Text style={styles.muted}>{label}</Text><Text style={styles.statValue}>{stats?.[key] ?? "—"}</Text></View>)}<View style={styles.statRow}><Text style={styles.muted}>Оплачено сегодня</Text><Text style={styles.statValue}>{paidToday}</Text></View></View>;
+}
+
+function OrderCard({ order, role, busy, onAction }: { order: Order; role: string; busy: boolean; onAction: (order: Order, action: "claim" | "status" | "payment", status?: string) => void }) {
+  const assigned = order.assignments?.some(a => a.role === "courier" && a.unassigned_at == null);
+  const nextStatus = role === "cook" ? (order.status === "preparing" ? "ready" : "preparing") :
+    order.status === "handed_to_courier" ? "in_transit" : order.status === "in_transit" ? "delivered" : order.status === "delivered" && order.payment_status === "succeeded" ? "completed" : null;
+  const itemLabel = (item: Order["items"][number]) => item.name || item.menu_item_name || "Позиция";
+  return <View style={styles.orderCard}>
+    <View style={styles.orderTop}><Text style={styles.cardTitle}>Заказ №{order.order_number || order.id}</Text><Text style={styles.status}>{statusName(order.status)}</Text></View>
+    <Text style={styles.muted}>{order.customer_name || "Клиент"} · {order.customer_phone || "Телефон не указан"}</Text>
+    {order.items?.map(item => <Text key={item.id} style={styles.itemText}>{itemLabel(item)} × {item.quantity}</Text>)}
+    <Text style={styles.total}>{order.total} {order.currency || "₽"}</Text>
+    {role === "courier" && order.status === "ready" && !assigned ? <PrimaryButton title="Забрать доставку" onPress={() => onAction(order, "claim")} busy={busy} /> : null}
+    {nextStatus ? <PrimaryButton title={statusButton(nextStatus)} onPress={() => onAction(order, "status", nextStatus)} busy={busy} secondary /> : null}
+    {role === "courier" && order.status === "delivered" && order.payment_status === "pending" ? <PrimaryButton title="Подтвердить оплату" onPress={() => onAction(order, "payment")} busy={busy} /> : null}
+  </View>;
+}
+
+function roleName(role: string) { return ({ admin: "Администратор", cook: "Повар", courier: "Курьер", employee: "Сотрудник" } as Record<string, string>)[role] || role; }
+function statusName(status: string) { return ({ new: "Новый", confirmed: "Подтверждён", preparing: "Готовится", ready: "Готов", handed_to_courier: "У курьера", in_transit: "В пути", delivered: "Доставлен", completed: "Завершён" } as Record<string, string>)[status] || status; }
+function statusButton(status: string) { return ({ preparing: "Начать приготовление", ready: "Отметить готовность", in_transit: "Начать доставку", delivered: "Отметить доставку", completed: "Закрыть заказ" } as Record<string, string>)[status] || "Обновить статус"; }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#f4f6f3" },
+  flex: { flex: 1 },
+  header: { paddingTop: Platform.OS === "android" ? 42 : 58, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: "#fff", flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
+  brand: { color: "#647a45", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
+  headerTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginTop: 3 },
+  headerAction: { color: "#8b5034", fontWeight: "700" },
+  authContent: { padding: 22, paddingTop: 42, gap: 14 },
+  content: { padding: 16, gap: 14, paddingBottom: 36 },
+  heroTitle: { color: "#263126", fontSize: 25, fontWeight: "800", marginBottom: 4 },
+  muted: { color: "#718071", fontSize: 13, lineHeight: 19 },
+  field: { gap: 6 },
+  fieldLabel: { color: "#39483a", fontSize: 13, fontWeight: "700" },
+  input: { borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fff", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: "#243126" },
+  button: { backgroundColor: "#647a45", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center", marginTop: 5 },
+  buttonSecondary: { backgroundColor: "#e7ede2", borderWidth: 1, borderColor: "#d4dfcc" },
+  buttonText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  buttonSecondaryText: { color: "#425735" },
+  disabled: { opacity: 0.55 },
+  linkRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
+  link: { color: "#647a45", fontWeight: "700", paddingVertical: 8 },
+  message: { color: "#8b5034", backgroundColor: "#f8eee7", padding: 12, borderRadius: 10, lineHeight: 19 },
+  orgCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", padding: 18, borderRadius: 14, borderWidth: 1, borderColor: "#e3e9df" },
+  cardTitle: { color: "#273329", fontWeight: "800", fontSize: 15 },
+  chevron: { color: "#87947f", fontSize: 28, paddingLeft: 12 },
+  nav: { flexDirection: "row", justifyContent: "space-around", alignItems: "center", backgroundColor: "#fff", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
+  navText: { color: "#7a8777", fontWeight: "700", fontSize: 13 },
+  navActive: { color: "#536c38" },
+  panel: { backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: "#e5e9e3" },
+  sectionTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginBottom: 4 },
+  statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eff2ed" },
+  statValue: { color: "#425735", fontSize: 18, fontWeight: "800" },
+  teamRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#eff2ed", gap: 8 },
+  status: { color: "#6d7b60", fontSize: 12, fontWeight: "700" },
+  orderCard: { borderWidth: 1, borderColor: "#e4e9e0", borderRadius: 13, padding: 13, gap: 8, marginTop: 8 },
+  orderTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  itemText: { color: "#475447", fontSize: 13 },
+  total: { color: "#34482c", fontWeight: "800", fontSize: 17, marginTop: 2 },
+  warning: { color: "#8b5034", fontSize: 12, paddingVertical: 4 },
+  busy: { position: "absolute", bottom: 24, alignSelf: "center", backgroundColor: "#263126", borderRadius: 24, padding: 12 },
+});

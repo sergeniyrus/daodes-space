@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "DAODES Сотрудник",
+    "slug": "daodes-employee",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "daodesemployee",
+    "android": {
+      "package": "space.daodes.employee",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true,
+      "permissions": ["android.permission.INTERNET"]
+    },
+    "plugins": [
+      ["expo-secure-store", { "configureAndroidBackup": true }]
+    ],
+    "extra": {
+      "apiUrl": "https://daodes.space/api/employee/v1"
+    }
+  }
+}
