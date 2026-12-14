@@ -997,7 +997,9 @@
         <div class="tv-content">
 
             <header class="tv2-header">
-                <h1 class="tv2-screen-title">{{ $screenName }}</h1>
+                @if (count($menuSections) > 0)
+                    <h1 class="tv2-screen-title">{{ $screenName }}</h1>
+                @endif
                 <img
                     class="tv2-logo"
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
