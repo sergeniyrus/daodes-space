@@ -342,14 +342,14 @@
 
         /* TV2 — DESCRIPTION IN SETS AND SNACKS */
 .left-column .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
 
 /* TV2 — SANDWICHES DESCRIPTION */
 .right-column .menu-section:last-child .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
