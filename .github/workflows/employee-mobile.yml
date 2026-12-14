@@ -1,0 +1,97 @@
+name: Employee mobile checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "bootstrap/app.php"
+      - "routes/api.php"
+      - "database/migrations/**"
+      - "tests/Feature/EmployeeMobileApiTest.php"
+      - "employee-mobile/**"
+      - ".github/workflows/employee-mobile.yml"
+  push:
+    branches: [feature/employee-mobile-app]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Laravel employee API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bcmath, ctype, curl, dom, fileinfo, mbstring, pdo_sqlite, xml
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run employee API tests
+        run: php artisan test --filter=EmployeeMobileApiTest
+
+  android-client:
+    name: Expo type and dependency checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: employee-mobile/package.json
+      - name: Install app dependencies
+        working-directory: employee-mobile
+        run: npm install --no-audit --no-fund
+      - name: Align Expo SDK packages
+        working-directory: employee-mobile
+        run: npx expo install --fix
+      - name: TypeScript check
+        working-directory: employee-mobile
+        run: npm run typecheck
+      - name: Expo dependency diagnostics
+        working-directory: employee-mobile
+        run: npx expo-doctor --verbose
+
+
+  android-debug-apk:
+    name: Build installable Android debug APK
+    needs: [backend, android-client]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Install app dependencies
+        working-directory: employee-mobile
+        run: npm install --no-audit --no-fund
+      - name: Align Expo SDK packages
+        working-directory: employee-mobile
+        run: npx expo install --fix
+      - name: Generate Android native project
+        working-directory: employee-mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build debug APK
+        working-directory: employee-mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daodes-employee-android-debug
+          path: employee-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
