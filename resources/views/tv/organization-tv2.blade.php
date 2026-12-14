@@ -978,6 +978,82 @@
             }
         }
 
+
+        /* TV2: ещё крупнее фотографии и шапка с логотипом/названием экрана. */
+        .tv2-header {
+            min-height: 132px;
+            gap: clamp(24px, 3vw, 48px);
+            margin-bottom: clamp(16px, 1.8vw, 30px);
+            padding-bottom: 16px;
+        }
+
+        .tv2-logo {
+            width: clamp(190px, 21vw, 340px);
+            max-height: 132px;
+        }
+
+        .tv2-screen-title {
+            font-size: clamp(40px, 3.4vw, 66px);
+            line-height: 1.08;
+            text-shadow: 0 2px 0 rgba(255, 255, 255, .95),
+                         0 0 12px rgba(255, 255, 255, .9),
+                         0 3px 10px rgba(67, 55, 39, .16);
+        }
+
+        .tv2-item-photo {
+            flex: 0 0 clamp(136px, 12vw, 224px);
+            width: clamp(136px, 12vw, 224px);
+            max-width: 48%;
+            border-radius: 16px;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, .82),
+                        0 6px 20px rgba(67, 55, 39, .18);
+        }
+
+        @media (max-width: 1200px) and (min-width: 801px) {
+            .tv2-header {
+                min-height: 116px;
+            }
+
+            .tv2-logo {
+                width: clamp(175px, 23vw, 290px);
+                max-height: 116px;
+            }
+
+            .tv2-screen-title {
+                font-size: clamp(36px, 3.8vw, 54px);
+            }
+
+            .tv2-item-photo {
+                flex-basis: clamp(124px, 11vw, 176px);
+                width: clamp(124px, 11vw, 176px);
+            }
+        }
+
+        @media (max-width: 800px) {
+            .tv2-header {
+                min-height: 100px;
+                gap: 14px;
+                margin-bottom: 14px;
+                padding-bottom: 12px;
+            }
+
+            .tv2-logo {
+                width: clamp(130px, 35vw, 205px);
+                max-height: 100px;
+            }
+
+            .tv2-screen-title {
+                font-size: clamp(25px, 6vw, 38px);
+                line-height: 1.08;
+            }
+
+            .tv2-item-photo {
+                flex-basis: clamp(124px, 34vw, 180px);
+                width: clamp(124px, 34vw, 180px);
+                max-width: 48%;
+            }
+        }
+
     </style>
 </head>
 
