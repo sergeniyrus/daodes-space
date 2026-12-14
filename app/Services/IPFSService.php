@@ -146,7 +146,7 @@ class IPFSService
                     20,
 
                 CURLOPT_TIMEOUT =>
-                    300,
+                    900,
 
                 CURLOPT_FOLLOWLOCATION =>
                     true,
