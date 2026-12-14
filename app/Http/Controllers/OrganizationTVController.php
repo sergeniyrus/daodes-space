@@ -179,6 +179,22 @@ class OrganizationTVController extends Controller
             },
             'backgroundFit' => $backgroundFit,
             'screenLayout' => isset($screenConfig['layout']) ? (int) $screenConfig['layout'] : null,
+            'tv2Theme' => (string) ($screenConfig['theme'] ?? 'bright-red'),
+            'tv2Colors' => array_merge([
+                'section_bg' => '#FFF0F0',
+                'section_border' => '#FF2424',
+                'section_title' => '#C90016',
+                'card_bg' => '#FFFFFF',
+                'card_border' => '#FF5A5A',
+                'item_name' => '#A90012',
+                'description' => '#492126',
+                'weight' => '#8D1B28',
+                'price' => '#E00018',
+                'screen_title' => '#C90016',
+            ], is_array($screenConfig['colors'] ?? null) ? array_intersect_key(
+                $screenConfig['colors'],
+                array_flip(['section_bg', 'section_border', 'section_title', 'card_bg', 'card_border', 'item_name', 'description', 'weight', 'price', 'screen_title'])
+            ) : []),
             'rotationSeconds' => max(0, min(3600, (int) ($screenConfig['rotation_seconds'] ?? 0))),
             'sections' => $sections,
             'menuItems' => $menuItems,
@@ -292,6 +308,7 @@ class OrganizationTVController extends Controller
 
         if ((int) $organization->id === 2 && $screen === 2) {
             $rules['screen_layout'] = ['nullable', 'integer', 'in:0,1,2,4,6,8,9,12'];
+            $rules['screen_theme'] = ['required', 'in:bright-red,classic-light'];
         }
 
         $validated = $request->validate($rules);
@@ -313,6 +330,38 @@ class OrganizationTVController extends Controller
                 'background_fit' => $validated['background_fit'],
                 'rotation_seconds' => (int) $validated['rotation_seconds'],
             ]);
+
+            if ((int) $lockedOrganization->id === 2 && $screen === 2) {
+                $screenConfigs[$screen]['theme'] = $validated['screen_theme'];
+
+                // Цветовая палитра хранится в tv_screens_config в БД,
+                // а TV2 получает значения именно из сохранённой конфигурации.
+                $screenConfigs[$screen]['colors'] = $validated['screen_theme'] === 'bright-red'
+                    ? [
+                        'section_bg' => '#FFF0F0',
+                        'section_border' => '#FF2424',
+                        'section_title' => '#C90016',
+                        'card_bg' => '#FFFFFF',
+                        'card_border' => '#FF5A5A',
+                        'item_name' => '#A90012',
+                        'description' => '#492126',
+                        'weight' => '#8D1B28',
+                        'price' => '#E00018',
+                        'screen_title' => '#C90016',
+                    ]
+                    : [
+                        'section_bg' => '#F3EDE2',
+                        'section_border' => '#D8CCB9',
+                        'section_title' => '#38332D',
+                        'card_bg' => '#FFF9EF',
+                        'card_border' => '#E5DCCF',
+                        'item_name' => '#38332D',
+                        'description' => '#655F56',
+                        'weight' => '#78836B',
+                        'price' => '#9B5E2E',
+                        'screen_title' => '#38332D',
+                    ];
+            }
 
             if ((int) $lockedOrganization->id === 2 && $screen === 2
                 && array_key_exists('screen_layout', $validated)) {
