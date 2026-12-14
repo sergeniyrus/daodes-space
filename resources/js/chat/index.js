@@ -2090,20 +2090,19 @@ const initializeChatPage = async () => {
 
         attachFileButton?.addEventListener('click', () => attachmentInput?.click());
 
-        attachmentInput?.addEventListener('change', async () => {
-            const file = attachmentInput.files?.[0];
+        const uploadAndSendAttachment = async (file) => {
             if (!file) return;
 
             const fileValidation = validateChatAttachment(file);
             if (!fileValidation.valid) {
                 window.alert(fileValidation.message);
-                attachmentInput.value = '';
+                if (attachmentInput) attachmentInput.value = '';
                 return;
             }
 
             if (file.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
                 window.alert('Максимальный размер вложения — 50 МБ');
-                attachmentInput.value = '';
+                if (attachmentInput) attachmentInput.value = '';
                 return;
             }
 
@@ -2113,7 +2112,7 @@ const initializeChatPage = async () => {
 
             try {
                 const mediaType = fileValidation.mediaType;
-
+                // Исходный файл шифруется на устройстве до передачи в IPFS.
                 const fileBytes = new Uint8Array(await file.arrayBuffer());
                 const fileNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
                 const encryptedBytes = nacl.secretbox(fileBytes, fileNonce, crypto.chatKey);
@@ -2165,10 +2164,16 @@ const initializeChatPage = async () => {
                     message_type: ['image', 'video'].includes(mediaType) ? 'media' : 'file',
                     key_epoch: crypto.currentEpoch || 1,
                     attachment_upload_ids: [uploadResult.upload_id],
-                    view_once: ['image', 'video'].includes(mediaType) && Boolean(document.getElementById('messageViewOnce')?.checked),
+                    view_once: ['image', 'video'].includes(mediaType)
+                        && Boolean(document.getElementById('messageViewOnce')?.checked),
                 };
-                const attachmentExpirySeconds = Number(document.getElementById('messageExpirySelect')?.value || 0);
-                if ([60, 3600, 86400, 604800].includes(attachmentExpirySeconds)) body.expires_in = attachmentExpirySeconds;
+
+                const attachmentExpirySeconds = Number(
+                    document.getElementById('messageExpirySelect')?.value || 0
+                );
+                if ([60, 3600, 86400, 604800].includes(attachmentExpirySeconds)) {
+                    body.expires_in = attachmentExpirySeconds;
+                }
 
                 if (config.topicId) body.topic_id = config.topicId;
                 if (ui.replyingToMessageId) {
@@ -2201,8 +2206,52 @@ const initializeChatPage = async () => {
                 finishComposerLoading();
                 attachFileButton.disabled = false;
                 attachFileButton.innerHTML = '<i class="fa fa-paperclip" aria-hidden="true"></i>';
-                attachmentInput.value = '';
+                if (attachmentInput) attachmentInput.value = '';
             }
+        };
+
+        // Выбор вложения через кнопку скрепки.
+        attachmentInput?.addEventListener('change', async () => {
+            const file = attachmentInput.files?.[0];
+            if (file) await uploadAndSendAttachment(file);
+        });
+
+        // Вставка изображения или скриншота из буфера обмена.
+        // Обычная вставка текста остаётся полностью нативной.
+        input?.addEventListener('paste', (event) => {
+            const clipboardItems = Array.from(event.clipboardData?.items || []);
+            const imageItem = clipboardItems.find(
+                item => item.kind === 'file' && item.type.startsWith('image/')
+            );
+
+            if (!imageItem) return;
+            const imageBlob = imageItem.getAsFile();
+            if (!imageBlob) return;
+
+            const imageExtensions = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/gif': 'gif',
+                'image/webp': 'webp',
+                'image/avif': 'avif',
+                'image/bmp': 'bmp',
+                'image/tiff': 'tiff',
+                'image/heic': 'heic',
+                'image/heif': 'heif',
+                'image/x-icon': 'ico',
+                'image/vnd.microsoft.icon': 'ico',
+            };
+
+            const extension = imageExtensions[imageBlob.type.toLowerCase()];
+            if (!extension) return;
+
+            event.preventDefault();
+            const clipboardFile = new File(
+                [imageBlob],
+                `clipboard-image-${Date.now()}.${extension}`,
+                { type: imageBlob.type }
+            );
+            void uploadAndSendAttachment(clipboardFile);
         });
 
     } catch (err) {
