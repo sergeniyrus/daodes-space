@@ -84,8 +84,11 @@ class EmployeeMobileApiTest extends TestCase
             'tokenable_id' => $employee->id,
         ]);
 
-        $this->withToken($token)->getJson('/api/employee/v1/me')->assertOk();
-        $this->withToken($token)->getJson('/api/mobile/v1/me')->assertUnauthorized();
+        $resolvedToken = PersonalAccessToken::findToken($token);
+        $this->assertNotNull($resolvedToken);
+        $this->assertInstanceOf(OrganizationEmployee::class, $resolvedToken->tokenable);
+        $this->getJson('/api/employee/v1/me', ['Authorization' => 'Bearer ' . $token])->assertOk();
+        $this->getJson('/api/mobile/v1/me', ['Authorization' => 'Bearer ' . $token])->assertUnauthorized();
     }
 
     public function test_employee_password_recovery_revokes_all_employee_api_tokens(): void
