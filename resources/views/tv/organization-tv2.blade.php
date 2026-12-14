@@ -125,6 +125,12 @@
             min-height: 0;
         }
 
+        /* Один раздел должен занимать всю высоту колонки,
+           чтобы выбранная сетка (например, 2×3 для 6 блюд) имела место. */
+        .menu-column > .menu-section {
+            flex: 1 1 0;
+        }
+
         .left-column {
             display: flex;
             flex-direction: column;
@@ -1031,7 +1037,7 @@
             <header class="tv2-header">
                 <img
                     class="tv2-logo"
-                    src="{{ asset('images/org/2/elk-i-golki-logo.png') }}"
+                    src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
                     alt="{{ $organization->name }}"
                 >
                 <h1 class="tv2-screen-title">{{ $screenName }}</h1>
