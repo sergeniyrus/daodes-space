@@ -192,6 +192,25 @@
             overflow: hidden;
         }
 
+        /* Фотография блюда в карточке TV2. Размер адаптируется к выбранной сетке. */
+        .tv2-item-photo {
+            flex: 0 0 clamp(64px, 7vw, 118px);
+            width: clamp(64px, 7vw, 118px);
+            aspect-ratio: 1 / 1;
+            align-self: center;
+            margin-right: clamp(8px, .8vw, 14px);
+            overflow: hidden;
+            border-radius: 9px;
+            background: rgba(120, 131, 107, .12);
+        }
+
+        .tv2-item-photo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
         /* MENU CARD */
 
         .menu-card {
@@ -810,9 +829,16 @@
                         return !empty($variant->description);
                     });
 
+                    // Для сгруппированной карточки берём первое доступное фото
+                    // из вариантов блюда, чтобы выбор сетки не скрывал изображения.
+                    $image = $variants->first(function ($variant) {
+                        return !empty($variant->image_url);
+                    });
+
                     return (object) [
                         'name' => trim($name),
                         'description' => $description ? $description->description : null,
+                        'image_url' => $image ? $image->image_url : null,
                         'variants' => $variants->values(),
                     ];
                 })
@@ -895,6 +921,7 @@
                     return (object) [
                         'name' => $displayName,
                         'description' => null,
+                        'image_url' => $firstVariant->image_url ?? null,
                         'variants' => collect([$firstVariant]),
                         'is_combined_sauce' => true,
                     ];
@@ -1100,6 +1127,12 @@
                                             {{ $isSet ? 'set-card' : '' }}
                                             {{ $isSmallSnack ? 'compact-card' : '' }}
                                             {{ $isCombinedSauce ? 'sauce-combined-card' : '' }}">
+
+                                            @if (!empty($item->image_url))
+                                                <div class="tv2-item-photo">
+                                                    <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
+                                                </div>
+                                            @endif
 
                                             <div class="item-info">
 
