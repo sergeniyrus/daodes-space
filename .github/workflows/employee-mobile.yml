@@ -47,9 +47,12 @@ jobs:
       - name: Install app dependencies
         working-directory: employee-mobile
         run: npm install --no-audit --no-fund
+      - name: Align Expo SDK packages
+        working-directory: employee-mobile
+        run: npx expo install --fix
       - name: TypeScript check
         working-directory: employee-mobile
         run: npm run typecheck
       - name: Expo dependency diagnostics
         working-directory: employee-mobile
-        run: npx expo-doctor
+        run: npx expo-doctor --verbose
