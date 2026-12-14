@@ -1220,9 +1220,16 @@
     display: block;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
     border: 1px solid rgba(245, 207, 103, .38);
     border-radius: 2px;
-    background: linear-gradient(135deg, #d9c99b, #9d8959);
+    background: #d9c99b;
+}
+.tv2-layout-preview-items img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 .tv2-layout-preview-hint {
     margin: 0 0 9px;
@@ -2431,11 +2438,29 @@
                     <p class="tv2-layout-preview-hint">
                         Выберите сетку карточек. Она применяется ко всем разделам на TV2. «Авто» сохраняет прежний подбор по количеству блюд.
                     </p>
+                    @php
+                        $previewImages = [
+                            'images/org/2/menu/46bc6fc7-a0ad-4bc7-beef-241691514f94.png',
+                            'images/org/2/menu/541bacf1-a34f-42bb-ba90-48f11643d730.png',
+                            'images/org/2/menu/591945c9-be78-470a-875a-0afb3e080be4.png',
+                            'images/org/2/menu/a3627c76-d8ba-4c00-9cd1-52817c9f473a.png',
+                            'images/org/2/menu/adc88815-a60a-4328-80e4-6510153fa5d0.png',
+                            'images/org/2/menu/bad92193-aa91-408f-bfe8-243a37c9c8c0.png',
+                            'images/org/2/menu/fc8048b4-f31d-4760-89e6-aa81e58bb5f2.png',
+                        ];
+                    @endphp
                     <div class="tv2-layout-previews" aria-label="Варианты разметки блюд TV2">
                         <label class="tv2-layout-preview">
                             <input type="radio" name="screen_layout" value="0" @checked((int) old('screen_layout', $tvScreenConfig['layout'] ?? 0) === 0)>
                             <div class="tv2-layout-preview-title"><span>Авто</span><small>автоподбор</small></div>
-                            <div class="tv2-layout-preview-screen"><div class="tv2-layout-preview-logo"></div><div class="tv2-layout-preview-items" style="--preview-columns: 2; --preview-rows: 2;"><span></span><span></span><span></span><span></span></div></div>
+                            <div class="tv2-layout-preview-screen">
+                                <div class="tv2-layout-preview-logo"></div>
+                                <div class="tv2-layout-preview-items" style="--preview-columns: 2; --preview-rows: 2;">
+                                    @foreach(array_slice($previewImages, 0, 4) as $previewImage)
+                                        <span><img src="{{ asset($previewImage) }}" alt="" loading="lazy"></span>
+                                    @endforeach
+                                </div>
+                            </div>
                         </label>
                         @foreach([
                             ['count' => 1, 'columns' => 1, 'rows' => 1],
@@ -2459,7 +2484,7 @@
                                         style="--preview-columns: {{ $layoutPreview['columns'] }}; --preview-rows: {{ $layoutPreview['rows'] }};"
                                     >
                                         @for($previewItem = 0; $previewItem < $layoutPreview['count']; $previewItem++)
-                                            <span aria-hidden="true"></span>
+                                            <span><img src="{{ asset($previewImages[$previewItem % count($previewImages)]) }}" alt="" loading="lazy"></span>
                                         @endfor
                                     </div>
                                 </div>
