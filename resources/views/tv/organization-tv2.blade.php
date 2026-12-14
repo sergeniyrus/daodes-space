@@ -368,10 +368,19 @@
         .variant-row {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-
-            gap: 10px;
+            justify-content: flex-end;
+            gap: clamp(10px, 1vw, 18px);
             min-width: 0;
+        }
+
+        /* Вес и цена стоят рядом справа, а не по противоположным краям карточки. */
+        .variant-row .item-weight {
+            flex: 0 1 auto;
+            text-align: right;
+        }
+
+        .variant-row .item-price {
+            flex: 0 0 auto;
         }
 
         .item-weight {
