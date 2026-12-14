@@ -7,7 +7,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "prebuild:android": "expo prebuild --platform android",
-    "doctor": "expo-doctor",
+    "doctor": "npx expo-doctor",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

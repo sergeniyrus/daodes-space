@@ -213,6 +213,10 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
                 'membership' => ['role' => $request->attributes->get('employee_membership')->role],
             ]))->name('organizations.context');
 
+            Route::get('/notifications', [\App\Http\Controllers\Api\Employee\V1\NotificationController::class, 'index'])->name('notifications.index');
+            Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\Employee\V1\NotificationController::class, 'markRead'])
+                ->whereNumber('notification')->name('notifications.read');
+
             Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'index'])->name('index');
                 Route::get('/{order}', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'show'])->whereNumber('order')->name('show');

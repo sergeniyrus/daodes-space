@@ -7,7 +7,7 @@ import { api, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
 type Mode = "login" | "activate" | "recovery";
-type Screen = "organizations" | "home" | "orders" | "team";
+type Screen = "organizations" | "home" | "orders" | "team" | "notifications";
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("login");
@@ -26,7 +26,7 @@ export default function App() {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [paidToday, setPaidToday] = useState<string | number>(0);
-  const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
+  const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);\n  const [notifications, setNotifications] = useState<{ id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null }[]>([]);\n  const [unreadCount, setUnreadCount] = useState(0);
 
   const selectedOrganization = useMemo(
     () => employee?.organizations.find(item => item.id === organizationId) || null,
@@ -67,7 +67,7 @@ export default function App() {
     }
   }, []);
 
-  const loadOrganization = useCallback(async (id: number) => {
+  const loadNotifications = useCallback(async (id: number) => {\n    const result = await api.notifications(id);\n    setNotifications(result.notifications);\n    setUnreadCount(result.unread_count);\n  }, []);\n\n  const loadOrganization = useCallback(async (id: number) => {
     setBusy(true);
     setMessage("");
     try {
@@ -90,7 +90,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [loadOrders]);
+  }, [loadOrders, loadNotifications]);
 
   const refresh = useCallback(async () => {
     if (!organizationId) return;
@@ -102,7 +102,7 @@ export default function App() {
         setOverview(stats.stats);
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
-        if (screen === "orders") await loadOrders(organizationId, role);
+        if (screen === "orders") await loadOrders(organizationId, role);\n        loadNotifications(organizationId).catch(() => undefined);
       } else {
         await loadOrders(organizationId, role);
       }
@@ -111,7 +111,7 @@ export default function App() {
     } finally {
       setRefreshing(false);
     }
-  }, [organizationId, role, screen, loadOrders]);
+  }, [organizationId, role, screen, loadOrders, loadNotifications]);
 
   useEffect(() => {
     if (!employee || !organizationId) return;
@@ -126,11 +126,11 @@ export default function App() {
           .catch(() => undefined);
         if (screen === "orders") loadOrders(organizationId, role).catch(() => undefined);
       } else if (role === "cook" || role === "courier") {
-        loadOrders(organizationId, role).catch(() => undefined);
+        loadOrders(organizationId, role).catch(() => undefined);\n        loadNotifications(organizationId).catch(() => undefined);
       }
     }, 25000);
     return () => clearInterval(timer);
-  }, [employee, organizationId, role, screen, loadOrders]);
+  }, [employee, organizationId, role, screen, loadOrders, loadNotifications]);
 
   const doLogin = async () => {
     setBusy(true); setMessage("");
@@ -190,7 +190,7 @@ export default function App() {
     try { await api.logout(); } catch { /* local token is still removed */ }
     setApiToken(null);
     await storage.clearToken();
-    setEmployee(null); setOrganizationId(null); setOrders([]); setOverview(null); setTeam([]);
+    setEmployee(null); setOrganizationId(null); setOrders([]); setOverview(null); setTeam([]); setNotifications([]); setUnreadCount(0);
     setMode("login"); setScreen("organizations");
   };
 
@@ -274,7 +274,7 @@ export default function App() {
               <NavButton label="Заказы" active={screen === "orders"} onPress={() => setScreen("orders")} />
               <NavButton label="Команда" active={screen === "team"} onPress={() => setScreen("team")} />
             </>}
-            <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
+            <NavButton label={unreadCount ? `Уведомления ${unreadCount}` : "Уведомления"} active={screen === "notifications"} onPress={() => setScreen("notifications")} />\n            <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
           </View>
           <ScrollView
             contentContainerStyle={styles.content}
@@ -283,7 +283,7 @@ export default function App() {
             {screen === "home" ? (
               role === "admin" ? <AdminOverview stats={overview} paidToday={paidToday} /> :
                 <View style={styles.panel}><Text style={styles.heroTitle}>{roleName(role)}</Text><Text style={styles.muted}>Операционная очередь организации. Потяните экран вниз для обновления.</Text><PrimaryButton title="Открыть заказы" onPress={() => setScreen("orders")} /></View>
-            ) : screen === "team" ? (
+            ) : screen === "notifications" ? (\n              <View style={styles.panel}>\n                <Text style={styles.sectionTitle}>Уведомления</Text>\n                {notifications.map(item => <Pressable key={item.id} style={styles.teamRow} onPress={async () => { if (!organizationId) return; try { await api.markNotificationRead(organizationId, item.id); await loadNotifications(organizationId); } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось отметить уведомление."); } }}>\n                  <View style={styles.flex}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.message}</Text><Text style={styles.muted}>{item.created_at ? new Date(item.created_at).toLocaleString() : ""}</Text></View><Text style={styles.status}>{item.read_at ? "Прочитано" : "Новое"}</Text>\n                </Pressable>)}\n                {!notifications.length ? <Text style={styles.muted}>Уведомлений пока нет.</Text> : null}\n              </View>\n            ) : screen === "team" ? (
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>Команда · только просмотр</Text>
                 {team.map(person => <View key={person.id} style={styles.teamRow}><View style={styles.flex}><Text style={styles.cardTitle}>{person.name}</Text><Text style={styles.muted}>{person.phone} · {roleName(person.role)}</Text></View><Text style={styles.status}>{person.status === "active" ? "Активен" : person.status === "pending" ? "Ожидает" : "Заблокирован"}</Text></View>)}

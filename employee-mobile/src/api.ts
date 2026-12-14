@@ -5,7 +5,7 @@ export type Employee = {
   organizations: { id: number; name: string; role: string }[];
 };
 
-export type Order = {
+export type EmployeeNotification = { id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null };\n\nexport type Order = {
   id: number;
   order_number: string;
   status: string;
@@ -83,6 +83,6 @@ export const api = {
     request<{ organization: { id: number; name: string }; stats: Record<string, number>; paid_today: string | number }>(`/organizations/${organizationId}/admin/overview`),
   adminTeam: (organizationId: number) =>
     request<{ data: { id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[] }>(`/organizations/${organizationId}/admin/team`),
-  adminOrders: (organizationId: number) =>
+  notifications: (organizationId: number) => request<{ unread_count: number; notifications: EmployeeNotification[] }>(\"/organizations/\" + organizationId + \"/notifications\"),\n  markNotificationRead: (organizationId: number, notificationId: number) => request<{ marked_read: boolean }>(\"/organizations/\" + organizationId + \"/notifications/\" + notificationId + \"/read\", json(\"POST\")),\n  adminOrders: (organizationId: number) =>
     request<{ data: { data: Order[] } }>(`/organizations/${organizationId}/admin/orders`),
 };
