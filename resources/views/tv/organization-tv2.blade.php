@@ -913,6 +913,71 @@
             .tv-layout-grid .item-inline-price { font-size: clamp(22px, 5vw, 29px); }
         }
 
+
+        /* TV2: более крупные фото, прозрачные поверхности и светлые заголовки. */
+        .tv2-item-photo {
+            flex: 0 0 clamp(112px, 10vw, 188px);
+            width: clamp(112px, 10vw, 188px);
+            max-width: 44%;
+            border-radius: 14px;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, .72),
+                        0 4px 16px rgba(255, 255, 255, .28);
+        }
+
+        .menu-section {
+            background: color-mix(in srgb, var(--tv2-section-bg) 58%, transparent);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            border-color: color-mix(in srgb, var(--tv2-section-border) 68%, rgba(255, 255, 255, .75));
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, .32),
+                        0 5px 22px rgba(255, 255, 255, .20),
+                        0 5px 18px rgba(67, 55, 39, .08);
+        }
+
+        .menu-card {
+            background: color-mix(in srgb, var(--tv2-card-bg) 56%, transparent);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            border-color: color-mix(in srgb, var(--tv2-card-border) 62%, rgba(255, 255, 255, .8));
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, .36),
+                        0 3px 14px rgba(255, 255, 255, .22),
+                        0 3px 10px rgba(67, 55, 39, .07);
+        }
+
+        .section-title {
+            font-size: clamp(34px, 2.6vw, 50px);
+            line-height: 1.12;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, .98),
+                         0 0 8px rgba(255, 255, 255, .95),
+                         0 0 17px rgba(255, 255, 255, .78),
+                         0 2px 5px rgba(255, 255, 255, .58);
+        }
+
+        .menu-section[data-section-id="14"] .section-title {
+            font-size: clamp(30px, 2.2vw, 44px);
+        }
+
+        @media (max-width: 1200px) and (min-width: 801px) {
+            .tv2-item-photo {
+                flex-basis: clamp(104px, 9vw, 150px);
+                width: clamp(104px, 9vw, 150px);
+            }
+            .section-title {
+                font-size: clamp(30px, 2.5vw, 40px);
+            }
+        }
+
+        @media (max-width: 800px) {
+            .tv2-item-photo {
+                flex-basis: clamp(112px, 32vw, 168px);
+                width: clamp(112px, 32vw, 168px);
+                max-width: 44%;
+            }
+            .section-title {
+                font-size: clamp(28px, 6vw, 38px);
+            }
+        }
+
     </style>
 </head>
 
