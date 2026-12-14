@@ -74,34 +74,74 @@ Route::middleware(['web', 'auth', ReleaseAdmin::class])->group(function () {
     Route::post('/ai/patch/reject', [AIController::class, 'reject']);
 });
 
-Route::get('/organizations/{organization}/menu', [MenuController::class, 'index']);
-Route::get('/recipe-calculator/releases/latest', [AppReleaseController::class, 'latest']);
-Route::get('/app/releases/{release}/download', [AppReleaseController::class, 'download'])->name('releases.download');
+Route::get(
+    '/organizations/{organization}/menu',
+    [MenuController::class, 'index']
+);
+
+Route::get(
+    '/recipe-calculator/releases/latest',
+    [AppReleaseController::class, 'latest']
+);
+
+Route::get(
+    '/app/releases/{release}/download',
+    [AppReleaseController::class, 'download']
+)->name('releases.download');
 
 /*
 |--------------------------------------------------------------------------
 | RELEASE ADMIN PANEL
 |--------------------------------------------------------------------------
+|
+| Управление релизами приложения «Ёлки Иголки».
+| Существующие маршруты управления релизами не изменены.
+|
 */
 
-// Route::middleware(['auth', ReleaseAdmin::class])->prefix('admin/releases')->name('admin.releases.')->group(function () {});
+// Route::middleware([
+//     'auth',
+//     ReleaseAdmin::class,
+// ])
+//     ->prefix('admin/releases')
+//     ->name('admin.releases.')
+//     ->group(function () {
+//
+//         Route::get('/', [ReleaseAdminController::class, 'index'])->name('index');
+//         Route::get('/create', [ReleaseAdminController::class, 'create'])->name('create');
+//         Route::post('/', [ReleaseAdminController::class, 'store'])->name('store');
+//         Route::get('/{release}/edit', [ReleaseAdminController::class, 'edit'])->name('edit');
+//         Route::put('/{release}', [ReleaseAdminController::class, 'update'])->name('update');
+//         Route::delete('/{release}', [ReleaseAdminController::class, 'destroy'])->name('destroy');
+//         Route::post('/{release}/activate', [ReleaseAdminController::class, 'activate'])->name('activate');
+//     });
 
 /*
 |--------------------------------------------------------------------------
-| DAODES Mobile API v1 — CUSTOMER
+| DAODES Mobile API v1
 |--------------------------------------------------------------------------
 |
-| Существующие клиентские маршруты и middleware сохранены.
+| Версионированный API мобильного приложения. Существующие endpoints выше
+| остаются без изменений и сохраняют прежние URL и middleware.
 |
 */
 Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
     Route::get('/health', fn () => response()->json([
-        'status' => 'ok', 'application' => 'DAODES', 'api_version' => 'v1',
+        'status' => 'ok',
+        'application' => 'DAODES',
+        'api_version' => 'v1',
     ]))->name('health');
 
-    Route::post('/auth/login', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'login'])->middleware('throttle:10,1')->name('auth.login');
-    Route::get('/organizations', [\App\Http\Controllers\Api\Mobile\V1\OrganizationController::class, 'index'])->name('organizations.index');
-    Route::get('/organizations/{organization}', [\App\Http\Controllers\Api\Mobile\V1\OrganizationController::class, 'show'])->whereNumber('organization')->name('organizations.show');
+    Route::post('/auth/login', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'login'])
+        ->middleware('throttle:10,1')
+        ->name('auth.login');
+
+    Route::get('/organizations', [\App\Http\Controllers\Api\Mobile\V1\OrganizationController::class, 'index'])
+        ->name('organizations.index');
+
+    Route::get('/organizations/{organization}', [\App\Http\Controllers\Api\Mobile\V1\OrganizationController::class, 'show'])
+        ->whereNumber('organization')
+        ->name('organizations.show');
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiAbility::class])->group(function () {
         Route::get('/cart', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'show'])->name('cart.show');
@@ -109,23 +149,31 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::patch('/cart/items/{menuItem}', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'update'])->whereNumber('menuItem')->name('cart.items.update');
         Route::delete('/cart/items/{menuItem}', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'remove'])->whereNumber('menuItem')->name('cart.items.remove');
         Route::delete('/cart', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'clear'])->name('cart.clear');
+
         Route::get('/addresses', [\App\Http\Controllers\Api\Mobile\V1\AddressController::class, 'index'])->name('addresses.index');
         Route::post('/addresses', [\App\Http\Controllers\Api\Mobile\V1\AddressController::class, 'store'])->name('addresses.store');
         Route::put('/addresses/{address}', [\App\Http\Controllers\Api\Mobile\V1\AddressController::class, 'update'])->whereNumber('address')->name('addresses.update');
         Route::delete('/addresses/{address}', [\App\Http\Controllers\Api\Mobile\V1\AddressController::class, 'destroy'])->whereNumber('address')->name('addresses.destroy');
+
         Route::get('/checkout', [\App\Http\Controllers\Customer\CustomerCheckoutController::class, 'create'])->name('checkout.quote');
         Route::post('/checkout', [\App\Http\Controllers\Customer\CustomerCheckoutController::class, 'store'])->name('checkout.store');
+
         Route::get('/orders', [\App\Http\Controllers\Api\Mobile\V1\OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}/updates', [\App\Http\Controllers\Api\Mobile\V1\OrderController::class, 'updates'])->whereNumber('order')->name('orders.updates');
         Route::get('/orders/{order}', [\App\Http\Controllers\Api\Mobile\V1\OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
         Route::post('/orders/{order}/pickup/confirm', [\App\Http\Controllers\Api\Mobile\V1\OrderController::class, 'confirmPickup'])->whereNumber('order')->name('orders.pickup.confirm');
+
         Route::get('/notifications', [\App\Http\Controllers\Api\Mobile\V1\NotificationController::class, 'index'])->name('notifications.index');
         Route::post('/notifications/read-all', [\App\Http\Controllers\Api\Mobile\V1\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
         Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\Mobile\V1\NotificationController::class, 'markRead'])->whereNumber('notification')->name('notifications.read');
+
         Route::post('/push/devices', [\App\Http\Controllers\Api\Mobile\V1\PushDeviceController::class, 'store'])->middleware('throttle:10,1')->name('push.devices.store');
         Route::delete('/push/devices', [\App\Http\Controllers\Api\Mobile\V1\PushDeviceController::class, 'destroy'])->middleware('throttle:20,1')->name('push.devices.destroy');
-        Route::get('/me', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'me'])->name('me');
-        Route::post('/auth/logout', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'logout'])->name('auth.logout');
+
+        Route::get('/me', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'me'])
+            ->name('me');
+        Route::post('/auth/logout', [\App\Http\Controllers\Api\Mobile\V1\AuthController::class, 'logout'])
+            ->name('auth.logout');
     });
 });
 
@@ -151,6 +199,19 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
                 'organization' => ['id' => $request->attributes->get('employee_organization')->id, 'name' => $request->attributes->get('employee_organization')->name],
                 'membership' => ['role' => $request->attributes->get('employee_membership')->role],
             ]))->name('organizations.context');
+            Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
+                Route::get('/', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'index'])->name('index');
+                Route::get('/{order}', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'show'])->whereNumber('order')->name('show');
+                Route::post('/{order}/claim', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'claim'])->whereNumber('order')->middleware('employee.api.role:courier')->name('claim');
+                Route::patch('/{order}/status', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'updateStatus'])->whereNumber('order')->name('status');
+                Route::patch('/{order}/payment', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'receivePayment'])->whereNumber('order')->middleware('employee.api.role:courier')->name('payment');
+            });
+
+            Route::middleware('employee.api.role:admin')->prefix('admin')->name('admin.')->group(function () {
+                Route::get('/overview', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'overview'])->name('overview');
+                Route::get('/team', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'team'])->name('team');
+                Route::get('/orders', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'orders'])->name('orders.index');
+            });
             Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'index'])->name('index');
                 Route::get('/{order}', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'show'])->whereNumber('order')->name('show');

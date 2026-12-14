@@ -28,7 +28,9 @@ class EmployeeMobileActivationService
             if (!$employee || $employee->phone_verified_at) return null;
 
             $membership = $employee->memberships()->where('organization_id', $organizationId)
-                ->whereIn('status', ['pending', 'active'])->lockForUpdate()->first();
+                ->whereIn('status', ['pending', 'active'])
+                ->whereHas('organization', fn ($query) => $query->where('status', 'active'))
+                ->lockForUpdate()->first();
             if (!$membership) return null;
 
             $now = now();
@@ -79,7 +81,8 @@ class EmployeeMobileActivationService
             $employee = OrganizationEmployee::query()->where('phone', $phone)->lockForUpdate()->first();
             if (!$employee || $employee->phone_verified_at) return false;
             $membership = $employee->memberships()->where('organization_id', $organizationId)
-                ->whereIn('status', ['pending', 'active'])->first();
+                ->whereIn('status', ['pending', 'active'])
+                ->whereHas('organization', fn ($query) => $query->where('status', 'active'))->first();
             if (!$membership) return false;
 
             $challenge = DB::table('employee_mobile_activation_challenges')
