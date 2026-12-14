@@ -13,7 +13,7 @@ on:
       - "employee-mobile/**"
       - ".github/workflows/employee-mobile.yml"
   push:
-    branches: [feature/employee-mobile-app]
+    branches: [feature/employee-mobile-app, fix/employee-standalone-release-apk]
 
 permissions:
   contents: read
@@ -58,12 +58,11 @@ jobs:
         working-directory: employee-mobile
         run: npx expo-doctor --verbose
 
-
-  android-debug-apk:
-    name: Build installable Android debug APK
+  android-standalone-apk:
+    name: Build standalone Android release APK (no Metro)
     needs: [backend, android-client]
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,13 +84,19 @@ jobs:
       - name: Generate Android native project
         working-directory: employee-mobile
         run: npx expo prebuild --platform android --no-install
-      - name: Build debug APK
+      - name: Build standalone release APK
         working-directory: employee-mobile/android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload installable APK
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Verify embedded JavaScript bundle
+        working-directory: employee-mobile/android
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle$'
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: daodes-employee-android-debug
-          path: employee-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: daodes-employee-android-standalone
+          path: employee-mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
