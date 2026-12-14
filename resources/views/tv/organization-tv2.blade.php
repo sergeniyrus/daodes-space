@@ -46,10 +46,23 @@
             flex-shrink: 0;
             display: flex;
             align-items: center;
-            justify-content: flex-start;
+            justify-content: space-between;
+            gap: 24px;
             min-height: 100px;
             margin-bottom: clamp(14px, 1.5vw, 26px);
             padding: 0 4px 14px;
+        }
+
+        .tv2-screen-title {
+            min-width: 0;
+            margin: 0 0 0 auto;
+            color: #38332D;
+            font-size: clamp(28px, 2.5vw, 48px);
+            line-height: 1.12;
+            font-weight: 900;
+            text-align: right;
+            text-transform: uppercase;
+            text-shadow: 0 2px 8px rgba(255, 249, 239, .45);
         }
 
         .tv2-logo {
@@ -69,11 +82,16 @@
                 min-height: 76px;
                 margin-bottom: 12px;
                 padding: 0 4px 10px;
+                gap: 12px;
             }
 
             .tv2-logo {
                 width: clamp(105px, 31vw, 170px);
                 max-height: 76px;
+            }
+
+            .tv2-screen-title {
+                font-size: clamp(19px, 4.5vw, 28px);
             }
 
         }
@@ -1013,9 +1031,10 @@
             <header class="tv2-header">
                 <img
                     class="tv2-logo"
-                    src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                    src="{{ asset('images/org/2/elk-i-golki-logo.png') }}"
                     alt="{{ $organization->name }}"
                 >
+                <h1 class="tv2-screen-title">{{ $screenName }}</h1>
             </header>
 
             <main class="menu-columns" style="--tv2-column-count: {{ count($menuColumns) }};">
@@ -1083,7 +1102,7 @@
                                 <header class="section-header">
                                     @if (count($menuSections) > 0)
                                         <h2 class="section-title">
-                                            {{ count($menuSections) === 1 ? $screenName : $section['title'] }}
+                                            {{ $section['title'] }}
                                         </h2>
                                     @endif
                                 </header>
