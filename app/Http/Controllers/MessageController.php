@@ -739,7 +739,7 @@ class MessageController extends Controller
         }
 
         $validated = $request->validate([
-            'file' => 'required|file|max:51200',
+            'file' => 'required|file|max:256000',
             'media_type' => 'required|string|in:image,video,audio,file',
             'original_file_name' => 'required|string|max:255',
             'encrypted' => 'required|accepted',
