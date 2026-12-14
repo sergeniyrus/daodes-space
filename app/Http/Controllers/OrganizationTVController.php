@@ -72,9 +72,9 @@ class OrganizationTVController extends Controller
                     }
 
                     if ($screen === 1 && (int) $organization->id === 2) {
-                        // TV1 организации: WOK, паста, курица гриль и хот-доги.
-                        // Порядок и размещение разделов задаются в отдельном шаблоне.
-                        $query->whereIn('id', [18, 19, 35, 34]);
+                        // TV1 организации: состав и порядок разделов полностью задаются
+                        // в настройках меню через поле tv_screen.
+                        $query->where('tv_screen', 1);
 
                         return;
                     }
