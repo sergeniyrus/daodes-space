@@ -151,6 +151,19 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
                 'organization' => ['id' => $request->attributes->get('employee_organization')->id, 'name' => $request->attributes->get('employee_organization')->name],
                 'membership' => ['role' => $request->attributes->get('employee_membership')->role],
             ]))->name('organizations.context');
+            Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
+                Route::get('/', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'index'])->name('index');
+                Route::get('/{order}', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'show'])->whereNumber('order')->name('show');
+                Route::post('/{order}/claim', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'claim'])->whereNumber('order')->middleware('employee.api.role:courier')->name('claim');
+                Route::patch('/{order}/status', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'updateStatus'])->whereNumber('order')->name('status');
+                Route::patch('/{order}/payment', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'receivePayment'])->whereNumber('order')->middleware('employee.api.role:courier')->name('payment');
+            });
+
+            Route::middleware('employee.api.role:admin')->prefix('admin')->name('admin.')->group(function () {
+                Route::get('/overview', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'overview'])->name('overview');
+                Route::get('/team', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'team'])->name('team');
+                Route::get('/orders', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'orders'])->name('orders.index');
+            });
         });
     });
 });
