@@ -1141,6 +1141,80 @@
     color: #9da5b5;
     font-size: .9rem;
 }
+
+/* Наглядные миниатюры раскладки карточек TV2 */
+.tv2-layout-previews {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 0 0 13px;
+}
+.tv2-layout-preview {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid rgba(245, 207, 103, .24);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .035);
+}
+.tv2-layout-preview-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    margin-bottom: 6px;
+    color: #f5d76e;
+    font-size: .76rem;
+    font-weight: 700;
+}
+.tv2-layout-preview-title small {
+    color: #9da5b5;
+    font-size: .68rem;
+    font-weight: 400;
+}
+.tv2-layout-preview-screen {
+    display: grid;
+    grid-template-rows: 5px minmax(0, 1fr);
+    gap: 4px;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    padding: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 5px;
+    background: #101522;
+}
+.tv2-layout-preview-logo {
+    width: 22%;
+    height: 100%;
+    justify-self: end;
+    border-radius: 2px;
+    background: #d7bd72;
+    opacity: .9;
+}
+.tv2-layout-preview-items {
+    display: grid;
+    grid-template-columns: repeat(var(--preview-columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--preview-rows), minmax(0, 1fr));
+    gap: 3px;
+    min-height: 0;
+}
+.tv2-layout-preview-items span {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid rgba(245, 207, 103, .38);
+    border-radius: 2px;
+    background: linear-gradient(135deg, #d9c99b, #9d8959);
+}
+.tv2-layout-preview-hint {
+    margin: 0 0 9px;
+    color: #aab3c1;
+    font-size: .76rem;
+    line-height: 1.4;
+}
+@media (max-width: 560px) {
+    .tv2-layout-previews { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .tv-screen-settings {
     display: grid;
     gap: 7px;
@@ -2327,6 +2401,41 @@
                     <strong>{{ $tvScreenName }}</strong>
                     <a href="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" target="_blank" rel="noopener">Предпросмотр ↗</a>
                 </div>
+
+                @if((int) $organization->id === 2 && (int) $screen === 2)
+                    <p class="tv2-layout-preview-hint">
+                        Макеты карточек блюд на TV2. Сетка выбирается автоматически по количеству позиций в разделе.
+                    </p>
+                    <div class="tv2-layout-previews" aria-label="Варианты разметки блюд TV2">
+                        @foreach([
+                            ['count' => 1, 'columns' => 1, 'rows' => 1],
+                            ['count' => 2, 'columns' => 2, 'rows' => 1],
+                            ['count' => 4, 'columns' => 2, 'rows' => 2],
+                            ['count' => 6, 'columns' => 2, 'rows' => 3],
+                            ['count' => 8, 'columns' => 2, 'rows' => 4],
+                            ['count' => 9, 'columns' => 3, 'rows' => 3],
+                            ['count' => 12, 'columns' => 3, 'rows' => 4],
+                        ] as $layoutPreview)
+                            <div class="tv2-layout-preview">
+                                <div class="tv2-layout-preview-title">
+                                    <span>{{ $layoutPreview['count'] }} {{ $layoutPreview['count'] === 1 ? 'блюдо' : ($layoutPreview['count'] >= 2 && $layoutPreview['count'] <= 4 ? 'блюда' : 'блюд') }}</span>
+                                    <small>{{ $layoutPreview['columns'] }} × {{ $layoutPreview['rows'] }}</small>
+                                </div>
+                                <div class="tv2-layout-preview-screen">
+                                    <div class="tv2-layout-preview-logo"></div>
+                                    <div
+                                        class="tv2-layout-preview-items"
+                                        style="--preview-columns: {{ $layoutPreview['columns'] }}; --preview-rows: {{ $layoutPreview['rows'] }};"
+                                    >
+                                        @for($previewItem = 0; $previewItem < $layoutPreview['count']; $previewItem++)
+                                            <span aria-hidden="true"></span>
+                                        @endfor
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
 
                 <form method="POST" action="{{ route('organizations.tv.screens.settings', [$organization, $screen]) }}" class="tv-screen-settings">
                     @csrf
