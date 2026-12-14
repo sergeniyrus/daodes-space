@@ -2428,6 +2428,12 @@
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
                 @if((int) $organization->id === 2 && (int) $screen === 2)
+                    <label for="tv-screen-theme-{{ $screen }}">Стиль TV2</label>
+                    <select id="tv-screen-theme-{{ $screen }}" name="screen_theme">
+                        <option value="bright-red" @selected(old('screen_theme', $tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red')>Ярко-красный</option>
+                        <option value="classic-light" @selected(old('screen_theme', $tvScreenConfig['theme'] ?? 'bright-red') === 'classic-light')>Светлый классический</option>
+                    </select>
+                    <small>Цветовая палитра сохраняется в базе данных вместе с настройками TV-экрана.</small>
                     <p class="tv2-layout-preview-hint">
                         Выберите сетку карточек. Она применяется ко всем разделам на TV2. «Авто» сохраняет прежний подбор по количеству блюд.
                     </p>
