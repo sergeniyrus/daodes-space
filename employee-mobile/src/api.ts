@@ -18,7 +18,7 @@ export type Order = {
   total: string | number;
   currency: string;
   items: { id: number; name?: string; menu_item_name?: string; quantity: number; price?: string | number }[];
-  assignments?: { employee_id: number; role: string; employee?: { name: string } }[];
+  assignments?: { employee_id: number; role: string; unassigned_at?: string | null; employee?: { name: string } }[];
 };
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || "https://daodes.space/api/employee/v1").replace(/\/$/, "");

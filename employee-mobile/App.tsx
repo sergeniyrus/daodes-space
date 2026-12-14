@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
-  ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
+  ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 import { api, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
@@ -81,8 +80,10 @@ export default function App() {
         setOverview(stats.stats);
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
-      } else {
+      } else if (context.membership.role === "cook" || context.membership.role === "courier") {
         await loadOrders(id, context.membership.role);
+      } else {
+        setOrders([]);
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Не удалось открыть организацию.");
@@ -191,7 +192,7 @@ export default function App() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <View>
           <Text style={styles.brand}>DAODES</Text>
@@ -304,7 +305,7 @@ function AdminOverview({ stats, paidToday }: { stats: Record<string, number> | n
 
 function OrderCard({ order, role, busy, onAction }: { order: Order; role: string; busy: boolean; onAction: (order: Order, action: "claim" | "status" | "payment", status?: string) => void }) {
   const assigned = order.assignments?.some(a => a.role === "courier" && a.unassigned_at == null);
-  const nextStatus = role === "cook" ? (order.status === "preparing" ? "ready" : "preparing") :
+  const nextStatus = role === "cook" ? (order.status === "preparing" ? "ready" : ["new", "confirmed"].includes(order.status) ? "preparing" : null) :
     order.status === "handed_to_courier" ? "in_transit" : order.status === "in_transit" ? "delivered" : order.status === "delivered" && order.payment_status === "succeeded" ? "completed" : null;
   const itemLabel = (item: Order["items"][number]) => item.name || item.menu_item_name || "Позиция";
   return <View style={styles.orderCard}>
