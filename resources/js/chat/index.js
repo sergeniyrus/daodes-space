@@ -52,8 +52,9 @@ const initializeChatPage = async () => {
         if (!deviceContextPromise) deviceContextPromise = ensureCurrentDevice(config, nacl);
         return deviceContextPromise;
     };
-    const MAX_ENCRYPTED_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+    const MAX_ENCRYPTED_ATTACHMENT_BYTES = 250 * 1024 * 1024;
     const MAX_ORIGINAL_ATTACHMENT_BYTES = MAX_ENCRYPTED_ATTACHMENT_BYTES - nacl.secretbox.overheadLength;
+    const MAX_ORIGINAL_VOICE_BYTES = 50 * 1024 * 1024 - nacl.secretbox.overheadLength;
 
     const storiesBar = document.getElementById('chatStoriesBar');
     if (storiesBar) {
@@ -1336,7 +1337,7 @@ const initializeChatPage = async () => {
                     );
                     if (!fileBytes) throw new Error('Не удалось расшифровать исходное вложение');
                     if (fileBytes.byteLength > MAX_ENCRYPTED_ATTACHMENT_BYTES) {
-                        throw new Error('Размер вложения превышает лимит 50 МБ');
+                        throw new Error('Размер вложения превышает лимит 250 МБ');
                     }
 
                     const newFileNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
@@ -1796,7 +1797,7 @@ const initializeChatPage = async () => {
 
                     try {
                         if (!audioBlob.size) throw new Error('Запись пустая');
-                        if (audioBlob.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
+                        if (audioBlob.size > MAX_ORIGINAL_VOICE_BYTES) {
                             throw new Error('Голосовое сообщение превышает лимит 50 МБ');
                         }
 
@@ -1985,7 +1986,7 @@ const initializeChatPage = async () => {
                     try {
                         if (!videoBlob.size) throw new Error('Запись пустая');
                         if (videoBlob.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
-                            throw new Error('Видеосообщение превышает лимит 50 МБ');
+                            throw new Error('Видеосообщение превышает лимит 250 МБ');
                         }
 
                         const fileBytes = new Uint8Array(await videoBlob.arrayBuffer());
@@ -2101,7 +2102,7 @@ const initializeChatPage = async () => {
             }
 
             if (file.size > MAX_ORIGINAL_ATTACHMENT_BYTES) {
-                window.alert('Максимальный размер вложения — 50 МБ');
+                window.alert('Максимальный размер вложения — 250 МБ');
                 if (attachmentInput) attachmentInput.value = '';
                 return;
             }

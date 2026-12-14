@@ -41,6 +41,9 @@ class OrganizationTVController extends Controller
 
         $screen = (int) $screen;
         abort_unless($screen >= 1 && $screen <= max(1, (int) ($organization->tv_screens_count ?? 3)), 404);
+        if ($screen === 8) {
+            abort_unless((int) $organization->id === 2, 404);
+        }
 
         $sections = $organization->menuSections()
             ->where('is_active', true)
@@ -90,6 +93,13 @@ class OrganizationTVController extends Controller
                         // домашние напитки, коктейли, напитки, кофе,
                         // мороженое, пиво и кондитерские изделия.
                         $query->whereIn('id', [5, 6, 7, 8, 11, 12, 13]);
+
+                        return;
+                    }
+
+                    if ($screen === 8) {
+                        // TV8 организации 2 показывает только раздел №36.
+                        $query->where('id', 36);
 
                         return;
                     }
@@ -165,6 +175,7 @@ class OrganizationTVController extends Controller
                 5 => 'Шаурма и дёнер',
                 6 => 'Лапша WOK и паста',
                 7 => 'Хот-доги и курица гриль',
+                8 => trim((string) ($screenConfig['name'] ?? '')) ?: 'Меню раздела 36',
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
             'backgroundFit' => $backgroundFit,
@@ -183,6 +194,7 @@ class OrganizationTVController extends Controller
                 5 => 'tv.organization-shawarma',
                 6 => 'tv.organization-wok-pasta',
                 7 => 'tv.organization-hotdogs-grill',
+                8 => 'tv.organization-section-six',
                 default => 'tv.organization',
             },
             $viewData
