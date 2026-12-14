@@ -66,7 +66,7 @@
         .tv8-title {
             margin: 0;
             color: #e8fff8;
-            font-size: clamp(32px, 3.8vw, 68px);
+            font-size: clamp(42px, 4.8vw, 86px);
             font-weight: 950;
             line-height: .98;
             letter-spacing: -.045em;
@@ -266,7 +266,7 @@
             .tv8-page { padding: 14px; }
             .tv8-header { align-items: center; flex-direction: row; gap: 12px; padding-bottom: 14px; }
             .tv8-logo { width: clamp(105px, 31vw, 170px); max-height: 76px; }
-            .tv8-title { font-size: clamp(22px, 6.4vw, 36px); }
+            .tv8-title { font-size: clamp(28px, 7.4vw, 46px); }
             .tv8-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
             .tv8-photo, .tv8-photo img, .tv8-photo-placeholder { min-height: 0; max-height: 230px; }
             .tv8-content { padding: 15px; }
@@ -371,7 +371,7 @@
             }
             .tv8-header { flex-direction:row; padding:0 5px; gap:7px; }
             .tv8-logo { width:auto; max-width:30%; height:85%; max-height:85%; }
-            .tv8-title { font-size:clamp(17px,4vw,27px); }
+            .tv8-title { font-size:clamp(22px,5vw,36px); }
             .tv8-card { grid-template-columns:minmax(60px,24%) minmax(0,1fr) minmax(65px,21%); }
             .tv8-photo { margin:4px; height:calc(100% - 8px); }
             .tv8-content > div:first-child { padding:5px; }
