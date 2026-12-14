@@ -113,6 +113,25 @@ export default function App() {
     }
   }, [organizationId, role, screen, loadOrders]);
 
+  useEffect(() => {
+    if (!employee || !organizationId) return;
+    const timer = setInterval(() => {
+      if (role === "admin") {
+        Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)])
+          .then(([stats, staff]) => {
+            setOverview(stats.stats);
+            setPaidToday(stats.paid_today);
+            setTeam(staff.data);
+          })
+          .catch(() => undefined);
+        if (screen === "orders") loadOrders(organizationId, role).catch(() => undefined);
+      } else if (role === "cook" || role === "courier") {
+        loadOrders(organizationId, role).catch(() => undefined);
+      }
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [employee, organizationId, role, screen, loadOrders]);
+
   const doLogin = async () => {
     setBusy(true); setMessage("");
     try {

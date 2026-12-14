@@ -183,47 +183,48 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
-    Route::get('/health', fn () => response()->json(['status' => 'ok', 'application' => 'DAODES Employee', 'api_version' => 'v1']))->name('health');
+    Route::get('/health', fn () => response()->json([
+        'status' => 'ok',
+        'application' => 'DAODES Employee',
+        'api_version' => 'v1',
+    ]))->name('health');
 
-    Route::post('/activation/request', [\App\Http\Controllers\Api\Employee\V1\ActivationController::class, 'requestCode'])->middleware('throttle:5,1')->name('activation.request');
-    Route::post('/activation/confirm', [\App\Http\Controllers\Api\Employee\V1\ActivationController::class, 'activate'])->middleware('throttle:10,1')->name('activation.confirm');
-    Route::post('/password/recovery/request', [\App\Http\Controllers\Api\Employee\V1\PasswordRecoveryController::class, 'requestCode'])->middleware('throttle:5,1')->name('password.recovery.request');
-    Route::post('/password/recovery/reset', [\App\Http\Controllers\Api\Employee\V1\PasswordRecoveryController::class, 'reset'])->middleware('throttle:10,1')->name('password.recovery.reset');
-    Route::post('/auth/login', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'login'])->middleware('throttle:10,1')->name('auth.login');
+    Route::post('/activation/request', [\App\Http\Controllers\Api\Employee\V1\ActivationController::class, 'requestCode'])
+        ->middleware('throttle:5,1')->name('activation.request');
+    Route::post('/activation/confirm', [\App\Http\Controllers\Api\Employee\V1\ActivationController::class, 'activate'])
+        ->middleware('throttle:10,1')->name('activation.confirm');
+    Route::post('/password/recovery/request', [\App\Http\Controllers\Api\Employee\V1\PasswordRecoveryController::class, 'requestCode'])
+        ->middleware('throttle:5,1')->name('password.recovery.request');
+    Route::post('/password/recovery/reset', [\App\Http\Controllers\Api\Employee\V1\PasswordRecoveryController::class, 'reset'])
+        ->middleware('throttle:10,1')->name('password.recovery.reset');
+    Route::post('/auth/login', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'login'])
+        ->middleware('throttle:10,1')->name('auth.login');
 
     Route::middleware(['auth:sanctum', 'employee.api.access'])->group(function () {
         Route::get('/me', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'me'])->name('me');
         Route::post('/auth/logout', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'logout'])->name('auth.logout');
-        Route::middleware(['employee.api.organization'])->prefix('organizations/{organization}')->group(function () {
+
+        Route::middleware('employee.api.organization')->prefix('organizations/{organization}')->group(function () {
             Route::get('/context', fn (\Illuminate\Http\Request $request) => response()->json([
-                'organization' => ['id' => $request->attributes->get('employee_organization')->id, 'name' => $request->attributes->get('employee_organization')->name],
+                'organization' => [
+                    'id' => $request->attributes->get('employee_organization')->id,
+                    'name' => $request->attributes->get('employee_organization')->name,
+                ],
                 'membership' => ['role' => $request->attributes->get('employee_membership')->role],
             ]))->name('organizations.context');
+
             Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
-                Route::get('/', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'index'])->name('index');
-                Route::get('/{order}', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'show'])->whereNumber('order')->name('show');
-                Route::post('/{order}/claim', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'claim'])->whereNumber('order')->middleware('employee.api.role:courier')->name('claim');
-                Route::patch('/{order}/status', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'updateStatus'])->whereNumber('order')->name('status');
-                Route::patch('/{order}/payment', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'receivePayment'])->whereNumber('order')->middleware('employee.api.role:courier')->name('payment');
+                Route::get('/', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'index'])->name('index');
+                Route::get('/{order}', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'show'])->whereNumber('order')->name('show');
+                Route::post('/{order}/claim', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'claim'])->whereNumber('order')->middleware('employee.api.role:courier')->name('claim');
+                Route::patch('/{order}/status', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'updateStatus'])->whereNumber('order')->name('status');
+                Route::patch('/{order}/payment', [\App\Http\Controllers\Api\Employee\V1\OrderController::class, 'receivePayment'])->whereNumber('order')->middleware('employee.api.role:courier')->name('payment');
             });
 
             Route::middleware('employee.api.role:admin')->prefix('admin')->name('admin.')->group(function () {
-                Route::get('/overview', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'overview'])->name('overview');
-                Route::get('/team', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'team'])->name('team');
-                Route::get('/orders', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'orders'])->name('orders.index');
-            });
-            Route::middleware('employee.api.role:cook,courier')->prefix('orders')->name('orders.')->group(function () {
-                Route::get('/', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'index'])->name('index');
-                Route::get('/{order}', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'show'])->whereNumber('order')->name('show');
-                Route::post('/{order}/claim', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'claim'])->whereNumber('order')->middleware('employee.api.role:courier')->name('claim');
-                Route::patch('/{order}/status', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'updateStatus'])->whereNumber('order')->name('status');
-                Route::patch('/{order}/payment', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\OrderController::class, 'receivePayment'])->whereNumber('order')->middleware('employee.api.role:courier')->name('payment');
-            });
-
-            Route::middleware('employee.api.role:admin')->prefix('admin')->name('admin.')->group(function () {
-                Route::get('/overview', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'overview'])->name('overview');
-                Route::get('/team', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'team'])->name('team');
-                Route::get('/orders', [\\App\\Http\\Controllers\\Api\\Employee\\V1\\AdminController::class, 'orders'])->name('orders.index');
+                Route::get('/overview', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'overview'])->name('overview');
+                Route::get('/team', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'team'])->name('team');
+                Route::get('/orders', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'orders'])->name('orders.index');
             });
         });
     });
