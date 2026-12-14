@@ -53,6 +53,18 @@
             border-bottom: 0;
         }
 
+        .tv2-screen-title {
+            flex: 1;
+            min-width: 0;
+            color: #5B503E;
+            font-size: clamp(24px, 2.2vw, 42px);
+            font-weight: 900;
+            line-height: 1.12;
+            text-align: center;
+            text-transform: uppercase;
+            overflow-wrap: anywhere;
+        }
+
         .tv2-logo {
             display: block;
             flex: 0 1 auto;
@@ -985,6 +997,7 @@
         <div class="tv-content">
 
             <header class="tv2-header">
+                <h1 class="tv2-screen-title">{{ $screenName }}</h1>
                 <img
                     class="tv2-logo"
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
@@ -1004,9 +1017,22 @@
                                 $section = $menuSections[$sectionId];
                                 $itemCount = $section['items']->count();
 
-                                // Подбираем ближайший подготовленный макет:
-                                // 1, 2, 4, 6, 8, 9 или 12 карточек.
-                                if ($itemCount <= 1) {
+                                // Сетка может быть задана менеджером на весь TV2.
+                                // Если блюд больше выбранной вместимости, добавляем строки,
+                                // чтобы сохранить все позиции без обрезания.
+                                if ($screenLayout !== null && in_array($screenLayout, [1, 2, 4, 6, 8, 9, 12], true)) {
+                                    $layoutPreset = $screenLayout;
+                                    [$layoutColumns, $presetRows] = match ($screenLayout) {
+                                        1 => [1, 1],
+                                        2 => [2, 1],
+                                        4 => [2, 2],
+                                        6 => [2, 3],
+                                        8 => [2, 4],
+                                        9 => [3, 3],
+                                        12 => [3, 4],
+                                    };
+                                    $layoutRows = max($presetRows, (int) ceil($itemCount / $layoutColumns));
+                                } elseif ($itemCount <= 1) {
                                     $layoutColumns = 1;
                                     $layoutRows = 1;
                                     $layoutPreset = 1;
@@ -1042,9 +1068,11 @@
                                 {{-- CATEGORY HEADER --}}
 
                                 <header class="section-header">
-                                    <h2 class="section-title">
-                                        {{ $section['title'] }}
-                                    </h2>
+                                    @if (count($menuSections) > 1)
+                                        <h2 class="section-title">
+                                            {{ $section['title'] }}
+                                        </h2>
+                                    @endif
                                 </header>
 
                                 {{-- CATEGORY ITEMS --}}
