@@ -327,7 +327,7 @@
         .item-description {
             margin-bottom: 5px;
 
-            font-size: clamp(13px, 0.85vw, 17px);
+            font-size: clamp(12px, 0.8vw, 16px);
             line-height: 1.35;
 
             /* color: #f1ead8;
@@ -342,14 +342,14 @@
 
         /* TV2 — DESCRIPTION IN SETS AND SNACKS */
 .left-column .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
 
 /* TV2 — SANDWICHES DESCRIPTION */
 .right-column .menu-section:last-child .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
@@ -748,7 +748,7 @@
         .tv-layout-grid .item-description {
             margin: 3px 0;
             -webkit-line-clamp: 3;
-            font-size: clamp(12px, .9vw, 18px);
+            font-size: clamp(11px, .8vw, 16px);
             line-height: 1.25;
         }
 
@@ -864,7 +864,7 @@
             line-height: 1.16;
         }
         .tv-layout-grid .item-description {
-            font-size: clamp(17px, 1.2vw, 23px);
+            font-size: clamp(15px, 1.05vw, 20px);
             line-height: 1.3;
             -webkit-line-clamp: 3;
         }
@@ -885,7 +885,7 @@
         .tv-layout-12 .item-name { font-size: clamp(24px, 1.75vw, 36px); }
         .tv-layout-1 .item-description,
         .tv-layout-2 .item-description,
-        .tv-layout-4 .item-description { font-size: clamp(19px, 1.4vw, 27px); }
+        .tv-layout-4 .item-description { font-size: clamp(17px, 1.25vw, 24px); }
         .tv-layout-1 .item-weight,
         .tv-layout-1 .item-inline-weight,
         .tv-layout-2 .item-weight,
@@ -905,7 +905,7 @@
                 width: clamp(82px, 8vw, 118px);
             }
             .tv-layout-grid .item-heading .item-name { font-size: clamp(22px, 1.8vw, 30px); }
-            .tv-layout-grid .item-description { font-size: clamp(16px, 1.25vw, 19px); }
+            .tv-layout-grid .item-description { font-size: clamp(15px, 1.1vw, 17px); }
         }
 
         @media (max-width: 800px) {
@@ -915,7 +915,7 @@
                 max-width: 40%;
             }
             .tv-layout-grid .item-heading .item-name { font-size: clamp(22px, 5vw, 30px); }
-            .tv-layout-grid .item-description { font-size: clamp(16px, 3.8vw, 21px); }
+            .tv-layout-grid .item-description { font-size: clamp(15px, 3.4vw, 19px); }
             .tv-layout-grid .item-weight,
             .tv-layout-grid .item-inline-weight { font-size: clamp(17px, 4vw, 22px); }
             .tv-layout-grid .item-price,
