@@ -26,7 +26,9 @@ export default function App() {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [paidToday, setPaidToday] = useState<string | number>(0);
-  const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);\n  const [notifications, setNotifications] = useState<{ id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null }[]>([]);\n  const [unreadCount, setUnreadCount] = useState(0);
+  const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
+  const [notifications, setNotifications] = useState<{ id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null }[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const selectedOrganization = useMemo(
     () => employee?.organizations.find(item => item.id === organizationId) || null,
@@ -67,7 +69,13 @@ export default function App() {
     }
   }, []);
 
-  const loadNotifications = useCallback(async (id: number) => {\n    const result = await api.notifications(id);\n    setNotifications(result.notifications);\n    setUnreadCount(result.unread_count);\n  }, []);\n\n  const loadOrganization = useCallback(async (id: number) => {
+  const loadNotifications = useCallback(async (id: number) => {
+    const result = await api.notifications(id);
+    setNotifications(result.notifications);
+    setUnreadCount(result.unread_count);
+  }, []);
+
+  const loadOrganization = useCallback(async (id: number) => {
     setBusy(true);
     setMessage("");
     try {
@@ -102,7 +110,8 @@ export default function App() {
         setOverview(stats.stats);
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
-        if (screen === "orders") await loadOrders(organizationId, role);\n        loadNotifications(organizationId).catch(() => undefined);
+        if (screen === "orders") await loadOrders(organizationId, role);
+        loadNotifications(organizationId).catch(() => undefined);
       } else {
         await loadOrders(organizationId, role);
       }
@@ -126,7 +135,8 @@ export default function App() {
           .catch(() => undefined);
         if (screen === "orders") loadOrders(organizationId, role).catch(() => undefined);
       } else if (role === "cook" || role === "courier") {
-        loadOrders(organizationId, role).catch(() => undefined);\n        loadNotifications(organizationId).catch(() => undefined);
+        loadOrders(organizationId, role).catch(() => undefined);
+        loadNotifications(organizationId).catch(() => undefined);
       }
     }, 25000);
     return () => clearInterval(timer);
@@ -274,7 +284,8 @@ export default function App() {
               <NavButton label="Заказы" active={screen === "orders"} onPress={() => setScreen("orders")} />
               <NavButton label="Команда" active={screen === "team"} onPress={() => setScreen("team")} />
             </>}
-            <NavButton label={unreadCount ? `Уведомления ${unreadCount}` : "Уведомления"} active={screen === "notifications"} onPress={() => setScreen("notifications")} />\n            <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
+            <NavButton label={unreadCount ? `Уведомления ${unreadCount}` : "Уведомления"} active={screen === "notifications"} onPress={() => setScreen("notifications")} />
+            <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
           </View>
           <ScrollView
             contentContainerStyle={styles.content}
@@ -282,8 +293,16 @@ export default function App() {
           >
             {screen === "home" ? (
               role === "admin" ? <AdminOverview stats={overview} paidToday={paidToday} /> :
-                <View style={styles.panel}><Text style={styles.heroTitle}>{roleName(role)}</Text><Text style={styles.muted}>Операционная очередь организации. Потяните экран вниз для обновления.</Text><PrimaryButton title="Открыть заказы" onPress={() => setScreen("orders")} /></View>
-            ) : screen === "notifications" ? (\n              <View style={styles.panel}>\n                <Text style={styles.sectionTitle}>Уведомления</Text>\n                {notifications.map(item => <Pressable key={item.id} style={styles.teamRow} onPress={async () => { if (!organizationId) return; try { await api.markNotificationRead(organizationId, item.id); await loadNotifications(organizationId); } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось отметить уведомление."); } }}>\n                  <View style={styles.flex}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.message}</Text><Text style={styles.muted}>{item.created_at ? new Date(item.created_at).toLocaleString() : ""}</Text></View><Text style={styles.status}>{item.read_at ? "Прочитано" : "Новое"}</Text>\n                </Pressable>)}\n                {!notifications.length ? <Text style={styles.muted}>Уведомлений пока нет.</Text> : null}\n              </View>\n            ) : screen === "team" ? (
+                <View style={styles.panel}><Text style={styles.heroTitle}>{roleName(role)}</Text><Text style={styles.muted}>Операционная очередь организации. Потяните экран вниз для обновления.</Text><PrimaryButton title="Открыть заказы" onPress={() => setScreen("orders")} busy={busy} /></View>
+            ) : screen === "notifications" ? (
+              <View style={styles.panel}>
+                <Text style={styles.sectionTitle}>Уведомления</Text>
+                {notifications.map(item => <Pressable key={item.id} style={styles.teamRow} onPress={async () => { if (!organizationId) return; try { await api.markNotificationRead(organizationId, item.id); await loadNotifications(organizationId); } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось отметить уведомление."); } }}>
+                  <View style={styles.flex}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.muted}>{item.message}</Text><Text style={styles.muted}>{item.created_at ? new Date(item.created_at).toLocaleString() : ""}</Text></View><Text style={styles.status}>{item.read_at ? "Прочитано" : "Новое"}</Text>
+                </Pressable>)}
+                {!notifications.length ? <Text style={styles.muted}>Уведомлений пока нет.</Text> : null}
+              </View>
+            ) : screen === "team" ? (
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>Команда · только просмотр</Text>
                 {team.map(person => <View key={person.id} style={styles.teamRow}><View style={styles.flex}><Text style={styles.cardTitle}>{person.name}</Text><Text style={styles.muted}>{person.phone} · {roleName(person.role)}</Text></View><Text style={styles.status}>{person.status === "active" ? "Активен" : person.status === "pending" ? "Ожидает" : "Заблокирован"}</Text></View>)}
