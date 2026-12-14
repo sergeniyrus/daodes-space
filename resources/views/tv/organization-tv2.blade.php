@@ -41,28 +41,15 @@
             background-repeat: no-repeat;
         }
 
-        /* HEADER — same composition as TV5–TV7 */
+        /* Шапка TV2 повторяет TV3: только логотип слева, без отдельной строки заголовка. */
         .tv2-header {
             flex-shrink: 0;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: clamp(18px, 3vw, 54px);
+            justify-content: flex-start;
+            min-height: 100px;
             margin-bottom: clamp(14px, 1.5vw, 26px);
             padding: 0 4px 14px;
-            border-bottom: 0;
-        }
-
-        .tv2-screen-title {
-            flex: 1;
-            min-width: 0;
-            color: #5B503E;
-            font-size: clamp(24px, 2.2vw, 42px);
-            font-weight: 900;
-            line-height: 1.12;
-            text-align: center;
-            text-transform: uppercase;
-            overflow-wrap: anywhere;
         }
 
         .tv2-logo {
@@ -79,7 +66,7 @@
 
         @media (max-width: 800px) {
             .tv2-header {
-                gap: 12px;
+                min-height: 76px;
                 margin-bottom: 12px;
                 padding: 0 4px 10px;
             }
@@ -997,9 +984,6 @@
         <div class="tv-content">
 
             <header class="tv2-header">
-                @if (count($menuSections) > 0)
-                    <h1 class="tv2-screen-title">{{ $screenName }}</h1>
-                @endif
                 <img
                     class="tv2-logo"
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
@@ -1070,9 +1054,9 @@
                                 {{-- CATEGORY HEADER --}}
 
                                 <header class="section-header">
-                                    @if (count($menuSections) > 1)
+                                    @if (count($menuSections) > 0)
                                         <h2 class="section-title">
-                                            {{ $section['title'] }}
+                                            {{ count($menuSections) === 1 ? $screenName : $section['title'] }}
                                         </h2>
                                     @endif
                                 </header>
