@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'employee.organization' => \App\Http\Middleware\EmployeeOrganizationMiddleware::class,
             'employee.role' => \App\Http\Middleware\EmployeeRoleMiddleware::class,
             'employee.api.access' => \App\Http\Middleware\EnsureEmployeeApiAccess::class,
+            'employee.api.token' => \App\Http\Middleware\AuthenticateEmployeeApiToken::class,
             'employee.api.organization' => \App\Http\Middleware\EmployeeApiOrganization::class,
             'employee.api.role' => \App\Http\Middleware\EmployeeApiRole::class,
 

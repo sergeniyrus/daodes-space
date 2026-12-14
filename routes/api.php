@@ -200,7 +200,7 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
     Route::post('/auth/login', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
 
-    Route::middleware(['auth:sanctum', 'employee.api.access'])->group(function () {
+    Route::middleware(['employee.api.token', 'employee.api.access'])->group(function () {
         Route::get('/me', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'me'])->name('me');
         Route::post('/auth/logout', [\App\Http\Controllers\Api\Employee\V1\AuthController::class, 'logout'])->name('auth.logout');
 
