@@ -1,0 +1,165 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Contracts\SmsTransport;
+use App\Models\Organization;
+use App\Models\OrganizationEmployee;
+use App\Models\OrganizationEmployeeMembership;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Mockery;
+use Tests\TestCase;
+
+class EmployeeMobileApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->createLegacyOrganizationSchema();
+    }
+
+    public function test_mobile_activation_is_separate_from_web_challenges_and_does_not_activate_membership(): void
+    {
+        $organization = $this->createOrganization();
+        $employee = $this->createEmployee($organization, '+436601234801', 'cook', 'pending', false);
+        $code = null;
+
+        $transport = Mockery::mock(SmsTransport::class);
+        $transport->shouldReceive('send')->once()->andReturnUsing(function (string $phone, string $message) use (&$code): void {
+            preg_match('/код активации сотрудника ([0-9]{6})/u', $message, $matches);
+            $code = $matches[1] ?? null;
+        });
+        $this->app->instance(SmsTransport::class, $transport);
+
+        $this->postJson('/api/employee/v1/activation/request', [
+            'phone' => $employee->phone,
+            'organization_id' => $organization->id,
+        ])->assertOk();
+
+        $challenge = DB::table('employee_mobile_activation_challenges')->first();
+        $this->assertNotNull($code);
+        $this->assertNotSame($code, $challenge->code_hash);
+        $this->assertNotNull($challenge->sent_at);
+        $this->assertSame(0, DB::table('employee_phone_challenges')->count());
+
+        $this->postJson('/api/employee/v1/activation/confirm', [
+            'phone' => $employee->phone,
+            'organization_id' => $organization->id,
+            'code' => $code,
+            'password' => 'Employee-Secure-2026!',
+            'password_confirmation' => 'Employee-Secure-2026!',
+        ])->assertOk();
+
+        $employee->refresh();
+        $this->assertNotNull($employee->phone_verified_at);
+        $this->assertTrue(Hash::check('Employee-Secure-2026!', $employee->password));
+        $this->assertSame('pending', $employee->memberships()->firstOrFail()->status);
+    }
+
+    public function test_employee_token_has_separate_ability_and_cannot_use_customer_api(): void
+    {
+        $organization = $this->createOrganization();
+        $employee = $this->createEmployee($organization, '+436601234802', 'cook', 'active', true);
+        $employee->forceFill(['password' => 'Employee-Secure-2026!'])->save();
+
+        $login = $this->postJson('/api/employee/v1/auth/login', [
+            'phone' => $employee->phone,
+            'password' => 'Employee-Secure-2026!',
+            'device_name' => 'feature-test',
+        ])->assertOk();
+
+        $token = $login->json('token');
+        $this->assertNotEmpty($token);
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'tokenable_type' => OrganizationEmployee::class,
+            'tokenable_id' => $employee->id,
+        ]);
+
+        $this->withToken($token)->getJson('/api/employee/v1/me')->assertOk();
+        $this->withToken($token)->getJson('/api/mobile/v1/me')->assertUnauthorized();
+    }
+
+    public function test_employee_password_recovery_revokes_all_employee_api_tokens(): void
+    {
+        $organization = $this->createOrganization();
+        $employee = $this->createEmployee($organization, '+436601234803', 'courier', 'active', true);
+        $employee->forceFill(['password' => 'Employee-Old-2026!'])->save();
+        $employee->createToken('old-phone', ['employee:access']);
+        $employee->createToken('old-tablet', ['employee:access']);
+
+        $code = null;
+        $transport = Mockery::mock(SmsTransport::class);
+        $transport->shouldReceive('send')->once()->andReturnUsing(function (string $phone, string $message) use (&$code): void {
+            preg_match('/код восстановления пароля сотрудника ([0-9]{6})/u', $message, $matches);
+            $code = $matches[1] ?? null;
+        });
+        $this->app->instance(SmsTransport::class, $transport);
+
+        $this->postJson('/api/employee/v1/password/recovery/request', ['phone' => $employee->phone])->assertOk();
+        $this->assertNotNull($code);
+
+        $this->postJson('/api/employee/v1/password/recovery/reset', [
+            'phone' => $employee->phone,
+            'code' => $code,
+            'password' => 'Employee-New-2026!',
+            'password_confirmation' => 'Employee-New-2026!',
+        ])->assertOk();
+
+        $employee->refresh();
+        $this->assertTrue(Hash::check('Employee-New-2026!', $employee->password));
+        $this->assertSame(0, $employee->tokens()->count());
+    }
+
+    private function createOrganization(): Organization
+    {
+        return Organization::query()->create(['name' => 'Employee mobile test', 'status' => 'active']);
+    }
+
+    private function createEmployee(Organization $organization, string $phone, string $role, string $status, bool $verified): OrganizationEmployee
+    {
+        $employee = OrganizationEmployee::query()->create([
+            'name' => 'Mobile test employee',
+            'phone' => $phone,
+            'password' => Str::random(64),
+            'phone_verified_at' => $verified ? now() : null,
+        ]);
+        OrganizationEmployeeMembership::query()->create([
+            'employee_id' => $employee->id,
+            'organization_id' => $organization->id,
+            'role' => $role,
+            'status' => $status,
+        ]);
+        return $employee;
+    }
+
+    private function createLegacyOrganizationSchema(): void
+    {
+        if (!Schema::hasTable('organizations')) {
+            Schema::create('organizations', function (Blueprint $table) {
+                $table->id();
+                $table->string('name', 255);
+                $table->string('status', 20)->default('active');
+                $table->timestamps();
+            });
+        }
+        if (!Schema::hasTable('organization_users')) {
+            Schema::create('organization_users', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('organization_id');
+                $table->unsignedBigInteger('user_id');
+                $table->string('role', 50)->default('manager');
+                $table->string('status', 20)->default('active');
+                $table->timestamps();
+                $table->unique(['organization_id', 'user_id']);
+            });
+        }
+    }
+}
