@@ -396,73 +396,73 @@
 
         /* SAUCES — EXPAND TO FIT THE LONGEST ROW */
 
-        .middle-column .menu-section:last-child {
+        .menu-section[data-section-id="14"] {
             width: max-content;
             min-width: 100%;
             max-width: calc(100% + 220px);
             align-self: flex-start;
         }
 
-        .middle-column .menu-section:last-child .section-items {
+        .menu-section[data-section-id="14"] .section-items {
             align-items: flex-start;
         }
 
-        .middle-column .menu-section:last-child .menu-card {
+        .menu-section[data-section-id="14"] .menu-card {
             width: max-content;
             min-width: 100%;
             max-width: 100%;
         }
 
-        .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+        .menu-section[data-section-id="14"] .sauce-combined-card .item-name {
             white-space: nowrap;
         }
 
-        .middle-column .menu-section:last-child .section-header {
+        .menu-section[data-section-id="14"] .section-header {
             margin-bottom: 8px;
             padding-bottom: 7px;
         }
 
-        .middle-column .menu-section:last-child .section-title {
+        .menu-section[data-section-id="14"] .section-title {
             font-size: clamp(19px, 1.3vw, 26px);
         }
 
-        .middle-column .menu-section:last-child .section-items {
+        .menu-section[data-section-id="14"] .section-items {
             gap: 5px;
         }
 
-        .middle-column .menu-section:last-child .menu-card {
+        .menu-section[data-section-id="14"] .menu-card {
             padding: 5px 9px;
         }
 
-        .middle-column .menu-section:last-child .item-name {
+        .menu-section[data-section-id="14"] .item-name {
             font-size: clamp(18px, 1.3vw, 28px);
         }
 
-        .middle-column .menu-section:last-child .item-inline-price,
-        .middle-column .menu-section:last-child .item-price {
+        .menu-section[data-section-id="14"] .item-inline-price,
+        .menu-section[data-section-id="14"] .item-price {
             font-size: clamp(20px, 1.4vw, 29px);
         }
 
-        .middle-column .menu-section:last-child .variant-row .item-weight {
+        .menu-section[data-section-id="14"] .variant-row .item-weight {
             margin-left: auto;
         }
 
         /* COMBINED SAUCES — TWO LINES */
 
-        .middle-column .menu-section:last-child .sauce-combined-card {
+        .menu-section[data-section-id="14"] .sauce-combined-card {
             padding: 5px 9px;
         }
 
-        .middle-column .menu-section:last-child .sauce-combined-card .item-info {
+        .menu-section[data-section-id="14"] .sauce-combined-card .item-info {
             justify-content: center;
         }
 
-        .middle-column .menu-section:last-child .sauce-combined-card .item-heading {
+        .menu-section[data-section-id="14"] .sauce-combined-card .item-heading {
             align-items: center;
             margin-bottom: 0;
         }
 
-        .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+        .menu-section[data-section-id="14"] .sauce-combined-card .item-name {
             /* white-space: pre-line; */
             overflow: hidden;
             text-overflow: clip;
@@ -562,17 +562,17 @@
                 overflow: visible;
             }
 
-            .middle-column .menu-section:last-child {
+            .menu-section[data-section-id="14"] {
                 width: 100%;
                 max-width: 100%;
             }
 
-            .middle-column .menu-section:last-child .menu-card {
+            .menu-section[data-section-id="14"] .menu-card {
                 width: 100%;
                 max-width: 100%;
             }
 
-            .middle-column .menu-section:last-child .sauce-combined-card .item-name {
+            .menu-section[data-section-id="14"] .sauce-combined-card .item-name {
                 white-space: normal;
             }
 
@@ -637,12 +637,12 @@
         }
 
         /* Небольшие оливковые акценты вместо ярких холодных цветов. */
-        .middle-column .menu-section:last-child .item-name {
+        .menu-section[data-section-id="14"] .item-name {
             color: #555F49;
         }
 
-        .middle-column .menu-section:last-child .item-inline-price,
-        .middle-column .menu-section:last-child .item-price {
+        .menu-section[data-section-id="14"] .item-inline-price,
+        .menu-section[data-section-id="14"] .item-price {
             color: #8A6A3F;
         }
 
@@ -975,7 +975,7 @@
                 >
             </header>
 
-            <main class="menu-columns">
+            <main class="menu-columns" style="--tv2-column-count: {{ count($menuColumns) }};">
 
                 @foreach ($menuColumns as $column)
 
@@ -1020,7 +1020,7 @@
                                 }
                             @endphp
 
-                            <section class="menu-section">
+                            <section class="menu-section" data-section-id="{{ $sectionId }}">
 
                                 {{-- CATEGORY HEADER --}}
 
