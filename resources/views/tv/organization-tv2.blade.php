@@ -646,6 +646,111 @@
             color: #8A6A3F;
         }
 
+
+        /* TV2: adaptive dish-card presets (1, 2, 4, 6, 8, 9 and 12). */
+        .menu-columns {
+            grid-template-columns: repeat(var(--tv2-column-count, 3), minmax(0, 1fr));
+        }
+
+        .section-items.tv-layout-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--tv2-item-columns), minmax(0, 1fr));
+            grid-template-rows: repeat(var(--tv2-item-rows), minmax(0, 1fr));
+            align-items: stretch;
+            gap: 8px;
+            overflow: hidden;
+        }
+
+        .tv-layout-grid > .menu-card {
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+            flex: initial;
+            padding: clamp(6px, .7vw, 12px);
+        }
+
+        .tv-layout-grid .item-info {
+            min-height: 0;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        .tv-layout-grid .item-heading {
+            min-height: 0;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 4px 8px;
+        }
+
+        .tv-layout-grid .item-heading .item-name {
+            flex: 1 1 100%;
+            white-space: normal;
+            overflow: hidden;
+            text-overflow: clip;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-height: 1.12;
+        }
+
+        .tv-layout-grid .item-description {
+            margin: 3px 0;
+            -webkit-line-clamp: 3;
+            font-size: clamp(12px, .9vw, 18px);
+            line-height: 1.25;
+        }
+
+        .tv-layout-grid .item-variants {
+            margin-top: auto;
+            gap: 2px;
+        }
+
+        .tv-layout-1 .item-name { font-size: clamp(28px, 2.5vw, 48px); }
+        .tv-layout-1 .item-inline-price,
+        .tv-layout-1 .item-price { font-size: clamp(25px, 2.1vw, 40px); }
+        .tv-layout-1 .item-weight,
+        .tv-layout-1 .item-inline-weight { font-size: clamp(17px, 1.3vw, 24px); }
+
+        .tv-layout-2 .item-name,
+        .tv-layout-4 .item-name { font-size: clamp(22px, 1.8vw, 34px); }
+        .tv-layout-2 .item-inline-price,
+        .tv-layout-2 .item-price,
+        .tv-layout-4 .item-inline-price,
+        .tv-layout-4 .item-price { font-size: clamp(20px, 1.55vw, 30px); }
+
+        .tv-layout-6 .item-name,
+        .tv-layout-8 .item-name,
+        .tv-layout-9 .item-name,
+        .tv-layout-12 .item-name { font-size: clamp(17px, 1.25vw, 25px); }
+        .tv-layout-6 .item-inline-price,
+        .tv-layout-6 .item-price,
+        .tv-layout-8 .item-inline-price,
+        .tv-layout-8 .item-price,
+        .tv-layout-9 .item-inline-price,
+        .tv-layout-9 .item-price,
+        .tv-layout-12 .item-inline-price,
+        .tv-layout-12 .item-price { font-size: clamp(17px, 1.2vw, 24px); }
+        .tv-layout-6 .item-weight,
+        .tv-layout-6 .item-inline-weight,
+        .tv-layout-8 .item-weight,
+        .tv-layout-8 .item-inline-weight,
+        .tv-layout-9 .item-weight,
+        .tv-layout-9 .item-inline-weight,
+        .tv-layout-12 .item-weight,
+        .tv-layout-12 .item-inline-weight { font-size: clamp(13px, .9vw, 18px); }
+
+        @media (max-width: 800px) {
+            .menu-columns { grid-template-columns: 1fr; }
+            .section-items.tv-layout-grid {
+                grid-template-columns: repeat(min(2, var(--tv2-item-columns)), minmax(0, 1fr));
+                grid-template-rows: none;
+                grid-auto-rows: minmax(110px, auto);
+                overflow: visible;
+            }
+            .tv-layout-grid > .menu-card { height: auto; min-height: 110px; }
+        }
+
     </style>
 </head>
 
@@ -828,48 +933,34 @@
             return $items;
         };
 
-        $menuSections = [
-            10 => [
-                'id' => 10,
-                'title' => $sectionNames[10] ?? 'Наборы и закуски',
-                'items' => $buildSectionItems(10),
-            ],
-            15 => [
-                'id' => 15,
-                'title' => $sectionNames[15] ?? 'Горячие закуски',
-                'items' => $buildSectionItems(15),
-            ],
-            14 => [
-                'id' => 14,
-                'title' => $sectionNames[14] ?? 'Соусы',
-                'items' => $buildSectionItems(14),
-            ],
-            16 => [
-                'id' => 16,
-                'title' => $sectionNames[16] ?? 'Блины, сырники и вафли',
-                'items' => $buildSectionItems(16),
-            ],
-            17 => [
-                'id' => 17,
-                'title' => $sectionNames[17] ?? 'Сэндвичи',
-                'items' => $buildSectionItems(17),
-            ],
-        ];
+        // Все разделы TV2 формируются из выборки контроллера.
+        // Менеджер управляет составом и порядком через поле tv_screen.
+        $menuSections = $sections
+            ->mapWithKeys(function ($section) use ($sectionNames, $buildSectionItems) {
+                return [
+                    $section->id => [
+                        'id' => $section->id,
+                        'title' => $sectionNames[$section->id] ?? $section->name,
+                        'items' => $buildSectionItems((int) $section->id),
+                    ],
+                ];
+            })
+            ->all();
 
-        $menuColumns = [
-            [
-                'class' => 'left-column',
-                'sections' => [16, 17],
-            ],
-            [
-                'class' => 'middle-column',
-                'sections' => [15, 14],
-            ],
-            [
-                'class' => 'right-column',
-                'sections' => [10],
-            ],
-        ];
+        // Размещаем разделы по трём колонкам, сохраняя порядок менеджера.
+        $sectionIds = array_keys($menuSections);
+        $columnCount = min(3, max(1, count($sectionIds)));
+        $menuColumns = [];
+
+        for ($columnIndex = 0; $columnIndex < $columnCount; $columnIndex++) {
+            $startIndex = (int) ceil(count($sectionIds) * $columnIndex / $columnCount);
+            $endIndex = (int) ceil(count($sectionIds) * ($columnIndex + 1) / $columnCount);
+
+            $menuColumns[] = [
+                'class' => ['left-column', 'middle-column', 'right-column'][$columnIndex],
+                'sections' => array_slice($sectionIds, $startIndex, $endIndex - $startIndex),
+            ];
+        }
     @endphp
 
     <div class="tv-screen">
@@ -894,6 +985,39 @@
 
                             @php
                                 $section = $menuSections[$sectionId];
+                                $itemCount = $section['items']->count();
+
+                                // Подбираем ближайший подготовленный макет:
+                                // 1, 2, 4, 6, 8, 9 или 12 карточек.
+                                if ($itemCount <= 1) {
+                                    $layoutColumns = 1;
+                                    $layoutRows = 1;
+                                    $layoutPreset = 1;
+                                } elseif ($itemCount === 2) {
+                                    $layoutColumns = 2;
+                                    $layoutRows = 1;
+                                    $layoutPreset = 2;
+                                } elseif ($itemCount <= 4) {
+                                    $layoutColumns = 2;
+                                    $layoutRows = 2;
+                                    $layoutPreset = 4;
+                                } elseif ($itemCount <= 6) {
+                                    $layoutColumns = 2;
+                                    $layoutRows = 3;
+                                    $layoutPreset = 6;
+                                } elseif ($itemCount <= 8) {
+                                    $layoutColumns = 2;
+                                    $layoutRows = 4;
+                                    $layoutPreset = 8;
+                                } elseif ($itemCount === 9) {
+                                    $layoutColumns = 3;
+                                    $layoutRows = 3;
+                                    $layoutPreset = 9;
+                                } else {
+                                    $layoutColumns = 3;
+                                    $layoutRows = 4;
+                                    $layoutPreset = 12;
+                                }
                             @endphp
 
                             <section class="menu-section">
@@ -908,7 +1032,11 @@
 
                                 {{-- CATEGORY ITEMS --}}
 
-                                <div class="section-items">
+                                <div
+                                    class="section-items tv-layout-grid tv-layout-{{ $layoutPreset }}"
+                                    style="--tv2-item-columns: {{ $layoutColumns }}; --tv2-item-rows: {{ $layoutRows }};"
+                                    data-layout-count="{{ $itemCount }}"
+                                >
 
                                     @forelse ($section['items'] as $item)
 
