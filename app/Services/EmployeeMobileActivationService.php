@@ -42,6 +42,7 @@ class EmployeeMobileActivationService
                 ->gt($now->copy()->subSeconds(self::COOLDOWN_SECONDS))) return null;
 
             DB::table('employee_mobile_activation_challenges')->where('employee_id', $employee->id)
+                ->where('organization_id', $organizationId)
                 ->whereNull('consumed_at')->whereNull('revoked_at')
                 ->update(['revoked_at' => $now, 'updated_at' => $now]);
 

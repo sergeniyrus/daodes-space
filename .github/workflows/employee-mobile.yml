@@ -1,0 +1,55 @@
+name: Employee mobile checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "bootstrap/app.php"
+      - "routes/api.php"
+      - "database/migrations/**"
+      - "tests/Feature/EmployeeMobileApiTest.php"
+      - "employee-mobile/**"
+      - ".github/workflows/employee-mobile.yml"
+  push:
+    branches: [feature/employee-mobile-app]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Laravel employee API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bcmath, ctype, curl, dom, fileinfo, mbstring, pdo_sqlite, xml
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run employee API tests
+        run: php artisan test --filter=EmployeeMobileApiTest
+
+  android-client:
+    name: Expo type and dependency checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: employee-mobile/package.json
+      - name: Install app dependencies
+        working-directory: employee-mobile
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        working-directory: employee-mobile
+        run: npm run typecheck
+      - name: Expo dependency diagnostics
+        working-directory: employee-mobile
+        run: npx expo-doctor
