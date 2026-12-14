@@ -83,6 +83,7 @@ export default function App() {
       setOrganizationId(id);
       setRole(context.membership.role);
       setScreen("home");
+      await loadNotifications(id);
       if (context.membership.role === "admin") {
         const [stats, staff] = await Promise.all([api.adminOverview(id), api.adminTeam(id)]);
         setOverview(stats.stats);
@@ -105,6 +106,7 @@ export default function App() {
     setRefreshing(true);
     setMessage("");
     try {
+      await loadNotifications(organizationId).catch(() => undefined);
       if (role === "admin") {
         const [stats, staff] = await Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)]);
         setOverview(stats.stats);
@@ -112,7 +114,7 @@ export default function App() {
         setTeam(staff.data);
         if (screen === "orders") await loadOrders(organizationId, role);
         loadNotifications(organizationId).catch(() => undefined);
-      } else {
+      } else if (role === "cook" || role === "courier") {
         await loadOrders(organizationId, role);
       }
     } catch (error) {
@@ -125,6 +127,7 @@ export default function App() {
   useEffect(() => {
     if (!employee || !organizationId) return;
     const timer = setInterval(() => {
+      loadNotifications(organizationId).catch(() => undefined);
       if (role === "admin") {
         Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)])
           .then(([stats, staff]) => {
