@@ -1156,6 +1156,24 @@
     border-radius: 9px;
     background: rgba(255, 255, 255, .035);
 }
+.tv2-layout-preview {
+    display: block;
+    position: relative;
+    cursor: pointer;
+}
+.tv2-layout-preview input[type="radio"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.tv2-layout-preview:has(input[type="radio"]:checked) {
+    border-color: #f5d76e;
+    background: rgba(245, 215, 110, .13);
+    box-shadow: 0 0 0 2px rgba(245, 215, 110, .22);
+}
+.tv2-layout-preview:focus-within { outline: 2px solid #f5d76e; outline-offset: 2px; }
 .tv2-layout-preview-title {
     display: flex;
     align-items: center;
@@ -2402,11 +2420,23 @@
                     <a href="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" target="_blank" rel="noopener">Предпросмотр ↗</a>
                 </div>
 
+                <form method="POST" action="{{ route('organizations.tv.screens.settings', [$organization, $screen]) }}" class="tv-screen-settings">
+                    @csrf
+                    @method('PATCH')
+
+                    <label for="tv-screen-name-{{ $screen }}">Название экрана</label>
+                    <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
+
                 @if((int) $organization->id === 2 && (int) $screen === 2)
                     <p class="tv2-layout-preview-hint">
-                        Макеты карточек блюд на TV2. Сетка выбирается автоматически по количеству позиций в разделе.
+                        Выберите сетку карточек. Она применяется ко всем разделам на TV2. «Авто» сохраняет прежний подбор по количеству блюд.
                     </p>
                     <div class="tv2-layout-previews" aria-label="Варианты разметки блюд TV2">
+                        <label class="tv2-layout-preview">
+                            <input type="radio" name="screen_layout" value="0" @checked((int) old('screen_layout', $tvScreenConfig['layout'] ?? 0) === 0)>
+                            <div class="tv2-layout-preview-title"><span>Авто</span><small>автоподбор</small></div>
+                            <div class="tv2-layout-preview-screen"><div class="tv2-layout-preview-logo"></div><div class="tv2-layout-preview-items" style="--preview-columns: 2; --preview-rows: 2;"><span></span><span></span><span></span><span></span></div></div>
+                        </label>
                         @foreach([
                             ['count' => 1, 'columns' => 1, 'rows' => 1],
                             ['count' => 2, 'columns' => 2, 'rows' => 1],
@@ -2416,7 +2446,8 @@
                             ['count' => 9, 'columns' => 3, 'rows' => 3],
                             ['count' => 12, 'columns' => 3, 'rows' => 4],
                         ] as $layoutPreview)
-                            <div class="tv2-layout-preview">
+                            <label class="tv2-layout-preview">
+                                <input type="radio" name="screen_layout" value="{{ $layoutPreview['count'] }}" @checked((int) old('screen_layout', $tvScreenConfig['layout'] ?? 0) === $layoutPreview['count'])>
                                 <div class="tv2-layout-preview-title">
                                     <span>{{ $layoutPreview['count'] }} {{ $layoutPreview['count'] === 1 ? 'блюдо' : ($layoutPreview['count'] >= 2 && $layoutPreview['count'] <= 4 ? 'блюда' : 'блюд') }}</span>
                                     <small>{{ $layoutPreview['columns'] }} × {{ $layoutPreview['rows'] }}</small>
@@ -2432,17 +2463,11 @@
                                         @endfor
                                     </div>
                                 </div>
-                            </div>
+                            </label>
                         @endforeach
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('organizations.tv.screens.settings', [$organization, $screen]) }}" class="tv-screen-settings">
-                    @csrf
-                    @method('PATCH')
-
-                    <label for="tv-screen-name-{{ $screen }}">Название экрана</label>
-                    <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
                     <label for="tv-background-fit-{{ $screen }}">Отображение фона</label>
                     <select id="tv-background-fit-{{ $screen }}" name="background_fit">
