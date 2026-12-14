@@ -819,10 +819,19 @@
 </head>
 <body>
     @php
-        $wokSection = $sections->firstWhere('id', 18);
-        $pastaSection = $sections->firstWhere('id', 19);
-        $grillSection = $sections->firstWhere('id', 35);
-        $hotdogsSection = $sections->firstWhere('id', 34);
+        // Все разделы TV1 берутся из назначения «Экран TV» в менеджере меню.
+        // Распределяем их по трём колонкам, сохраняя порядок sort_order из контроллера.
+        $tv1Columns = [[], [], []];
+        $tv1SectionCount = $sections->count();
+
+        foreach ($sections as $sectionIndex => $section) {
+            $columnIndex = min(
+                2,
+                (int) floor($sectionIndex * 3 / max(1, $tv1SectionCount))
+            );
+
+            $tv1Columns[$columnIndex][] = $section;
+        }
     @endphp
 
     <main class="tv1-page">
@@ -838,171 +847,64 @@
         </header>
 
         <div class="tv1-columns">
-            <div class="tv1-column">
-                @if ($wokSection)
-                    <section class="tv1-panel tv1-panel--wok">
-                        <h2 class="tv1-section-title">Лапша WOK</h2>
-                        <div class="tv1-grid" style="--item-count: {{ max(1, $wokSection->items->count()) }}">
-                            @forelse ($wokSection->items as $item)
-                                <article class="tv1-card">
-                                    <div class="tv1-photo">
-                                        @if ($item->image_url)
-                                            <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
-                                        @else
-                                            <div class="tv1-photo-placeholder">Фото блюда</div>
-                                        @endif
-                                    </div>
-                                    <div class="tv1-content">
-                                        <div>
-                                            <h3 class="tv1-name">{{ $item->name }}</h3>
-                                            @if ($item->description)
-                                                <div class="tv1-description">{{ $item->description }}</div>
-                                            @endif
-                                        </div>
-                                        <div class="tv1-meta">
-                                            <span class="tv1-weight">
-                                                @if ($item->weight !== null)
-                                                    {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                                @endif
-                                                {{ $item->unit }}
-                                            </span>
-                                            <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
-                                        </div>
-                                    </div>
-                                </article>
-                            @empty
-                                <div class="tv1-empty">В этом разделе пока нет доступных блюд</div>
-                            @endforelse
-                        </div>
-                    </section>
-                @else
-                    <div class="tv1-panel"><div class="tv1-empty">Раздел «Лапша WOK» не найден</div></div>
-                @endif
-            </div>
+            @foreach ($tv1Columns as $columnIndex => $columnSections)
+                <div class="tv1-column {{ $columnIndex === 1 ? 'tv1-middle' : '' }}">
+                    @foreach ($columnSections as $section)
+                        @php
+                            $sectionName = mb_strtolower($section->name);
+                            $panelModifier = match (true) {
+                                str_contains($sectionName, 'паста') => 'tv1-panel--pasta',
+                                str_contains($sectionName, 'куриц') || str_contains($sectionName, 'гриль') => 'tv1-panel--grill',
+                                str_contains($sectionName, 'хот-дог') || str_contains($sectionName, 'хот дог') => 'tv1-panel--hotdogs',
+                                default => 'tv1-panel--wok',
+                            };
+                        @endphp
 
-            <div class="tv1-column tv1-middle">
-                @if ($pastaSection)
-                    <section class="tv1-panel tv1-panel--pasta" style="--section-weight: {{ max(1, $pastaSection->items->count()) }}">
-                        <h2 class="tv1-section-title">Паста</h2>
-                        <div class="tv1-grid" style="--item-count: {{ max(1, $pastaSection->items->count()) }}">
-                            @forelse ($pastaSection->items as $item)
-                                <article class="tv1-card">
-                                    <div class="tv1-photo">
-                                        @if ($item->image_url)
-                                            <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
-                                        @else
-                                            <div class="tv1-photo-placeholder">Фото блюда</div>
-                                        @endif
-                                    </div>
-                                    <div class="tv1-content">
-                                        <div>
-                                            <h3 class="tv1-name">{{ $item->name }}</h3>
-                                            @if ($item->description)
-                                                <div class="tv1-description">{{ $item->description }}</div>
-                                            @endif
-                                        </div>
-                                        <div class="tv1-meta">
-                                            <span class="tv1-weight">
-                                                @if ($item->weight !== null)
-                                                    {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                                @endif
-                                                {{ $item->unit }}
-                                            </span>
-                                            <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
-                                        </div>
-                                    </div>
-                                </article>
-                            @empty
-                                <div class="tv1-empty">В этом разделе пока нет доступных блюд</div>
-                            @endforelse
-                        </div>
-                    </section>
-                @else
-                    <div class="tv1-panel tv1-panel--pasta"><div class="tv1-empty">Раздел «Паста» не найден</div></div>
-                @endif
+                        <section class="tv1-panel {{ $panelModifier }}"
+                            @if ($columnIndex === 1)
+                                style="--section-weight: {{ max(1, $section->items->count()) }}"
+                            @endif
+                        >
+                            <h2 class="tv1-section-title">{{ $section->name }}</h2>
 
-                @if ($grillSection)
-                    <section class="tv1-panel tv1-panel--grill" style="--section-weight: {{ max(1, $grillSection->items->count()) }}">
-                        <h2 class="tv1-section-title">Курица на гриле</h2>
-                        <div class="tv1-grid" style="--item-count: {{ max(1, $grillSection->items->count()) }}">
-                            @forelse ($grillSection->items as $item)
-                                <article class="tv1-card">
-                                    <div class="tv1-photo">
-                                        @if ($item->image_url)
-                                            <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
-                                        @else
-                                            <div class="tv1-photo-placeholder">Фото блюда</div>
-                                        @endif
-                                    </div>
-                                    <div class="tv1-content">
-                                        <div>
-                                            <h3 class="tv1-name">{{ $item->name }}</h3>
-                                            @if ($item->description)
-                                                <div class="tv1-description">{{ $item->description }}</div>
+                            <div class="tv1-grid" style="--item-count: {{ max(1, $section->items->count()) }}">
+                                @forelse ($section->items as $item)
+                                    <article class="tv1-card">
+                                        <div class="tv1-photo">
+                                            @if ($item->image_url)
+                                                <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
+                                            @else
+                                                <div class="tv1-photo-placeholder">Фото блюда</div>
                                             @endif
                                         </div>
-                                        <div class="tv1-meta">
-                                            <span class="tv1-weight">
-                                                @if ($item->weight !== null)
-                                                    {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                                @endif
-                                                {{ $item->unit }}
-                                            </span>
-                                            <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
-                                        </div>
-                                    </div>
-                                </article>
-                            @empty
-                                <div class="tv1-empty">В этом разделе пока нет доступных блюд</div>
-                            @endforelse
-                        </div>
-                    </section>
-                @else
-                    <div class="tv1-panel tv1-panel--grill"><div class="tv1-empty">Раздел «Курица на гриле» не найден</div></div>
-                @endif
-            </div>
 
-            <div class="tv1-column">
-                @if ($hotdogsSection)
-                    <section class="tv1-panel tv1-panel--hotdogs">
-                        <h2 class="tv1-section-title">Хот-доги</h2>
-                        <div class="tv1-grid" style="--item-count: {{ max(1, $hotdogsSection->items->count()) }}">
-                            @forelse ($hotdogsSection->items as $item)
-                                <article class="tv1-card">
-                                    <div class="tv1-photo">
-                                        @if ($item->image_url)
-                                            <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
-                                        @else
-                                            <div class="tv1-photo-placeholder">Фото блюда</div>
-                                        @endif
-                                    </div>
-                                    <div class="tv1-content">
-                                        <div>
-                                            <h3 class="tv1-name">{{ $item->name }}</h3>
-                                            @if ($item->description)
-                                                <div class="tv1-description">{{ $item->description }}</div>
-                                            @endif
-                                        </div>
-                                        <div class="tv1-meta">
-                                            <span class="tv1-weight">
-                                                @if ($item->weight !== null)
-                                                    {{ number_format((float) $item->weight, 0, ',', ' ') }}
+                                        <div class="tv1-content">
+                                            <div>
+                                                <h3 class="tv1-name">{{ $item->name }}</h3>
+                                                @if ($item->description)
+                                                    <div class="tv1-description">{{ $item->description }}</div>
                                                 @endif
-                                                {{ $item->unit }}
-                                            </span>
-                                            <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                            </div>
+
+                                            <div class="tv1-meta">
+                                                <span class="tv1-weight">
+                                                    @if ($item->weight !== null)
+                                                        {{ number_format((float) $item->weight, 0, ',', ' ') }}
+                                                    @endif
+                                                    {{ $item->unit }}
+                                                </span>
+                                                <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                            </div>
                                         </div>
-                                    </div>
-                                </article>
-                            @empty
-                                <div class="tv1-empty">В этом разделе пока нет доступных блюд</div>
-                            @endforelse
-                        </div>
-                    </section>
-                @else
-                    <div class="tv1-panel tv1-panel--hotdogs"><div class="tv1-empty">Раздел «Хот-доги» не найден</div></div>
-                @endif
-            </div>
+                                    </article>
+                                @empty
+                                    <div class="tv1-empty">В этом разделе пока нет доступных блюд</div>
+                                @endforelse
+                            </div>
+                        </section>
+                    @endforeach
+                </div>
+            @endforeach
         </div>
     </main>
 
