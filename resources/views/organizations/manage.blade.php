@@ -2418,7 +2418,7 @@
                         ] as $layoutPreview)
                             <div class="tv2-layout-preview">
                                 <div class="tv2-layout-preview-title">
-                                    <span>{{ $layoutPreview['count'] }} {{ $layoutPreview['count'] === 1 ? 'блюдо' : 'блюд' }}</span>
+                                    <span>{{ $layoutPreview['count'] }} {{ $layoutPreview['count'] === 1 ? 'блюдо' : ($layoutPreview['count'] >= 2 && $layoutPreview['count'] <= 4 ? 'блюда' : 'блюд') }}</span>
                                     <small>{{ $layoutPreview['columns'] }} × {{ $layoutPreview['rows'] }}</small>
                                 </div>
                                 <div class="tv2-layout-preview-screen">
