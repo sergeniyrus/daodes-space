@@ -833,47 +833,85 @@
         .menu-section[data-section-id="14"] .item-inline-price,
         .menu-section[data-section-id="14"] .item-price { color: var(--tv2-price); }
 
-        /* Увеличенная типографика TV2: название, описание, вес и цена. */
-        .section-title { font-size: clamp(25px, 2vw, 38px); }
+        /* TV2: увеличенные фотографии и крупная читаемая типографика для всех сеток. */
+        .tv2-item-photo {
+            flex: 0 0 clamp(88px, 8vw, 145px);
+            width: clamp(88px, 8vw, 145px);
+            max-width: 38%;
+            aspect-ratio: 1 / 1;
+            margin-right: clamp(10px, 1vw, 18px);
+            border-radius: 12px;
+        }
+        .tv-layout-grid > .menu-card {
+            padding: clamp(8px, .85vw, 15px);
+            gap: 0;
+        }
         .tv-layout-grid .item-heading .item-name {
-            font-size: clamp(21px, 1.55vw, 31px);
+            font-size: clamp(24px, 1.75vw, 36px);
             line-height: 1.18;
         }
+        .section-title {
+            font-size: clamp(29px, 2.2vw, 42px);
+            line-height: 1.16;
+        }
         .tv-layout-grid .item-description {
-            font-size: clamp(15px, 1.08vw, 21px);
-            line-height: 1.32;
+            font-size: clamp(17px, 1.2vw, 23px);
+            line-height: 1.3;
             -webkit-line-clamp: 3;
         }
         .tv-layout-grid .item-weight,
         .tv-layout-grid .item-inline-weight {
-            font-size: clamp(16px, 1.12vw, 22px);
+            font-size: clamp(18px, 1.25vw, 25px);
         }
         .tv-layout-grid .item-price,
         .tv-layout-grid .item-inline-price {
-            font-size: clamp(21px, 1.55vw, 31px);
+            font-size: clamp(24px, 1.75vw, 35px);
         }
-        .tv-layout-1 .item-name { font-size: clamp(32px, 2.8vw, 52px); }
+        .tv-layout-1 .item-name { font-size: clamp(38px, 3.1vw, 58px); }
         .tv-layout-2 .item-name,
-        .tv-layout-4 .item-name { font-size: clamp(25px, 2vw, 38px); }
+        .tv-layout-4 .item-name { font-size: clamp(30px, 2.2vw, 43px); }
         .tv-layout-6 .item-name,
         .tv-layout-8 .item-name,
         .tv-layout-9 .item-name,
-        .tv-layout-12 .item-name { font-size: clamp(21px, 1.55vw, 31px); }
+        .tv-layout-12 .item-name { font-size: clamp(24px, 1.75vw, 36px); }
         .tv-layout-1 .item-description,
         .tv-layout-2 .item-description,
-        .tv-layout-4 .item-description { font-size: clamp(17px, 1.25vw, 24px); }
+        .tv-layout-4 .item-description { font-size: clamp(19px, 1.4vw, 27px); }
         .tv-layout-1 .item-weight,
         .tv-layout-1 .item-inline-weight,
         .tv-layout-2 .item-weight,
         .tv-layout-2 .item-inline-weight,
         .tv-layout-4 .item-weight,
-        .tv-layout-4 .item-inline-weight { font-size: clamp(18px, 1.35vw, 26px); }
+        .tv-layout-4 .item-inline-weight { font-size: clamp(20px, 1.5vw, 29px); }
         .tv-layout-1 .item-price,
         .tv-layout-1 .item-inline-price,
         .tv-layout-2 .item-price,
         .tv-layout-2 .item-inline-price,
         .tv-layout-4 .item-price,
-        .tv-layout-4 .item-inline-price { font-size: clamp(23px, 1.8vw, 35px); }
+        .tv-layout-4 .item-inline-price { font-size: clamp(26px, 2vw, 39px); }
+
+        @media (max-width: 1200px) and (min-width: 801px) {
+            .tv2-item-photo {
+                flex-basis: clamp(82px, 8vw, 118px);
+                width: clamp(82px, 8vw, 118px);
+            }
+            .tv-layout-grid .item-heading .item-name { font-size: clamp(22px, 1.8vw, 30px); }
+            .tv-layout-grid .item-description { font-size: clamp(16px, 1.25vw, 19px); }
+        }
+
+        @media (max-width: 800px) {
+            .tv2-item-photo {
+                flex-basis: clamp(96px, 28vw, 150px);
+                width: clamp(96px, 28vw, 150px);
+                max-width: 40%;
+            }
+            .tv-layout-grid .item-heading .item-name { font-size: clamp(22px, 5vw, 30px); }
+            .tv-layout-grid .item-description { font-size: clamp(16px, 3.8vw, 21px); }
+            .tv-layout-grid .item-weight,
+            .tv-layout-grid .item-inline-weight { font-size: clamp(17px, 4vw, 22px); }
+            .tv-layout-grid .item-price,
+            .tv-layout-grid .item-inline-price { font-size: clamp(22px, 5vw, 29px); }
+        }
 
     </style>
 </head>
