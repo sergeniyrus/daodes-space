@@ -749,6 +749,10 @@
         }
         .tv7-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
         .tv7-variants .tv7-meta { margin-top:0; }
+.tv7-variants { grid-column:3; grid-row:1; display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; padding:clamp(6px,.6vw,11px); }
+        .tv7-variants .tv7-meta { height:auto; margin:0; padding:3px 4px; }
+        .tv7-variants .tv7-weight { margin:3px 0 0; font-size:clamp(10px,.8vw,15px); }
+        .tv7-variants .tv7-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 7])
