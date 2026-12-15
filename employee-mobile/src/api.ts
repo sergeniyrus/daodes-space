@@ -94,6 +94,14 @@ export const api = {
     request<{ organization: { id: number; name: string }; stats: Record<string, number>; paid_today: string | number }>(`/organizations/${organizationId}/admin/overview`),
   adminTeam: (organizationId: number) =>
     request<{ data: { id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[] }>(`/organizations/${organizationId}/admin/team`),
+  adminInviteEmployee: (organizationId: number, phone: string, role: "cook" | "courier") =>
+    request<{ message: string }>(`/organizations/${organizationId}/admin/team/invite`, json("POST", { phone, role })),
+  adminUpdateEmployee: (organizationId: number, membershipId: number, data: { role?: "cook" | "courier"; status?: "active" | "blocked" }) =>
+    request<{ message: string }>(`/organizations/${organizationId}/admin/team/${membershipId}`, json("PATCH", data)),
+  organizationChat: (organizationId: number) =>
+    request<{ data: { id: number; employee_id: number; employee_name: string; body: string; created_at: string }[] }>(`/organizations/${organizationId}/chat`),
+  sendOrganizationMessage: (organizationId: number, body: string) =>
+    request<{ message: string; data: { id: number; employee_id: number; employee_name: string; body: string; created_at: string } }>(`/organizations/${organizationId}/chat`, json("POST", { body })),
   notifications: (organizationId: number) =>
     request<{ unread_count: number; notifications: EmployeeNotification[] }>("/organizations/" + organizationId + "/notifications"),
   markNotificationRead: (organizationId: number, notificationId: number) =>

@@ -7,7 +7,7 @@ import { api, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
 type Mode = "login" | "activate" | "recovery";
-type Screen = "organizations" | "home" | "orders" | "team" | "notifications";
+type Screen = "organizations" | "home" | "orders" | "team" | "chat" | "notifications";
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("login");
@@ -27,6 +27,10 @@ export default function App() {
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [paidToday, setPaidToday] = useState<string | number>(0);
   const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
+  const [invitePhone, setInvitePhone] = useState("");
+  const [inviteRole, setInviteRole] = useState<"cook" | "courier">("cook");
+  const [chatMessages, setChatMessages] = useState<{ id: number; employee_id: number; employee_name: string; body: string; created_at: string }[]>([]);
+  const [chatDraft, setChatDraft] = useState("");
   const [notifications, setNotifications] = useState<{ id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null }[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [orderSearch, setOrderSearch] = useState("");
@@ -78,6 +82,42 @@ export default function App() {
     }
   }, [orderSearch, orderStatusFilter, orderPaymentFilter]);
 
+  const loadChat = useCallback(async (id: number) => {
+    const result = await api.organizationChat(id);
+    setChatMessages(result.data);
+  }, []);
+
+  const inviteEmployee = async () => {
+    if (!organizationId || !invitePhone.trim()) { setMessage("Укажите телефон с подтверждённым номером."); return; }
+    setBusy(true); setMessage("");
+    try {
+      await api.adminInviteEmployee(organizationId, invitePhone.trim(), inviteRole);
+      const staff = await api.adminTeam(organizationId);
+      setTeam(staff.data); setInvitePhone(""); setMessage("Сотрудник добавлен в команду.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось добавить сотрудника."); }
+    finally { setBusy(false); }
+  };
+
+  const updateEmployee = async (id: number, data: { role?: "cook" | "courier"; status?: "active" | "blocked" }) => {
+    if (!organizationId) return;
+    setBusy(true); setMessage("");
+    try {
+      await api.adminUpdateEmployee(organizationId, id, data);
+      const staff = await api.adminTeam(organizationId); setTeam(staff.data);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось изменить доступ."); }
+    finally { setBusy(false); }
+  };
+
+  const sendChatMessage = async () => {
+    if (!organizationId || !chatDraft.trim() || busy) return;
+    setBusy(true); setMessage("");
+    try {
+      const result = await api.sendOrganizationMessage(organizationId, chatDraft.trim());
+      setChatMessages(current => [...current, result.data].slice(-100)); setChatDraft("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось отправить сообщение."); }
+    finally { setBusy(false); }
+  };
+
   const loadNotifications = useCallback(async (id: number) => {
     const result = await api.notifications(id);
     setNotifications(result.notifications);
@@ -109,7 +149,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [loadOrders, loadNotifications]);
+  }, [loadOrders, loadNotifications, loadChat]);
 
   const refresh = useCallback(async () => {
     if (!organizationId) return;
@@ -123,6 +163,7 @@ export default function App() {
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
         if (screen === "orders") await loadOrders(organizationId, role);
+        if (screen === "chat") await loadChat(organizationId);
         loadNotifications(organizationId).catch(() => undefined);
       } else if (role === "cook" || role === "courier") {
         await loadOrders(organizationId, role);
@@ -138,6 +179,7 @@ export default function App() {
     if (!employee || !organizationId) return;
     const timer = setInterval(() => {
       loadNotifications(organizationId).catch(() => undefined);
+      if (screen === "chat") loadChat(organizationId).catch(() => undefined);
       if (role === "admin") {
         Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)])
           .then(([stats, staff]) => {
@@ -153,7 +195,7 @@ export default function App() {
       }
     }, 25000);
     return () => clearInterval(timer);
-  }, [employee, organizationId, role, screen, loadOrders, loadNotifications]);
+  }, [employee, organizationId, role, screen, loadOrders, loadNotifications, loadChat]);
 
   const doLogin = async () => {
     setBusy(true); setMessage("");
@@ -303,6 +345,7 @@ export default function App() {
               <NavButton label="Заказы" active={screen === "orders"} onPress={() => setScreen("orders")} />
               <NavButton label="Команда" active={screen === "team"} onPress={() => setScreen("team")} />
             </>}
+            <NavButton label="Чат" active={screen === "chat"} onPress={() => { setScreen("chat"); organizationId && loadChat(organizationId).catch(error => setMessage(error.message)); }} />
             <NavButton label={unreadCount ? `Уведомления ${unreadCount}` : "Уведомления"} active={screen === "notifications"} onPress={() => setScreen("notifications")} />
             <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
           </View>
@@ -323,8 +366,36 @@ export default function App() {
               </View>
             ) : screen === "team" ? (
               <View style={styles.panel}>
-                <Text style={styles.sectionTitle}>Команда · только просмотр</Text>
-                {team.map(person => <View key={person.id} style={styles.teamRow}><View style={styles.flex}><Text style={styles.cardTitle}>{person.name}</Text><Text style={styles.muted}>{person.phone} · {roleName(person.role)}</Text></View><Text style={styles.status}>{person.status === "active" ? "Активен" : person.status === "pending" ? "Ожидает" : "Заблокирован"}</Text></View>)}
+                <Text style={styles.sectionTitle}>Управление командой</Text>
+                <Text style={styles.muted}>Добавлять можно только сотрудников с подтверждённым телефоном.</Text>
+                <TextInput value={invitePhone} onChangeText={setInvitePhone} placeholder="+79991234567" placeholderTextColor="#8b9788" keyboardType="phone-pad" style={styles.searchInput} />
+                <View style={styles.filterRow}>
+                  <FilterChip label="Повар" active={inviteRole === "cook"} onPress={() => setInviteRole("cook")} />
+                  <FilterChip label="Курьер" active={inviteRole === "courier"} onPress={() => setInviteRole("courier")} />
+                </View>
+                <PrimaryButton title="Добавить сотрудника" onPress={inviteEmployee} busy={busy} />
+                {team.map(person => <View key={person.id} style={styles.teamRow}>
+                  <View style={styles.flex}>
+                    <Text style={styles.cardTitle}>{person.name}</Text><Text style={styles.muted}>{person.phone} · {roleName(person.role)}</Text>
+                    {person.role !== "admin" ? <View style={styles.filterRow}>
+                      <FilterChip label="Повар" active={person.role === "cook"} onPress={() => updateEmployee(person.id, { role: "cook" })} />
+                      <FilterChip label="Курьер" active={person.role === "courier"} onPress={() => updateEmployee(person.id, { role: "courier" })} />
+                      <FilterChip label={person.status === "active" ? "Блокировать" : "Включить"} active={false} onPress={() => updateEmployee(person.id, { status: person.status === "active" ? "blocked" : "active" })} />
+                    </View> : null}
+                  </View><Text style={styles.status}>{person.status === "active" ? "Активен" : person.status === "pending" ? "Ожидает" : "Заблокирован"}</Text>
+                </View>)}
+              </View>
+            ) : screen === "chat" ? (
+              <View style={styles.panel}>
+                <Text style={styles.sectionTitle}>Чат организации</Text>
+                <Text style={styles.muted}>Общая переписка активных сотрудников. Требуется подтверждённый телефон.</Text>
+                {chatMessages.map(item => <View key={item.id} style={styles.chatBubble}>
+                  <Text style={styles.chatAuthor}>{item.employee_name} · {new Date(item.created_at).toLocaleTimeString()}</Text>
+                  <Text style={styles.chatBody}>{item.body}</Text>
+                </View>)}
+                {!chatMessages.length ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
+                <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Сообщение команде…" placeholderTextColor="#8b9788" multiline style={styles.chatInput} />
+                <PrimaryButton title="Отправить" onPress={sendChatMessage} busy={busy} />
               </View>
             ) : (
               <View style={styles.panel}>
@@ -479,6 +550,10 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eff2ed" },
   statValue: { color: "#425735", fontSize: 18, fontWeight: "800" },
   teamRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#eff2ed", gap: 8 },
+  chatBubble: { alignSelf: "stretch", backgroundColor: "#f3f6ef", borderRadius: 12, padding: 11, borderWidth: 1, borderColor: "#e5ebdf", gap: 4 },
+  chatAuthor: { color: "#647a45", fontSize: 11, fontWeight: "800" },
+  chatBody: { color: "#273329", fontSize: 14, lineHeight: 20 },
+  chatInput: { minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fbfcfa", borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: "#243126", textAlignVertical: "top" },
   status: { color: "#6d7b60", fontSize: 12, fontWeight: "700" },
   orderCard: { borderWidth: 1, borderColor: "#e4e9e0", borderRadius: 13, padding: 13, gap: 8, marginTop: 8 },
   orderTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
