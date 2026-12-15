@@ -248,8 +248,8 @@ export default function App() {
     setBusy(true); setMessage("");
     try {
       const result = await api.login(phone.trim(), password);
-      setApiToken(result.token);
-      await storage.saveToken(result.token);
+      setApiToken(result.access_token);
+      await storage.saveToken(result.access_token);
       setEmployee(result.employee);
       setScreen("organizations");
       setMode("login");
