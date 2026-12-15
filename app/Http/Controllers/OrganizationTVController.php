@@ -137,6 +137,37 @@ class OrganizationTVController extends Controller
         // Экраны 2 и 3 используют отдельные копии шаблонов TV2/TV3.
         // Товары и названия разделов берутся из текущей организации.
         $menuItems = $sections->flatMap(fn ($section) => $section->items)->values();
+
+        // Единое представление блюд для TV1/TV4/TV5/TV6/TV7/TV8:
+        // одинаковые названия внутри одного раздела показываются одной карточкой,
+        // а исходные модели остаются отдельными вариантами с собственными весом и ценой.
+        $sections->each(function ($section) {
+            $section->setAttribute(
+                'tv_display_items',
+                $section->items
+                    ->groupBy(function ($item) {
+                        $name = preg_replace('/\\s+/u', ' ', trim((string) $item->name));
+
+                        return mb_strtolower($name) . '|' . mb_strtolower(preg_replace('/\\s+/u', ' ', trim((string) ($item->unit ?? ''))));
+                    })
+                    ->map(function ($items) {
+                        $first = $items->first();
+                        $description = $items->first(fn ($item) => filled($item->description));
+                        $image = $items->first(fn ($item) => filled($item->image_url));
+
+                        return (object) [
+                            'name' => trim((string) $first->name),
+                            'description' => $description?->description,
+                            'image_url' => $image?->image_url,
+                            'variants' => $items
+                                ->sortBy(fn ($item) => $item->weight === null ? PHP_FLOAT_MAX : (float) $item->weight)
+                                ->values(),
+                        ];
+                    })
+                    ->values()
+            );
+        });
+
         $sectionNames = $sections->pluck('name', 'id');
 
         $screenCount = max(1, (int) ($organization->tv_screens_count ?? 3));
@@ -166,6 +197,7 @@ class OrganizationTVController extends Controller
             : 'cover';
 
         $viewData = [
+            'screenNumber' => $screen,
             'organization' => $organization,
             'screen' => $screen,
             'screenCount' => $screenCount,
@@ -208,6 +240,7 @@ class OrganizationTVController extends Controller
                 'font_weight' => 800,
                 'line_height' => 1.2,
                 'grid_columns' => 0,
+                'dish_columns' => 0,
                 'card_gap' => 12,
                 'card_padding' => 12,
                 'image_size' => 28,
@@ -352,6 +385,7 @@ class OrganizationTVController extends Controller
             'design.font_weight' => ['required', 'integer', 'min:400', 'max:900'],
             'design.line_height' => ['required', 'numeric', 'min:0.9', 'max:1.8'],
             'design.grid_columns' => ['required', 'integer', 'in:0,1,2,3,4'],
+            'design.dish_columns' => ['required', 'integer', 'in:0,1,2,3'],
             'design.card_gap' => ['required', 'integer', 'min:0', 'max:40'],
             'design.card_padding' => ['required', 'integer', 'min:0', 'max:40'],
             'design.image_size' => ['required', 'integer', 'min:12', 'max:45'],
@@ -506,6 +540,7 @@ class OrganizationTVController extends Controller
                 'design.font_weight' => ['nullable', 'integer', 'min:400', 'max:900'],
                 'design.line_height' => ['nullable', 'numeric', 'min:0.9', 'max:1.8'],
                 'design.grid_columns' => ['nullable', 'integer', 'in:0,1,2,3,4'],
+                'design.dish_columns' => ['nullable', 'integer', 'in:0,1,2,3'],
                 'design.card_gap' => ['nullable', 'integer', 'min:0', 'max:40'],
                 'design.card_padding' => ['nullable', 'integer', 'min:0', 'max:40'],
                 'design.image_size' => ['nullable', 'integer', 'min:12', 'max:45'],

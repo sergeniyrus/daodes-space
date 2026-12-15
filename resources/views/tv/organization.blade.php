@@ -654,8 +654,12 @@
                 font-weight: 700;
             }
         }
+        .tv-item-variants { display:flex; flex-direction:column; justify-content:center; gap:3px; flex:0 0 auto; min-width:0; }
+        .tv-item-variants .tv-item-meta { margin:0; }
+        .tv-shawarma-variant { display:flex; flex-direction:column; gap:2px; padding:3px 0; }
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 4])
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
     <main class="tv-page">

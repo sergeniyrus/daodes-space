@@ -666,6 +666,7 @@
 
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 3])
 </head>
 
 <body>
@@ -678,7 +679,7 @@
         */
         $groupedItems = $menuItems
             ->groupBy(function ($item) {
-                return (int) $item->menu_section_id . '|' . mb_strtolower(trim($item->name));
+                return (int) $item->menu_section_id . '|' . mb_strtolower(preg_replace('/\\s+/u', ' ', trim((string) $item->name)));
             })
             ->map(function ($items) {
                 $first = $items->first();

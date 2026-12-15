@@ -726,8 +726,15 @@
         .tv8-section--pasta .tv8-card::before {
             background:linear-gradient(90deg,transparent,#c49a6c,#d9bd96,transparent) !important;
         }
+        .tv8-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
+        .tv8-variants .tv8-meta { margin-top:0; }
+.tv8-variants { grid-column:3; grid-row:1; display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; padding:clamp(6px,.6vw,11px); }
+        .tv8-variants .tv8-meta { height:auto; margin:0; padding:3px 4px; }
+        .tv8-variants .tv8-weight { margin:3px 0 0; font-size:clamp(10px,.8vw,15px); }
+        .tv8-variants .tv8-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 8])
 </head>
 <body>
     <main class="tv8-page">
@@ -745,7 +752,7 @@
         @forelse ($sections as $section)
             <section class="tv8-section tv8-section--wok">
                 <div class="tv8-grid">
-                    @forelse ($section->items as $item)
+                    @forelse ($section->tv_display_items as $item)
                         <article class="tv8-card">
                             <div class="tv8-photo">
                                 @if ($item->image_url)
@@ -767,14 +774,18 @@
                                     @endif
                                 </div>
 
-                                <div class="tv8-meta">
-                                    <span class="tv8-weight">
-                                        @if ($item->weight !== null)
-                                            {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                        @endif
-                                        {{ $item->unit }}
-                                    </span>
-                                    <span class="tv8-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                <div class="tv8-variants">
+                                    @foreach ($item->variants as $variant)
+                                        <div class="tv8-meta">
+                                            <span class="tv8-weight">
+                                                @if ($variant->weight !== null)
+                                                    {{ number_format((float) $variant->weight, 0, ',', ' ') }}
+                                                @endif
+                                                {{ $variant->unit }}
+                                            </span>
+                                            <span class="tv8-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                         </article>

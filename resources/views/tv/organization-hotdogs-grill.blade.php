@@ -747,8 +747,15 @@
         .tv7-section--grill .tv7-card::before {
             background:linear-gradient(90deg,transparent,#8eaa78,#bdc99d,transparent) !important;
         }
+        .tv7-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
+        .tv7-variants .tv7-meta { margin-top:0; }
+.tv7-variants { grid-column:3; grid-row:1; display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; padding:clamp(6px,.6vw,11px); }
+        .tv7-variants .tv7-meta { height:auto; margin:0; padding:3px 4px; }
+        .tv7-variants .tv7-weight { margin:3px 0 0; font-size:clamp(10px,.8vw,15px); }
+        .tv7-variants .tv7-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 7])
 </head>
 <body>
     <main class="tv7-page">
@@ -770,7 +777,7 @@
 
             <section class="tv7-section {{ $isGrillSection ? 'tv7-section--grill' : 'tv7-section--hotdogs' }}">
                 <div class="tv7-grid">
-                    @forelse ($section->items as $item)
+                    @forelse ($section->tv_display_items as $item)
                         <article class="tv7-card">
                             <div class="tv7-photo">
                                 @if ($item->image_url)
@@ -792,14 +799,18 @@
                                     @endif
                                 </div>
 
-                                <div class="tv7-meta">
-                                    <span class="tv7-weight">
-                                        @if ($item->weight !== null)
-                                            {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                        @endif
-                                        {{ $item->unit }}
-                                    </span>
-                                    <span class="tv7-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                <div class="tv7-variants">
+                                    @foreach ($item->variants as $variant)
+                                        <div class="tv7-meta">
+                                            <span class="tv7-weight">
+                                                @if ($variant->weight !== null)
+                                                    {{ number_format((float) $variant->weight, 0, ',', ' ') }}
+                                                @endif
+                                                {{ $variant->unit }}
+                                            </span>
+                                            <span class="tv7-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                         </article>
