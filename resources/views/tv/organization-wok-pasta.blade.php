@@ -762,10 +762,10 @@
                         <article class="tv6-card">
                             <div class="tv6-photo">
                                 <img
-                                    src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}"
+                                    src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}"
                                     alt="{{ $item->name }}"
                                     loading="lazy"
-                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';"
+                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';"
                                 >
                             </div>
 
