@@ -178,6 +178,7 @@ class OrganizationTVController extends Controller
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
             'backgroundFit' => $backgroundFit,
+            'hasCustomScreenDesign' => !empty($screenConfig['design']) && is_array($screenConfig['design']),
             'screenDesign' => array_merge([
                 'font_family' => 'inter',
                 'title_size' => 52,
