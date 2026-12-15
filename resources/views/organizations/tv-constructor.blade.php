@@ -6,6 +6,11 @@
 
 @section('management-content')
 @php
+$configuredScreenName = trim((string) ($config['name'] ?? ''));
+$screenName = $configuredScreenName !== '' ? $configuredScreenName : 'TV-экран ' . $screen;
+if ((int) $screen === 1 && in_array($screenName, ['TV1', 'TV-экран 1'], true)) {
+    $screenName = 'НАШИ НОВИНКИ';
+}
 $defaults = [
  'font_family'=>'inter',
  'title_size'=>match((int)$screen){1=>72,2=>120,5,6,7,8=>60,default=>52},
@@ -89,7 +94,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
     <div class="studio-panel" style="margin-bottom:12px">
      <h2>Предпросмотр 16:9</h2>
      <div id="studio-canvas" class="studio-canvas">
-      <h2 id="preview-title">{{ $config['name'] ?? 'TV-экран '.$screen }}</h2>
+      <h2 id="preview-title">{{ $screenName }}</h2>
       <div id="preview-grid" class="studio-canvas-grid">
        <div class="studio-preview-card"><strong>Название блюда</strong><span>Описание и состав блюда</span><small>250 г · 500 ₽</small></div>
        <div class="studio-preview-card"><strong>Название блюда</strong><span>Свежие ингредиенты</span><small>300 г · 650 ₽</small></div>
@@ -101,7 +106,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
      <p class="studio-note">Ниже отображается настоящий TV-экран с меню организации. Изменения оформления применяются в предпросмотре сразу; новый состав разделов вступит в силу после сохранения.</p>
      <iframe id="studio-live-frame" title="Живой предпросмотр TV{{ $screen }}" src="{{ route('organization.tv',$organization) }}?screen={{ $screen }}" style="display:block;width:100%;aspect-ratio:16/9;min-height:460px;border:1px solid #536a7b;border-radius:10px;background:#fff"></iframe>
     </div>
-    <div class="studio-panel"><h2>Название экрана</h2><input class="tv-studio-btn" style="width:100%;text-align:left" name="screen_name" maxlength="60" value="{{ old('screen_name',$config['name'] ?? 'TV-экран '.$screen) }}" required></div>
+    <div class="studio-panel"><h2>Название экрана</h2><input class="tv-studio-btn" style="width:100%;text-align:left" name="screen_name" maxlength="60" value="{{ old('screen_name', $screenName) }}" required></div>
    </main>
    <aside class="studio-panel studio-settings-panel">
     <h2>7 готовых тем</h2>
@@ -134,6 +139,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
     <div class="studio-controls">
      @foreach(['grid_columns'=>'Колонки разделов (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
       <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" min="{{ $key==='grid_columns'?0:($key==='card_opacity'?20:0) }}" max="{{ $key==='grid_columns'?4:($key==='card_opacity'?100:($key==='image_size'?45:40)) }}"></label>
+     @endforeach
      <label>Колонки блюд внутри раздела
       <select name="design[dish_columns]" data-design="dish_columns">
        <option value="0" @selected((int)$d['dish_columns']===0)>Авто — по количеству блюд</option>
