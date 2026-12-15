@@ -1,6 +1,6 @@
 @php
     $design = is_array($screenDesign ?? null) ? $screenDesign : [];
-    $dishColumns = max(0, min(4, (int) ($design['dish_columns'] ?? 0)));
+    $dishColumns = max(0, min(8, (int) ($design['dish_columns'] ?? 0)));
     $dishRows = max(0, min(6, (int) ($design['dish_rows'] ?? 0)));
     $dishGridEnabled = $dishColumns > 0 || $dishRows > 0;
     $dishGridScreen = (int) ($dishGridScreen ?? 0);
