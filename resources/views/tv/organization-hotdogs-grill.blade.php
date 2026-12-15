@@ -759,7 +759,7 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv7-heading">
-                <h1 class="tv7-title">ХОТ-ДОГИ <span>&</span> КУРИЦА ГРИЛЬ</h1>
+                <h1 class="tv7-title">{{ mb_strtoupper($screenName) }}</h1>
             </div>
         </header>
 
