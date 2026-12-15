@@ -767,10 +767,10 @@
                         <article class="tv5-card">
                             <div class="tv5-photo">
                                 <img
-                                    src="{{ ($sourceItem?->image_url) ?: asset('images/org/' . $organization->id . '/not-img.png') }}"
+                                    src="{{ ($sourceItem?->image_url) ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}"
                                     alt="{{ $baseName }}"
                                     loading="lazy"
-                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';"
+                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';"
                                 >
                             </div>
 
