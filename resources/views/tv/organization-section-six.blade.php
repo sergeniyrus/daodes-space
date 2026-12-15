@@ -726,6 +726,7 @@
         .tv8-section--pasta .tv8-card::before {
             background:linear-gradient(90deg,transparent,#c49a6c,#d9bd96,transparent) !important;
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
