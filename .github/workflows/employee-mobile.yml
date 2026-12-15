@@ -82,6 +82,12 @@ jobs:
       - name: Align Expo SDK packages
         working-directory: employee-mobile
         run: npx expo install --fix
+      - name: Use the preinstalled JDK without Foojay toolchain downloads
+        working-directory: employee-mobile
+        run: |
+          FILE="node_modules/@react-native/gradle-plugin/settings.gradle.kts"
+          test -f "$FILE"
+          sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' "$FILE"
       - name: Generate Android native project
         working-directory: employee-mobile
         run: npx expo prebuild --platform android --no-install
