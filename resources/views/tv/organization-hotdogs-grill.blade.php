@@ -749,6 +749,7 @@
         }
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 7])
 </head>
 <body>
     <main class="tv7-page">
