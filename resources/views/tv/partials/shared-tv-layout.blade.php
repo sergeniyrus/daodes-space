@@ -1,7 +1,7 @@
 <style>
 /* Shared TV design contract: consistent brand header, category labels and dish cards.
    Individual screens keep their own menu logic, colors and category-specific details. */
-.tv1-header,.tv2-header,.tv3-header,.tv5-header,.tv6-header,.tv7-header,.tv8-header {
+.tv1-header,.tv2-header,.tv3-header,.tv5-header,.tv6-header,.tv7-header,.tv8-header,.tv-heading {
     display:flex !important;
     align-items:center !important;
     justify-content:space-between !important;
@@ -9,7 +9,7 @@
     padding-inline:clamp(8px,1vw,18px) !important;
     border-bottom:0 !important;
 }
-.tv1-header,.tv2-header,.tv3-header {
+.tv1-header,.tv2-header,.tv3-header,.tv-heading {
     flex:0 0 clamp(82px,15vh,150px) !important;
     min-height:clamp(82px,15vh,150px) !important;
     max-height:150px;
@@ -24,7 +24,7 @@
     max-height:none;
     margin:0 !important;
 }
-.tv1-logo,.tv2-logo,.tv3-logo,.tv5-logo,.tv6-logo,.tv7-logo,.tv8-logo {
+.tv-logo,.tv1-logo,.tv2-logo,.tv3-logo,.tv5-logo,.tv6-logo,.tv7-logo,.tv8-logo {
     display:block;
     flex:0 1 auto;
     width:clamp(125px,18vw,280px) !important;
@@ -39,9 +39,13 @@
     margin-left:auto;
     text-align:right;
 }
-.tv1-title,.tv2-screen-title,.tv3-title,.tv5-title,.tv6-title,.tv7-title,.tv8-title {
+.tv-number,.tv1-title,.tv2-screen-title,.tv3-title,.tv5-title,.tv6-title,.tv7-title,.tv8-title {
     margin:0 !important;
     color:#8d6038 !important;
+    padding:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
     font-size:clamp(27px,3.1vw,58px) !important;
     font-weight:950 !important;
     line-height:1.04 !important;
