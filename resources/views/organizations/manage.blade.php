@@ -1321,7 +1321,10 @@
 .tv-constructor-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:10px; margin-top:14px; }
 .tv-constructor-colors input { width:100%; height:38px; padding:3px; }
 .tv-constructor-preview { margin-top:14px; padding:10px; border-radius:10px; background:rgba(255,255,255,.06); }
-.tv-constructor-preview-card { display:flex; flex-direction:column; gap:5px; margin-top:8px; padding:12px; border-radius:10px; color:#39332c; background:#fff9ef; }
+ .tv-constructor-preview-stage { margin-top:8px; padding:12px; border-radius:10px; background:#e9e3d8; }
+.tv-constructor-preview-title { margin:0 0 8px; color:#39332c; font-size:1.35rem; }
+.tv-constructor-preview-section { margin:0 0 8px; color:#6b563e; font-size:1rem; }
+.tv-constructor-preview-card { display:flex; flex-direction:column; gap:5px; padding:12px; border-radius:10px; color:#39332c; background:#fff9ef; }
 .tv-constructor-preview-card b { font-size:1.1rem; }
 .tv-constructor-preview-card span { font-size:.85rem; }
 .tv-constructor-preview-card small { display:flex; justify-content:space-between; }
@@ -2420,7 +2423,7 @@
                     'line_height' => 1.2,
                     'grid_columns' => 0,
                     'card_gap' => 12,
-                    'card_padding' => $screen === 2 ? 12 : 0,
+                    'card_padding' => $screen === 2 ? 12 : ((int) $screen === 4 ? 8 : 0),
                     'image_size' => 28,
                     'card_radius' => 14,
                     'card_opacity' => $screen === 2 ? 68 : ((int) $screen === 4 ? 64 : 100),
@@ -2551,10 +2554,14 @@
                         </div>
                         <div class="tv-constructor-preview" aria-live="polite">
                             <strong>Предпросмотр оформления</strong>
-                            <div class="tv-constructor-preview-card">
-                                <b>Название блюда</b>
-                                <span>Описание блюда и состав</span>
-                                <small>250 г <strong>500 ₽</strong></small>
+                            <div class="tv-constructor-preview-stage">
+                                <h4 class="tv-constructor-preview-title">ЗАГОЛОВОК ЭКРАНА</h4>
+                                <h5 class="tv-constructor-preview-section">Раздел меню</h5>
+                                <div class="tv-constructor-preview-card">
+                                    <b>Название блюда</b>
+                                    <span>Описание блюда и состав</span>
+                                    <small>250 г <strong>500 ₽</strong></small>
+                                </div>
                             </div>
                         </div>
                     </details>
@@ -2694,7 +2701,7 @@ document.addEventListener('DOMContentLoaded', function () {
  let initialTab='overview';try{initialTab=sessionStorage.getItem(storageKey)||'overview';}catch(error){}
  const hashTab=window.location.hash.replace(/^#/, '');
  if(panels.some(panel=>panel.dataset.tabPanel===hashTab))initialTab=hashTab;
- @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout') || $errors->has('design') || $errors->has('design.title_size') || $errors->has('design.description_size') || $errors->has('design.item_size'))
+ @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout') || $errors->has('design') || $errors->has('design.title_size') || $errors->has('design.section_size') || $errors->has('design.description_size') || $errors->has('design.item_size') || $errors->has('design.weight_size') || $errors->has('design.price_size') || $errors->has('design.font_family') || $errors->has('design.font_weight') || $errors->has('design.line_height') || $errors->has('design.grid_columns') || $errors->has('design.card_gap') || $errors->has('design.card_padding') || $errors->has('design.image_size') || $errors->has('design.card_radius') || $errors->has('design.card_opacity') || $errors->has('design.background_color') || $errors->has('design.title_color') || $errors->has('design.section_color') || $errors->has('design.item_color') || $errors->has('design.description_color') || $errors->has('design.weight_color') || $errors->has('design.price_color') || $errors->has('design.card_color'))
  initialTab='tv';
  @elseif($errors->has('currency') || $errors->has('pickup_min_minutes') || $errors->has('delivery_enabled') || $errors->has('cash_payment_enabled') || $errors->has('delivery_zones') || $errors->has('delivery_origin_latitude') || $errors->has('delivery_origin_longitude') || $errors->has('working_hours') || $errors->has('timezone') || $errors->has('order_lead_minutes') || $errors->has('time_slot_minutes') || $errors->has('preorders_enabled'))
  initialTab='settings';
@@ -2851,19 +2858,38 @@ document.querySelectorAll('.tv-constructor').forEach((editor) => {
             georgia: 'Georgia, serif',
             verdana: 'Verdana, sans-serif'
         };
-        card.style.fontFamily = fontMap[value.font_family] || fontMap.inter;
-        card.style.backgroundColor = value.card_color || '#fff9ef';
+        const fontFamily = fontMap[value.font_family] || fontMap.inter;
+        const stage = editor.querySelector('.tv-constructor-preview-stage');
+        const title = editor.querySelector('.tv-constructor-preview-title');
+        const section = editor.querySelector('.tv-constructor-preview-section');
+        card.style.fontFamily = fontFamily;
+        if (stage) stage.style.backgroundColor = value.background_color || '#e9e3d8';
+        if (title) {
+            title.style.fontFamily = fontFamily;
+            title.style.fontSize = (value.title_size || 52) + 'px';
+            title.style.color = value.title_color || '#39332c';
+            title.style.fontWeight = value.font_weight || 900;
+        }
+        if (section) {
+            section.style.fontFamily = fontFamily;
+            section.style.fontSize = (value.section_size || 30) + 'px';
+            section.style.color = value.section_color || '#6b563e';
+            section.style.fontWeight = value.font_weight || 900;
+        }
+        card.style.backgroundColor = 'color-mix(in srgb, ' + (value.card_color || '#fff9ef') + ' ' + (value.card_opacity || 100) + '%, transparent)';
         card.style.color = value.item_color || '#39332c';
         card.style.borderRadius = (value.card_radius || 14) + 'px';
         card.style.padding = (value.card_padding || 12) + 'px';
         card.querySelector('b').style.fontSize = (value.item_size || 27) + 'px';
-        card.querySelector('b').style.fontWeight = value.font_weight || 800;
+        card.querySelector('b').style.fontWeight = value.font_weight || 900;
+        card.querySelector('b').style.lineHeight = value.line_height || 1.2;
+        card.querySelector('span').style.lineHeight = value.line_height || 1.2;
         card.querySelector('span').style.fontSize = (value.description_size || 18) + 'px';
         card.querySelector('span').style.color = value.description_color || '#655f56';
         card.querySelector('small').style.fontSize = (value.weight_size || 20) + 'px';
         card.querySelector('small strong').style.fontSize = (value.price_size || 34) + 'px';
         card.querySelector('small strong').style.color = value.price_color || '#9b5e2e';
-        editor.style.backgroundColor = value.background_color || '';
+
     };
 
     form.querySelectorAll('[name^="design["]').forEach((input) => {
