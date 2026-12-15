@@ -1077,6 +1077,7 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 2])
+    @include('tv.partials.shared-tv-layout')
 </head>
 
 <body>
