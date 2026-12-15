@@ -123,6 +123,104 @@ class EmployeeMobileApiTest extends TestCase
         $this->assertSame(0, $employee->tokens()->count());
     }
 
+    public function test_verified_employee_can_exchange_messages_only_inside_an_active_organization(): void
+    {
+        $organization = $this->createOrganization();
+        $employee = $this->createEmployee($organization, '+436601234820', 'cook', 'active', true);
+        $token = $employee->createToken('chat-test', ['employee:access'])->plainTextToken;
+        $headers = ['Authorization' => 'Bearer ' . $token];
+
+        $this->postJson('/api/employee/v1/organizations/' . $organization->id . '/chat', [
+            'body' => 'Сообщение кухни',
+        ], $headers)->assertCreated()
+            ->assertJsonPath('data.employee_id', $employee->id)
+            ->assertJsonPath('data.body', 'Сообщение кухни');
+
+        $this->getJson('/api/employee/v1/organizations/' . $organization->id . '/chat', $headers)
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.employee_name', $employee->name);
+
+        $employee->forceFill(['phone_verified_at' => null])->save();
+        $this->getJson('/api/employee/v1/organizations/' . $organization->id . '/chat', $headers)
+            ->assertForbidden();
+    }
+
+    public function test_manager_can_invite_new_staff_and_they_must_verify_phone_before_access(): void
+    {
+        $organization = $this->createOrganization();
+        $manager = $this->createEmployee($organization, '+436601234823', 'admin', 'active', true);
+        $token = $manager->createToken('manager-invite-test', ['employee:access'])->plainTextToken;
+        $headers = ['Authorization' => 'Bearer ' . $token];
+
+        $invite = $this->postJson('/api/employee/v1/organizations/' . $organization->id . '/admin/team/invite', [
+            'name' => 'New kitchen employee',
+            'phone' => '+436601234824',
+            'role' => 'cook',
+        ], $headers)->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        $employee = OrganizationEmployee::where('phone', '+436601234824')->firstOrFail();
+        $this->assertNull($employee->phone_verified_at);
+        $this->assertSame('pending', $employee->memberships()->firstOrFail()->status);
+
+        $code = null;
+        $transport = Mockery::mock(SmsTransport::class);
+        $transport->shouldReceive('send')->once()->andReturnUsing(function (string $phone, string $message) use (&$code): void {
+            preg_match('/код активации сотрудника ([0-9]{6})/u', $message, $matches);
+            $code = $matches[1] ?? null;
+        });
+        $this->app->instance(SmsTransport::class, $transport);
+
+        $this->postJson('/api/employee/v1/activation/request', [
+            'phone' => $employee->phone,
+            'organization_id' => $organization->id,
+        ])->assertOk();
+        $this->assertNotNull($code);
+
+        $this->postJson('/api/employee/v1/activation/confirm', [
+            'phone' => $employee->phone,
+            'organization_id' => $organization->id,
+            'code' => $code,
+            'password' => 'Employee-Invite-2026!',
+            'password_confirmation' => 'Employee-Invite-2026!',
+        ])->assertOk();
+
+        $employee->refresh();
+        $this->assertNotNull($employee->phone_verified_at);
+        $this->assertSame('pending', $employee->memberships()->firstOrFail()->status);
+    }
+
+    public function test_manager_can_add_only_a_phone_verified_employee_and_change_membership_access(): void
+    {
+        $organization = $this->createOrganization();
+        $manager = $this->createEmployee($organization, '+436601234821', 'admin', 'active', true);
+        $newEmployee = OrganizationEmployee::query()->create([
+            'name' => 'Verified courier',
+            'phone' => '+436601234822',
+            'password' => Str::random(64),
+            'phone_verified_at' => now(),
+        ]);
+        $token = $manager->createToken('manager-test', ['employee:access'])->plainTextToken;
+        $headers = ['Authorization' => 'Bearer ' . $token];
+
+        $this->postJson('/api/employee/v1/organizations/' . $organization->id . '/admin/team/invite', [
+            'name' => $newEmployee->name,
+            'phone' => $newEmployee->phone,
+            'role' => 'courier',
+        ], $headers)->assertCreated()->assertJsonPath('data.role', 'courier');
+
+        $membership = $newEmployee->memberships()->firstOrFail();
+        $this->patchJson('/api/employee/v1/organizations/' . $organization->id . '/admin/team/' . $membership->id, [
+            'status' => 'blocked',
+        ], $headers)->assertOk();
+
+        $this->assertDatabaseHas('organization_employee_memberships', [
+            'id' => $membership->id,
+            'status' => 'blocked',
+            'role' => 'courier',
+        ]);
+    }
+
     private function createOrganization(): Organization
     {
         return Organization::query()->create(['name' => 'Employee mobile test', 'status' => 'active']);
