@@ -1076,6 +1076,7 @@
 
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 2])
 </head>
 
 <body>
@@ -1334,6 +1335,20 @@
                                 $section = $menuSections[$sectionId];
                                 $itemCount = $section['items']->count();
 
+                                $dishColumns = (int) ($screenDesign['dish_columns'] ?? 0);
+                                if (in_array($dishColumns, [1, 2, 3], true)) {
+                                    $layoutColumns = $dishColumns;
+                                    $layoutRows = max(1, (int) ceil($itemCount / $layoutColumns));
+                                    $layoutPreset = match (true) {
+                                        $layoutColumns === 1 => 1,
+                                        $layoutColumns === 2 && $itemCount <= 2 => 2,
+                                        $layoutColumns === 2 && $itemCount <= 4 => 4,
+                                        $layoutColumns === 2 && $itemCount <= 6 => 6,
+                                        $layoutColumns === 2 => 8,
+                                        $layoutColumns === 3 && $itemCount <= 9 => 9,
+                                        default => 12,
+                                    };
+                                } else {
                                 // Сетка может быть задана менеджером на весь TV2.
                                 // Если блюд больше выбранной вместимости, добавляем строки,
                                 // чтобы сохранить все позиции без обрезания.
@@ -1377,6 +1392,7 @@
                                     $layoutColumns = 3;
                                     $layoutRows = 4;
                                     $layoutPreset = 12;
+                                }
                                 }
                             @endphp
 
