@@ -13,7 +13,7 @@ on:
       - "employee-mobile/**"
       - ".github/workflows/employee-mobile.yml"
   push:
-    branches: [feature/employee-mobile-app, fix/employee-standalone-release]
+    branches: [feature/employee-mobile-app, fix/employee-standalone-release, feat/employee-mobile-themes]
 
 permissions:
   contents: read
