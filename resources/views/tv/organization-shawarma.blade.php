@@ -694,6 +694,10 @@
         .tv5-option-weight { color:#71695f !important; }
         .tv5-option-price { color:#9b5e2e !important; }
         .tv5-option--more .tv5-option-price { color:#627b50 !important; }
+        .tv5-option-variant { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding-top:5px; margin-top:5px; border-top:1px solid rgba(133,99,63,.14); }
+        .tv5-option-variant .tv5-option-weight { display:inline; margin:0; }
+        .tv5-option-variant .tv5-option-price { display:inline; font-size:clamp(15px,1.3vw,24px); }
+
         .tv5-photo, .tv5-photo-placeholder { background:#e8dfd2 !important; }
         .tv5-photo-placeholder { color:#786b5d !important; }
         .tv5-empty {
@@ -736,13 +740,13 @@
 
                     if (!$shawarmaRows->has($baseName)) {
                         $shawarmaRows->put($baseName, [
-                            'standard' => null,
-                            'more' => null,
+                            'standard' => collect(),
+                            'more' => collect(),
                         ]);
                     }
 
                     $row = $shawarmaRows->get($baseName);
-                    $row[$isMoreMeat ? 'more' : 'standard'] = $shawarmaItem;
+                    $row[$isMoreMeat ? 'more' : 'standard']->push($shawarmaItem);
                     $shawarmaRows->put($baseName, $row);
                 }
             @endphp
@@ -757,7 +761,7 @@
                         @php
                             $standardItem = $shawarmaRow['standard'];
                             $moreMeatItem = $shawarmaRow['more'];
-                            $sourceItem = $standardItem ?? $moreMeatItem;
+                            $sourceItem = $standardItem->first() ?? $moreMeatItem->first();
                         @endphp
 
                         <article class="tv5-card">
@@ -782,19 +786,27 @@
                                 </div>
 
                                 <div class="tv5-options">
-                                    @if ($standardItem)
+                                    @if ($standardItem->isNotEmpty())
                                         <div class="tv5-option">
                                             <span class="tv5-option-label">СТАНДАРТ</span>
-                                            <span class="tv5-option-weight">{{ $standardItem->weight !== null ? number_format((float) $standardItem->weight, 0, ',', ' ') : '—' }} {{ $standardItem->unit }}</span>
-                                            <span class="tv5-option-price">{{ number_format((float) $standardItem->price, 0, ',', ' ') }} ₽</span>
+                                            @foreach ($standardItem->sortBy(fn ($variant) => $variant->weight === null ? PHP_FLOAT_MAX : (float) $variant->weight) as $variant)
+                                                <div class="tv5-option-variant">
+                                                    <span class="tv5-option-weight">{{ $variant->weight !== null ? number_format((float) $variant->weight, 0, ',', ' ') : '—' }} {{ $variant->unit }}</span>
+                                                    <span class="tv5-option-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                                </div>
+                                            @endforeach
                                         </div>
                                     @endif
 
-                                    @if ($moreMeatItem)
+                                    @if ($moreMeatItem->isNotEmpty())
                                         <div class="tv5-option tv5-option--more">
                                             <span class="tv5-option-label">БОЛЬШЕ МЯСА</span>
-                                            <span class="tv5-option-weight">{{ $moreMeatItem->weight !== null ? number_format((float) $moreMeatItem->weight, 0, ',', ' ') : '—' }} {{ $moreMeatItem->unit }}</span>
-                                            <span class="tv5-option-price">{{ number_format((float) $moreMeatItem->price, 0, ',', ' ') }} ₽</span>
+                                            @foreach ($moreMeatItem->sortBy(fn ($variant) => $variant->weight === null ? PHP_FLOAT_MAX : (float) $variant->weight) as $variant)
+                                                <div class="tv5-option-variant">
+                                                    <span class="tv5-option-weight">{{ $variant->weight !== null ? number_format((float) $variant->weight, 0, ',', ' ') : '—' }} {{ $variant->unit }}</span>
+                                                    <span class="tv5-option-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                                </div>
+                                            @endforeach
                                         </div>
                                     @endif
                                 </div>
