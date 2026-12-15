@@ -77,7 +77,7 @@ const json = (method: string, data?: unknown): RequestInit => ({
 
 export const api = {
   login: (phone: string, password: string) =>
-    request<{ token: string; employee: Employee }>("/auth/login", json("POST", { phone, password, device_name: "DAODES Employee Android" })),
+    request<{ access_token: string; employee: Employee }>("/auth/login", json("POST", { phone, password, device_name: "DAODES Employee Android" })),
   me: () => request<{ employee: Employee }>("/me"),
   logout: () => request<{ message: string }>("/auth/logout", json("POST")),
   requestActivation: (phone: string, organization_id: number) =>
