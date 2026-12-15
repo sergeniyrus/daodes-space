@@ -2409,10 +2409,15 @@
 <div class="organization-section" id="tv-screens">
     <div class="tv-management-heading">
         <h2 class="organization-section-title">📺 TV-экраны организации</h2>
-        <form method="POST" action="{{ route('organizations.tv.screens.store', $organization) }}">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            @if((int) $organization->id === 2)
+                <a href="{{ route('organizations.tv.studio', $organization) }}" class="organization-button" style="text-decoration:none">🎛 Открыть студию экранов</a>
+            @endif
+            <form method="POST" action="{{ route('organizations.tv.screens.store', $organization) }}">
             @csrf
             <button type="submit" class="organization-button" {{ count($tvScreens) >= 20 ? 'disabled' : '' }}>＋ Добавить экран</button>
-        </form>
+            </form>
+        </div>
     </div>
 
     <div class="tv-background-grid">
