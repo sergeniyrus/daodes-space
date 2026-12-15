@@ -178,6 +178,31 @@ class OrganizationTVController extends Controller
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
             'backgroundFit' => $backgroundFit,
+            'screenDesign' => array_merge([
+                'font_family' => 'Inter, Arial, sans-serif',
+                'title_size' => 52,
+                'section_size' => 30,
+                'item_size' => 27,
+                'description_size' => 18,
+                'weight_size' => 20,
+                'price_size' => 34,
+                'font_weight' => 800,
+                'line_height' => 1.2,
+                'grid_columns' => 0,
+                'card_gap' => 12,
+                'card_padding' => 12,
+                'image_size' => 28,
+                'card_radius' => 14,
+                'card_opacity' => 82,
+                'background_color' => '#E9E3D8',
+                'title_color' => '#39332C',
+                'section_color' => '#6B563E',
+                'item_color' => '#39332C',
+                'description_color' => '#655F56',
+                'weight_color' => '#78836B',
+                'price_color' => '#9B5E2E',
+                'card_color' => '#FFF9EF',
+            ], is_array($screenConfig['design'] ?? null) ? $screenConfig['design'] : []),
             'screenLayout' => isset($screenConfig['layout']) ? (int) $screenConfig['layout'] : null,
             'tv2Theme' => (string) ($screenConfig['theme'] ?? 'bright-red'),
             'tv2Colors' => array_merge([
@@ -311,6 +336,35 @@ class OrganizationTVController extends Controller
             $rules['screen_theme'] = ['required', 'in:bright-red,classic-light'];
         }
 
+        if ((int) $organization->id === 2 && $screen >= 1 && $screen <= 8) {
+            $rules += [
+                'design' => ['nullable', 'array'],
+                'design.font_family' => ['nullable', 'in:Inter, Arial, sans-serif,Arial, Helvetica, sans-serif,Georgia, serif,Verdana, sans-serif'],
+                'design.title_size' => ['nullable', 'integer', 'min:20', 'max:120'],
+                'design.section_size' => ['nullable', 'integer', 'min:14', 'max:72'],
+                'design.item_size' => ['nullable', 'integer', 'min:12', 'max:60'],
+                'design.description_size' => ['nullable', 'integer', 'min:10', 'max:36'],
+                'design.weight_size' => ['nullable', 'integer', 'min:10', 'max:36'],
+                'design.price_size' => ['nullable', 'integer', 'min:14', 'max:72'],
+                'design.font_weight' => ['nullable', 'integer', 'min:400', 'max:900'],
+                'design.line_height' => ['nullable', 'numeric', 'min:0.9', 'max:1.8'],
+                'design.grid_columns' => ['nullable', 'integer', 'in:0,1,2,3,4'],
+                'design.card_gap' => ['nullable', 'integer', 'min:0', 'max:40'],
+                'design.card_padding' => ['nullable', 'integer', 'min:0', 'max:40'],
+                'design.image_size' => ['nullable', 'integer', 'min:12', 'max:45'],
+                'design.card_radius' => ['nullable', 'integer', 'min:0', 'max:40'],
+                'design.card_opacity' => ['nullable', 'integer', 'min:30', 'max:100'],
+                'design.background_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.title_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.section_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.item_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.description_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.weight_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.price_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                'design.card_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            ];
+        }
+
         $validated = $request->validate($rules);
 
         $beforeConfig = DB::transaction(function () use ($organization, $screen, $validated) {
@@ -370,6 +424,14 @@ class OrganizationTVController extends Controller
                 } else {
                     $screenConfigs[$screen]['layout'] = (int) $validated['screen_layout'];
                 }
+            }
+
+            if ((int) $lockedOrganization->id === 2 && $screen >= 1 && $screen <= 8
+                && isset($validated['design']) && is_array($validated['design'])) {
+                $screenConfigs[$screen]['design'] = array_merge(
+                    is_array($beforeConfig['design'] ?? null) ? $beforeConfig['design'] : [],
+                    $validated['design']
+                );
             }
 
             $lockedOrganization->tv_screens_config = $screenConfigs;
