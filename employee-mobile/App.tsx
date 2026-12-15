@@ -29,6 +29,9 @@ export default function App() {
   const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
   const [notifications, setNotifications] = useState<{ id: number; title: string; message: string; event_type: string; read_at: string | null; created_at: string | null; order_id: number | null; feedback_id: number | null }[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
 
   const selectedOrganization = useMemo(
     () => employee?.organizations.find(item => item.id === organizationId) || null,
@@ -58,7 +61,13 @@ export default function App() {
       setCachedAt(cached.savedAt);
     }
     try {
-      const result = currentRole === "admin" ? await api.adminOrders(id) : await api.orders(id);
+      const result = currentRole === "admin"
+        ? await api.adminOrders(id, {
+            q: orderSearch.trim() || undefined,
+            status: orderStatusFilter === "all" ? undefined : orderStatusFilter,
+            payment_status: orderPaymentFilter === "all" ? undefined : orderPaymentFilter,
+          })
+        : await api.orders(id);
       const rows = result.data?.data || [];
       setOrders(rows);
       setCachedAt(null);
@@ -67,7 +76,7 @@ export default function App() {
       if (!cached) throw error;
       setMessage(error instanceof Error ? error.message : "Показан последний сохранённый список.");
     }
-  }, []);
+  }, [orderSearch, orderStatusFilter, orderPaymentFilter]);
 
   const loadNotifications = useCallback(async (id: number) => {
     const result = await api.notifications(id);
@@ -86,6 +95,7 @@ export default function App() {
       await loadNotifications(id);
       if (context.membership.role === "admin") {
         const [stats, staff] = await Promise.all([api.adminOverview(id), api.adminTeam(id)]);
+        await loadOrders(id, "admin");
         setOverview(stats.stats);
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
@@ -313,9 +323,40 @@ export default function App() {
             ) : (
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>{role === "admin" ? "Заказы организации" : role === "cook" ? "Кухня · общая очередь" : "Доставки"}</Text>
+                {role === "admin" ? (
+                  <View style={styles.filterPanel}>
+                    <TextInput
+                      value={orderSearch}
+                      onChangeText={setOrderSearch}
+                      placeholder="Номер, имя или телефон клиента"
+                      placeholderTextColor="#8b9788"
+                      returnKeyType="search"
+                      onSubmitEditing={() => organizationId && loadOrders(organizationId, role)}
+                      style={styles.searchInput}
+                    />
+                    <Text style={styles.filterLabel}>Статус заказа</Text>
+                    <View style={styles.filterRow}>
+                      {[
+                        ["all", "Все"], ["new", "Новые"], ["preparing", "Готовятся"],
+                        ["ready", "Готовы"], ["in_transit", "В пути"], ["delivered", "Доставлены"],
+                        ["completed", "Завершены"], ["cancelled", "Отменены"],
+                      ].map(([value, label]) => (
+                        <FilterChip key={value} label={label} active={orderStatusFilter === value} onPress={() => setOrderStatusFilter(value)} />
+                      ))}
+                    </View>
+                    <Text style={styles.filterLabel}>Оплата</Text>
+                    <View style={styles.filterRow}>
+                      {[["all", "Любая"], ["pending", "Ожидает"], ["succeeded", "Оплачено"]].map(([value, label]) => (
+                        <FilterChip key={value} label={label} active={orderPaymentFilter === value} onPress={() => setOrderPaymentFilter(value)} />
+                      ))}
+                    </View>
+                    <PrimaryButton title="Применить фильтры" onPress={() => organizationId && loadOrders(organizationId, role)} busy={busy} />
+                    <Text style={styles.muted}>Показано заказов: {orders.length}. Для следующих страниц используйте серверную фильтрацию после уточнения периода.</Text>
+                  </View>
+                ) : null}
                 {cachedAt ? <Text style={styles.warning}>Офлайн-кэш от {new Date(cachedAt).toLocaleString()}</Text> : null}
                 {orders.map(order => <OrderCard key={order.id} order={order} role={role} busy={busy} onAction={orderAction} />)}
-                {!orders.length ? <Text style={styles.muted}>Активных заказов нет.</Text> : null}
+                {!orders.length ? <Text style={styles.muted}>Заказов по выбранным условиям нет.</Text> : null}
               </View>
             )}
             {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -337,6 +378,14 @@ function PrimaryButton({ title, onPress, busy, secondary }: { title: string; onP
 
 function NavButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress}><Text style={[styles.navText, active && styles.navActive]}>{label}</Text></Pressable>;
+}
+
+function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.filterChip, active && styles.filterChipActive]}>
+      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
+    </Pressable>
+  );
 }
 
 function AdminOverview({ stats, paidToday }: { stats: Record<string, number> | null; paidToday: string | number }) {
@@ -393,6 +442,14 @@ const styles = StyleSheet.create({
   navText: { color: "#7a8777", fontWeight: "700", fontSize: 13 },
   navActive: { color: "#536c38" },
   panel: { backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: "#e5e9e3" },
+  filterPanel: { gap: 9, paddingBottom: 8 },
+  searchInput: { borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fbfcfa", borderRadius: 11, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: "#243126" },
+  filterLabel: { color: "#53634e", fontSize: 12, fontWeight: "800", marginTop: 3 },
+  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  filterChip: { borderWidth: 1, borderColor: "#dfe6da", backgroundColor: "#f7f9f5", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
+  filterChipActive: { backgroundColor: "#647a45", borderColor: "#647a45" },
+  filterChipText: { color: "#596755", fontSize: 12, fontWeight: "700" },
+  filterChipTextActive: { color: "#fff" },
   sectionTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginBottom: 4 },
   statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eff2ed" },
   statValue: { color: "#425735", fontSize: 18, fontWeight: "800" },
