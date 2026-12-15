@@ -504,12 +504,12 @@
             }
             .tv-screen--4 .tv-shawarma-head {
                 flex: 0 0 auto;
-                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                grid-template-columns: clamp(30px, 3.1vh, 46px) minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
                 padding: 0 7px 3px;
                 font-size: clamp(9px, .82vh, 11px);
             }
             .tv-screen--4 .tv-shawarma-row {
-                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                grid-template-columns: clamp(30px, 3.1vh, 46px) minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
                 column-gap: clamp(4px, .45vw, 8px);
             }
             .tv-screen--4 .tv-shawarma-option {
