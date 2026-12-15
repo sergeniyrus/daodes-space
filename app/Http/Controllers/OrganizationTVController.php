@@ -167,7 +167,10 @@ class OrganizationTVController extends Controller
                 // У организации 2 TV1 имеет фиксированную специализацию; остальные организации
                 // используют имя экрана, сохранённое в настройках.
                 1 => (int) $organization->id === 2
-                    ? 'Лапша WOK, паста, курица гриль и хот-доги'
+                    ? (trim((string) ($screenConfig['name'] ?? '')) !== ''
+                        && !in_array(trim((string) ($screenConfig['name'] ?? '')), ['TV1', 'TV-экран 1'], true)
+                        ? trim((string) $screenConfig['name'])
+                        : 'Лапша WOK, паста, курица гриль и хот-доги')
                     : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV1'),
                 2 => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV2',
                 3 => 'TV3',
