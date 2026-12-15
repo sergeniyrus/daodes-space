@@ -678,15 +678,19 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 4])
+    @include('tv.partials.shared-tv-layout')
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
     <main class="tv-page">
-        @if ($screen !== 4)
-            <header class="tv-heading">
-                <div class="tv-brand">{{ $organization->name }}</div>
-                <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
-            </header>
-        @endif
+        <header class="tv-heading">
+            <img
+                class="tv-logo"
+                src="{{ asset('images/org/' . $organization->id . '/elk-i-igolki-logo.png') }}"
+                alt="{{ $organization->name }}"
+            >
+            <div class="tv-brand">{{ $organization->name }}</div>
+            <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
+        </header>
 
         <div class="tv-sections">
             @php
