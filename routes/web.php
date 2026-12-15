@@ -1307,7 +1307,23 @@ Route::middleware('auth')
             ->middleware('organization.manager')
             ->name('order-settings.update');
 
+        // Отдельный выбор экрана перед открытием визуального редактора.
+        Route::get(
+            '/{organization}/tv-studio',
+            [OrganizationTVController::class, 'studioIndex']
+        )->middleware('organization.manager')->name('tv.studio');
+
         // Управление количеством TV-экранов организации
+        Route::get(
+            '/{organization}/tv-screens/{screen}/constructor',
+            [OrganizationTVController::class, 'constructor']
+        )->whereNumber('screen')->middleware('organization.manager')->name('tv.constructor');
+
+        Route::put(
+            '/{organization}/tv-screens/{screen}/constructor',
+            [OrganizationTVController::class, 'saveConstructor']
+        )->whereNumber('screen')->middleware('organization.manager')->name('tv.constructor.save');
+
         Route::post(
             '/{organization}/tv-screens',
             [OrganizationTVController::class, 'createScreen']
