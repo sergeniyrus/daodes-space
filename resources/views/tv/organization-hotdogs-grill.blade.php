@@ -747,6 +747,7 @@
         .tv7-section--grill .tv7-card::before {
             background:linear-gradient(90deg,transparent,#8eaa78,#bdc99d,transparent) !important;
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
