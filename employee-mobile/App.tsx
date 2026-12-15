@@ -222,8 +222,14 @@ export default function App() {
     setBusy(true); setMessage("");
     try {
       if (action === "claim") await api.claim(organizationId, order.id);
-      if (action === "status" && status) await api.updateStatus(organizationId, order.id, status);
-      if (action === "payment") await api.receivePayment(organizationId, order.id);
+      if (action === "status" && status) {
+        if (role === "admin") await api.adminUpdateStatus(organizationId, order.id, status);
+        else await api.updateStatus(organizationId, order.id, status);
+      }
+      if (action === "payment") {
+        if (role === "admin") await api.adminReceivePayment(organizationId, order.id);
+        else await api.receivePayment(organizationId, order.id);
+      }
       await loadOrders(organizationId, role);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Действие не выполнено."); }
     finally { setBusy(false); }
@@ -396,7 +402,22 @@ function AdminOverview({ stats, paidToday }: { stats: Record<string, number> | n
 function OrderCard({ order, role, busy, onAction }: { order: Order; role: string; busy: boolean; onAction: (order: Order, action: "claim" | "status" | "payment", status?: string) => void }) {
   const assigned = order.assignments?.some(a => a.role === "courier" && a.unassigned_at == null);
   const nextStatus = role === "cook" ? (order.status === "preparing" ? "ready" : ["new", "confirmed"].includes(order.status) ? "preparing" : null) :
-    order.status === "handed_to_courier" ? "in_transit" : order.status === "in_transit" ? "delivered" : order.status === "delivered" && order.payment_status === "succeeded" ? "completed" : null;
+    role === "courier" ? (order.status === "handed_to_courier" ? "in_transit" : order.status === "in_transit" ? "delivered" : order.status === "delivered" && order.payment_status === "succeeded" ? "completed" : null) : null;
+  const managerCanCancel = role === "admin" &&
+    ["new", "confirmed", "preparing", "ready"].includes(order.status) &&
+    order.payment_status !== "succeeded";
+  const managerCanServe = role === "admin" &&
+    order.status === "ready" && order.fulfillment_type === "dine_in";
+  const managerCanComplete = role === "admin" &&
+    ["delivered", "issued", "served"].includes(order.status) &&
+    order.payment_status === "succeeded";
+  const requiredPaymentStatus = order.fulfillment_type === "delivery" ? "delivered" :
+    order.fulfillment_type === "pickup" ? "issued" :
+    order.fulfillment_type === "dine_in" ? "served" : "";
+  const managerCanReceivePayment = role === "admin" &&
+    order.payment_status === "pending" &&
+    !["online", "guest_account"].includes(order.payment_method) &&
+    order.status === requiredPaymentStatus;
   const itemLabel = (item: Order["items"][number]) => item.name || item.menu_item_name || "Позиция";
   return <View style={styles.orderCard}>
     <View style={styles.orderTop}><Text style={styles.cardTitle}>Заказ №{order.order_number || order.id}</Text><Text style={styles.status}>{statusName(order.status)}</Text></View>
@@ -406,11 +427,15 @@ function OrderCard({ order, role, busy, onAction }: { order: Order; role: string
     {role === "courier" && order.status === "ready" && !assigned ? <PrimaryButton title="Забрать доставку" onPress={() => onAction(order, "claim")} busy={busy} /> : null}
     {nextStatus ? <PrimaryButton title={statusButton(nextStatus)} onPress={() => onAction(order, "status", nextStatus)} busy={busy} secondary /> : null}
     {role === "courier" && order.status === "delivered" && order.payment_status === "pending" ? <PrimaryButton title="Подтвердить оплату" onPress={() => onAction(order, "payment")} busy={busy} /> : null}
+    {managerCanServe ? <PrimaryButton title="Отметить подачу" onPress={() => onAction(order, "status", "served")} busy={busy} secondary /> : null}
+    {managerCanReceivePayment ? <PrimaryButton title="Подтвердить получение оплаты" onPress={() => onAction(order, "payment")} busy={busy} /> : null}
+    {managerCanComplete ? <PrimaryButton title="Завершить заказ" onPress={() => onAction(order, "status", "completed")} busy={busy} secondary /> : null}
+    {managerCanCancel ? <PrimaryButton title="Отменить заказ" onPress={() => onAction(order, "status", "cancelled")} busy={busy} secondary /> : null}
   </View>;
 }
 
 function roleName(role: string) { return ({ admin: "Администратор", cook: "Повар", courier: "Курьер", employee: "Сотрудник" } as Record<string, string>)[role] || role; }
-function statusName(status: string) { return ({ new: "Новый", confirmed: "Подтверждён", preparing: "Готовится", ready: "Готов", handed_to_courier: "У курьера", in_transit: "В пути", delivered: "Доставлен", completed: "Завершён" } as Record<string, string>)[status] || status; }
+function statusName(status: string) { return ({ new: "Новый", confirmed: "Подтверждён", preparing: "Готовится", ready: "Готов", handed_to_courier: "У курьера", in_transit: "В пути", delivered: "Доставлен", issued: "Выдан", served: "Подан", completed: "Завершён", cancelled: "Отменён" } as Record<string, string>)[status] || status; }
 function statusButton(status: string) { return ({ preparing: "Начать приготовление", ready: "Отметить готовность", in_transit: "Начать доставку", delivered: "Отметить доставку", completed: "Закрыть заказ" } as Record<string, string>)[status] || "Обновить статус"; }
 
 const styles = StyleSheet.create({
