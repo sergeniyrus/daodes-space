@@ -7,7 +7,25 @@ import { api, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
 type Mode = "login" | "activate" | "recovery";
-type Screen = "organizations" | "home" | "orders" | "team" | "chat" | "notifications";
+type Screen = "organizations" | "home" | "orders" | "team" | "chat" | "notifications" | "settings";
+
+type ThemePalette = {
+  id: string; name: string; description: string;
+  background: string; surface: string; text: string; muted: string; border: string;
+  primary: string; primarySoft: string; accent: string; bubble: string; input: string;
+};
+const THEMES: ThemePalette[] = [
+  { id: "aurora", name: "Aurora", description: "Бирюзовый цифровой стиль", background: "#071c2b", surface: "#102d40", text: "#ecf8ff", muted: "#9db8c8", border: "#24465b", primary: "#19b6c8", primarySoft: "#173f4e", accent: "#7cddcf", bubble: "#12394b", input: "#0c2638" },
+  { id: "nordic", name: "Nordic", description: "Сдержанная северная палитра", background: "#eef2f5", surface: "#ffffff", text: "#1e293b", muted: "#64748b", border: "#dbe3eb", primary: "#52718d", primarySoft: "#e7eef5", accent: "#b58b62", bubble: "#f1f5f9", input: "#f8fafc" },
+  { id: "minimal", name: "Minimal", description: "Чистый светлый интерфейс", background: "#f4f6f3", surface: "#ffffff", text: "#263126", muted: "#718071", border: "#e5e9e3", primary: "#647a45", primarySoft: "#e7ede2", accent: "#8b5034", bubble: "#f3f6ef", input: "#fbfcfa" },
+  { id: "editorial", name: "Editorial", description: "Графит и тёплая бумага", background: "#f1eee8", surface: "#fffdf9", text: "#282521", muted: "#777064", border: "#e6dfd4", primary: "#3e4b46", primarySoft: "#e9eee9", accent: "#b26d45", bubble: "#f4eee6", input: "#fffaf3" },
+  { id: "neon", name: "Neon", description: "Тёмная тема с яркими акцентами", background: "#090b16", surface: "#13172a", text: "#f3f4ff", muted: "#a0a5c0", border: "#2b3150", primary: "#8b5cf6", primarySoft: "#292044", accent: "#22d3ee", bubble: "#1a2039", input: "#101528" },
+  { id: "warm", name: "Warm", description: "Тёплые природные оттенки", background: "#f7f0e7", surface: "#fffaf3", text: "#3b2d23", muted: "#8b7968", border: "#ead9c6", primary: "#a45f35", primarySoft: "#f3e4d5", accent: "#71824d", bubble: "#f7eadc", input: "#fffdf9" },
+  { id: "glass", name: "Glass", description: "Глубокое стекло и холодный свет", background: "#0b1420", surface: "#172535", text: "#edf5ff", muted: "#9fb0c3", border: "#31465c", primary: "#4f9bd8", primarySoft: "#233b52", accent: "#9b8cff", bubble: "#1c344a", input: "#102031" },
+];
+let styles: any;
+
+styles = createStyles(THEMES[2]);
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("login");
@@ -37,6 +55,7 @@ export default function App() {
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
+  const [selectedTheme, setSelectedTheme] = useState("minimal");
 
   const selectedOrganization = useMemo(
     () => employee?.organizations.find(item => item.id === organizationId) || null,
@@ -58,6 +77,25 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadSession(); }, [loadSession]);
+
+  useEffect(() => {
+    storage.getTheme().then(id => {
+      const saved = THEMES.find(item => item.id === id);
+      if (saved) {
+        styles = createStyles(saved);
+        setSelectedTheme(saved.id);
+      }
+    }).catch(() => undefined);
+  }, []);
+
+  const chooseTheme = (id: string) => {
+    const next = THEMES.find(item => item.id === id);
+    if (!next) return;
+    styles = createStyles(next);
+    setSelectedTheme(id);
+    storage.saveTheme(id).catch(() => setMessage("Не удалось сохранить тему на устройстве."));
+  };
+
 
   const loadOrders = useCallback(async (id: number, currentRole: string) => {
     const cached = await storage.getOrders(id);
@@ -289,7 +327,7 @@ export default function App() {
           <Text style={styles.brand}>DAODES</Text>
           <Text style={styles.headerTitle}>{showAuth ? "Рабочее приложение" : title}</Text>
         </View>
-        {employee ? <Pressable onPress={logout}><Text style={styles.headerAction}>Выйти</Text></Pressable> : null}
+        {employee ? <View style={styles.headerActions}><Pressable onPress={() => setScreen("settings")}><Text style={styles.headerAction}>Оформление</Text></Pressable><Pressable onPress={logout}><Text style={styles.headerAction}>Выйти</Text></Pressable></View> : null}
       </View>
 
       {showAuth ? (
@@ -348,6 +386,7 @@ export default function App() {
             </>}
             <NavButton label="Чат" active={screen === "chat"} onPress={() => { setScreen("chat"); organizationId && loadChat(organizationId).catch(error => setMessage(error.message)); }} />
             <NavButton label={unreadCount ? `Уведомления ${unreadCount}` : "Уведомления"} active={screen === "notifications"} onPress={() => setScreen("notifications")} />
+            <NavButton label="Тема" active={screen === "settings"} onPress={() => setScreen("settings")} />
             <Pressable onPress={() => { setOrganizationId(null); setScreen("organizations"); }}><Text style={styles.navText}>Организации</Text></Pressable>
           </View>
           <ScrollView
@@ -357,6 +396,26 @@ export default function App() {
             {screen === "home" ? (
               role === "admin" ? <AdminOverview stats={overview} paidToday={paidToday} /> :
                 <View style={styles.panel}><Text style={styles.heroTitle}>{roleName(role)}</Text><Text style={styles.muted}>Операционная очередь организации. Потяните экран вниз для обновления.</Text><PrimaryButton title="Открыть заказы" onPress={() => setScreen("orders")} busy={busy} /></View>
+            ) : screen === "settings" ? (
+              <View style={styles.panel}>
+                <Text style={styles.sectionTitle}>Оформление приложения</Text>
+                <Text style={styles.muted}>Выберите тему для всех экранов DAODES Employee. Выбор сохраняется на этом устройстве.</Text>
+                {THEMES.map(item => (
+                  <Pressable key={item.id} onPress={() => chooseTheme(item.id)} style={[styles.themeCard, selectedTheme === item.id && styles.themeCardActive]}>
+                    <View style={[styles.themeSwatch, { backgroundColor: item.primary }]}>
+                      <View style={[styles.themeSwatchDot, { backgroundColor: item.surface }]} />
+                      <View style={[styles.themeSwatchDot, { backgroundColor: item.accent }]} />
+                      <View style={[styles.themeSwatchDot, { backgroundColor: item.background, borderColor: item.border, borderWidth: 1 }]} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.cardTitle}>{item.name}</Text>
+                      <Text style={styles.muted}>{item.description}</Text>
+                    </View>
+                    <Text style={styles.themeSelected}>{selectedTheme === item.id ? "✓" : "○"}</Text>
+                  </Pressable>
+                ))}
+                <Text style={styles.muted}>Активная тема: {THEMES.find(item => item.id === selectedTheme)?.name || "Minimal"}</Text>
+              </View>
             ) : screen === "notifications" ? (
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>Уведомления</Text>
@@ -522,57 +581,58 @@ function roleName(role: string) { return ({ admin: "Администратор",
 function statusName(status: string) { return ({ new: "Новый", confirmed: "Подтверждён", preparing: "Готовится", ready: "Готов", handed_to_courier: "У курьера", in_transit: "В пути", delivered: "Доставлен", issued: "Выдан", served: "Подан", completed: "Завершён", cancelled: "Отменён" } as Record<string, string>)[status] || status; }
 function statusButton(status: string) { return ({ preparing: "Начать приготовление", ready: "Отметить готовность", in_transit: "Начать доставку", delivered: "Отметить доставку", completed: "Закрыть заказ" } as Record<string, string>)[status] || "Обновить статус"; }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f4f6f3" },
+function createStyles(palette: ThemePalette) { return StyleSheet.create({
+  root: { flex: 1, backgroundColor: palette.background },
   flex: { flex: 1 },
-  header: { paddingTop: Platform.OS === "android" ? 42 : 58, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: "#fff", flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
-  brand: { color: "#647a45", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
-  headerTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginTop: 3 },
-  headerAction: { color: "#8b5034", fontWeight: "700" },
+  header: { paddingTop: Platform.OS === "android" ? 42 : 58, paddingHorizontal: 20, paddingBottom: 16, backgroundColor: palette.surface, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: palette.border },
+  brand: { color: palette.primary, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
+  headerTitle: { color: palette.text, fontSize: 19, fontWeight: "800", marginTop: 3 },
+  headerAction: { color: palette.primary, fontWeight: "700" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 16 },
   authContent: { padding: 22, paddingTop: 42, gap: 14 },
   content: { padding: 16, gap: 14, paddingBottom: 36 },
-  heroTitle: { color: "#263126", fontSize: 25, fontWeight: "800", marginBottom: 4 },
-  muted: { color: "#718071", fontSize: 13, lineHeight: 19 },
+  heroTitle: { color: palette.text, fontSize: 25, fontWeight: "800", marginBottom: 4 },
+  muted: { color: palette.muted, fontSize: 13, lineHeight: 19 },
   field: { gap: 6 },
   fieldLabel: { color: "#39483a", fontSize: 13, fontWeight: "700" },
-  input: { borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fff", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: "#243126" },
-  button: { backgroundColor: "#647a45", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center", marginTop: 5 },
-  buttonSecondary: { backgroundColor: "#e7ede2", borderWidth: 1, borderColor: "#d4dfcc" },
-  buttonText: { color: "#fff", fontWeight: "800", fontSize: 14 },
-  buttonSecondaryText: { color: "#425735" },
+  input: { borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: palette.text },
+  button: { backgroundColor: palette.primary, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center", marginTop: 5 },
+  buttonSecondary: { backgroundColor: palette.primarySoft, borderWidth: 1, borderColor: palette.border },
+  buttonText: { color: palette.surface, fontWeight: "800", fontSize: 14 },
+  buttonSecondaryText: { color: palette.primary },
   disabled: { opacity: 0.55 },
   linkRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
-  link: { color: "#647a45", fontWeight: "700", paddingVertical: 8 },
-  message: { color: "#8b5034", backgroundColor: "#f8eee7", padding: 12, borderRadius: 10, lineHeight: 19 },
-  orgCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", padding: 18, borderRadius: 14, borderWidth: 1, borderColor: "#e3e9df" },
+  link: { color: palette.primary, fontWeight: "700", paddingVertical: 8 },
+  message: { color: palette.accent, backgroundColor: palette.primarySoft, padding: 12, borderRadius: 10, lineHeight: 19 },
+  orgCard: { flexDirection: "row", alignItems: "center", backgroundColor: palette.surface, padding: 18, borderRadius: 14, borderWidth: 1, borderColor: palette.border },
   cardTitle: { color: "#273329", fontWeight: "800", fontSize: 15 },
-  chevron: { color: "#87947f", fontSize: 28, paddingLeft: 12 },
-  nav: { flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 14, justifyContent: "space-around", alignItems: "center", backgroundColor: "#fff", paddingVertical: 13, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
-  navText: { color: "#7a8777", fontWeight: "700", fontSize: 13 },
-  navActive: { color: "#536c38" },
-  panel: { backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: "#e5e9e3" },
+  chevron: { color: palette.muted, fontSize: 28, paddingLeft: 12 },
+  nav: { flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 14, justifyContent: "space-around", alignItems: "center", backgroundColor: palette.surface, paddingVertical: 13, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: palette.border },
+  navText: { color: palette.muted, fontWeight: "700", fontSize: 13 },
+  navActive: { color: palette.primary },
+  panel: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: palette.border },
   filterPanel: { gap: 9, paddingBottom: 8 },
-  searchInput: { borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fbfcfa", borderRadius: 11, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: "#243126" },
-  filterLabel: { color: "#53634e", fontSize: 12, fontWeight: "800", marginTop: 3 },
+  searchInput: { borderWidth: 1, borderColor: palette.border, backgroundColor: palette.input, borderRadius: 11, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: palette.text },
+  filterLabel: { color: palette.primary, fontSize: 12, fontWeight: "800", marginTop: 3 },
   filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  filterChip: { borderWidth: 1, borderColor: "#dfe6da", backgroundColor: "#f7f9f5", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
-  filterChipActive: { backgroundColor: "#647a45", borderColor: "#647a45" },
-  filterChipText: { color: "#596755", fontSize: 12, fontWeight: "700" },
-  filterChipTextActive: { color: "#fff" },
-  sectionTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginBottom: 4 },
-  statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eff2ed" },
-  statValue: { color: "#425735", fontSize: 18, fontWeight: "800" },
-  teamRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#eff2ed", gap: 8 },
-  chatBubble: { alignSelf: "stretch", backgroundColor: "#f3f6ef", borderRadius: 12, padding: 11, borderWidth: 1, borderColor: "#e5ebdf", gap: 4 },
-  chatAuthor: { color: "#647a45", fontSize: 11, fontWeight: "800" },
+  filterChip: { borderWidth: 1, borderColor: palette.border, backgroundColor: palette.input, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
+  filterChipActive: { backgroundColor: palette.primary, borderColor: palette.primary },
+  filterChipText: { color: palette.muted, fontSize: 12, fontWeight: "700" },
+  filterChipTextActive: { color: palette.surface },
+  sectionTitle: { color: palette.text, fontSize: 19, fontWeight: "800", marginBottom: 4 },
+  statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border },
+  statValue: { color: palette.primary, fontSize: 18, fontWeight: "800" },
+  teamRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: palette.border, gap: 8 },
+  chatBubble: { alignSelf: "stretch", backgroundColor: palette.bubble, borderRadius: 12, padding: 11, borderWidth: 1, borderColor: palette.border, gap: 4 },
+  chatAuthor: { color: palette.primary, fontSize: 11, fontWeight: "800" },
   chatBody: { color: "#273329", fontSize: 14, lineHeight: 20 },
-  chatInput: { minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: "#dce3d8", backgroundColor: "#fbfcfa", borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: "#243126", textAlignVertical: "top" },
-  status: { color: "#6d7b60", fontSize: 12, fontWeight: "700" },
-  orderCard: { borderWidth: 1, borderColor: "#e4e9e0", borderRadius: 13, padding: 13, gap: 8, marginTop: 8 },
+  chatInput: { minHeight: 48, maxHeight: 120, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.input, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14, color: palette.text, textAlignVertical: "top" },
+  status: { color: palette.muted, fontSize: 12, fontWeight: "700" },
+  orderCard: { borderWidth: 1, borderColor: palette.border, borderRadius: 13, padding: 13, gap: 8, marginTop: 8 },
   orderTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  itemText: { color: "#475447", fontSize: 13 },
-  deliveryAddress: { color: "#536c38", fontSize: 13, lineHeight: 19, backgroundColor: "#f1f5ec", padding: 10, borderRadius: 9 },
-  total: { color: "#34482c", fontWeight: "800", fontSize: 17, marginTop: 2 },
-  warning: { color: "#8b5034", fontSize: 12, paddingVertical: 4 },
-  busy: { position: "absolute", bottom: 24, alignSelf: "center", backgroundColor: "#263126", borderRadius: 24, padding: 12 },
-});
+  itemText: { color: palette.text, fontSize: 13 },
+  deliveryAddress: { color: palette.primary, fontSize: 13, lineHeight: 19, backgroundColor: palette.primarySoft, padding: 10, borderRadius: 9 },
+  total: { color: palette.primary, fontWeight: "800", fontSize: 17, marginTop: 2 },
+  warning: { color: palette.accent, fontSize: 12, paddingVertical: 4 },
+  busy: { position: "absolute", bottom: 24, alignSelf: "center", backgroundColor: palette.text, borderRadius: 24, padding: 12 },
+}); }
