@@ -166,6 +166,7 @@ class OrganizationTVController extends Controller
             : 'cover';
 
         $viewData = [
+            'screenNumber' => $screen,
             'organization' => $organization,
             'screen' => $screen,
             'screenCount' => $screenCount,
