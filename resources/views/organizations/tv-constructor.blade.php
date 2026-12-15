@@ -111,6 +111,25 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
       <button type="button" class="studio-theme" data-theme="{{ $key }}"><i style="background:linear-gradient(90deg,{{ $theme['colors']['background_color'] }},{{ $theme['colors']['section_color'] }})"></i>{{ $theme['name'] }}</button>
      @endforeach
     </div>
+    @if((int) $screen === 2)
+    <h2>Настройки сетки TV2</h2>
+    <div class="studio-controls">
+     <label>Цветовая схема
+      <select name="screen_theme">
+       <option value="bright-red" @selected(old('screen_theme', $config['theme'] ?? 'bright-red') === 'bright-red')>Ярко-красная</option>
+       <option value="classic-light" @selected(old('screen_theme', $config['theme'] ?? 'bright-red') === 'classic-light')>Светлая классическая</option>
+      </select>
+     </label>
+     <label>Количество блюд на экране
+      <select name="screen_layout">
+       @foreach([0=>'Авто — подобрать автоматически',1=>'1 блюдо',2=>'2 блюда',4=>'4 блюда · 2 × 2',6=>'6 блюд · 2 × 3',8=>'8 блюд · 2 × 4',9=>'9 блюд · 3 × 3',12=>'12 блюд · 3 × 4'] as $layoutValue=>$layoutLabel)
+        <option value="{{ $layoutValue }}" @selected((int) old('screen_layout', $config['layout'] ?? 0) === $layoutValue)>{{ $layoutLabel }}</option>
+       @endforeach
+      </select>
+     </label>
+    </div>
+    <p class="studio-note">Эти параметры сохраняют прежние настройки TV2 и применяются вместе с выбранной темой оформления.</p>
+    @endif
     <h2>Сетка и карточки</h2>
     <div class="studio-controls">
      @foreach(['grid_columns'=>'Колонки (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
@@ -174,7 +193,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
     ];
     const gridColumns=Number(v.grid_columns||0);
     if(gridColumns>0)rules.push('.tv1-columns,.menu-columns,.tv-sections,.tv5-grid,.tv6-grid,.tv7-grid,.tv8-grid{grid-template-columns:repeat('+gridColumns+',minmax(0,1fr))!important}');
-    liveStyle.textContent=rules.join('\\n');
+    liveStyle.textContent=rules.join('\n');
    }
   } catch(error) {}
   document.querySelectorAll('.studio-theme').forEach(b=>b.classList.toggle('active',b.dataset.theme===themeInput.value));
