@@ -1312,6 +1312,20 @@
     .tv-management-heading form, .tv-management-heading .organization-button { width: 100%; }
 }
 
+
+.tv-constructor { margin:14px 0; padding:14px; border:1px solid rgba(255,255,255,.16); border-radius:12px; background:rgba(0,0,0,.12); }
+.tv-constructor > summary { cursor:pointer; font-weight:800; font-size:1.05rem; }
+.tv-constructor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-top:12px; }
+.tv-constructor-grid label, .tv-constructor-colors label { display:flex; flex-direction:column; gap:5px; font-size:.84rem; color:inherit; }
+.tv-constructor-grid input, .tv-constructor-grid select { width:100%; min-width:0; }
+.tv-constructor-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:10px; margin-top:14px; }
+.tv-constructor-colors input { width:100%; height:38px; padding:3px; }
+.tv-constructor-preview { margin-top:14px; padding:10px; border-radius:10px; background:rgba(255,255,255,.06); }
+.tv-constructor-preview-card { display:flex; flex-direction:column; gap:5px; margin-top:8px; padding:12px; border-radius:10px; color:#39332c; background:#fff9ef; }
+.tv-constructor-preview-card b { font-size:1.1rem; }
+.tv-constructor-preview-card span { font-size:.85rem; }
+.tv-constructor-preview-card small { display:flex; justify-content:space-between; }
+
 </style>
 
 
@@ -2393,6 +2407,7 @@
         @foreach($tvScreens as $screen)
             @php
                 $tvScreenConfig = $tvScreensConfig[$screen] ?? [];
+                $tvScreenDesign = is_array($tvScreenConfig['design'] ?? null) ? $tvScreenConfig['design'] : [];
                 $tvScreenName = $tvScreenConfig['name'] ?? ('TV-экран ' . $screen);
                 $tvBackgroundUrl = !empty($tvScreenConfig['background_cid'])
                     ? app(\App\Services\IPFSService::class)->gatewayUrl($tvScreenConfig['background_cid'])
@@ -2426,6 +2441,66 @@
 
                     <label for="tv-screen-name-{{ $screen }}">Название экрана</label>
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
+
+                @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
+                    <details class="tv-constructor" open>
+                        <summary>🎨 Конструктор оформления экрана {{ $screen }}</summary>
+                        <p class="organization-order-hint">Настройки действуют только на этот экран. Если параметр не меняли, сохраняется прежний стиль.</p>
+                        <div class="tv-constructor-grid">
+                            <label>Шрифт
+                                <select name="design[font_family]">
+                                    @foreach(['inter' => 'Inter', 'arial' => 'Arial', 'georgia' => 'Georgia', 'verdana' => 'Verdana'] as $fontKey => $fontLabel)
+                                        <option value="{{ $fontKey }}" @selected(old('design.font_family', $tvScreenDesign['font_family'] ?? 'inter') === $fontKey)>{{ $fontLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            @foreach([
+                                'title_size' => ['Заголовок экрана, px', 20, 120, 52],
+                                'section_size' => ['Заголовок раздела, px', 14, 72, 30],
+                                'item_size' => ['Название блюда, px', 12, 60, 27],
+                                'description_size' => ['Описание блюда, px', 10, 36, 18],
+                                'weight_size' => ['Вес / объём, px', 10, 36, 20],
+                                'price_size' => ['Цена, px', 14, 72, 34],
+                                'font_weight' => ['Жирность шрифта', 400, 900, 800],
+                                'line_height' => ['Межстрочный интервал', 0.9, 1.8, 1.2],
+                                'grid_columns' => ['Колонки сетки (0 — авто)', 0, 4, 0],
+                                'card_gap' => ['Промежуток между карточками, px', 0, 40, 12],
+                                'card_padding' => ['Внутренний отступ карточки, px', 0, 40, 12],
+                                'image_size' => ['Размер изображения, %', 12, 45, 28],
+                                'card_radius' => ['Скругление карточек, px', 0, 40, 14],
+                                'card_opacity' => ['Непрозрачность карточек, %', 30, 100, 82],
+                            ] as $designKey => $designField)
+                                <label>{{ $designField[0] }}
+                                    <input type="number" name="design[{{ $designKey }}]" min="{{ $designField[1] }}" max="{{ $designField[2] }}" step="{{ $designKey === 'line_height' ? '0.1' : '1' }}" value="{{ old('design.' . $designKey, $tvScreenDesign[$designKey] ?? $designField[3]) }}">
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="tv-constructor-colors">
+                            @foreach([
+                                'background_color' => ['Фон экрана', '#E9E3D8'],
+                                'title_color' => ['Заголовок', '#39332C'],
+                                'section_color' => ['Заголовки разделов', '#6B563E'],
+                                'item_color' => ['Названия блюд', '#39332C'],
+                                'description_color' => ['Описания', '#655F56'],
+                                'weight_color' => ['Вес / объём', '#78836B'],
+                                'price_color' => ['Цены', '#9B5E2E'],
+                                'card_color' => ['Фон карточек', '#FFF9EF'],
+                            ] as $colorKey => $colorField)
+                                <label>{{ $colorField[0] }}
+                                    <input type="color" name="design[{{ $colorKey }}]" value="{{ old('design.' . $colorKey, $tvScreenDesign[$colorKey] ?? $colorField[1]) }}">
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="tv-constructor-preview" aria-live="polite">
+                            <strong>Предпросмотр оформления</strong>
+                            <div class="tv-constructor-preview-card">
+                                <b>Название блюда</b>
+                                <span>Описание блюда и состав</span>
+                                <small>250 г <strong>500 ₽</strong></small>
+                            </div>
+                        </div>
+                    </details>
+                @endif
 
                 @if((int) $organization->id === 2 && (int) $screen === 2)
                     <label for="tv-screen-theme-{{ $screen }}">Стиль TV2</label>
@@ -2561,7 +2636,7 @@ document.addEventListener('DOMContentLoaded', function () {
  let initialTab='overview';try{initialTab=sessionStorage.getItem(storageKey)||'overview';}catch(error){}
  const hashTab=window.location.hash.replace(/^#/, '');
  if(panels.some(panel=>panel.dataset.tabPanel===hashTab))initialTab=hashTab;
- @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout'))
+ @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout') || $errors->has('design') || $errors->has('design.title_size') || $errors->has('design.description_size') || $errors->has('design.item_size'))
  initialTab='tv';
  @elseif($errors->has('currency') || $errors->has('pickup_min_minutes') || $errors->has('delivery_enabled') || $errors->has('cash_payment_enabled') || $errors->has('delivery_zones') || $errors->has('delivery_origin_latitude') || $errors->has('delivery_origin_longitude') || $errors->has('working_hours') || $errors->has('timezone') || $errors->has('order_lead_minutes') || $errors->has('time_slot_minutes') || $errors->has('preorders_enabled'))
  initialTab='settings';
