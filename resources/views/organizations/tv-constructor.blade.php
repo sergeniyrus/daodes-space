@@ -152,7 +152,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
       <select name="design[dish_rows]" data-design="dish_rows">
        <option value="0" @selected((int)$d['dish_rows']===0)>Авто — 3 строки при перелистывании</option>
        @foreach([1,2,3,4,5,6] as $count)
-        <option value="{{ $count }}" @selected((int)$d['dish_rows']===$count)>{{ $count }} {{ $count===1?'строка':'строки' }}</option>
+        <option value="{{ $count }}" @selected((int)$d['dish_rows']===$count)>{{ $count }} {{ $count===1?'строка':($count<=4?'строки':'строк') }}</option>
        @endforeach
       </select>
      </label>
