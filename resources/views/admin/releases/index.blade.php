@@ -29,6 +29,47 @@
 
 
         {{-- =========================================================
+         GITHUB BUILD HUB
+         ========================================================= --}}
+
+        <section class="release-organization-content" style="margin:18px 0;padding:18px;border:1px solid rgba(0,229,212,.25);border-radius:14px;background:rgba(0,0,0,.12)">
+            <div class="release-content-title" style="font-size:1.15rem;margin-bottom:6px">GitHub · история сборок и исходники</div>
+            <p class="release-content-subtitle" style="margin-bottom:14px">
+                Прямые ссылки на сборки, запуски CI и исходники. Внутри запуска GitHub Actions откройте Artifacts, чтобы скачать APK.
+            </p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions/workflows/employee-mobile.yml" target="_blank" rel="noopener">
+                    📱 Сотрудники · сборки APK
+                    <small style="display:block;opacity:.75;font-weight:400">История запусков и артефакты Android</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/tree/feat/employee-mobile-themes/employee-mobile" target="_blank" rel="noopener">
+                    🎨 Сотрудники · исходники и темы
+                    <small style="display:block;opacity:.75;font-weight:400">Рабочая ветка мобильного приложения</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions/workflows/mobile-api-checks.yml" target="_blank" rel="noopener">
+                    🧪 Клиенты · проверки Mobile API
+                    <small style="display:block;opacity:.75;font-weight:400">Проверки серверного API, не APK-сборка</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/tree/feature/mobile-customer-sms-registration-20261213" target="_blank" rel="noopener">
+                    🛒 Клиенты · ветка регистрации
+                    <small style="display:block;opacity:.75;font-weight:400">Серверный SMS/API поток</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions" target="_blank" rel="noopener">
+                    ⚙️ Все сборки и CI
+                    <small style="display:block;opacity:.75;font-weight:400">Полная история GitHub Actions</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/branches/all" target="_blank" rel="noopener">
+                    🌿 Все версии исходников
+                    <small style="display:block;opacity:.75;font-weight:400">Ветки и экспериментальные версии</small>
+                </a>
+            </div>
+            <p style="margin:12px 0 0;color:#aab8c7;font-size:.82rem">
+                В текущем репозитории найден workflow сборки APK приложения сотрудников. Отдельный workflow сборки клиентского APK пока не обнаружен; ссылка клиентского приложения ведёт на серверную ветку/API, а не на готовую сборку.
+            </p>
+        </section>
+
+
+        {{-- =========================================================
          ALERTS
          ========================================================= --}}
 
