@@ -7,8 +7,11 @@
 @section('management-content')
 @php
 $defaults = [
- 'font_family'=>'inter','title_size'=>72,'section_size'=>30,'item_size'=>27,'description_size'=>18,
- 'weight_size'=>20,'price_size'=>34,'font_weight'=>800,'line_height'=>1.2,'grid_columns'=>0,
+ 'font_family'=>'inter','title_size'=>match((int)$screen){1=>72,2=>120,5,6,7,8=>60,default=>52},
+ 'section_size'=>match((int)$screen){1=>27,2=>38,default=>30},
+ 'item_size'=>match((int)$screen){1=>25,2=>32,default=>27},
+ 'description_size'=>match((int)$screen){1=>13,4=>20,default=>18},
+ 'weight_size'=>(int)$screen===1?14:20,'price_size'=>(int)$screen===1?20:34,'font_weight'=>800,'line_height'=>1.2,'grid_columns'=>0,
  'card_gap'=>12,'card_padding'=>12,'image_size'=>28,'card_radius'=>16,'card_opacity'=>82,
  'background_color'=>'#101820','title_color'=>'#f4f0e8','section_color'=>'#f0ca78',
  'item_color'=>'#ffffff','description_color'=>'#d1d8df','weight_color'=>'#a8b8b2',
@@ -70,6 +73,8 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
        <div class="studio-preview-card"><strong>Название блюда</strong><span>Популярное блюдо</span><small>350 г · 700 ₽</small></div>
       </div>
      </div>
+     <h2 style="margin-top:14px">Живой экран организации</h2>
+     <iframe id="studio-live-frame" title="Живой предпросмотр TV{{ $screen }}" src="{{ route('organization.tv',$organization) }}?screen={{ $screen }}" style="display:block;width:100%;aspect-ratio:16/9;min-height:320px;border:1px solid #536a7b;border-radius:10px;background:#fff"></iframe>
     </div>
     <div class="studio-panel"><h2>Название экрана</h2><input class="tv-studio-btn" style="width:100%;text-align:left" name="screen_name" maxlength="60" value="{{ old('screen_name',$config['name'] ?? 'TV-экран '.$screen) }}" required></div>
    </main>
@@ -123,6 +128,18 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
   grid.querySelectorAll('.studio-preview-card').forEach(card=>{card.querySelector('strong').style.color=v.item_color;card.querySelector('span').style.color=v.description_color;card.querySelector('small').style.color=v.price_color;});
   document.getElementById('preview-title').style.color=v.title_color;
   document.getElementById('preview-title').textContent=form.querySelector('[name="screen_name"]').value;
+  const frame=document.getElementById('studio-live-frame');
+  try {
+   const doc=frame.contentDocument;
+   if(doc && doc.documentElement){
+    let liveStyle=doc.getElementById('studio-live-overrides');
+    if(!liveStyle){liveStyle=doc.createElement('style');liveStyle.id='studio-live-overrides';doc.head.appendChild(liveStyle);}
+    const family={inter:'Inter,Arial,sans-serif',arial:'Arial,Helvetica,sans-serif',georgia:'Georgia,serif',verdana:'Verdana,sans-serif'}[v.font_family]||'Arial,sans-serif';
+    const rootVars={font_family:family,title_size:v.title_size+'px',section_size:v.section_size+'px',item_size:v.item_size+'px',description_size:v.description_size+'px',weight_size:v.weight_size+'px',price_size:v.price_size+'px',font_weight:v.font_weight,line_height:v.line_height,grid_columns:v.grid_columns,card_gap:v.card_gap+'px',card_padding:v.card_padding+'px',image_size:v.image_size+'%',card_radius:v.card_radius+'px',card_opacity:v.card_opacity+'%',background_color:v.background_color,title_color:v.title_color,section_color:v.section_color,item_color:v.item_color,description_color:v.description_color,weight_color:v.weight_color,price_color:v.price_color,card_color:v.card_color};
+    const cssNames={font_family:'font-family',title_size:'title-size',section_size:'section-size',item_size:'item-size',description_size:'description-size',weight_size:'weight-size',price_size:'price-size',font_weight:'font-weight',line_height:'line-height',grid_columns:'grid-columns',card_gap:'card-gap',card_padding:'card-padding',image_size:'image-size',card_radius:'card-radius',card_opacity:'card-opacity',background_color:'background',title_color:'title-color',section_color:'section-color',item_color:'item-color',description_color:'description-color',weight_color:'weight-color',price_color:'price-color',card_color:'card-color'};
+    liveStyle.textContent=':root{'+Object.entries(rootVars).map(([k,val])=>'--tv-design-'+cssNames[k]+':'+val).join(';')+'}';
+   }
+  } catch(error) {}
   document.querySelectorAll('.studio-theme').forEach(b=>b.classList.toggle('active',b.dataset.theme===themeInput.value));
  }
  fields.forEach(f=>f.addEventListener('input',update));
