@@ -48,7 +48,7 @@
                         <article class="tv-shawarma-row">
                             @if ($screen === 4)
                                 <div class="tv4-item-photo">
-                                    <img src="{{ $sourceItem?->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $baseName }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                    <img src="{{ $sourceItem?->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}" alt="{{ $baseName }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';">
                                 </div>
                             @endif
                             <div class="tv-shawarma-info">
@@ -83,7 +83,7 @@
                     <article class="tv-item">
                         @if ($screen === 4)
                             <div class="tv4-item-photo">
-                                <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';">
                             </div>
                         @endif
                         <div>
