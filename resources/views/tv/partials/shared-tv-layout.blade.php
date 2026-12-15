@@ -9,6 +9,17 @@
     padding-inline:clamp(8px,1vw,18px) !important;
     border-bottom:0 !important;
 }
+.tv-heading {
+    width:100%;
+    max-width:1900px;
+    margin:0 auto clamp(8px,1vh,16px) !important;
+    padding:0 clamp(8px,1vw,18px) !important;
+    border:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+}
+.tv-brand { display:none !important; }
 .tv1-header,.tv2-header,.tv3-header,.tv-heading {
     flex:0 0 clamp(82px,15vh,150px) !important;
     min-height:clamp(82px,15vh,150px) !important;
