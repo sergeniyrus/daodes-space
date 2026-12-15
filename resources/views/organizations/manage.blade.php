@@ -2489,12 +2489,15 @@
                 @endforeach
             @endif
 
-            <div class="tv-background-card">
+            <details class="tv-background-card tv-screen-card">
 
-                <div class="tv-background-card-heading">
-                    <strong>{{ $tvScreenName }}</strong>
-                    <a href="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" target="_blank" rel="noopener">Предпросмотр ↗</a>
-                </div>
+                <summary class="tv-background-card-heading">
+                    <strong>📺 {{ $tvScreenName }}</strong>
+                    <span class="tv-screen-summary-actions">
+                        <a href="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" target="_blank" rel="noopener">Предпросмотр ↗</a>
+                        <a href="{{ route('organizations.tv.constructor', [$organization, $screen]) }}" target="_blank" rel="noopener">🎨 Конструктор ↗</a>
+                    </span>
+                </summary>
 
                 <form method="POST" action="{{ route('organizations.tv.screens.settings', [$organization, $screen]) }}" class="tv-screen-settings">
                     @csrf
@@ -2504,7 +2507,6 @@
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
                 @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
-                    <a class="tv-studio-open" href="{{ route('organizations.tv.constructor', [$organization, $screen]) }}" target="_blank" rel="noopener">🎨 Открыть студию дизайна ↗</a>
 
                 @endif
 
@@ -2557,7 +2559,7 @@
                         <button type="submit" class="tv-screen-delete">Удалить TV-экран</button>
                     </form>
                 @endif
-            </div>
+            </details>
         @endforeach
     </div>
 
