@@ -34,3 +34,59 @@
     @endif
 </style>
 @endif
+
+<script>
+(() => {
+    const columns = {{ $dishColumns }};
+    const screen = {{ $dishGridScreen }};
+    const pageSize = Math.max(1, columns * 3);
+    const start = () => {
+        let groups = [];
+        if (screen >= 1 && screen <= 4) {
+            const selectors = {
+                1: ['.tv1-grid', '.tv1-card'],
+                2: ['.section-items.tv-layout-grid', '.menu-card'],
+                3: ['.section-items', '.menu-card'],
+                4: ['.section-items, .tv-layout-grid', '.tv-item, .menu-card']
+            };
+            const pair = selectors[screen];
+            document.querySelectorAll(pair[0]).forEach(container => {
+                const cards = Array.from(container.children).filter(el => el.matches(pair[1]));
+                if (cards.length > pageSize) groups.push(cards);
+            });
+        } else {
+            const pair = {
+                5: ['.tv5-page', '.tv5-card'],
+                6: ['.tv6-page', '.tv6-card'],
+                7: ['.tv7-page', '.tv7-card'],
+                8: ['.tv8-page', '.tv8-card']
+            }[screen];
+            const container = pair ? document.querySelector(pair[0]) : null;
+            if (container) {
+                const cards = Array.from(container.querySelectorAll(pair[1]));
+                if (cards.length > pageSize) groups.push(cards);
+            }
+        }
+        groups.forEach(cards => {
+            let page = 0;
+            const pages = Math.ceil(cards.length / pageSize);
+            const render = () => {
+                const first = page * pageSize;
+                cards.forEach((card, index) => {
+                    card.hidden = index < first || index >= first + pageSize;
+                });
+            };
+            render();
+            window.setInterval(() => {
+                page = (page + 1) % pages;
+                render();
+            }, 12000);
+        });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else {
+        start();
+    }
+})();
+</script>
