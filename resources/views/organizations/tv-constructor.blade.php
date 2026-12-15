@@ -134,9 +134,17 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
     <div class="studio-controls">
      @foreach(['grid_columns'=>'Колонки разделов (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
       <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" min="{{ $key==='grid_columns'?0:($key==='card_opacity'?20:0) }}" max="{{ $key==='grid_columns'?4:($key==='card_opacity'?100:($key==='image_size'?45:40)) }}"></label>
-     @endforeach
+     <label>Колонки блюд внутри раздела
+      <select name="design[dish_columns]" data-design="dish_columns">
+       <option value="0" @selected((int)$d['dish_columns']===0)>Авто — по количеству блюд</option>
+       <option value="1" @selected((int)$d['dish_columns']===1)>1 колонка</option>
+       <option value="2" @selected((int)$d['dish_columns']===2)>2 колонки</option>
+       <option value="3" @selected((int)$d['dish_columns']===3)>3 колонки</option>
+      </select>
+     </label>
     </div>
-    <label class="studio-field-wide">Колонки блюд внутри раздела<select name="design[dish_columns]" data-design="dish_columns"><option value="0" @selected((int)$d['dish_columns']===0)>Авто — по количеству блюд</option><option value="1" @selected((int)$d['dish_columns']===1)>1 колонка</option><option value="2" @selected((int)$d['dish_columns']===2)>2 колонки</option><option value="3" @selected((int)$d['dish_columns']===3)>3 колонки</option></select></label><p class="studio-note">Выбранная сетка применяется к блюдам внутри каждого раздела. Если выбран один раздел, он занимает всю ширину экрана.</p><h2 style="margin-top:16px">Типографика</h2>
+    <p class="studio-note">Выбранная сетка применяется к блюдам внутри каждого раздела. Если выбран один раздел, он занимает всю ширину экрана.</p>
+    <h2 style="margin-top:16px">Типографика</h2>
     <div class="studio-controls">
      <label>Шрифт<select name="design[font_family]" data-design="font_family">@foreach(['inter'=>'Inter','arial'=>'Arial','georgia'=>'Georgia','verdana'=>'Verdana'] as $k=>$v)<option value="{{ $k }}" @selected($d['font_family']===$k)>{{ $v }}</option>@endforeach</select></label>
      @foreach(['title_size'=>'Заголовок','section_size'=>'Раздел','item_size'=>'Блюдо','description_size'=>'Описание','weight_size'=>'Вес','price_size'=>'Цена','font_weight'=>'Жирность','line_height'=>'Интервал строк'] as $key=>$label)
