@@ -286,7 +286,16 @@ class OrganizationTVController extends Controller
             'config' => $config,
             'design' => is_array($config['design'] ?? null) ? $config['design'] : [],
             'sections' => $sections,
-            'selectedSectionIds' => array_map('intval', $config['section_ids'] ?? []),
+            'selectedSectionIds' => array_key_exists('section_ids', $config)
+                ? array_map('intval', $config['section_ids'])
+                : $sections->filter(function ($section) use ($screen) {
+                    if ($screen === 3) return in_array((int) $section->id, [5, 6, 7, 8, 11, 12, 13], true);
+                    if ($screen === 5) return preg_match('/шаурма|д[её]нер/i', $section->name) === 1;
+                    if ($screen === 6) return preg_match('/wok|паста/i', $section->name) === 1;
+                    if ($screen === 7) return in_array((int) $section->id, [34, 35], true);
+                    if ($screen === 8) return (int) $section->id === 36;
+                    return (int) $section->tv_screen === $screen;
+                })->pluck('id')->map(fn ($id) => (int) $id)->all(),
         ]);
     }
 
@@ -300,8 +309,8 @@ class OrganizationTVController extends Controller
 
         $validated = $request->validate([
             'screen_name' => ['required', 'string', 'max:60'],
-            'theme' => ['required', 'in:aurora, nordic, minimal, editorial, neon, warm, glass'],
-            'section_ids' => ['present', 'array'],
+            'theme' => ['required', 'in:aurora,nordic,minimal,editorial,neon,warm,glass'],
+            'section_ids' => ['sometimes', 'array'],
             'section_ids.*' => ['integer', 'distinct'],
             'design' => ['required', 'array'],
             'design.font_family' => ['required', 'in:inter,arial,georgia,verdana'],
@@ -330,9 +339,9 @@ class OrganizationTVController extends Controller
         ]);
 
         $validSectionIds = $organization->menuSections()
-            ->whereIn('id', array_map('intval', $validated['section_ids']))
+            ->whereIn('id', array_map('intval', $validated['section_ids'] ?? []))
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
-        abort_if(count($validSectionIds) !== count($validated['section_ids']), 422, 'Выбраны недопустимые разделы.');
+        abort_if(count($validSectionIds) !== count($validated['section_ids'] ?? []), 422, 'Выбраны недопустимые разделы.');
 
         DB::transaction(function () use ($organization, $screen, $validated, $validSectionIds) {
             $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();

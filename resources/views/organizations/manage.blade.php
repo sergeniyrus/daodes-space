@@ -1105,7 +1105,7 @@
 
 
 /* Фоны отдельных TV-экранов */
-.tv-background-grid { display:grid; grid-template-columns:1fr; gap:8px; }
+.tv-background-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:8px; }
 .tv-background-card { padding:10px 12px; border-radius:11px; }
 .tv-background-card-heading { margin-bottom:8px; }
 .tv-studio-open { display:inline-flex; align-items:center; justify-content:center; min-height:36px; margin:4px 0 8px; padding:0 13px; color:#07131b; background:linear-gradient(120deg,#65e6d3,#f2d27b); border-radius:9px; font-weight:800; text-decoration:none; }
@@ -2508,52 +2508,7 @@
 
                 @endif
 
-                @if((int) $organization->id === 2 && (int) $screen === 2)
-                    <label for="tv-screen-theme-{{ $screen }}">Стиль TV2</label>
-                    <select id="tv-screen-theme-{{ $screen }}" name="screen_theme">
-                        <option value="bright-red" @selected(old('screen_theme', $tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red')>Ярко-красный</option>
-                        <option value="classic-light" @selected(old('screen_theme', $tvScreenConfig['theme'] ?? 'bright-red') === 'classic-light')>Светлый классический</option>
-                    </select>
-                    <small>Цветовая палитра сохраняется в базе данных вместе с настройками TV-экрана.</small>
-                    <p class="tv2-layout-preview-hint">
-                        Выберите сетку карточек. Она применяется ко всем разделам на TV2. «Авто» сохраняет прежний подбор по количеству блюд.
-                    </p>
-                    <div class="tv2-layout-previews" aria-label="Варианты разметки блюд TV2">
-                        <label class="tv2-layout-preview">
-                            <input type="radio" name="screen_layout" value="0" @checked((int) old('screen_layout', $tvScreenConfig['layout'] ?? 0) === 0)>
-                            <div class="tv2-layout-preview-title"><span>Авто</span><small>автоподбор</small></div>
-                            <div class="tv2-layout-preview-screen"><div class="tv2-layout-preview-logo"></div><div class="tv2-layout-preview-items" style="--preview-columns: 2; --preview-rows: 2;"><span></span><span></span><span></span><span></span></div></div>
-                        </label>
-                        @foreach([
-                            ['count' => 1, 'columns' => 1, 'rows' => 1],
-                            ['count' => 2, 'columns' => 2, 'rows' => 1],
-                            ['count' => 4, 'columns' => 2, 'rows' => 2],
-                            ['count' => 6, 'columns' => 2, 'rows' => 3],
-                            ['count' => 8, 'columns' => 2, 'rows' => 4],
-                            ['count' => 9, 'columns' => 3, 'rows' => 3],
-                            ['count' => 12, 'columns' => 3, 'rows' => 4],
-                        ] as $layoutPreview)
-                            <label class="tv2-layout-preview">
-                                <input type="radio" name="screen_layout" value="{{ $layoutPreview['count'] }}" @checked((int) old('screen_layout', $tvScreenConfig['layout'] ?? 0) === $layoutPreview['count'])>
-                                <div class="tv2-layout-preview-title">
-                                    <span>{{ $layoutPreview['count'] }} {{ $layoutPreview['count'] === 1 ? 'блюдо' : ($layoutPreview['count'] >= 2 && $layoutPreview['count'] <= 4 ? 'блюда' : 'блюд') }}</span>
-                                    <small>{{ $layoutPreview['columns'] }} × {{ $layoutPreview['rows'] }}</small>
-                                </div>
-                                <div class="tv2-layout-preview-screen">
-                                    <div class="tv2-layout-preview-logo"></div>
-                                    <div
-                                        class="tv2-layout-preview-items"
-                                        style="--preview-columns: {{ $layoutPreview['columns'] }}; --preview-rows: {{ $layoutPreview['rows'] }};"
-                                    >
-                                        @for($previewItem = 0; $previewItem < $layoutPreview['count']; $previewItem++)
-                                            <span aria-hidden="true"></span>
-                                        @endfor
-                                    </div>
-                                </div>
-                            </label>
-                        @endforeach
-                    </div>
-                @endif
+
 
 
                     <label for="tv-background-fit-{{ $screen }}">Отображение фона</label>
