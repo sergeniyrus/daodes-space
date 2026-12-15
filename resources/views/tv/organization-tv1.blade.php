@@ -815,6 +815,8 @@
             }
         }
 
+        .tv1-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
+        .tv1-variants .tv1-meta { margin-top:0; padding:4px 7px; }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 1])
@@ -864,13 +866,13 @@
 
                         <section class="tv1-panel {{ $panelModifier }}"
                             @if ($columnIndex === 1)
-                                style="--section-weight: {{ max(1, $section->items->count()) }}"
+                                style="--section-weight: {{ max(1, $section->tv_display_items->count()) }}"
                             @endif
                         >
                             <h2 class="tv1-section-title">{{ $section->name }}</h2>
 
                             <div class="tv1-grid" style="--item-count: {{ max(1, $section->items->count()) }}">
-                                @forelse ($section->items as $item)
+                                @forelse ($section->tv_display_items as $item)
                                     <article class="tv1-card">
                                         <div class="tv1-photo">
                                             @if ($item->image_url)
@@ -888,14 +890,18 @@
                                                 @endif
                                             </div>
 
-                                            <div class="tv1-meta">
-                                                <span class="tv1-weight">
-                                                    @if ($item->weight !== null)
-                                                        {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                                    @endif
-                                                    {{ $item->unit }}
-                                                </span>
-                                                <span class="tv1-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                            <div class="tv1-variants">
+                                                @foreach ($item->variants as $variant)
+                                                    <div class="tv1-meta">
+                                                        <span class="tv1-weight">
+                                                            @if ($variant->weight !== null)
+                                                                {{ number_format((float) $variant->weight, 0, ',', ' ') }}
+                                                            @endif
+                                                            {{ $variant->unit }}
+                                                        </span>
+                                                        <span class="tv1-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                                    </div>
+                                                @endforeach
                                             </div>
                                         </div>
                                     </article>
