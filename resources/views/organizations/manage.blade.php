@@ -2408,6 +2408,31 @@
             @php
                 $tvScreenConfig = $tvScreensConfig[$screen] ?? [];
                 $tvScreenDesign = is_array($tvScreenConfig['design'] ?? null) ? $tvScreenConfig['design'] : [];
+                $tvDesignDefaults = [
+                    'font_family' => 'inter',
+                    'title_size' => $screen === 2 ? 84 : 52,
+                    'section_size' => $screen === 2 ? 38 : 30,
+                    'item_size' => $screen === 2 ? 32 : 27,
+                    'description_size' => 18,
+                    'weight_size' => 20,
+                    'price_size' => 34,
+                    'font_weight' => 800,
+                    'line_height' => 1.2,
+                    'grid_columns' => 0,
+                    'card_gap' => 12,
+                    'card_padding' => 12,
+                    'image_size' => 28,
+                    'card_radius' => 14,
+                    'card_opacity' => $screen === 2 ? 68 : 82,
+                    'background_color' => $screen === 2 ? (($tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red' ? '#FFF0F0' : '#F3EDE2') : '#E9E3D8',
+                    'title_color' => $screen === 2 ? ($tvScreenConfig['colors']['screen_title'] ?? '#C90016') : '#39332C',
+                    'section_color' => $screen === 2 ? ($tvScreenConfig['colors']['section_title'] ?? '#C90016') : '#6B563E',
+                    'item_color' => $screen === 2 ? ($tvScreenConfig['colors']['item_name'] ?? '#A90012') : '#39332C',
+                    'description_color' => $screen === 2 ? ($tvScreenConfig['colors']['description'] ?? '#492126') : '#655F56',
+                    'weight_color' => $screen === 2 ? ($tvScreenConfig['colors']['weight'] ?? '#8D1B28') : '#78836B',
+                    'price_color' => $screen === 2 ? ($tvScreenConfig['colors']['price'] ?? '#E00018') : '#9B5E2E',
+                    'card_color' => $screen === 2 ? ($tvScreenConfig['colors']['card_bg'] ?? '#FFFFFF') : '#FFF9EF',
+                ];
                 $tvScreenName = $tvScreenConfig['name'] ?? ('TV-экран ' . $screen);
                 $tvBackgroundUrl = !empty($tvScreenConfig['background_cid'])
                     ? app(\App\Services\IPFSService::class)->gatewayUrl($tvScreenConfig['background_cid'])
@@ -2443,7 +2468,7 @@
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
                 @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
-                    <details class="tv-constructor" open>
+                    <details class="tv-constructor">
                         <summary>🎨 Конструктор оформления экрана {{ $screen }}</summary>
                         <p class="organization-order-hint">Настройки действуют только на этот экран. Если параметр не меняли, сохраняется прежний стиль.</p>
                         <div class="tv-constructor-grid">
@@ -2471,7 +2496,7 @@
                                 'card_opacity' => ['Непрозрачность карточек, %', 30, 100, 82],
                             ] as $designKey => $designField)
                                 <label>{{ $designField[0] }}
-                                    <input type="number" name="design[{{ $designKey }}]" min="{{ $designField[1] }}" max="{{ $designField[2] }}" step="{{ $designKey === 'line_height' ? '0.1' : '1' }}" value="{{ old('design.' . $designKey, $tvScreenDesign[$designKey] ?? $designField[3]) }}">
+                                    <input type="number" name="design[{{ $designKey }}]" min="{{ $designField[1] }}" max="{{ $designField[2] }}" step="{{ $designKey === 'line_height' ? '0.1' : '1' }}" value="{{ old('design.' . $designKey, $tvScreenDesign[$designKey] ?? ($tvDesignDefaults[$designKey] ?? $designField[3])) }}">
                                 </label>
                             @endforeach
                         </div>
@@ -2487,7 +2512,7 @@
                                 'card_color' => ['Фон карточек', '#FFF9EF'],
                             ] as $colorKey => $colorField)
                                 <label>{{ $colorField[0] }}
-                                    <input type="color" name="design[{{ $colorKey }}]" value="{{ old('design.' . $colorKey, $tvScreenDesign[$colorKey] ?? $colorField[1]) }}">
+                                    <input type="color" name="design[{{ $colorKey }}]" value="{{ old('design.' . $colorKey, $tvScreenDesign[$colorKey] ?? ($tvDesignDefaults[$colorKey] ?? $colorField[1])) }}">
                                 </label>
                             @endforeach
                         </div>
