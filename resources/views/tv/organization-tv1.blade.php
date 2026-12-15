@@ -817,6 +817,10 @@
 
         .tv1-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
         .tv1-variants .tv1-meta { margin-top:0; padding:4px 7px; }
+.tv1-variants { display:flex; flex-direction:column; justify-content:center; gap:3px; grid-column:3; grid-row:1; min-width:0; }
+        .tv1-variants .tv1-meta { grid-column:auto; grid-row:auto; height:auto; margin:0; padding:4px 5px; }
+        .tv1-variants .tv1-weight { margin:0; font-size:clamp(10px,.8vw,15px); }
+        .tv1-variants .tv1-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 1])
