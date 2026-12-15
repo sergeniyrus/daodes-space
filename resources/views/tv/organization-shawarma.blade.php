@@ -701,6 +701,7 @@
             background:#fff9ef !important;
             border-color:rgba(155,112,68,.3) !important;
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
