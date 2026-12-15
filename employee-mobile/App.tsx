@@ -321,7 +321,7 @@ export default function App() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={["aurora", "neon", "glass"].includes(selectedTheme) ? "light-content" : "dark-content"} />
       <View style={styles.header}>
         <View>
           <Text style={styles.brand}>DAODES</Text>
@@ -428,8 +428,8 @@ export default function App() {
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>Управление командой</Text>
                 <Text style={styles.muted}>Добавлять можно только сотрудников с подтверждённым телефоном.</Text>
-                <TextInput value={inviteName} onChangeText={setInviteName} placeholder="Имя сотрудника" placeholderTextColor="#8b9788" style={styles.searchInput} />
-                <TextInput value={invitePhone} onChangeText={setInvitePhone} placeholder="+79991234567" placeholderTextColor="#8b9788" keyboardType="phone-pad" style={styles.searchInput} />
+                <TextInput value={inviteName} onChangeText={setInviteName} placeholder="Имя сотрудника" placeholderTextColor={THEMES.find(item => item.id === selectedTheme)?.muted || "#718071"} style={styles.searchInput} />
+                <TextInput value={invitePhone} onChangeText={setInvitePhone} placeholder="+79991234567" placeholderTextColor={THEMES.find(item => item.id === selectedTheme)?.muted || "#718071"} keyboardType="phone-pad" style={styles.searchInput} />
                 <View style={styles.filterRow}>
                   <FilterChip label="Повар" active={inviteRole === "cook"} onPress={() => setInviteRole("cook")} />
                   <FilterChip label="Курьер" active={inviteRole === "courier"} onPress={() => setInviteRole("courier")} />
@@ -455,7 +455,7 @@ export default function App() {
                   <Text style={styles.chatBody}>{item.body}</Text>
                 </View>)}
                 {!chatMessages.length ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
-                <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Сообщение команде…" placeholderTextColor="#8b9788" multiline style={styles.chatInput} />
+                <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="Сообщение команде…" placeholderTextColor={THEMES.find(item => item.id === selectedTheme)?.muted || "#718071"} multiline style={styles.chatInput} />
                 <PrimaryButton title="Отправить" onPress={sendChatMessage} busy={busy} />
               </View>
             ) : (
@@ -467,7 +467,7 @@ export default function App() {
                       value={orderSearch}
                       onChangeText={setOrderSearch}
                       placeholder="Номер, имя или телефон клиента"
-                      placeholderTextColor="#8b9788"
+                      placeholderTextColor={THEMES.find(item => item.id === selectedTheme)?.muted || "#718071"}
                       returnKeyType="search"
                       onSubmitEditing={() => organizationId && loadOrders(organizationId, role)}
                       style={styles.searchInput}
@@ -594,7 +594,7 @@ function createStyles(palette: ThemePalette) { return StyleSheet.create({
   heroTitle: { color: palette.text, fontSize: 25, fontWeight: "800", marginBottom: 4 },
   muted: { color: palette.muted, fontSize: 13, lineHeight: 19 },
   field: { gap: 6 },
-  fieldLabel: { color: "#39483a", fontSize: 13, fontWeight: "700" },
+  fieldLabel: { color: palette.text, fontSize: 13, fontWeight: "700" },
   input: { borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: palette.text },
   button: { backgroundColor: palette.primary, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center", marginTop: 5 },
   buttonSecondary: { backgroundColor: palette.primarySoft, borderWidth: 1, borderColor: palette.border },
@@ -605,7 +605,7 @@ function createStyles(palette: ThemePalette) { return StyleSheet.create({
   link: { color: palette.primary, fontWeight: "700", paddingVertical: 8 },
   message: { color: palette.accent, backgroundColor: palette.primarySoft, padding: 12, borderRadius: 10, lineHeight: 19 },
   orgCard: { flexDirection: "row", alignItems: "center", backgroundColor: palette.surface, padding: 18, borderRadius: 14, borderWidth: 1, borderColor: palette.border },
-  cardTitle: { color: "#273329", fontWeight: "800", fontSize: 15 },
+  cardTitle: { color: palette.text, fontWeight: "800", fontSize: 15 },
   chevron: { color: palette.muted, fontSize: 28, paddingLeft: 12 },
   nav: { flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 14, justifyContent: "space-around", alignItems: "center", backgroundColor: palette.surface, paddingVertical: 13, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: palette.border },
   navText: { color: palette.muted, fontWeight: "700", fontSize: 13 },
