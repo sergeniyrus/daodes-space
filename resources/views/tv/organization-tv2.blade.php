@@ -1094,7 +1094,7 @@
                 ->where('menu_section_id', $sectionId)
                 ->groupBy(function ($item) use ($sectionId) {
 
-                    $name = trim($item->name);
+                    $name = preg_replace('/\\s+/u', ' ', trim((string) $item->name));
 
                     if ($sectionId === 14) {
                         $name = preg_replace('/^Соус\s+/ui', '', $name);
