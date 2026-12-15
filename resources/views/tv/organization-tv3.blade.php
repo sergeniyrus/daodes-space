@@ -666,6 +666,7 @@
 
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 3])
 </head>
 
 <body>
