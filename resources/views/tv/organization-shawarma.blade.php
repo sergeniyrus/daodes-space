@@ -708,6 +708,7 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 5])
+    @include('tv.partials.shared-tv-layout')
 </head>
 <body>
     <main class="tv5-page">
@@ -752,9 +753,7 @@
             @endphp
 
             <section class="tv5-section">
-                @if ($sections->count() > 1)
-                    <h2 class="tv5-section-title">{{ $section->name }}</h2>
-                @endif
+                <h2 class="tv5-section-title">{{ $section->name }}</h2>
 
                 <div class="tv5-grid">
                     @forelse ($shawarmaRows as $baseName => $shawarmaRow)
