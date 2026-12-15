@@ -94,7 +94,7 @@ export default function App() {
     try {
       const result = await api.adminInviteEmployee(organizationId, inviteName.trim(), invitePhone.trim(), inviteRole);
       const staff = await api.adminTeam(organizationId);
-      setTeam(staff.data); setInviteName(""); setInvitePhone(""); setMessage(result.message);
+      setTeam(staff.data); setInviteName(""); setInvitePhone(""); setMessage(result.data.status === "pending" ? result.message + " ID организации для активации: " + result.data.organization_id : result.message);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось добавить сотрудника."); }
     finally { setBusy(false); }
   };
