@@ -2515,6 +2515,10 @@
                     <label for="tv-screen-name-{{ $screen }}">Название экрана</label>
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
+                @if((int) $organization->id === 2 && (int) $screen === 2)
+                    <input type="hidden" name="screen_theme" value="{{ in_array($tvScreenConfig['theme'] ?? '', ['bright-red', 'classic-light'], true) ? $tvScreenConfig['theme'] : 'bright-red' }}">
+                @endif
+
                 @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
 
                 @endif
