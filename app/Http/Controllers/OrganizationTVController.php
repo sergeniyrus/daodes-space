@@ -337,6 +337,8 @@ class OrganizationTVController extends Controller
         $validated = $request->validate([
             'screen_name' => ['required', 'string', 'max:60'],
             'design_theme' => ['nullable', 'in:aurora,nordic,minimal,editorial,neon,warm,glass'],
+            'screen_theme' => ['sometimes', 'in:bright-red,classic-light'],
+            'screen_layout' => ['sometimes', 'integer', 'in:0,1,2,4,6,8,9,12'],
             'section_ids' => ['sometimes', 'array'],
             'section_ids.*' => ['integer', 'distinct'],
             'design' => ['required', 'array'],
@@ -381,6 +383,14 @@ class OrganizationTVController extends Controller
             ]);
             if (!empty($validated['design_theme'])) {
                 $configs[$screen]['design_theme'] = $validated['design_theme'];
+            }
+            if ($screen === 2) {
+                if (array_key_exists('screen_theme', $validated)) {
+                    $configs[$screen]['theme'] = $validated['screen_theme'];
+                }
+                if (array_key_exists('screen_layout', $validated)) {
+                    $configs[$screen]['layout'] = (int) $validated['screen_layout'];
+                }
             }
             $locked->tv_screens_config = $configs;
             $locked->save();
