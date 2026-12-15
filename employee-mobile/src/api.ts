@@ -108,4 +108,16 @@ export const api = {
       `/organizations/${organizationId}/admin/orders${query ? `?${query}` : ""}`
     );
   },
+
+  adminUpdateStatus: (organizationId: number, orderId: number, status: string) =>
+    request<{ message: string; data: Order }>(
+      `/organizations/${organizationId}/admin/orders/${orderId}/status`,
+      json("PATCH", { status })
+    ),
+  adminReceivePayment: (organizationId: number, orderId: number) =>
+    request<{ message: string }>(
+      `/organizations/${organizationId}/admin/orders/${orderId}/payment`,
+      json("PATCH")
+    ),
+
 };
