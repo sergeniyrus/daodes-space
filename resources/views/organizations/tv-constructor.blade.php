@@ -103,7 +103,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
    </main>
    <aside class="studio-panel studio-settings-panel">
     <h2>7 готовых тем</h2>
-    <input type="hidden" name="theme" id="studio-theme" value="{{ in_array($config['theme'] ?? '', ['aurora','nordic','minimal','editorial','neon','warm','glass'], true) ? $config['theme'] : '' }}">
+    <input type="hidden" name="design_theme" id="studio-theme" value="{{ in_array($config['design_theme'] ?? '', ['aurora','nordic','minimal','editorial','neon','warm','glass'], true) ? $config['design_theme'] : '' }}">
     <div class="studio-themes" id="studio-themes">
      @foreach($themes as $key=>$theme)
       <button type="button" class="studio-theme" data-theme="{{ $key }}"><i style="background:linear-gradient(90deg,{{ $theme['colors']['background_color'] }},{{ $theme['colors']['section_color'] }})"></i>{{ $theme['name'] }}</button>
