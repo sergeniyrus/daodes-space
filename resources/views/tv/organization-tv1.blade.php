@@ -875,7 +875,7 @@
                         >
                             <h2 class="tv1-section-title">{{ $section->name }}</h2>
 
-                            <div class="tv1-grid" style="--item-count: {{ max(1, $section->items->count()) }}">
+                            <div class="tv1-grid" style="--item-count: {{ max(1, $section->tv_display_items->count()) }}">
                                 @forelse ($section->tv_display_items as $item)
                                     <article class="tv1-card">
                                         <div class="tv1-photo">
