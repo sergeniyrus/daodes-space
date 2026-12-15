@@ -656,6 +656,7 @@
         }
         @include('tv.partials.constructor-styles')
     </style>
+    @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 4])
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">
     <main class="tv-page">
