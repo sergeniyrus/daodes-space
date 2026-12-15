@@ -171,9 +171,18 @@ class OrganizationTVController extends Controller
                     : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV1'),
                 2 => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV2',
                 3 => 'TV3',
-                5 => 'Шаурма и дёнер',
-                6 => 'Лапша WOK и паста',
-                7 => 'Хот-доги и курица гриль',
+                5 => trim((string) ($screenConfig['name'] ?? '')) !== ''
+                    && trim((string) ($screenConfig['name'] ?? '')) !== 'TV-экран 5'
+                    ? trim((string) $screenConfig['name'])
+                    : 'ШАУРМА & ДЁНЕР',
+                6 => trim((string) ($screenConfig['name'] ?? '')) !== ''
+                    && trim((string) ($screenConfig['name'] ?? '')) !== 'TV-экран 6'
+                    ? trim((string) $screenConfig['name'])
+                    : 'ЛАПША WOK & ПАСТА',
+                7 => trim((string) ($screenConfig['name'] ?? '')) !== ''
+                    && trim((string) ($screenConfig['name'] ?? '')) !== 'TV-экран 7'
+                    ? trim((string) $screenConfig['name'])
+                    : 'ХОТ-ДОГИ & КУРИЦА ГРИЛЬ',
                 8 => trim((string) ($screenConfig['name'] ?? '')) ?: 'Меню раздела 36',
                 default => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV-экран ' . $screen,
             },
