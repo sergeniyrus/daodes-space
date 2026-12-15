@@ -263,6 +263,33 @@ class OrganizationTVController extends Controller
 
 
     /**
+     * Отдельный экран выбора TV-экрана перед открытием редактора.
+     */
+    public function studioIndex(Organization $organization): View
+    {
+        abort_unless((int) $organization->id === 2, 404);
+
+        $screenCount = max(1, min(20, (int) ($organization->tv_screens_count ?? 3)));
+        $configs = $organization->tv_screens_config ?? [];
+        $screens = [];
+
+        for ($screen = 1; $screen <= $screenCount; $screen++) {
+            $config = $configs[$screen] ?? [];
+            $screens[] = [
+                'number' => $screen,
+                'name' => trim((string) ($config['name'] ?? '')) ?: 'TV-экран ' . $screen,
+                'has_design' => !empty($config['design']) && is_array($config['design']),
+                'sections_count' => count($config['section_ids'] ?? []),
+            ];
+        }
+
+        return view('organizations.tv-studio', [
+            'organization' => $organization,
+            'screens' => $screens,
+        ]);
+    }
+
+    /**
      * Полноэкранная студия оформления TV-экрана организации №2.
      */
     public function constructor(Organization $organization, int $screen): View
