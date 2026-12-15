@@ -679,7 +679,7 @@
         */
         $groupedItems = $menuItems
             ->groupBy(function ($item) {
-                return (int) $item->menu_section_id . '|' . mb_strtolower(trim($item->name));
+                return (int) $item->menu_section_id . '|' . mb_strtolower(preg_replace('/\\s+/u', ' ', trim((string) $item->name)));
             })
             ->map(function ($items) {
                 $first = $items->first();
