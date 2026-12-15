@@ -1448,11 +1448,14 @@
                                             {{ $isSmallSnack ? 'compact-card' : '' }}
                                             {{ $isCombinedSauce ? 'sauce-combined-card' : '' }}">
 
-                                            @if (!empty($item->image_url))
-                                                <div class="tv2-item-photo">
-                                                    <img src="{{ $item->image_url }}" alt="{{ $item->name }}" loading="lazy">
-                                                </div>
-                                            @endif
+                                            <div class="tv2-item-photo">
+                                                <img
+                                                    src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}"
+                                                    alt="{{ $item->name }}"
+                                                    loading="lazy"
+                                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';"
+                                                >
+                                            </div>
 
                                             <div class="item-info">
 

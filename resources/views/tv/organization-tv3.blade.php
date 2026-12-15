@@ -31,6 +31,7 @@
             --section-padding: 14px;
             --card-padding: 7px 10px;
             --item-gap: 6px;
+            --photo-size: clamp(58px, 5.2vw, 92px);
         }
 
         * {
@@ -232,8 +233,26 @@
             overflow: hidden;
         }
 
-        .item-info {
+        .tv3-item-photo {
+            flex: 0 0 var(--photo-size);
+            width: var(--photo-size);
+            aspect-ratio: 1 / 1;
+            align-self: center;
+            overflow: hidden;
+            border-radius: 8px;
+            background: rgba(133,99,63,.12);
+        }
+
+        .tv3-item-photo img {
+            display: block;
             width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .item-info {
+            flex: 1 1 auto;
+            width: auto;
             min-width: 0;
 
             display: flex;
@@ -688,10 +707,15 @@
                     return !empty($item->description);
                 });
 
+                $imageItem = $items->first(function ($item) {
+                    return !empty($item->image_url);
+                });
+
                 return (object) [
                     'name' => trim($first->name),
                     'menu_section_id' => (int) $first->menu_section_id,
                     'description' => $descriptionItem ? $descriptionItem->description : null,
+                    'image_url' => $imageItem ? $imageItem->image_url : null,
                     'variants' => $items->sortBy(function ($item) {
                         return (float) $item->weight;
                     })->values(),
@@ -869,6 +893,9 @@
                                             @if ($isMilkshake)
 
                                                 <article class="menu-card milkshake-card">
+                                                    <div class="tv3-item-photo">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                    </div>
                                                     <div class="item-info">
 
                                                         <div class="item-heading">
@@ -919,6 +946,9 @@
                                             @elseif ($compactCard)
 
                                                 <article class="menu-card compact-card">
+                                                    <div class="tv3-item-photo">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                    </div>
                                                     <div class="item-info">
 
                                                         <div class="compact-row">
@@ -947,6 +977,9 @@
                                             @else
 
                                                 <article class="menu-card {{ $isBeer ? 'beer-card' : '' }}">
+                                                    <div class="tv3-item-photo">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                    </div>
                                                     <div class="item-info">
 
                                                         <div class="item-heading">

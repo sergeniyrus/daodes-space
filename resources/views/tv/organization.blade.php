@@ -64,7 +64,7 @@
         .tv-shawarma-head,
         .tv-shawarma-row {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(145px, .42fr) minmax(145px, .42fr);
+            grid-template-columns: clamp(42px, 4.2vw, 72px) minmax(0, 1fr) minmax(145px, .42fr) minmax(145px, .42fr);
             align-items: center;
             column-gap: 12px;
         }
@@ -79,6 +79,7 @@
         .tv-shawarma-head span:first-child { text-align: left; }
         .tv-shawarma-head span:nth-child(2) { grid-column: 2; }
         .tv-shawarma-head span:nth-child(3) { grid-column: 3; }
+        .tv-screen--4 .tv-shawarma-head span:nth-child(4) { grid-column: 4; }
         .tv-shawarma-row {
             min-width: 0;
             min-height: 66px;
@@ -117,8 +118,17 @@
             font-size: clamp(17px, 1.45vw, 25px);
             font-weight: 900;
         }
+        .tv4-item-photo {
+            width: clamp(42px, 4.2vw, 72px);
+            aspect-ratio: 1 / 1;
+            align-self: center;
+            overflow: hidden;
+            border-radius: 8px;
+            background: rgba(133,99,63,.12);
+        }
+        .tv4-item-photo img { display:block; width:100%; height:100%; object-fit:cover; }
         .tv-item {
-            display: grid; grid-template-columns: minmax(0, 1fr) auto;
+            display: grid; grid-template-columns: clamp(42px, 4.2vw, 72px) minmax(0, 1fr) auto;
             align-items: center; gap: 10px; padding: 12px 14px;
             border: 1px solid rgba(218,183,111,.35); border-radius: 11px;
             background: rgba(13,34,26,.86);
@@ -353,7 +363,7 @@
             .tv-screen--4 .tv-section { padding: 12px; }
             .tv-screen--4 .tv-shawarma-head,
             .tv-screen--4 .tv-shawarma-row {
-                grid-template-columns: minmax(0, 1fr) minmax(112px, .42fr) minmax(112px, .42fr);
+                grid-template-columns: clamp(38px, 3.8vw, 60px) minmax(0, 1fr) minmax(112px, .42fr) minmax(112px, .42fr);
                 column-gap: 8px;
             }
         }
@@ -379,6 +389,7 @@
             .tv-section { padding: 13px; }
             .tv-section-title { font-size: 21px; }
             .tv-item { padding: 10px; }
+            .tv4-item-photo { width: 54px; }
             .tv-item-name { font-size: 20px; }
             .tv-item-description { font-size: 16px; }
             .tv-item-price { font-size: 21px; }
@@ -453,8 +464,15 @@
                 padding: clamp(3px, .42vh, 6px) clamp(6px, .55vw, 10px);
                 border-radius: 9px;
             }
-            .tv-screen--4 .tv-item > div:first-child {
+            .tv-screen--4 .tv-item > div:nth-child(2) {
                 min-width: 0;
+            }
+            .tv-screen--4 .tv4-item-photo {
+                width: clamp(30px, 3.1vh, 46px);
+                border-radius: 6px;
+            }
+            .tv-screen--4 .tv-shawarma-row .tv4-item-photo {
+                width: clamp(30px, 3.1vh, 46px);
             }
             .tv-screen--4 .tv-item-name,
             .tv-screen--4 .tv-shawarma-name {
@@ -486,12 +504,12 @@
             }
             .tv-screen--4 .tv-shawarma-head {
                 flex: 0 0 auto;
-                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                grid-template-columns: clamp(30px, 3.1vh, 46px) minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
                 padding: 0 7px 3px;
                 font-size: clamp(9px, .82vh, 11px);
             }
             .tv-screen--4 .tv-shawarma-row {
-                grid-template-columns: minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
+                grid-template-columns: clamp(30px, 3.1vh, 46px) minmax(0, 1fr) minmax(105px, .42fr) minmax(105px, .42fr);
                 column-gap: clamp(4px, .45vw, 8px);
             }
             .tv-screen--4 .tv-shawarma-option {

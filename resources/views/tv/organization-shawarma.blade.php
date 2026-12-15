@@ -766,15 +766,12 @@
 
                         <article class="tv5-card">
                             <div class="tv5-photo">
-                                @if ($sourceItem && $sourceItem->image_url)
-                                    <img
-                                        src="{{ $sourceItem->image_url }}"
-                                        alt="{{ $baseName }}"
-                                        loading="lazy"
-                                    >
-                                @else
-                                    <div class="tv5-photo-placeholder">Фото блюда</div>
-                                @endif
+                                <img
+                                    src="{{ ($sourceItem?->image_url) ?: asset('images/org/' . $organization->id . '/not-img.png') }}"
+                                    alt="{{ $baseName }}"
+                                    loading="lazy"
+                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';"
+                                >
                             </div>
 
                             <div class="tv5-content">
