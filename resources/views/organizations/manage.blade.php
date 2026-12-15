@@ -2773,3 +2773,47 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 @endsection
+
+<script>
+document.querySelectorAll('.tv-constructor').forEach((editor) => {
+    const form = editor.closest('form');
+    const card = editor.querySelector('.tv-constructor-preview-card');
+    if (!form || !card) return;
+
+    const fields = () => Object.fromEntries(
+        [...form.querySelectorAll('[name^="design["]')].map((input) => {
+            const match = input.name.match(/^design\[([^\]]+)\]$/);
+            return match ? [match[1], input.value] : null;
+        }).filter(Boolean)
+    );
+
+    const render = () => {
+        const value = fields();
+        const fontMap = {
+            inter: 'Inter, Arial, sans-serif',
+            arial: 'Arial, Helvetica, sans-serif',
+            georgia: 'Georgia, serif',
+            verdana: 'Verdana, sans-serif'
+        };
+        card.style.fontFamily = fontMap[value.font_family] || fontMap.inter;
+        card.style.backgroundColor = value.card_color || '#fff9ef';
+        card.style.color = value.item_color || '#39332c';
+        card.style.borderRadius = (value.card_radius || 14) + 'px';
+        card.style.padding = (value.card_padding || 12) + 'px';
+        card.querySelector('b').style.fontSize = (value.item_size || 27) + 'px';
+        card.querySelector('b').style.fontWeight = value.font_weight || 800;
+        card.querySelector('span').style.fontSize = (value.description_size || 18) + 'px';
+        card.querySelector('span').style.color = value.description_color || '#655f56';
+        card.querySelector('small').style.fontSize = (value.weight_size || 20) + 'px';
+        card.querySelector('small strong').style.fontSize = (value.price_size || 34) + 'px';
+        card.querySelector('small strong').style.color = value.price_color || '#9b5e2e';
+        editor.style.backgroundColor = value.background_color || '';
+    };
+
+    form.querySelectorAll('[name^="design["]').forEach((input) => {
+        input.addEventListener('input', render);
+        input.addEventListener('change', render);
+    });
+    render();
+});
+</script>
