@@ -46,6 +46,26 @@ foreach ($legacyColorMap as $key => $value) {
  if (is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value)) $defaults[$key] = $value;
 }
 $d = array_merge($defaults, $design);
+$dishLayoutOptions = [0 => ['rows' => 0, 'columns' => 0]];
+for ($total = 1; $total <= 36; $total++) {
+    $best = null;
+    $bestScore = PHP_FLOAT_MAX;
+    for ($rows = 1; $rows <= 6; $rows++) {
+        if ($total % $rows !== 0) continue;
+        $columns = intdiv($total, $rows);
+        if ($columns < 1 || $columns > 8) continue;
+        $score = abs(($columns / $rows) - 1.5);
+        if ($score < $bestScore) {
+            $bestScore = $score;
+            $best = ['rows' => $rows, 'columns' => $columns];
+        }
+    }
+    if ($best !== null) $dishLayoutOptions[$total] = $best;
+}
+$currentDishCount = (int) ($d['dish_columns'] ?? 0) * (int) ($d['dish_rows'] ?? 0);
+$dishPresetCount = ($currentDishCount >= 1 && isset($dishLayoutOptions[$currentDishCount]))
+    ? $currentDishCount
+    : 0;
 $themes = [
  'aurora'=>['name'=>'Aurora','colors'=>['background_color'=>'#101820','title_color'=>'#EAFBF8','section_color'=>'#7BE0CE','item_color'=>'#FFFFFF','description_color'=>'#C6D8D5','weight_color'=>'#9DC8BE','price_color'=>'#7BE0CE','card_color'=>'#243A42']],
  'nordic'=>['name'=>'Nordic','colors'=>['background_color'=>'#E8EEF2','title_color'=>'#243746','section_color'=>'#456A7D','item_color'=>'#263A46','description_color'=>'#60717B','weight_color'=>'#668A83','price_color'=>'#A45D36','card_color'=>'#FFFFFF']],
@@ -96,10 +116,9 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
      <div id="studio-canvas" class="studio-canvas">
       <h2 id="preview-title">{{ $screenName }}</h2>
       <div id="preview-grid" class="studio-canvas-grid">
-       <div class="studio-preview-card"><strong>Название блюда</strong><span>Описание и состав блюда</span><small>250 г · 500 ₽</small></div>
-       <div class="studio-preview-card"><strong>Название блюда</strong><span>Свежие ингредиенты</span><small>300 г · 650 ₽</small></div>
-       <div class="studio-preview-card"><strong>Название блюда</strong><span>Фирменный рецепт</span><small>200 г · 420 ₽</small></div>
-       <div class="studio-preview-card"><strong>Название блюда</strong><span>Популярное блюдо</span><small>350 г · 700 ₽</small></div>
+       @for($previewIndex = 0; $previewIndex < 36; $previewIndex++)
+       <div class="studio-preview-card"><strong>Название блюда {{ $previewIndex + 1 }}</strong><span>Описание и состав блюда</span><small>250 г · 500 ₽</small></div>
+      @endfor
       </div>
      </div>
      <h2 style="margin-top:14px">Реальный экран · предпросмотр</h2>
@@ -140,24 +159,20 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
      @foreach(['grid_columns'=>'Колонки разделов (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
       <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" min="{{ $key==='grid_columns'?0:($key==='card_opacity'?20:0) }}" max="{{ $key==='grid_columns'?4:($key==='card_opacity'?100:($key==='image_size'?45:40)) }}"></label>
      @endforeach
-     <label>Столбцы блюд в разделе
-      <select name="design[dish_columns]" data-design="dish_columns">
-       <option value="0" @selected((int)$d['dish_columns']===0)>Авто — как в теме экрана</option>
-       @foreach([1,2,3,4] as $count)
-        <option value="{{ $count }}" @selected((int)$d['dish_columns']===$count)>{{ $count }} {{ $count===1?'столбец':'столбца' }}</option>
+     <label class="studio-field-wide">Товаров в категории на одной странице
+      <select id="dish-layout-count">
+       <option value="0" @selected($dishPresetCount === 0)>Авто — по оформлению экрана (обычно 6 · 2 × 3)</option>
+       @foreach($dishLayoutOptions as $total => $layout)
+        @if($total > 0)
+         <option value="{{ $total }}" @selected($dishPresetCount === $total)>{{ $total }} товаров · {{ $layout['rows'] }} × {{ $layout['columns'] }}</option>
+        @endif
        @endforeach
       </select>
      </label>
-     <label>Строки блюд в разделе
-      <select name="design[dish_rows]" data-design="dish_rows">
-       <option value="0" @selected((int)$d['dish_rows']===0)>Авто — 3 строки при перелистывании</option>
-       @foreach([1,2,3,4,5,6] as $count)
-        <option value="{{ $count }}" @selected((int)$d['dish_rows']===$count)>{{ $count }} {{ $count===1?'строка':($count<=4?'строки':'строк') }}</option>
-       @endforeach
-      </select>
-     </label>
+     <input type="hidden" name="design[dish_columns]" data-design="dish_columns" value="{{ $d['dish_columns'] }}">
+     <input type="hidden" name="design[dish_rows]" data-design="dish_rows" value="{{ $d['dish_rows'] }}">
     </div>
-    <p class="studio-note">Выбранная сетка применяется к блюдам внутри каждого раздела. Если выбран один раздел, он занимает всю ширину экрана.</p>
+    <p class="studio-note">Выберите, сколько карточек показывать в каждой категории за одну страницу. Конструктор сам подберёт ровную сетку; карточки заполняют доступную площадь. Остальные товары автоматически переходят на следующие страницы.</p>
     <h2 style="margin-top:16px">Типографика</h2>
     <div class="studio-controls">
      <label>Шрифт<select name="design[font_family]" data-design="font_family">@foreach(['inter'=>'Inter','arial'=>'Arial','georgia'=>'Georgia','verdana'=>'Verdana'] as $k=>$v)<option value="{{ $k }}" @selected($d['font_family']===$k)>{{ $v }}</option>@endforeach</select></label>
@@ -191,7 +206,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
   canvas.style.setProperty('--radius',(v.card_radius||12)+'px');canvas.style.setProperty('--opacity',v.card_opacity||82);
   canvas.style.setProperty('--title-size',(v.title_size||72)+'px');
   const cols=Number(v.grid_columns)||2;grid.style.setProperty('--cols',cols);
-  const dishCols=Math.max(1,Number(v.dish_columns)||2);
+  const dishCols=Math.max(1,Number(v.dish_columns)||3);
   const dishRows=Math.max(1,Number(v.dish_rows)||2);
   grid.style.gridTemplateColumns='repeat('+dishCols+',minmax(0,1fr))';
   grid.style.gridTemplateRows='repeat('+dishRows+',minmax(0,1fr))';
@@ -238,6 +253,16 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
   } catch(error) {}
   document.querySelectorAll('.studio-theme').forEach(b=>b.classList.toggle('active',b.dataset.theme===themeInput.value));
  }
+ const dishLayoutSelect=document.getElementById('dish-layout-count');
+ const dishColumnsField=form.querySelector('[name="design[dish_columns]"]');
+ const dishRowsField=form.querySelector('[name="design[dish_rows]"]');
+ const dishLayouts=@json($dishLayoutOptions);
+ dishLayoutSelect.addEventListener('change',()=>{
+  const selected=dishLayouts[dishLayoutSelect.value]||dishLayouts[0];
+  dishColumnsField.value=selected.columns;
+  dishRowsField.value=selected.rows;
+  update();
+ });
  fields.forEach(f=>f.addEventListener('input',update));
  document.getElementById('studio-live-frame').addEventListener('load',update);
  form.querySelector('[name="screen_name"]').addEventListener('input',update);
