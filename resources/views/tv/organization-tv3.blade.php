@@ -686,6 +686,7 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 3])
+    @include('tv.partials.shared-tv-layout')
 </head>
 
 <body>
@@ -850,6 +851,9 @@
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
                     alt="{{ $organization->name }}"
                 >
+                <div class="tv3-heading">
+                    <h1 class="tv3-title">{{ mb_strtoupper($screenName) }}</h1>
+                </div>
             </header>
 
             <main class="menu-columns">
