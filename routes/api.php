@@ -214,6 +214,8 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
             ]))->name('organizations.context');
 
             Route::get('/notifications', [\App\Http\Controllers\Api\Employee\V1\NotificationController::class, 'index'])->name('notifications.index');
+            Route::get('/chat', [\App\Http\Controllers\Api\Employee\V1\OrganizationWorkspaceController::class, 'chatIndex'])->name('chat.index');
+            Route::post('/chat', [\App\Http\Controllers\Api\Employee\V1\OrganizationWorkspaceController::class, 'chatStore'])->middleware('throttle:30,1')->name('chat.store');
             Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\Employee\V1\NotificationController::class, 'markRead'])
                 ->whereNumber('notification')->name('notifications.read');
 
@@ -228,7 +230,11 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
             Route::middleware('employee.api.role:admin')->prefix('admin')->name('admin.')->group(function () {
                 Route::get('/overview', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'overview'])->name('overview');
                 Route::get('/team', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'team'])->name('team');
+                Route::post('/team/invite', [\App\Http\Controllers\Api\Employee\V1\OrganizationWorkspaceController::class, 'invite'])->middleware('throttle:10,1')->name('team.invite');
+                Route::patch('/team/{membership}', [\App\Http\Controllers\Api\Employee\V1\OrganizationWorkspaceController::class, 'updateMembership'])->whereNumber('membership')->name('team.update');
                 Route::get('/orders', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'orders'])->name('orders.index');
+                Route::patch('/orders/{order}/status', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'updateOrderStatus'])->whereNumber('order')->name('orders.status');
+                Route::patch('/orders/{order}/payment', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'receiveOrderPayment'])->whereNumber('order')->name('orders.payment');
             });
         });
     });

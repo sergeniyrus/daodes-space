@@ -3,8 +3,11 @@ namespace App\Http\Controllers\Api\Employee\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Support\OrderNotificationService;
+use App\Support\OrderTransitionPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -58,4 +61,131 @@ class AdminController extends Controller
             ->when($filters['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('order_number', 'like', "%{$v}%")->orWhere('customer_name', 'like', "%{$v}%")->orWhere('customer_phone', 'like', "%{$v}%")));
         return response()->json(['data' => $query->latest()->paginate(25)->withQueryString()]);
     }
+
+    public function updateOrderStatus(Request $request, int $organization, int $order)
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:served,completed,cancelled'],
+        ]);
+        $employee = $request->user();
+        $updated = DB::transaction(function () use ($request, $organization, $order, $data, $employee) {
+            $org = $request->attributes->get('employee_organization');
+            $locked = Order::query()->where('organization_id', $org->id)
+                ->whereKey($order)->lockForUpdate()->firstOrFail();
+            $from = $locked->status;
+            $to = $data['status'];
+            $error = OrderTransitionPolicy::managerError(
+                $from,
+                $to,
+                $locked->fulfillment_type,
+                $locked->payment_status
+            );
+            if ($error) {
+                throw ValidationException::withMessages(['status' => $error]);
+            }
+
+            $changes = ['status' => $to];
+            if ($to === Order::STATUS_COMPLETED) {
+                $changes['completed_at'] = now();
+            }
+            if ($to === Order::STATUS_CANCELLED) {
+                $changes['cancelled_at'] = now();
+                $changes['payment_status'] = Order::PAYMENT_CANCELLED;
+                $locked->payments()->where('status', Order::PAYMENT_PENDING)
+                    ->update(['status' => Order::PAYMENT_CANCELLED]);
+            }
+            $locked->update($changes);
+
+            if (in_array($to, [
+                Order::STATUS_CANCELLED,
+                Order::STATUS_ISSUED,
+                Order::STATUS_SERVED,
+                Order::STATUS_COMPLETED,
+            ], true)) {
+                $locked->assignments()->whereNull('unassigned_at')
+                    ->update(['unassigned_at' => now()]);
+            }
+
+            $locked->statusHistory()->create([
+                'from_status' => $from,
+                'to_status' => $to,
+                'actor_type' => 'employee',
+                'actor_id' => $employee->id,
+                'comment' => 'Действие выполнено администратором организации через мобильное приложение.',
+                'created_at' => now(),
+            ]);
+            app(OrderNotificationService::class)->notifyCustomerAboutStatusChange($locked, $to);
+
+            return $locked->fresh(['items', 'assignments.employee:id,name']);
+        }, 3);
+
+        return response()->json([
+            'message' => 'Статус заказа обновлён.',
+            'data' => $updated,
+        ]);
+    }
+
+    public function receiveOrderPayment(Request $request, int $organization, int $order)
+    {
+        $employee = $request->user();
+        DB::transaction(function () use ($request, $organization, $order, $employee) {
+            $org = $request->attributes->get('employee_organization');
+            $locked = Order::query()->where('organization_id', $org->id)
+                ->whereKey($order)->lockForUpdate()->firstOrFail();
+
+            if (
+                $locked->status === Order::STATUS_CANCELLED ||
+                in_array($locked->payment_method, [Order::PAYMENT_ONLINE, Order::PAYMENT_GUEST_ACCOUNT], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Для этого заказа нельзя подтвердить оплату вручную.',
+                ]);
+            }
+            if ($locked->payment_status === Order::PAYMENT_SUCCEEDED) {
+                return;
+            }
+            if ($locked->payment_status !== Order::PAYMENT_PENDING) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Оплата уже находится в конечном состоянии.',
+                ]);
+            }
+
+            $requiredStatus = match ($locked->fulfillment_type) {
+                Order::FULFILLMENT_DELIVERY => Order::STATUS_DELIVERED,
+                Order::FULFILLMENT_PICKUP => Order::STATUS_ISSUED,
+                Order::FULFILLMENT_DINE_IN => Order::STATUS_SERVED,
+                default => null,
+            };
+            if ($locked->status !== $requiredStatus) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Подтвердить оплату можно только после фактической передачи заказа клиенту.',
+                ]);
+            }
+
+            $payments = $locked->payments()->where('status', Order::PAYMENT_PENDING)
+                ->lockForUpdate()->get();
+            if ($payments->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Не найдена ожидающая оплаты попытка платежа.',
+                ]);
+            }
+
+            $paidAt = now();
+            foreach ($payments as $payment) {
+                $metadata = $payment->metadata ?? [];
+                $metadata['received_by_employee_id'] = $employee->id;
+                $metadata['received_by_role'] = 'admin';
+                $metadata['received_at'] = $paidAt->toIso8601String();
+                $payment->update([
+                    'status' => Order::PAYMENT_SUCCEEDED,
+                    'paid_at' => $paidAt,
+                    'metadata' => $metadata,
+                ]);
+            }
+            $locked->update(['payment_status' => Order::PAYMENT_SUCCEEDED]);
+        }, 3);
+
+        return response()->json(['message' => 'Получение оплаты подтверждено.']);
+    }
+
 }

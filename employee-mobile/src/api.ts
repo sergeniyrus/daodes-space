@@ -94,10 +94,38 @@ export const api = {
     request<{ organization: { id: number; name: string }; stats: Record<string, number>; paid_today: string | number }>(`/organizations/${organizationId}/admin/overview`),
   adminTeam: (organizationId: number) =>
     request<{ data: { id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[] }>(`/organizations/${organizationId}/admin/team`),
+  adminInviteEmployee: (organizationId: number, name: string, phone: string, role: "cook" | "courier") =>
+    request<{ message: string; data: { status: string; organization_id: number } }>(`/organizations/${organizationId}/admin/team/invite`, json("POST", { name, phone, role })),
+  adminUpdateEmployee: (organizationId: number, membershipId: number, data: { role?: "cook" | "courier"; status?: "active" | "blocked" }) =>
+    request<{ message: string }>(`/organizations/${organizationId}/admin/team/${membershipId}`, json("PATCH", data)),
+  organizationChat: (organizationId: number) =>
+    request<{ data: { id: number; employee_id: number; employee_name: string; body: string; created_at: string }[] }>(`/organizations/${organizationId}/chat`),
+  sendOrganizationMessage: (organizationId: number, body: string) =>
+    request<{ message: string; data: { id: number; employee_id: number; employee_name: string; body: string; created_at: string } }>(`/organizations/${organizationId}/chat`, json("POST", { body })),
   notifications: (organizationId: number) =>
     request<{ unread_count: number; notifications: EmployeeNotification[] }>("/organizations/" + organizationId + "/notifications"),
   markNotificationRead: (organizationId: number, notificationId: number) =>
     request<{ marked_read: boolean }>("/organizations/" + organizationId + "/notifications/" + notificationId + "/read", json("POST")),
-  adminOrders: (organizationId: number) =>
-    request<{ data: { data: Order[] } }>(`/organizations/${organizationId}/admin/orders`),
+  adminOrders: (organizationId: number, filters: { q?: string; status?: string; payment_status?: string } = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return request<{ data: { data: Order[] } }>(
+      `/organizations/${organizationId}/admin/orders${query ? `?${query}` : ""}`
+    );
+  },
+
+  adminUpdateStatus: (organizationId: number, orderId: number, status: string) =>
+    request<{ message: string; data: Order }>(
+      `/organizations/${organizationId}/admin/orders/${orderId}/status`,
+      json("PATCH", { status })
+    ),
+  adminReceivePayment: (organizationId: number, orderId: number) =>
+    request<{ message: string }>(
+      `/organizations/${organizationId}/admin/orders/${orderId}/payment`,
+      json("PATCH")
+    ),
+
 };
