@@ -179,7 +179,7 @@ class OrganizationTVController extends Controller
             },
             'backgroundFit' => $backgroundFit,
             'screenDesign' => array_merge([
-                'font_family' => 'Inter, Arial, sans-serif',
+                'font_family' => 'inter',
                 'title_size' => 52,
                 'section_size' => 30,
                 'item_size' => 27,
@@ -339,7 +339,7 @@ class OrganizationTVController extends Controller
         if ((int) $organization->id === 2 && $screen >= 1 && $screen <= 8) {
             $rules += [
                 'design' => ['nullable', 'array'],
-                'design.font_family' => ['nullable', 'in:Inter, Arial, sans-serif,Arial, Helvetica, sans-serif,Georgia, serif,Verdana, sans-serif'],
+                'design.font_family' => ['nullable', 'in:inter,arial,georgia,verdana'],
                 'design.title_size' => ['nullable', 'integer', 'min:20', 'max:120'],
                 'design.section_size' => ['nullable', 'integer', 'min:14', 'max:72'],
                 'design.item_size' => ['nullable', 'integer', 'min:12', 'max:60'],
