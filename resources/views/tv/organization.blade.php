@@ -654,6 +654,8 @@
                 font-weight: 700;
             }
         }
+        .tv-item-variants { display:flex; flex-direction:column; justify-content:center; gap:3px; flex:0 0 auto; min-width:0; }
+        .tv-item-variants .tv-item-meta { margin:0; }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 4])
