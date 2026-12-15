@@ -1328,6 +1328,7 @@
 .tv-constructor-preview-card b { font-size:1.1rem; }
 .tv-constructor-preview-card span { font-size:.85rem; }
 .tv-constructor-preview-card small { display:flex; justify-content:space-between; }
+.tv-constructor-live-frame { display:block; width:100%; height:380px; margin-top:12px; border:1px solid rgba(255,255,255,.2); border-radius:10px; background:#fff; }
 
 </style>
 
@@ -2563,6 +2564,7 @@
                                     <small>250 г <strong>500 ₽</strong></small>
                                 </div>
                             </div>
+                            <iframe class="tv-constructor-live-frame" title="Живой предпросмотр TV-экрана {{ $screen }}" src="about:blank" data-preview-url="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" loading="lazy"></iframe>
                         </div>
                     </details>
                 @endif
@@ -2850,6 +2852,57 @@ document.querySelectorAll('.tv-constructor').forEach((editor) => {
         }).filter(Boolean)
     );
 
+    const iframe = editor.querySelector('.tv-constructor-live-frame');
+    const syncLiveFrame = () => {
+        if (!iframe || !iframe.contentDocument) return;
+        try {
+            const value = fields();
+            const fontMap = { inter: 'Inter, Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', georgia: 'Georgia, serif', verdana: 'Verdana, sans-serif' };
+            const font = fontMap[value.font_family] || fontMap.inter;
+            const safeColor = (key, fallback) => /^#[0-9a-f]{6}$/i.test(value[key] || '') ? value[key] : fallback;
+            const safeNumber = (key, fallback, min, max) => {
+                const number = Number(value[key]);
+                return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+            };
+            const columns = safeNumber('grid_columns', 0, 0, 4);
+            const imageSize = safeNumber('image_size', 28, 12, 45);
+            const css = `
+                body { font-family:${font} !important; background-color:${safeColor('background_color','#e9e3d8')} !important; }
+                .tv1-title,.tv2-screen-title,.tv5-title,.tv6-title,.tv7-title,.tv8-title,.tv-number { font-family:${font} !important; font-size:${safeNumber('title_size',52,20,120)}px !important; color:${safeColor('title_color','#39332c')} !important; font-weight:${safeNumber('font_weight',900,400,900)} !important; }
+                .tv1-section-title,.section-title,.tv-section-title,.tv5-section-title,.tv6-section-title,.tv7-section-title,.tv8-section-title { font-family:${font} !important; font-size:${safeNumber('section_size',30,14,72)}px !important; color:${safeColor('section_color','#6b563e')} !important; }
+                .tv1-name,.item-name,.tv-item-name,.tv5-name,.tv6-name,.tv7-name,.tv8-name,.tv-shawarma-name,.tv5-option-label { font-family:${font} !important; font-size:${safeNumber('item_size',27,12,60)}px !important; color:${safeColor('item_color','#38332d')} !important; font-weight:${safeNumber('font_weight',900,400,900)} !important; }
+                .tv1-description,.item-description,.tv-item-description,.tv-shawarma-description,.tv5-description,.tv6-description,.tv7-description,.tv8-description { font-size:${safeNumber('description_size',18,10,36)}px !important; color:${safeColor('description_color','#655f56')} !important; }
+                .tv1-weight,.item-weight,.item-inline-weight,.tv-item-weight,.tv-shawarma-weight,.tv5-option-weight,.tv6-weight,.tv7-weight,.tv8-weight { font-size:${safeNumber('weight_size',20,10,36)}px !important; color:${safeColor('weight_color','#71695f')} !important; }
+                .tv1-price,.item-price,.item-inline-price,.tv-item-price,.tv-shawarma-price,.tv5-option-price,.tv6-price,.tv7-price,.tv8-price { font-size:${safeNumber('price_size',34,14,72)}px !important; color:${safeColor('price_color','#9b5e2e')} !important; }
+                .tv1-card,.menu-card,.tv-item,.tv-shawarma-row,.tv5-card,.tv6-card,.tv7-card,.tv8-card { padding:${safeNumber('card_padding',0,0,40)}px !important; border-radius:${safeNumber('card_radius',14,0,40)}px !important; background:color-mix(in srgb,${safeColor('card_color','#fff9ef')} ${safeNumber('card_opacity',100,30,100)}%,transparent) !important; }
+                .tv1-columns,.menu-columns,.tv-sections,.tv6-grid,.tv7-grid,.tv8-grid { gap:${safeNumber('card_gap',12,0,40)}px !important; }
+                .tv2-item-photo { width:${imageSize}% !important; max-width:${imageSize}% !important; }
+                ${columns > 0 ? `.tv1-columns,.menu-columns,.tv-sections,.tv6-grid,.tv7-grid,.tv8-grid,.section-items.tv-layout-grid { grid-template-columns:repeat(${columns},minmax(0,1fr)) !important; }` : ''}
+            `;
+            let style = iframe.contentDocument.querySelector('style[data-tv-constructor-preview]');
+            if (!style) {
+                style = iframe.contentDocument.createElement('style');
+                style.dataset.tvConstructorPreview = '1';
+                iframe.contentDocument.head.appendChild(style);
+            }
+            style.textContent = css;
+        } catch (error) {
+            // Предпросмотр остаётся доступен с последними успешно применёнными параметрами.
+        }
+    };
+    if (iframe) {
+        iframe.addEventListener('load', syncLiveFrame);
+        editor.addEventListener('toggle', () => {
+            if (!editor.open) return;
+            if (iframe.dataset.loaded !== '1') {
+                iframe.dataset.loaded = '1';
+                iframe.src = iframe.dataset.previewUrl;
+            } else {
+                syncLiveFrame();
+            }
+        });
+    }
+
     const render = () => {
         const value = fields();
         const fontMap = {
@@ -2889,7 +2942,7 @@ document.querySelectorAll('.tv-constructor').forEach((editor) => {
         card.querySelector('small').style.fontSize = (value.weight_size || 20) + 'px';
         card.querySelector('small strong').style.fontSize = (value.price_size || 34) + 'px';
         card.querySelector('small strong').style.color = value.price_color || '#9b5e2e';
-
+        syncLiveFrame();
     };
 
     form.querySelectorAll('[name^="design["]').forEach((input) => {
