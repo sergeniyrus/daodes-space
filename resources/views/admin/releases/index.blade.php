@@ -63,6 +63,21 @@
                     <small style="display:block;opacity:.75;font-weight:400">Ветки и экспериментальные версии</small>
                 </a>
             </div>
+            <h4 style="margin:16px 0 9px;color:#e8f0f7">Последние проверенные APK сотрудников</h4>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions/runs/49529884115/artifacts/16874266231" target="_blank" rel="noopener">
+                    📦 Сборка #84 · исправлена авторизация
+                    <small style="display:block;opacity:.75;font-weight:400">Успешная сборка · access_token · 15.12.2026</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions/runs/49522050664/artifacts/16870221192" target="_blank" rel="noopener">
+                    📦 Сборка #82 · версия до исправления токена
+                    <small style="display:block;opacity:.75;font-weight:400">Успешная сборка · 15.12.2026</small>
+                </a>
+                <a class="organization-button" style="text-decoration:none;display:block" href="https://github.com/sergeniyrus/daodes-space/actions/runs/49516227256/artifacts/16868205643" target="_blank" rel="noopener">
+                    📦 Сборка #79 · семь тем
+                    <small style="display:block;opacity:.75;font-weight:400">Успешная сборка · 15.12.2026</small>
+                </a>
+            </div>
             <p style="margin:12px 0 0;color:#aab8c7;font-size:.82rem">
                 В текущем репозитории найден workflow сборки APK приложения сотрудников. Отдельный workflow сборки клиентского APK пока не обнаружен; ссылка клиентского приложения ведёт на серверную ветку/API, а не на готовую сборку.
             </p>
