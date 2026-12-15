@@ -364,7 +364,7 @@ export default function App() {
             {message ? <Text style={styles.message}>{message}</Text> : null}
           </ScrollView>
         </KeyboardAvoidingView>
-      ) : !organizationId ? (
+      ) : !organizationId && screen !== "settings" ? (
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.heroTitle}>Выберите организацию</Text>
           {employee?.organizations.map(org => (
