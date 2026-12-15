@@ -2,6 +2,9 @@
     $design = is_array($screenDesign ?? null) ? $screenDesign : [];
     $dishColumns = max(0, min(3, (int) ($design['dish_columns'] ?? 0)));
     $dishGridScreen = (int) ($dishGridScreen ?? 0);
+    if ($dishGridScreen === 4 && (int) ($screenNumber ?? 4) !== 4) {
+        $dishGridScreen = 0;
+    }
     $sectionCount = isset($sections) && is_countable($sections) ? count($sections) : 0;
 @endphp
 @if ($dishColumns > 0)
