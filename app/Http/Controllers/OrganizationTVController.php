@@ -444,6 +444,26 @@ class OrganizationTVController extends Controller
                 );
             }
 
+            // При смене готовой темы TV2 обновляем цветовые поля конструктора,
+            // сохраняя пользовательские размеры, сетку и отступы.
+            if ((int) $lockedOrganization->id === 2 && $screen === 2
+                && ($beforeConfig['theme'] ?? 'bright-red') !== $validated['screen_theme']) {
+                $palette = $screenConfigs[$screen]['colors'];
+                $design = is_array($screenConfigs[$screen]['design'] ?? null)
+                    ? $screenConfigs[$screen]['design']
+                    : [];
+                $screenConfigs[$screen]['design'] = array_merge($design, [
+                    'background_color' => $validated['screen_theme'] === 'bright-red' ? '#FFF0F0' : '#F3EDE2',
+                    'title_color' => $palette['screen_title'],
+                    'section_color' => $palette['section_title'],
+                    'item_color' => $palette['item_name'],
+                    'description_color' => $palette['description'],
+                    'weight_color' => $palette['weight'],
+                    'price_color' => $palette['price'],
+                    'card_color' => $palette['card_bg'],
+                ]);
+            }
+
             $lockedOrganization->tv_screens_config = $screenConfigs;
             $lockedOrganization->save();
 
