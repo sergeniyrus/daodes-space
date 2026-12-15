@@ -3,7 +3,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from "react-native";
-import { api, setApiToken, type Employee, type Order } from "./src/api";
+import { api, ApiError, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
 type Mode = "login" | "activate" | "recovery";
@@ -70,9 +70,17 @@ export default function App() {
       const result = await api.me();
       setEmployee(result.employee);
       setScreen("organizations");
-    } catch {
-      setApiToken(null);
-      await storage.clearToken();
+    } catch (error) {
+      // Не уничтожаем сохранённую сессию из-за временной сетевой/серверной ошибки.
+      // Токен удаляем только когда сервер явно отклонил авторизацию.
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        setApiToken(null);
+        await storage.clearToken();
+      } else {
+        setMessage(error instanceof Error
+          ? `Не удалось восстановить сессию: ${error.message}`
+          : "Не удалось восстановить сессию. Проверьте соединение и повторите запуск.");
+      }
     }
   }, []);
 
