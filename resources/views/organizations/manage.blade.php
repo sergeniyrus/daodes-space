@@ -1105,11 +1105,11 @@
 
 
 /* Фоны отдельных TV-экранов */
-.tv-background-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-}
+.tv-background-grid { display:grid; grid-template-columns:1fr; gap:8px; }
+.tv-background-card { padding:10px 12px; border-radius:11px; }
+.tv-background-card-heading { margin-bottom:8px; }
+.tv-studio-open { display:inline-flex; align-items:center; justify-content:center; min-height:36px; margin:4px 0 8px; padding:0 13px; color:#07131b; background:linear-gradient(120deg,#65e6d3,#f2d27b); border-radius:9px; font-weight:800; text-decoration:none; }
+.tv-studio-open:hover { filter:brightness(1.08); }
 .tv-background-card {
     min-width: 0;
     padding: 14px;
@@ -1281,8 +1281,7 @@
     cursor: pointer;
 }
 .tv-background-delete:hover { background: rgba(255, 107, 107, .12); }
-@media (max-width: 850px) { .tv-background-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .tv-background-grid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .tv-background-grid { grid-template-columns:1fr; } }
 
 
 
@@ -2505,68 +2504,8 @@
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
 
                 @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
-                    <details class="tv-constructor">
-                        <summary>🎨 Конструктор оформления экрана {{ $screen }}</summary>
-                        <p class="organization-order-hint">Настройки действуют только на этот экран. Если параметр не меняли, сохраняется прежний стиль.</p>
-                        <div class="tv-constructor-grid">
-                            <label>Шрифт
-                                <select name="design[font_family]">
-                                    @foreach(['inter' => 'Inter', 'arial' => 'Arial', 'georgia' => 'Georgia', 'verdana' => 'Verdana'] as $fontKey => $fontLabel)
-                                        <option value="{{ $fontKey }}" @selected(old('design.font_family', $tvScreenDesign['font_family'] ?? 'inter') === $fontKey)>{{ $fontLabel }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            @foreach([
-                                'title_size' => ['Заголовок экрана, px', 20, 120, 52],
-                                'section_size' => ['Заголовок раздела, px', 14, 72, 30],
-                                'item_size' => ['Название блюда, px', 12, 60, 27],
-                                'description_size' => ['Описание блюда, px', 10, 36, 18],
-                                'weight_size' => ['Вес / объём, px', 10, 36, 20],
-                                'price_size' => ['Цена, px', 14, 72, 34],
-                                'font_weight' => ['Жирность шрифта', 400, 900, 800],
-                                'line_height' => ['Межстрочный интервал', 0.9, 1.8, 1.2],
-                                'grid_columns' => ['Колонки сетки (0 — авто)', 0, 4, 0],
-                                'card_gap' => ['Промежуток между карточками, px', 0, 40, 12],
-                                'card_padding' => ['Внутренний отступ карточки, px', 0, 40, 12],
-                                'image_size' => ['Размер изображения, %', 12, 45, 28],
-                                'card_radius' => ['Скругление карточек, px', 0, 40, 14],
-                                'card_opacity' => ['Непрозрачность карточек, %', 30, 100, 82],
-                            ] as $designKey => $designField)
-                                <label>{{ $designField[0] }}
-                                    <input type="number" name="design[{{ $designKey }}]" min="{{ $designField[1] }}" max="{{ $designField[2] }}" step="{{ $designKey === 'line_height' ? '0.1' : '1' }}" value="{{ old('design.' . $designKey, $tvScreenDesign[$designKey] ?? ($tvDesignDefaults[$designKey] ?? $designField[3])) }}">
-                                </label>
-                            @endforeach
-                        </div>
-                        <div class="tv-constructor-colors">
-                            @foreach([
-                                'background_color' => ['Фон экрана', '#E9E3D8'],
-                                'title_color' => ['Заголовок', '#39332C'],
-                                'section_color' => ['Заголовки разделов', '#6B563E'],
-                                'item_color' => ['Названия блюд', '#39332C'],
-                                'description_color' => ['Описания', '#655F56'],
-                                'weight_color' => ['Вес / объём', '#78836B'],
-                                'price_color' => ['Цены', '#9B5E2E'],
-                                'card_color' => ['Фон карточек', '#FFF9EF'],
-                            ] as $colorKey => $colorField)
-                                <label>{{ $colorField[0] }}
-                                    <input type="color" name="design[{{ $colorKey }}]" value="{{ old('design.' . $colorKey, $tvScreenDesign[$colorKey] ?? ($tvDesignDefaults[$colorKey] ?? $colorField[1])) }}">
-                                </label>
-                            @endforeach
-                        </div>
-                        <div class="tv-constructor-preview" aria-live="polite">
-                            <strong>Предпросмотр оформления</strong>
-                            <div class="tv-constructor-preview-stage">
-                                <h4 class="tv-constructor-preview-title">ЗАГОЛОВОК ЭКРАНА</h4>
-                                <h5 class="tv-constructor-preview-section">Раздел меню</h5>
-                                <div class="tv-constructor-preview-card">
-                                    <b>Название блюда</b>
-                                    <span>Описание блюда и состав</span>
-                                    <small>250 г <strong>500 ₽</strong></small>
-                                </div>
-                            </div>
-                            <iframe class="tv-constructor-live-frame" title="Живой предпросмотр TV-экрана {{ $screen }}" src="about:blank" data-preview-url="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" loading="lazy"></iframe>
-                        </div>
-                    </details>
+                    <a class="tv-studio-open" href="{{ route('organizations.tv.constructor', [$organization, $screen]) }}" target="_blank" rel="noopener">🎨 Открыть студию дизайна ↗</a>
+
                 @endif
 
                 @if((int) $organization->id === 2 && (int) $screen === 2)

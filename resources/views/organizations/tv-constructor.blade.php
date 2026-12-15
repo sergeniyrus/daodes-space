@@ -1,0 +1,153 @@
+@extends('organizations.layouts.management')
+
+@section('title_page')
+    Студия TV{{ $screen }} — {{ $organization->name }}
+@endsection
+
+@section('management-content')
+@php
+$defaults = [
+ 'font_family'=>'inter','title_size'=>72,'section_size'=>30,'item_size'=>27,'description_size'=>18,
+ 'weight_size'=>20,'price_size'=>34,'font_weight'=>800,'line_height'=>1.2,'grid_columns'=>0,
+ 'card_gap'=>12,'card_padding'=>12,'image_size'=>28,'card_radius'=>16,'card_opacity'=>82,
+ 'background_color'=>'#101820','title_color'=>'#f4f0e8','section_color'=>'#f0ca78',
+ 'item_color'=>'#ffffff','description_color'=>'#d1d8df','weight_color'=>'#a8b8b2',
+ 'price_color'=>'#f3d17b','card_color'=>'#243342'
+];
+$d = array_merge($defaults, $design);
+$themes = [
+ 'aurora'=>['name'=>'Aurora','colors'=>['background_color'=>'#101820','title_color'=>'#EAFBF8','section_color'=>'#7BE0CE','item_color'=>'#FFFFFF','description_color'=>'#C6D8D5','weight_color'=>'#9DC8BE','price_color'=>'#7BE0CE','card_color'=>'#243A42']],
+ 'nordic'=>['name'=>'Nordic','colors'=>['background_color'=>'#E8EEF2','title_color'=>'#243746','section_color'=>'#456A7D','item_color'=>'#263A46','description_color'=>'#60717B','weight_color'=>'#668A83','price_color'=>'#A45D36','card_color'=>'#FFFFFF']],
+ 'minimal'=>['name'=>'Minimal','colors'=>['background_color'=>'#F4F4F1','title_color'=>'#202421','section_color'=>'#59645D','item_color'=>'#202421','description_color'=>'#727A74','weight_color'=>'#77847A','price_color'=>'#2E6958','card_color'=>'#FFFFFF']],
+ 'editorial'=>['name'=>'Editorial','colors'=>['background_color'=>'#F0E7D8','title_color'=>'#30291F','section_color'=>'#8B5E3C','item_color'=>'#342C24','description_color'=>'#71665B','weight_color'=>'#82745E','price_color'=>'#A14F2D','card_color'=>'#FFF9EF']],
+ 'neon'=>['name'=>'Neon','colors'=>['background_color'=>'#090D19','title_color'=>'#F6F7FF','section_color'=>'#6CF5E5','item_color'=>'#F4F6FF','description_color'=>'#B5BED4','weight_color'=>'#8CCDC5','price_color'=>'#FFCE6B','card_color'=>'#1B2440']],
+ 'warm'=>['name'=>'Warm','colors'=>['background_color'=>'#241D18','title_color'=>'#FFF1DC','section_color'=>'#E7B77A','item_color'=>'#FFF7ED','description_color'=>'#D2BFA9','weight_color'=>'#B9A17E','price_color'=>'#F2C078','card_color'=>'#49372B']],
+ 'glass'=>['name'=>'Glass','colors'=>['background_color'=>'#17212B','title_color'=>'#F2F8FF','section_color'=>'#A9D7F2','item_color'=>'#FFFFFF','description_color'=>'#C4D0DC','weight_color'=>'#9CB6C9','price_color'=>'#F4D18B','card_color'=>'#526577']]
+];
+@endphp
+<style>
+html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;padding:18px;box-sizing:border-box;background:radial-gradient(circle at 20% 0%,#1d3340 0,transparent 34%),#080d16}
+.tv-studio-head{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:1800px;margin:0 auto 16px}.tv-studio-head h1{margin:0;color:#f3d17b;font-size:clamp(20px,2vw,30px)}.tv-studio-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tv-studio-btn{min-height:38px;padding:8px 13px;border:1px solid #536a7b;border-radius:9px;background:#172534;color:#eaf0f6;font-weight:700;cursor:pointer;text-decoration:none}.tv-studio-btn.primary{background:#d7b76b;color:#17202a;border-color:#d7b76b}
+.tv-studio-layout{display:grid;grid-template-columns:260px minmax(400px,1fr) 310px;gap:14px;max-width:1800px;margin:auto;align-items:start}.studio-panel{padding:14px;border:1px solid #314555;border-radius:14px;background:rgba(17,29,41,.94);min-width:0}.studio-panel h2{margin:0 0 12px;color:#e8c879;font-size:16px}.studio-sections{display:grid;gap:7px;max-height:72vh;overflow:auto}.studio-section{display:flex;align-items:flex-start;gap:8px;padding:9px;border:1px solid #344655;border-radius:8px;background:#111e2a}.studio-section small{display:block;color:#9eacb8;margin-top:3px}.studio-canvas-wrap{min-width:0}.studio-canvas{aspect-ratio:16/9;width:100%;display:flex;flex-direction:column;gap:var(--gap);padding:2.2%;box-sizing:border-box;overflow:hidden;border-radius:12px;background:var(--bg);color:var(--title);border:1px solid #617486;box-shadow:0 18px 55px #0008}
+.studio-canvas h2{font-size:clamp(18px,2.4vw,var(--title-size));margin:0;color:var(--title);font-weight:800}.studio-canvas-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--gap)}.studio-preview-card{min-width:0;overflow:hidden;padding:var(--pad);border-radius:var(--radius);background:color-mix(in srgb,var(--card) calc(var(--opacity)*1%),transparent);display:flex;flex-direction:column;justify-content:center}.studio-preview-card strong{font-size:clamp(9px,1.35vw,22px);color:var(--item)}.studio-preview-card span{font-size:clamp(8px,.9vw,14px);color:var(--desc)}.studio-preview-card small{margin-top:5px;color:var(--price);font-weight:800}
+.studio-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.studio-controls label{display:grid;gap:4px;font-size:12px;color:#bac8d4}.studio-controls input,.studio-controls select{width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:5px 7px;border-radius:7px;border:1px solid #415669;background:#0d1722;color:#fff}.studio-controls input[type=color]{height:36px;padding:2px}.studio-field-wide{grid-column:1/-1}.studio-themes{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}.studio-theme{padding:8px;border:1px solid #43576a;border-radius:8px;background:#101b27;color:#fff;text-align:left;cursor:pointer}.studio-theme.active{border-color:#e8c879;box-shadow:0 0 0 1px #e8c879}.studio-theme i{display:block;height:19px;border-radius:5px;margin-bottom:5px}
+.studio-note{font-size:12px;color:#91a2b1;line-height:1.45;margin:8px 0}.studio-toast{color:#8fe0bc;font-weight:700}
+@media(max-width:1100px){.tv-studio-layout{grid-template-columns:220px minmax(0,1fr)}.studio-settings-panel{grid-column:1/-1}.studio-controls{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){.tv-studio{padding:9px}.tv-studio-head{align-items:flex-start;flex-direction:column}.tv-studio-layout{grid-template-columns:1fr}.studio-sections{max-height:250px}.studio-controls{grid-template-columns:1fr 1fr}.studio-canvas-wrap{grid-row:1}.studio-canvas{min-height:240px}}
+</style>
+<div class="tv-studio">
+ <header class="tv-studio-head">
+  <div><h1>🎨 Студия дизайна · TV{{ $screen }}</h1><div class="studio-note">{{ $organization->name }} · изменения сохраняются отдельно для этого экрана</div></div>
+  <div class="tv-studio-actions">
+   <button class="tv-studio-btn" type="button" id="studio-export">Экспорт темы</button>
+   <button class="tv-studio-btn" type="button" id="studio-import-trigger">Импорт темы</button>
+   <input type="file" id="studio-import-file" accept="application/json,.json" hidden>
+   <a class="tv-studio-btn" href="{{ route('organizations.manage',$organization) }}#tv">← К экранам</a>
+   <button class="tv-studio-btn primary" type="submit" form="studio-form">Сохранить экран</button>
+  </div>
+ </header>
+ <form id="studio-form" method="POST" action="{{ route('organizations.tv.constructor.save',[$organization,$screen]) }}">
+  @csrf @method('PUT')
+  <div class="tv-studio-layout">
+   <aside class="studio-panel">
+    <h2>Разделы меню</h2><p class="studio-note">Отметьте разделы, которые должны отображаться на TV{{ $screen }}. Порядок можно изменить в редакторе меню организации.</p>
+    <div class="studio-sections">
+     @foreach($sections as $section)
+      <label class="studio-section"><input type="checkbox" name="section_ids[]" value="{{ $section->id }}" @checked(in_array((int)$section->id,$selectedSectionIds,true))><span><b>{{ $section->name }}</b><small>{{ $section->items_count }} активных блюд</small></span></label>
+     @endforeach
+    </div>
+   </aside>
+   <main class="studio-canvas-wrap">
+    <div class="studio-panel" style="margin-bottom:12px">
+     <h2>Предпросмотр 16:9</h2>
+     <div id="studio-canvas" class="studio-canvas">
+      <h2 id="preview-title">{{ $config['name'] ?? 'TV-экран '.$screen }}</h2>
+      <div id="preview-grid" class="studio-canvas-grid">
+       <div class="studio-preview-card"><strong>Название блюда</strong><span>Описание и состав блюда</span><small>250 г · 500 ₽</small></div>
+       <div class="studio-preview-card"><strong>Название блюда</strong><span>Свежие ингредиенты</span><small>300 г · 650 ₽</small></div>
+       <div class="studio-preview-card"><strong>Название блюда</strong><span>Фирменный рецепт</span><small>200 г · 420 ₽</small></div>
+       <div class="studio-preview-card"><strong>Название блюда</strong><span>Популярное блюдо</span><small>350 г · 700 ₽</small></div>
+      </div>
+     </div>
+    </div>
+    <div class="studio-panel"><h2>Название экрана</h2><input class="tv-studio-btn" style="width:100%;text-align:left" name="screen_name" maxlength="60" value="{{ old('screen_name',$config['name'] ?? 'TV-экран '.$screen) }}" required></div>
+   </main>
+   <aside class="studio-panel studio-settings-panel">
+    <h2>7 готовых тем</h2>
+    <input type="hidden" name="theme" id="studio-theme" value="{{ $config['theme'] ?? 'aurora' }}">
+    <div class="studio-themes" id="studio-themes">
+     @foreach($themes as $key=>$theme)
+      <button type="button" class="studio-theme" data-theme="{{ $key }}"><i style="background:linear-gradient(90deg,{{ $theme['colors']['background_color'] }},{{ $theme['colors']['section_color'] }})"></i>{{ $theme['name'] }}</button>
+     @endforeach
+    </div>
+    <h2>Сетка и карточки</h2>
+    <div class="studio-controls">
+     @foreach(['grid_columns'=>'Колонки (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
+      <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" min="{{ $key==='grid_columns'?0:($key==='card_opacity'?20:0) }}" max="{{ $key==='grid_columns'?4:($key==='card_opacity'?100:($key==='image_size'?45:40)) }}"></label>
+     @endforeach
+    </div>
+    <h2 style="margin-top:16px">Типографика</h2>
+    <div class="studio-controls">
+     <label>Шрифт<select name="design[font_family]" data-design="font_family">@foreach(['inter'=>'Inter','arial'=>'Arial','georgia'=>'Georgia','verdana'=>'Verdana'] as $k=>$v)<option value="{{ $k }}" @selected($d['font_family']===$k)>{{ $v }}</option>@endforeach</select></label>
+     @foreach(['title_size'=>'Заголовок','section_size'=>'Раздел','item_size'=>'Блюдо','description_size'=>'Описание','weight_size'=>'Вес','price_size'=>'Цена','font_weight'=>'Жирность','line_height'=>'Интервал строк'] as $key=>$label)
+      <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" step="{{ $key==='line_height'?'.1':'1' }}"></label>
+     @endforeach
+    </div>
+    <h2 style="margin-top:16px">Цвета</h2>
+    <div class="studio-controls">
+     @foreach(['background_color'=>'Фон','title_color'=>'Заголовок','section_color'=>'Разделы','item_color'=>'Блюда','description_color'=>'Описание','weight_color'=>'Вес','price_color'=>'Цена','card_color'=>'Карточки'] as $key=>$label)
+      <label>{{ $label }}<input type="color" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}"></label>
+     @endforeach
+    </div>
+   </aside>
+  </div>
+ </form>
+ <p class="studio-note" id="studio-status" aria-live="polite"></p>
+</div>
+<script>
+(() => {
+ const themes=@json($themes);
+ const form=document.getElementById('studio-form'), canvas=document.getElementById('studio-canvas'), grid=document.getElementById('preview-grid');
+ const fields=[...form.querySelectorAll('[data-design]')], themeInput=document.getElementById('studio-theme');
+ const colorKeys=['background_color','title_color','section_color','item_color','description_color','weight_color','price_color','card_color'];
+ function update(){
+  const v=Object.fromEntries(fields.map(f=>[f.dataset.design,f.value]));
+  canvas.style.setProperty('--bg',v.background_color);canvas.style.setProperty('--title',v.title_color);
+  canvas.style.setProperty('--item',v.item_color);canvas.style.setProperty('--desc',v.description_color);
+  canvas.style.setProperty('--price',v.price_color);canvas.style.setProperty('--card',v.card_color);
+  canvas.style.setProperty('--gap',(v.card_gap||12)+'px');canvas.style.setProperty('--pad',(v.card_padding||10)+'px');
+  canvas.style.setProperty('--radius',(v.card_radius||12)+'px');canvas.style.setProperty('--opacity',v.card_opacity||82);
+  canvas.style.setProperty('--title-size',(v.title_size||72)+'px');
+  const cols=Number(v.grid_columns)||2;grid.style.setProperty('--cols',cols);
+  grid.querySelectorAll('.studio-preview-card').forEach(card=>{card.querySelector('strong').style.color=v.item_color;card.querySelector('span').style.color=v.description_color;card.querySelector('small').style.color=v.price_color;});
+  document.getElementById('preview-title').style.color=v.title_color;
+  document.getElementById('preview-title').textContent=form.querySelector('[name="screen_name"]').value;
+  document.querySelectorAll('.studio-theme').forEach(b=>b.classList.toggle('active',b.dataset.theme===themeInput.value));
+ }
+ fields.forEach(f=>f.addEventListener('input',update));
+ form.querySelector('[name="screen_name"]').addEventListener('input',update);
+ document.querySelectorAll('.studio-theme').forEach(btn=>btn.addEventListener('click',()=>{
+  themeInput.value=btn.dataset.theme;
+  Object.entries(themes[btn.dataset.theme].colors).forEach(([key,value])=>{const f=fields.find(x=>x.dataset.design===key);if(f)f.value=value;});
+  update();
+ }));
+ document.getElementById('studio-export').addEventListener('click',()=>{
+  const data={format:'daodes-tv-theme',version:1,theme:themeInput.value,design:Object.fromEntries(fields.map(f=>[f.dataset.design,f.value]))};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='daodes-tv-theme-'+themeInput.value+'.json';a.click();URL.revokeObjectURL(url);
+ });
+ document.getElementById('studio-import-trigger').addEventListener('click',()=>document.getElementById('studio-import-file').click());
+ document.getElementById('studio-import-file').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{const data=JSON.parse(await file.text());if(data.format!=='daodes-tv-theme'||!data.design)throw new Error('Неверный формат темы');
+   if(data.theme&&themes[data.theme])themeInput.value=data.theme;
+   Object.entries(data.design).forEach(([key,value])=>{const f=fields.find(x=>x.dataset.design===key);if(f&&typeof value==='string'&&f.type==='color'&&/^#[0-9a-f]{6}$/i.test(value))f.value=value;else if(f&&f.type!=='color')f.value=value;});
+   update();document.getElementById('studio-status').textContent='Тема импортирована. Нажмите «Сохранить экран».';
+  }catch(err){document.getElementById('studio-status').textContent='Ошибка импорта: '+err.message;}
+  e.target.value='';
+ });
+ update();
+})();
+</script>
+@endsection

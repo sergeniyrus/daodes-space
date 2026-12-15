@@ -45,10 +45,14 @@ class OrganizationTVController extends Controller
             abort_unless((int) $organization->id === 2, 404);
         }
 
+        $screenConfigs = $organization->tv_screens_config ?? [];
+        $screenConfig = $screenConfigs[$screen] ?? [];
+        $hasCustomSections = array_key_exists('section_ids', $screenConfig);
+
         $sections = $organization->menuSections()
             ->where('is_active', true)
             ->when(
-                $screen === 5,
+                !$hasCustomSections && $screen === 5,
                 function ($query) {
                     // TV5 показывает только активный раздел шаурмы/дёнера,
                     // независимо от прежнего номера экрана у этого раздела.
@@ -59,7 +63,11 @@ class OrganizationTVController extends Controller
                             ->orWhereRaw('LOWER(name) LIKE ?', ['%донер%']);
                     });
                 },
-                function ($query) use ($screen, $organization) {
+                function ($query) use ($screen, $organization, $screenConfig, $hasCustomSections) {
+                    if ($hasCustomSections) {
+                        $query->whereIn('id', array_map('intval', $screenConfig['section_ids'] ?? []));
+                        return;
+                    }
                     if ($screen === 6) {
                         // TV6 — отдельное меню только для лапши WOK и пасты.
                         $query->where(function ($sectionQuery) {
@@ -132,8 +140,6 @@ class OrganizationTVController extends Controller
         $sectionNames = $sections->pluck('name', 'id');
 
         $screenCount = max(1, (int) ($organization->tv_screens_count ?? 3));
-        $screenConfigs = $organization->tv_screens_config ?? [];
-        $screenConfig = $screenConfigs[$screen] ?? [];
         $backgroundUrl = null;
 
         if (!empty($screenConfig['background_cid'])) {
@@ -255,6 +261,96 @@ class OrganizationTVController extends Controller
         );
     }
 
+
+    /**
+     * Полноэкранная студия оформления TV-экрана организации №2.
+     */
+    public function constructor(Organization $organization, int $screen): View
+    {
+        abort_unless((int) $organization->id === 2, 404);
+        abort_unless($screen >= 1 && $screen <= 8, 404);
+
+        $config = ($organization->tv_screens_config ?? [])[$screen] ?? [];
+        $sections = $organization->menuSections()
+            ->where('is_active', true)
+            ->withCount(['items' => function ($query) {
+                $query->where('is_active', true)->where('is_available', true);
+            }])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return view('organizations.tv-constructor', [
+            'organization' => $organization,
+            'screen' => $screen,
+            'config' => $config,
+            'design' => is_array($config['design'] ?? null) ? $config['design'] : [],
+            'sections' => $sections,
+            'selectedSectionIds' => array_map('intval', $config['section_ids'] ?? []),
+        ]);
+    }
+
+    /**
+     * Сохраняет состав разделов и оформление выбранного TV-экрана.
+     */
+    public function saveConstructor(Request $request, Organization $organization, int $screen)
+    {
+        abort_unless((int) $organization->id === 2, 404);
+        abort_unless($screen >= 1 && $screen <= 8, 404);
+
+        $validated = $request->validate([
+            'screen_name' => ['required', 'string', 'max:60'],
+            'theme' => ['required', 'in:aurora, nordic, minimal, editorial, neon, warm, glass'],
+            'section_ids' => ['present', 'array'],
+            'section_ids.*' => ['integer', 'distinct'],
+            'design' => ['required', 'array'],
+            'design.font_family' => ['required', 'in:inter,arial,georgia,verdana'],
+            'design.title_size' => ['required', 'integer', 'min:20', 'max:160'],
+            'design.section_size' => ['required', 'integer', 'min:14', 'max:90'],
+            'design.item_size' => ['required', 'integer', 'min:12', 'max:72'],
+            'design.description_size' => ['required', 'integer', 'min:10', 'max:42'],
+            'design.weight_size' => ['required', 'integer', 'min:10', 'max:42'],
+            'design.price_size' => ['required', 'integer', 'min:14', 'max:90'],
+            'design.font_weight' => ['required', 'integer', 'min:400', 'max:900'],
+            'design.line_height' => ['required', 'numeric', 'min:0.9', 'max:1.8'],
+            'design.grid_columns' => ['required', 'integer', 'in:0,1,2,3,4'],
+            'design.card_gap' => ['required', 'integer', 'min:0', 'max:40'],
+            'design.card_padding' => ['required', 'integer', 'min:0', 'max:40'],
+            'design.image_size' => ['required', 'integer', 'min:12', 'max:45'],
+            'design.card_radius' => ['required', 'integer', 'min:0', 'max:40'],
+            'design.card_opacity' => ['required', 'integer', 'min:20', 'max:100'],
+            'design.background_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.title_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.section_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.item_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.description_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.weight_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.price_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'design.card_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ]);
+
+        $validSectionIds = $organization->menuSections()
+            ->whereIn('id', array_map('intval', $validated['section_ids']))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        abort_if(count($validSectionIds) !== count($validated['section_ids']), 422, 'Выбраны недопустимые разделы.');
+
+        DB::transaction(function () use ($organization, $screen, $validated, $validSectionIds) {
+            $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $configs = $locked->tv_screens_config ?? [];
+            $current = $configs[$screen] ?? [];
+            $configs[$screen] = array_merge($current, [
+                'name' => trim($validated['screen_name']),
+                'theme' => $validated['theme'],
+                'section_ids' => $validSectionIds,
+                'design' => array_merge(is_array($current['design'] ?? null) ? $current['design'] : [], $validated['design']),
+            ]);
+            $locked->tv_screens_config = $configs;
+            $locked->save();
+        });
+
+        return redirect()->route('organizations.tv.constructor', [$organization, $screen])
+            ->with('success', 'Экран сохранён.');
+    }
 
     /**
      * Полное меню организации для просмотра и печати на бумаге A4.
