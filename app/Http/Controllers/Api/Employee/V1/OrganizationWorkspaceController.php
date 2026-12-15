@@ -6,6 +6,7 @@ use App\Models\OrganizationEmployeeMembership;
 use App\Support\EmployeePhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -13,16 +14,33 @@ class OrganizationWorkspaceController extends Controller
 {
     public function invite(Request $request, int $organization)
     {
-        $data = $request->validate(['phone'=>['required','string','max:32'],'role'=>['required','in:cook,courier']]);
+        $data = $request->validate([
+            'name'=>['required','string','max:100'],
+            'phone'=>['required','string','max:32'],
+            'role'=>['required','in:cook,courier'],
+        ]);
         try { $phone = EmployeePhone::normalize($data['phone']); }
         catch (InvalidArgumentException $e) { throw ValidationException::withMessages(['phone'=>$e->getMessage()]); }
-        $employee = OrganizationEmployee::where('phone',$phone)->whereNotNull('phone_verified_at')->first();
-        if (!$employee) throw ValidationException::withMessages(['phone'=>'Сотрудник с таким подтверждённым номером не найден.']);
+
+        $employee = OrganizationEmployee::where('phone',$phone)->first();
+        if (!$employee) {
+            $employee = OrganizationEmployee::create([
+                'name'=>trim($data['name']),
+                'phone'=>$phone,
+                'password'=>Str::random(64),
+                'phone_verified_at'=>null,
+            ]);
+        }
+        $status = $employee->phone_verified_at ? 'active' : 'pending';
         $membership = OrganizationEmployeeMembership::where('organization_id',$organization)->where('employee_id',$employee->id)->first();
         if ($membership && $membership->status === 'active') throw ValidationException::withMessages(['phone'=>'Сотрудник уже активен в организации.']);
-        if ($membership) $membership->update(['role'=>$data['role'],'status'=>'active']);
-        else $membership = OrganizationEmployeeMembership::create(['organization_id'=>$organization,'employee_id'=>$employee->id,'role'=>$data['role'],'status'=>'active']);
-        return response()->json(['message'=>'Сотрудник добавлен в команду.','data'=>['id'=>$membership->id,'name'=>$employee->name,'role'=>$membership->role,'status'=>$membership->status]],201);
+        if ($membership) $membership->update(['role'=>$data['role'],'status'=>$status]);
+        else $membership = OrganizationEmployeeMembership::create(['organization_id'=>$organization,'employee_id'=>$employee->id,'role'=>$data['role'],'status'=>$status]);
+
+        return response()->json([
+            'message'=>$status === 'active' ? 'Сотрудник добавлен в команду.' : 'Приглашение создано. Сотрудник должен запросить SMS-код и подтвердить телефон.',
+            'data'=>['id'=>$membership->id,'name'=>$employee->name,'role'=>$membership->role,'status'=>$membership->status,'organization_id'=>$organization],
+        ],201);
     }
 
     public function updateMembership(Request $request, int $organization, int $membership)
