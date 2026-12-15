@@ -780,15 +780,12 @@
                     @forelse ($section->tv_display_items as $item)
                         <article class="tv7-card">
                             <div class="tv7-photo">
-                                @if ($item->image_url)
-                                    <img
-                                        src="{{ $item->image_url }}"
-                                        alt="{{ $item->name }}"
-                                        loading="lazy"
-                                    >
-                                @else
-                                    <div class="tv7-photo-placeholder">Фото блюда</div>
-                                @endif
+                                <img
+                                    src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}"
+                                    alt="{{ $item->name }}"
+                                    loading="lazy"
+                                    onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';"
+                                >
                             </div>
 
                             <div class="tv7-content">
