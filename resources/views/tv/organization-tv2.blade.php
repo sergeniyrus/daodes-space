@@ -1338,7 +1338,7 @@
                                 $dishColumns = (int) ($screenDesign['dish_columns'] ?? 0);
                                 if (in_array($dishColumns, [1, 2, 3], true)) {
                                     $layoutColumns = $dishColumns;
-                                    $layoutRows = max(1, (int) ceil($itemCount / $layoutColumns));
+                                    $layoutRows = min(3, max(1, (int) ceil($itemCount / $layoutColumns)));
                                     $layoutPreset = match (true) {
                                         $layoutColumns === 1 => 1,
                                         $layoutColumns === 2 && $itemCount <= 2 => 2,
