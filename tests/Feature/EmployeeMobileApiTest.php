@@ -204,6 +204,7 @@ class EmployeeMobileApiTest extends TestCase
         $headers = ['Authorization' => 'Bearer ' . $token];
 
         $this->postJson('/api/employee/v1/organizations/' . $organization->id . '/admin/team/invite', [
+            'name' => $newEmployee->name,
             'phone' => $newEmployee->phone,
             'role' => 'courier',
         ], $headers)->assertCreated()->assertJsonPath('data.role', 'courier');
