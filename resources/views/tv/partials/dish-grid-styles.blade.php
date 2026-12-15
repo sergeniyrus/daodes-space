@@ -106,7 +106,7 @@
             if (cards.length < 1) return;
 
             const computed = window.getComputedStyle(container);
-            const renderedColumns = Math.max(1, computed.gridTemplateColumns.trim().split(/\\s+/).length);
+            const renderedColumns = Math.max(1, computed.gridTemplateColumns.trim().split(/\s+/).length);
             const columns = configuredColumns > 0 ? configuredColumns : renderedColumns;
             const rows = configuredRows > 0 ? configuredRows : 3;
             const pageSize = Math.max(1, columns * rows);
