@@ -1106,7 +1106,16 @@
 
 /* Фоны отдельных TV-экранов */
 .tv-background-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:8px; }
-.tv-background-card { padding:10px 12px; border-radius:11px; }
+.tv-background-card { min-width:0; padding:0; border-radius:11px; }
+.tv-screen-card > summary { list-style:none; cursor:pointer; padding:12px 14px; margin:0; }
+.tv-screen-card > summary::-webkit-details-marker { display:none; }
+.tv-screen-summary-actions { display:flex; gap:12px; margin-left:auto; }
+.tv-screen-summary-actions a { color:#6ee6d3; text-decoration:none; white-space:nowrap; }
+.tv-screen-card[open] > summary { border-bottom:1px solid rgba(0,229,212,.18); }
+.tv-screen-card > form,.tv-screen-card > img,.tv-screen-card > .tv-background-empty { margin-left:12px; margin-right:12px; }
+.tv-screen-card > .tv-screen-settings { margin-top:10px; }
+.tv-screen-card > .tv-background-form { margin-left:12px; margin-right:12px; }
+.tv-screen-card > .tv-background-preview { width:160px; aspect-ratio:16/9; }
 .tv-background-card-heading { margin-bottom:8px; }
 .tv-studio-open { display:inline-flex; align-items:center; justify-content:center; min-height:36px; margin:4px 0 8px; padding:0 13px; color:#07131b; background:linear-gradient(120deg,#65e6d3,#f2d27b); border-radius:9px; font-weight:800; text-decoration:none; }
 .tv-studio-open:hover { filter:brightness(1.08); }
