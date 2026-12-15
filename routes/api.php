@@ -229,6 +229,8 @@ Route::prefix('employee/v1')->name('api.employee.v1.')->group(function () {
                 Route::get('/overview', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'overview'])->name('overview');
                 Route::get('/team', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'team'])->name('team');
                 Route::get('/orders', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'orders'])->name('orders.index');
+                Route::patch('/orders/{order}/status', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'updateOrderStatus'])->whereNumber('order')->name('orders.status');
+                Route::patch('/orders/{order}/payment', [\App\Http\Controllers\Api\Employee\V1\AdminController::class, 'receiveOrderPayment'])->whereNumber('order')->name('orders.payment');
             });
         });
     });
