@@ -1,5 +1,3 @@
-.tv-item-variants { display:flex; flex-direction:column; justify-content:center; gap:3px; flex:0 0 auto; min-width:0; }
-        .tv-item-variants .tv-item-meta { margin:0; }
     <section style="{{ $screen === 4 ? '--tv4-grow: ' . max(1, (int) ceil($section->tv_display_items->count() / (str_contains(mb_strtolower($section->name), 'шаурма') ? 2 : 1))) : '' }}" class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
         <h2 class="tv-section-title">{{ $section->name }}</h2>
         <div class="tv-items">
