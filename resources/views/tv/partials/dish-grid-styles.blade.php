@@ -25,7 +25,7 @@
         @endif
     @elseif ($dishGridScreen === 4)
         .tv-sections { grid-template-columns: minmax(0, 1fr) !important; }
-        .section-items, .tv-layout-grid { display: grid !important; grid-template-columns: repeat({{ $dishColumns }}, minmax(0, 1fr)) !important; grid-auto-rows: minmax(0, 1fr) !important; }
+        .tv-items { display: grid !important; grid-template-columns: repeat({{ $dishColumns }}, minmax(0, 1fr)) !important; grid-auto-rows: minmax(0, 1fr) !important; }
     @elseif ($dishGridScreen === 5)
         .tv5-page { grid-template-columns: repeat({{ $dishColumns }}, minmax(0, 1fr)) !important; }
     @elseif ($dishGridScreen === 6)
@@ -51,7 +51,7 @@
                 1: ['.tv1-grid', '.tv1-card'],
                 2: ['.section-items.tv-layout-grid', '.menu-card'],
                 3: ['.section-items', '.menu-card'],
-                4: ['.section-items, .tv-layout-grid', '.tv-item, .menu-card']
+                4: ['.tv-items', '.tv-item']
             };
             const pair = selectors[screen];
             document.querySelectorAll(pair[0]).forEach(container => {
