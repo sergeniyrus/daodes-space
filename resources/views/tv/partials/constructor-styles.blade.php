@@ -108,15 +108,30 @@ body.tv-screen--4 {
 .tv1-card, .menu-card, .tv-item, .tv-shawarma-row, .tv5-card, .tv6-card, .tv7-card, .tv8-card {
     border-radius: var(--tv-design-card-radius) !important;
     padding: var(--tv-design-card-padding) !important;
-    background-color: color-mix(in srgb, var(--tv-design-card-color) var(--tv-design-card-opacity), transparent) !important;
+    background: color-mix(in srgb, var(--tv-design-card-color) var(--tv-design-card-opacity), transparent) !important;
 }
 .tv1-columns, .menu-columns, .tv-sections, .tv5-grid, .tv6-grid, .tv7-grid, .tv8-grid {
     gap: var(--tv-design-card-gap) !important;
 }
-.tv1-photo, .tv2-item-photo, .tv5-photo, .tv6-photo, .tv7-photo, .tv8-photo {
-    flex-basis: var(--tv-design-image-size) !important;
+.tv2-item-photo {
+    width: var(--tv-design-image-size) !important;
     max-width: var(--tv-design-image-size) !important;
 }
+.tv1-card {
+    grid-template-columns: minmax(82px, var(--tv-design-image-size)) minmax(0, 1fr) !important;
+}
+.tv5-card {
+    grid-template-columns: minmax(90px, var(--tv-design-image-size)) minmax(0, 1fr) minmax(90px, 20%) !important;
+}
+.tv6-card, .tv7-card, .tv8-card {
+    grid-template-columns: minmax(90px, var(--tv-design-image-size)) minmax(0, 1fr) minmax(90px, 20%) !important;
+}
+@media (max-width: 620px) {
+    .tv5-card, .tv6-card, .tv7-card, .tv8-card {
+        grid-template-columns: 1fr !important;
+    }
+}
+
 @if($gridColumns > 0)
 .tv1-columns, .menu-columns, .tv-sections, .tv5-grid, .tv6-grid, .tv7-grid, .tv8-grid {
     grid-template-columns: repeat({{ (int) $gridColumns }}, minmax(0, 1fr)) !important;
