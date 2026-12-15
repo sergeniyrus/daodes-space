@@ -157,13 +157,13 @@ export default function App() {
     setMessage("");
     try {
       await loadNotifications(organizationId).catch(() => undefined);
+      if (screen === "chat") await loadChat(organizationId);
       if (role === "admin") {
         const [stats, staff] = await Promise.all([api.adminOverview(organizationId), api.adminTeam(organizationId)]);
         setOverview(stats.stats);
         setPaidToday(stats.paid_today);
         setTeam(staff.data);
         if (screen === "orders") await loadOrders(organizationId, role);
-        if (screen === "chat") await loadChat(organizationId);
         loadNotifications(organizationId).catch(() => undefined);
       } else if (role === "cook" || role === "courier") {
         await loadOrders(organizationId, role);
@@ -173,7 +173,7 @@ export default function App() {
     } finally {
       setRefreshing(false);
     }
-  }, [organizationId, role, screen, loadOrders, loadNotifications]);
+  }, [organizationId, role, screen, loadOrders, loadNotifications, loadChat]);
 
   useEffect(() => {
     if (!employee || !organizationId) return;
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   orgCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", padding: 18, borderRadius: 14, borderWidth: 1, borderColor: "#e3e9df" },
   cardTitle: { color: "#273329", fontWeight: "800", fontSize: 15 },
   chevron: { color: "#87947f", fontSize: 28, paddingLeft: 12 },
-  nav: { flexDirection: "row", justifyContent: "space-around", alignItems: "center", backgroundColor: "#fff", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
+  nav: { flexDirection: "row", flexWrap: "wrap", rowGap: 10, columnGap: 14, justifyContent: "space-around", alignItems: "center", backgroundColor: "#fff", paddingVertical: 13, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: "#e5e9e3" },
   navText: { color: "#7a8777", fontWeight: "700", fontSize: 13 },
   navActive: { color: "#536c38" },
   panel: { backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: "#e5e9e3" },
