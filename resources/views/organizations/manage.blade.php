@@ -2830,8 +2830,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 </script>
 
-@endsection
-
 <script>
 document.querySelectorAll('.tv-constructor').forEach((editor) => {
     const form = editor.closest('form');
@@ -2875,3 +2873,5 @@ document.querySelectorAll('.tv-constructor').forEach((editor) => {
     render();
 });
 </script>
+
+@endsection
