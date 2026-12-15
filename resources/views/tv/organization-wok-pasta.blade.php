@@ -728,6 +728,10 @@
         }
         .tv6-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
         .tv6-variants .tv6-meta { margin-top:0; }
+.tv6-variants { grid-column:3; grid-row:1; display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; padding:clamp(6px,.6vw,11px); border-left:1px solid rgba(255,255,255,.14); }
+        .tv6-variants .tv6-meta { grid-column:auto; grid-row:auto; height:auto; margin:0; padding:3px 4px; border:0; }
+        .tv6-variants .tv6-weight { margin:0 0 3px; font-size:clamp(10px,.8vw,15px); }
+        .tv6-variants .tv6-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 6])
