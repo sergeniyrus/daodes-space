@@ -27,6 +27,7 @@ export default function App() {
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [paidToday, setPaidToday] = useState<string | number>(0);
   const [team, setTeam] = useState<{ id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[]>([]);
+  const [inviteName, setInviteName] = useState("");
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteRole, setInviteRole] = useState<"cook" | "courier">("cook");
   const [chatMessages, setChatMessages] = useState<{ id: number; employee_id: number; employee_name: string; body: string; created_at: string }[]>([]);
@@ -91,9 +92,9 @@ export default function App() {
     if (!organizationId || !invitePhone.trim()) { setMessage("Укажите телефон с подтверждённым номером."); return; }
     setBusy(true); setMessage("");
     try {
-      await api.adminInviteEmployee(organizationId, invitePhone.trim(), inviteRole);
+      const result = await api.adminInviteEmployee(organizationId, inviteName.trim(), invitePhone.trim(), inviteRole);
       const staff = await api.adminTeam(organizationId);
-      setTeam(staff.data); setInvitePhone(""); setMessage("Сотрудник добавлен в команду.");
+      setTeam(staff.data); setInviteName(""); setInvitePhone(""); setMessage(result.message);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось добавить сотрудника."); }
     finally { setBusy(false); }
   };
@@ -368,6 +369,7 @@ export default function App() {
               <View style={styles.panel}>
                 <Text style={styles.sectionTitle}>Управление командой</Text>
                 <Text style={styles.muted}>Добавлять можно только сотрудников с подтверждённым телефоном.</Text>
+                <TextInput value={inviteName} onChangeText={setInviteName} placeholder="Имя сотрудника" placeholderTextColor="#8b9788" style={styles.searchInput} />
                 <TextInput value={invitePhone} onChangeText={setInvitePhone} placeholder="+79991234567" placeholderTextColor="#8b9788" keyboardType="phone-pad" style={styles.searchInput} />
                 <View style={styles.filterRow}>
                   <FilterChip label="Повар" active={inviteRole === "cook"} onPress={() => setInviteRole("cook")} />

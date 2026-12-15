@@ -94,8 +94,8 @@ export const api = {
     request<{ organization: { id: number; name: string }; stats: Record<string, number>; paid_today: string | number }>(`/organizations/${organizationId}/admin/overview`),
   adminTeam: (organizationId: number) =>
     request<{ data: { id: number; name: string; phone: string; role: string; status: string; last_seen_at: string | null }[] }>(`/organizations/${organizationId}/admin/team`),
-  adminInviteEmployee: (organizationId: number, phone: string, role: "cook" | "courier") =>
-    request<{ message: string }>(`/organizations/${organizationId}/admin/team/invite`, json("POST", { phone, role })),
+  adminInviteEmployee: (organizationId: number, name: string, phone: string, role: "cook" | "courier") =>
+    request<{ message: string; data: { status: string } }>(`/organizations/${organizationId}/admin/team/invite`, json("POST", { name, phone, role })),
   adminUpdateEmployee: (organizationId: number, membershipId: number, data: { role?: "cook" | "courier"; status?: "active" | "blocked" }) =>
     request<{ message: string }>(`/organizations/${organizationId}/admin/team/${membershipId}`, json("PATCH", data)),
   organizationChat: (organizationId: number) =>
