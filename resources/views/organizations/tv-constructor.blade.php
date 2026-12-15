@@ -7,16 +7,39 @@
 @section('management-content')
 @php
 $defaults = [
- 'font_family'=>'inter','title_size'=>match((int)$screen){1=>72,2=>120,5,6,7,8=>60,default=>52},
+ 'font_family'=>'inter',
+ 'title_size'=>match((int)$screen){1=>72,2=>120,5,6,7,8=>60,default=>52},
  'section_size'=>match((int)$screen){1=>27,2=>38,default=>30},
  'item_size'=>match((int)$screen){1=>25,2=>32,default=>27},
  'description_size'=>match((int)$screen){1=>13,4=>20,default=>18},
- 'weight_size'=>(int)$screen===1?14:20,'price_size'=>(int)$screen===1?20:34,'font_weight'=>800,'line_height'=>1.2,'grid_columns'=>0,
- 'card_gap'=>12,'card_padding'=>12,'image_size'=>28,'card_radius'=>16,'card_opacity'=>82,
- 'background_color'=>'#101820','title_color'=>'#f4f0e8','section_color'=>'#f0ca78',
- 'item_color'=>'#ffffff','description_color'=>'#d1d8df','weight_color'=>'#a8b8b2',
- 'price_color'=>'#f3d17b','card_color'=>'#243342'
+ 'weight_size'=>(int)$screen===1?14:20,'price_size'=>(int)$screen===1?20:34,
+ 'font_weight'=>900,'line_height'=>(int)$screen===1?1.1:1.2,'grid_columns'=>0,
+ 'card_gap'=>(int)$screen===2?0:12,'card_padding'=>(int)$screen===2?12:((int)$screen===4?8:0),
+ 'image_size'=>match((int)$screen){1=>31,2=>28,default=>25},
+ 'card_radius'=>match((int)$screen){1=>16,5,6,7,8=>18,default=>14},
+ 'card_opacity'=>(int)$screen===2?68:((int)$screen===4?64:100),
+ 'background_color'=>match((int)$screen){1,3=>'#101B19',2=>(($config['theme']??'bright-red')==='bright-red'?'#FFF0F0':'#F3EDE2'),default=>'#E9E3D8'},
+ 'title_color'=>match((int)$screen){1,3=>'#E8FFF8',2=>$config['colors']['screen_title']??'#C90016',5,6,7,8=>'#DAA520',default=>'#39332C'},
+ 'section_color'=>match((int)$screen){1,3=>'#CAFFEE',2=>$config['colors']['section_title']??'#C90016',default=>'#6B563E'},
+ 'item_color'=>match((int)$screen){1,3=>'#EDFFF9',2=>$config['colors']['item_name']??'#A90012',default=>'#38332D'},
+ 'description_color'=>match((int)$screen){1,3=>'#C8E5DC',2=>$config['colors']['description']??'#492126',default=>'#655F56'},
+ 'weight_color'=>match((int)$screen){1,3=>'#B9E8D9',2=>$config['colors']['weight']??'#8D1B28',default=>'#71695F'},
+ 'price_color'=>match((int)$screen){1,3=>'#AAFFDF',2=>$config['colors']['price']??'#E00018',default=>'#9B5E2E'},
+ 'card_color'=>match((int)$screen){1,3=>'#42635A',2=>$config['colors']['card_bg']??'#FFFFFF',default=>'#FFF9EF'}
 ];
+$legacyColorMap = [
+ 'background_color' => $config['colors']['background'] ?? null,
+ 'title_color' => $config['colors']['screen_title'] ?? null,
+ 'section_color' => $config['colors']['section_title'] ?? null,
+ 'item_color' => $config['colors']['item_name'] ?? null,
+ 'description_color' => $config['colors']['description'] ?? null,
+ 'weight_color' => $config['colors']['weight'] ?? null,
+ 'price_color' => $config['colors']['price'] ?? null,
+ 'card_color' => $config['colors']['card_bg'] ?? null,
+];
+foreach ($legacyColorMap as $key => $value) {
+ if (is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value)) $defaults[$key] = $value;
+}
 $d = array_merge($defaults, $design);
 $themes = [
  'aurora'=>['name'=>'Aurora','colors'=>['background_color'=>'#101820','title_color'=>'#EAFBF8','section_color'=>'#7BE0CE','item_color'=>'#FFFFFF','description_color'=>'#C6D8D5','weight_color'=>'#9DC8BE','price_color'=>'#7BE0CE','card_color'=>'#243A42']],
@@ -80,7 +103,7 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
    </main>
    <aside class="studio-panel studio-settings-panel">
     <h2>7 готовых тем</h2>
-    <input type="hidden" name="theme" id="studio-theme" value="{{ $config['theme'] ?? 'aurora' }}">
+    <input type="hidden" name="theme" id="studio-theme" value="{{ $config['theme'] ?? '' }}">
     <div class="studio-themes" id="studio-themes">
      @foreach($themes as $key=>$theme)
       <button type="button" class="studio-theme" data-theme="{{ $key }}"><i style="background:linear-gradient(90deg,{{ $theme['colors']['background_color'] }},{{ $theme['colors']['section_color'] }})"></i>{{ $theme['name'] }}</button>
