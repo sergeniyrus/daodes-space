@@ -137,6 +137,37 @@ class OrganizationTVController extends Controller
         // Экраны 2 и 3 используют отдельные копии шаблонов TV2/TV3.
         // Товары и названия разделов берутся из текущей организации.
         $menuItems = $sections->flatMap(fn ($section) => $section->items)->values();
+
+        // Единое представление блюд для TV1/TV4/TV5/TV6/TV7/TV8:
+        // одинаковые названия внутри одного раздела показываются одной карточкой,
+        // а исходные модели остаются отдельными вариантами с собственными весом и ценой.
+        $sections->each(function ($section) {
+            $section->setAttribute(
+                'tv_display_items',
+                $section->items
+                    ->groupBy(function ($item) {
+                        $name = preg_replace('/\\s+/u', ' ', trim((string) $item->name));
+
+                        return mb_strtolower($name);
+                    })
+                    ->map(function ($items) {
+                        $first = $items->first();
+                        $description = $items->first(fn ($item) => filled($item->description));
+                        $image = $items->first(fn ($item) => filled($item->image_url));
+
+                        return (object) [
+                            'name' => trim((string) $first->name),
+                            'description' => $description?->description,
+                            'image_url' => $image?->image_url,
+                            'variants' => $items
+                                ->sortBy(fn ($item) => $item->weight === null ? PHP_FLOAT_MAX : (float) $item->weight)
+                                ->values(),
+                        ];
+                    })
+                    ->values()
+            );
+        });
+
         $sectionNames = $sections->pluck('name', 'id');
 
         $screenCount = max(1, (int) ($organization->tv_screens_count ?? 3));
