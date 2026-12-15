@@ -815,6 +815,7 @@
             }
         }
 
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
@@ -842,7 +843,7 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv1-heading">
-                <h1 class="tv1-title">НАШИ НОВИНКИ</h1>
+                <h1 class="tv1-title">{{ mb_strtoupper($screenName === 'Лапша WOK, паста, курица гриль и хот-доги' ? 'НАШИ НОВИНКИ' : $screenName) }}</h1>
             </div>
         </header>
 

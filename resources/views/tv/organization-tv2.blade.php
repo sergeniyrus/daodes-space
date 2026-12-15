@@ -1074,6 +1074,7 @@
             max-width: calc(100% - 20px);
         }
 
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 

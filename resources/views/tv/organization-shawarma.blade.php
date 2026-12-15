@@ -701,6 +701,7 @@
             background:#fff9ef !important;
             border-color:rgba(155,112,68,.3) !important;
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
@@ -712,7 +713,7 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv5-heading">
-                <h1 class="tv5-title">ШАУРМА <span>&</span> ДЁНЕР</h1>
+                <h1 class="tv5-title">{{ mb_strtoupper($screenName) }}</h1>
             </div>
         </header>
 

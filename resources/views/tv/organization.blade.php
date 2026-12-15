@@ -654,6 +654,7 @@
                 font-weight: 700;
             }
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body class="{{ $screen === 4 ? 'tv-screen--4' : '' }}">

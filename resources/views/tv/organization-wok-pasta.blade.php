@@ -726,6 +726,7 @@
         .tv6-section--pasta .tv6-card::before {
             background:linear-gradient(90deg,transparent,#c49a6c,#d9bd96,transparent) !important;
         }
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 <body>
@@ -737,7 +738,7 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv6-heading">
-                <h1 class="tv6-title">ЛАПША WOK <span>&</span> ПАСТА</h1>
+                <h1 class="tv6-title">{{ mb_strtoupper($screenName) }}</h1>
             </div>
         </header>
 

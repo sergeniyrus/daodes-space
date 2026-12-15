@@ -1312,6 +1312,24 @@
     .tv-management-heading form, .tv-management-heading .organization-button { width: 100%; }
 }
 
+
+.tv-constructor { margin:14px 0; padding:14px; border:1px solid rgba(255,255,255,.16); border-radius:12px; background:rgba(0,0,0,.12); }
+.tv-constructor > summary { cursor:pointer; font-weight:800; font-size:1.05rem; }
+.tv-constructor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-top:12px; }
+.tv-constructor-grid label, .tv-constructor-colors label { display:flex; flex-direction:column; gap:5px; font-size:.84rem; color:inherit; }
+.tv-constructor-grid input, .tv-constructor-grid select { width:100%; min-width:0; }
+.tv-constructor-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:10px; margin-top:14px; }
+.tv-constructor-colors input { width:100%; height:38px; padding:3px; }
+.tv-constructor-preview { margin-top:14px; padding:10px; border-radius:10px; background:rgba(255,255,255,.06); }
+ .tv-constructor-preview-stage { margin-top:8px; padding:12px; border-radius:10px; background:#e9e3d8; }
+.tv-constructor-preview-title { margin:0 0 8px; color:#39332c; font-size:1.35rem; }
+.tv-constructor-preview-section { margin:0 0 8px; color:#6b563e; font-size:1rem; }
+.tv-constructor-preview-card { display:flex; flex-direction:column; gap:5px; padding:12px; border-radius:10px; color:#39332c; background:#fff9ef; }
+.tv-constructor-preview-card b { font-size:1.1rem; }
+.tv-constructor-preview-card span { font-size:.85rem; }
+.tv-constructor-preview-card small { display:flex; justify-content:space-between; }
+.tv-constructor-live-frame { display:block; width:100%; height:380px; margin-top:12px; border:1px solid rgba(255,255,255,.2); border-radius:10px; background:#fff; }
+
 </style>
 
 
@@ -2393,6 +2411,65 @@
         @foreach($tvScreens as $screen)
             @php
                 $tvScreenConfig = $tvScreensConfig[$screen] ?? [];
+                $tvScreenDesign = is_array($tvScreenConfig['design'] ?? null) ? $tvScreenConfig['design'] : [];
+                $tvDesignDefaults = [
+                    'font_family' => 'inter',
+                    'title_size' => match ((int) $screen) { 1 => 72, 2 => 120, 5, 6, 7, 8 => 60, default => 52 },
+                    'section_size' => match ((int) $screen) { 1 => 27, 2 => 38, default => 30 },
+                    'item_size' => match ((int) $screen) { 1 => 25, 2 => 32, default => 27 },
+                    'description_size' => match ((int) $screen) { 1 => 13, 4 => 20, default => 18 },
+                    'weight_size' => $screen === 1 ? 14 : 20,
+                    'price_size' => $screen === 1 ? 20 : 34,
+                    'font_weight' => 900,
+                    'line_height' => $screen === 1 ? 1.1 : 1.2,
+                    'grid_columns' => 0,
+                    'card_gap' => $screen === 2 ? 0 : 12,
+                    'card_padding' => $screen === 2 ? 12 : ((int) $screen === 4 ? 8 : 0),
+                    'image_size' => match ((int) $screen) { 1 => 31, 2 => 28, default => 25 },
+                    'card_radius' => match ((int) $screen) { 1 => 16, 5, 6, 7, 8 => 18, default => 14 },
+                    'card_opacity' => $screen === 2 ? 68 : ((int) $screen === 4 ? 64 : 100),
+                    'background_color' => match ((int) $screen) {
+                        1, 3 => '#101B19',
+                        2 => ($tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red' ? '#FFF0F0' : '#F3EDE2',
+                        default => '#E9E3D8',
+                    },
+                    'title_color' => match ((int) $screen) {
+                        1, 3 => '#E8FFF8',
+                        2 => $tvScreenConfig['colors']['screen_title'] ?? '#C90016',
+                        5, 6, 7, 8 => '#DAA520',
+                        default => '#39332C',
+                    },
+                    'section_color' => match ((int) $screen) {
+                        1, 3 => '#CAFFEE',
+                        2 => $tvScreenConfig['colors']['section_title'] ?? '#C90016',
+                        default => '#6B563E',
+                    },
+                    'item_color' => match ((int) $screen) {
+                        1, 3 => '#EDFFF9',
+                        2 => $tvScreenConfig['colors']['item_name'] ?? '#A90012',
+                        default => '#38332D',
+                    },
+                    'description_color' => match ((int) $screen) {
+                        1, 3 => '#C8E5DC',
+                        2 => $tvScreenConfig['colors']['description'] ?? '#492126',
+                        default => '#655F56',
+                    },
+                    'weight_color' => match ((int) $screen) {
+                        1, 3 => '#B9E8D9',
+                        2 => $tvScreenConfig['colors']['weight'] ?? '#8D1B28',
+                        default => '#71695F',
+                    },
+                    'price_color' => match ((int) $screen) {
+                        1, 3 => '#AAFFDF',
+                        2 => $tvScreenConfig['colors']['price'] ?? '#E00018',
+                        default => '#9B5E2E',
+                    },
+                    'card_color' => match ((int) $screen) {
+                        1, 3 => '#42635A',
+                        2 => $tvScreenConfig['colors']['card_bg'] ?? '#FFFFFF',
+                        default => '#FFF9EF',
+                    },
+                ];
                 $tvScreenName = $tvScreenConfig['name'] ?? ('TV-экран ' . $screen);
                 $tvBackgroundUrl = !empty($tvScreenConfig['background_cid'])
                     ? app(\App\Services\IPFSService::class)->gatewayUrl($tvScreenConfig['background_cid'])
@@ -2426,6 +2503,71 @@
 
                     <label for="tv-screen-name-{{ $screen }}">Название экрана</label>
                     <input id="tv-screen-name-{{ $screen }}" type="text" name="screen_name" maxlength="60" value="{{ old('screen_name', $tvScreenName) }}" required>
+
+                @if((int) $organization->id === 2 && (int) $screen >= 1 && (int) $screen <= 8)
+                    <details class="tv-constructor">
+                        <summary>🎨 Конструктор оформления экрана {{ $screen }}</summary>
+                        <p class="organization-order-hint">Настройки действуют только на этот экран. Если параметр не меняли, сохраняется прежний стиль.</p>
+                        <div class="tv-constructor-grid">
+                            <label>Шрифт
+                                <select name="design[font_family]">
+                                    @foreach(['inter' => 'Inter', 'arial' => 'Arial', 'georgia' => 'Georgia', 'verdana' => 'Verdana'] as $fontKey => $fontLabel)
+                                        <option value="{{ $fontKey }}" @selected(old('design.font_family', $tvScreenDesign['font_family'] ?? 'inter') === $fontKey)>{{ $fontLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            @foreach([
+                                'title_size' => ['Заголовок экрана, px', 20, 120, 52],
+                                'section_size' => ['Заголовок раздела, px', 14, 72, 30],
+                                'item_size' => ['Название блюда, px', 12, 60, 27],
+                                'description_size' => ['Описание блюда, px', 10, 36, 18],
+                                'weight_size' => ['Вес / объём, px', 10, 36, 20],
+                                'price_size' => ['Цена, px', 14, 72, 34],
+                                'font_weight' => ['Жирность шрифта', 400, 900, 800],
+                                'line_height' => ['Межстрочный интервал', 0.9, 1.8, 1.2],
+                                'grid_columns' => ['Колонки сетки (0 — авто)', 0, 4, 0],
+                                'card_gap' => ['Промежуток между карточками, px', 0, 40, 12],
+                                'card_padding' => ['Внутренний отступ карточки, px', 0, 40, 12],
+                                'image_size' => ['Размер изображения, %', 12, 45, 28],
+                                'card_radius' => ['Скругление карточек, px', 0, 40, 14],
+                                'card_opacity' => ['Непрозрачность карточек, %', 30, 100, 82],
+                            ] as $designKey => $designField)
+                                <label>{{ $designField[0] }}
+                                    <input type="number" name="design[{{ $designKey }}]" min="{{ $designField[1] }}" max="{{ $designField[2] }}" step="{{ $designKey === 'line_height' ? '0.1' : '1' }}" value="{{ old('design.' . $designKey, $tvScreenDesign[$designKey] ?? ($tvDesignDefaults[$designKey] ?? $designField[3])) }}">
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="tv-constructor-colors">
+                            @foreach([
+                                'background_color' => ['Фон экрана', '#E9E3D8'],
+                                'title_color' => ['Заголовок', '#39332C'],
+                                'section_color' => ['Заголовки разделов', '#6B563E'],
+                                'item_color' => ['Названия блюд', '#39332C'],
+                                'description_color' => ['Описания', '#655F56'],
+                                'weight_color' => ['Вес / объём', '#78836B'],
+                                'price_color' => ['Цены', '#9B5E2E'],
+                                'card_color' => ['Фон карточек', '#FFF9EF'],
+                            ] as $colorKey => $colorField)
+                                <label>{{ $colorField[0] }}
+                                    <input type="color" name="design[{{ $colorKey }}]" value="{{ old('design.' . $colorKey, $tvScreenDesign[$colorKey] ?? ($tvDesignDefaults[$colorKey] ?? $colorField[1])) }}">
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="tv-constructor-preview" aria-live="polite">
+                            <strong>Предпросмотр оформления</strong>
+                            <div class="tv-constructor-preview-stage">
+                                <h4 class="tv-constructor-preview-title">ЗАГОЛОВОК ЭКРАНА</h4>
+                                <h5 class="tv-constructor-preview-section">Раздел меню</h5>
+                                <div class="tv-constructor-preview-card">
+                                    <b>Название блюда</b>
+                                    <span>Описание блюда и состав</span>
+                                    <small>250 г <strong>500 ₽</strong></small>
+                                </div>
+                            </div>
+                            <iframe class="tv-constructor-live-frame" title="Живой предпросмотр TV-экрана {{ $screen }}" src="about:blank" data-preview-url="{{ route('organization.tv', $organization) }}?screen={{ $screen }}" loading="lazy"></iframe>
+                        </div>
+                    </details>
+                @endif
 
                 @if((int) $organization->id === 2 && (int) $screen === 2)
                     <label for="tv-screen-theme-{{ $screen }}">Стиль TV2</label>
@@ -2561,7 +2703,7 @@ document.addEventListener('DOMContentLoaded', function () {
  let initialTab='overview';try{initialTab=sessionStorage.getItem(storageKey)||'overview';}catch(error){}
  const hashTab=window.location.hash.replace(/^#/, '');
  if(panels.some(panel=>panel.dataset.tabPanel===hashTab))initialTab=hashTab;
- @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout'))
+ @if($errors->has('screen_name') || $errors->has('background_fit') || $errors->has('rotation_seconds') || $errors->has('screen_theme') || $errors->has('screen_layout') || $errors->has('design') || $errors->has('design.title_size') || $errors->has('design.section_size') || $errors->has('design.description_size') || $errors->has('design.item_size') || $errors->has('design.weight_size') || $errors->has('design.price_size') || $errors->has('design.font_family') || $errors->has('design.font_weight') || $errors->has('design.line_height') || $errors->has('design.grid_columns') || $errors->has('design.card_gap') || $errors->has('design.card_padding') || $errors->has('design.image_size') || $errors->has('design.card_radius') || $errors->has('design.card_opacity') || $errors->has('design.background_color') || $errors->has('design.title_color') || $errors->has('design.section_color') || $errors->has('design.item_color') || $errors->has('design.description_color') || $errors->has('design.weight_color') || $errors->has('design.price_color') || $errors->has('design.card_color'))
  initialTab='tv';
  @elseif($errors->has('currency') || $errors->has('pickup_min_minutes') || $errors->has('delivery_enabled') || $errors->has('cash_payment_enabled') || $errors->has('delivery_zones') || $errors->has('delivery_origin_latitude') || $errors->has('delivery_origin_longitude') || $errors->has('working_hours') || $errors->has('timezone') || $errors->has('order_lead_minutes') || $errors->has('time_slot_minutes') || $errors->has('preorders_enabled'))
  initialTab='settings';
@@ -2695,6 +2837,120 @@ document.addEventListener('DOMContentLoaded', function () {
     setTimeout(() => map.invalidateSize(), 250);
 })();
 
+</script>
+
+<script>
+document.querySelectorAll('.tv-constructor').forEach((editor) => {
+    const form = editor.closest('form');
+    const card = editor.querySelector('.tv-constructor-preview-card');
+    if (!form || !card) return;
+
+    const fields = () => Object.fromEntries(
+        [...form.querySelectorAll('[name^="design["]')].map((input) => {
+            const match = input.name.match(/^design\[([^\]]+)\]$/);
+            return match ? [match[1], input.value] : null;
+        }).filter(Boolean)
+    );
+
+    const iframe = editor.querySelector('.tv-constructor-live-frame');
+    const syncLiveFrame = () => {
+        if (!iframe || !iframe.contentDocument) return;
+        try {
+            const value = fields();
+            const fontMap = { inter: 'Inter, Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', georgia: 'Georgia, serif', verdana: 'Verdana, sans-serif' };
+            const font = fontMap[value.font_family] || fontMap.inter;
+            const safeColor = (key, fallback) => /^#[0-9a-f]{6}$/i.test(value[key] || '') ? value[key] : fallback;
+            const safeNumber = (key, fallback, min, max) => {
+                const number = Number(value[key]);
+                return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+            };
+            const columns = safeNumber('grid_columns', 0, 0, 4);
+            const imageSize = safeNumber('image_size', 28, 12, 45);
+            const css = `
+                body { font-family:${font} !important; background-color:${safeColor('background_color','#e9e3d8')} !important; }
+                .tv1-title,.tv2-screen-title,.tv5-title,.tv6-title,.tv7-title,.tv8-title,.tv-number { font-family:${font} !important; font-size:${safeNumber('title_size',52,20,120)}px !important; color:${safeColor('title_color','#39332c')} !important; font-weight:${safeNumber('font_weight',900,400,900)} !important; }
+                .tv1-section-title,.section-title,.tv-section-title,.tv5-section-title,.tv6-section-title,.tv7-section-title,.tv8-section-title { font-family:${font} !important; font-size:${safeNumber('section_size',30,14,72)}px !important; color:${safeColor('section_color','#6b563e')} !important; }
+                .tv1-name,.item-name,.tv-item-name,.tv5-name,.tv6-name,.tv7-name,.tv8-name,.tv-shawarma-name,.tv5-option-label { font-family:${font} !important; font-size:${safeNumber('item_size',27,12,60)}px !important; color:${safeColor('item_color','#38332d')} !important; font-weight:${safeNumber('font_weight',900,400,900)} !important; }
+                .tv1-description,.item-description,.tv-item-description,.tv-shawarma-description,.tv5-description,.tv6-description,.tv7-description,.tv8-description { font-size:${safeNumber('description_size',18,10,36)}px !important; color:${safeColor('description_color','#655f56')} !important; }
+                .tv1-weight,.item-weight,.item-inline-weight,.tv-item-weight,.tv-shawarma-weight,.tv5-option-weight,.tv6-weight,.tv7-weight,.tv8-weight { font-size:${safeNumber('weight_size',20,10,36)}px !important; color:${safeColor('weight_color','#71695f')} !important; }
+                .tv1-price,.item-price,.item-inline-price,.tv-item-price,.tv-shawarma-price,.tv5-option-price,.tv6-price,.tv7-price,.tv8-price { font-size:${safeNumber('price_size',34,14,72)}px !important; color:${safeColor('price_color','#9b5e2e')} !important; }
+                .tv1-card,.menu-card,.tv-item,.tv-shawarma-row,.tv5-card,.tv6-card,.tv7-card,.tv8-card { padding:${safeNumber('card_padding',0,0,40)}px !important; border-radius:${safeNumber('card_radius',14,0,40)}px !important; background:color-mix(in srgb,${safeColor('card_color','#fff9ef')} ${safeNumber('card_opacity',100,30,100)}%,transparent) !important; }
+                .tv1-columns,.menu-columns,.tv-sections,.tv6-grid,.tv7-grid,.tv8-grid { gap:${safeNumber('card_gap',12,0,40)}px !important; }
+                .tv2-item-photo { width:${imageSize}% !important; max-width:${imageSize}% !important; }
+                ${columns > 0 ? `.tv1-columns,.menu-columns,.tv-sections,.tv6-grid,.tv7-grid,.tv8-grid,.section-items.tv-layout-grid { grid-template-columns:repeat(${columns},minmax(0,1fr)) !important; }` : ''}
+            `;
+            let style = iframe.contentDocument.querySelector('style[data-tv-constructor-preview]');
+            if (!style) {
+                style = iframe.contentDocument.createElement('style');
+                style.dataset.tvConstructorPreview = '1';
+                iframe.contentDocument.head.appendChild(style);
+            }
+            style.textContent = css;
+        } catch (error) {
+            // Предпросмотр остаётся доступен с последними успешно применёнными параметрами.
+        }
+    };
+    if (iframe) {
+        iframe.addEventListener('load', syncLiveFrame);
+        editor.addEventListener('toggle', () => {
+            if (!editor.open) return;
+            if (iframe.dataset.loaded !== '1') {
+                iframe.dataset.loaded = '1';
+                iframe.src = iframe.dataset.previewUrl;
+            } else {
+                syncLiveFrame();
+            }
+        });
+    }
+
+    const render = () => {
+        const value = fields();
+        const fontMap = {
+            inter: 'Inter, Arial, sans-serif',
+            arial: 'Arial, Helvetica, sans-serif',
+            georgia: 'Georgia, serif',
+            verdana: 'Verdana, sans-serif'
+        };
+        const fontFamily = fontMap[value.font_family] || fontMap.inter;
+        const stage = editor.querySelector('.tv-constructor-preview-stage');
+        const title = editor.querySelector('.tv-constructor-preview-title');
+        const section = editor.querySelector('.tv-constructor-preview-section');
+        card.style.fontFamily = fontFamily;
+        if (stage) stage.style.backgroundColor = value.background_color || '#e9e3d8';
+        if (title) {
+            title.style.fontFamily = fontFamily;
+            title.style.fontSize = (value.title_size || 52) + 'px';
+            title.style.color = value.title_color || '#39332c';
+            title.style.fontWeight = value.font_weight || 900;
+        }
+        if (section) {
+            section.style.fontFamily = fontFamily;
+            section.style.fontSize = (value.section_size || 30) + 'px';
+            section.style.color = value.section_color || '#6b563e';
+            section.style.fontWeight = value.font_weight || 900;
+        }
+        card.style.backgroundColor = 'color-mix(in srgb, ' + (value.card_color || '#fff9ef') + ' ' + (value.card_opacity || 100) + '%, transparent)';
+        card.style.color = value.item_color || '#39332c';
+        card.style.borderRadius = (value.card_radius || 14) + 'px';
+        card.style.padding = (value.card_padding || 12) + 'px';
+        card.querySelector('b').style.fontSize = (value.item_size || 27) + 'px';
+        card.querySelector('b').style.fontWeight = value.font_weight || 900;
+        card.querySelector('b').style.lineHeight = value.line_height || 1.2;
+        card.querySelector('span').style.lineHeight = value.line_height || 1.2;
+        card.querySelector('span').style.fontSize = (value.description_size || 18) + 'px';
+        card.querySelector('span').style.color = value.description_color || '#655f56';
+        card.querySelector('small').style.fontSize = (value.weight_size || 20) + 'px';
+        card.querySelector('small strong').style.fontSize = (value.price_size || 34) + 'px';
+        card.querySelector('small strong').style.color = value.price_color || '#9b5e2e';
+        syncLiveFrame();
+    };
+
+    form.querySelectorAll('[name^="design["]').forEach((input) => {
+        input.addEventListener('input', render);
+        input.addEventListener('change', render);
+    });
+    render();
+});
 </script>
 
 @endsection
