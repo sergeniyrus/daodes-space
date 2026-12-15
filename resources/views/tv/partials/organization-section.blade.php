@@ -13,11 +13,11 @@
                             '(больше мяса)'
                         );
 
-                        $baseName = trim(preg_replace(
+                        $baseName = preg_replace('/\\s+/u', ' ', trim(preg_replace(
                             '/\\s*\\(больше мяса\\)\\s*$/iu',
                             '',
                             $shawarmaItem->name
-                        ));
+                        )));
 
                         if (!$shawarmaRows->has($baseName)) {
                             $shawarmaRows->put($baseName, [
