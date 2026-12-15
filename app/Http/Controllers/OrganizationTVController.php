@@ -148,7 +148,7 @@ class OrganizationTVController extends Controller
                     ->groupBy(function ($item) {
                         $name = preg_replace('/\\s+/u', ' ', trim((string) $item->name));
 
-                        return mb_strtolower($name);
+                        return mb_strtolower($name) . '|' . mb_strtolower(preg_replace('/\\s+/u', ' ', trim((string) ($item->unit ?? ''))));
                     })
                     ->map(function ($items) {
                         $first = $items->first();
