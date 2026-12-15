@@ -39,7 +39,8 @@
 (() => {
     const columns = {{ $dishColumns }};
     const screen = {{ $dishGridScreen }};
-    const pageSize = Math.max(1, columns * 3);
+    if (columns < 1) return;
+    const pageSize = columns * 3;
     const start = () => {
         let groups = [];
         if (screen >= 1 && screen <= 4) {
