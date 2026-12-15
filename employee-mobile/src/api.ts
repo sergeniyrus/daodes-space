@@ -1,3 +1,13 @@
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export type Employee = {
   id: number;
   name: string;
@@ -55,7 +65,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const validation = body?.errors && Object.values(body.errors).flat().join("\n");
-    throw new Error(validation || body?.message || `Ошибка сервера: ${response.status}`);
+    throw new ApiError(validation || body?.message || `Ошибка сервера: ${response.status}`, response.status);
   }
   return body as T;
 }
