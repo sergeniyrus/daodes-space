@@ -1,4 +1,4 @@
-    <section style="{{ $screen === 4 ? '--tv4-grow: ' . max(1, (int) ceil($section->items->count() / (str_contains(mb_strtolower($section->name), 'шаурма') ? 2 : 1))) : '' }}" class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
+    <section style="{{ $screen === 4 ? '--tv4-grow: ' . max(1, (int) ceil($section->tv_display_items->count() / (str_contains(mb_strtolower($section->name), 'шаурма') ? 2 : 1))) : '' }}" class="tv-section {{ $screen === 4 && $section->name === 'Лапша WOK' ? 'tv-section--wok' : '' }} {{ $screen === 4 && $section->name === 'Паста' ? 'tv-section--pasta' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма') ? 'tv-section--shawarma' : '' }} {{ $screen === 4 && str_contains(mb_strtolower($section->name), 'хот-дог') ? 'tv-section--hotdogs' : '' }}">
         <h2 class="tv-section-title">{{ $section->name }}</h2>
         <div class="tv-items">
             @if ($screen === 4 && str_contains(mb_strtolower($section->name), 'шаурма'))
@@ -69,7 +69,7 @@
                     <div class="tv-item-description">Скоро в меню</div>
                 @endif
             @else
-                @forelse ($section->items as $item)
+                @forelse ($section->tv_display_items as $item)
                     <article class="tv-item">
                         <div>
                             <div class="tv-item-name">{{ $item->name }}</div>
@@ -77,11 +77,15 @@
                                 <div class="tv-item-description">{{ $item->description }}</div>
                             @endif
                         </div>
-                        <div class="tv-item-meta">
-                            @if ($item->weight !== null || $item->unit)
-                                <span class="tv-item-weight">{{ $item->weight !== null ? number_format((float) $item->weight, 0, ',', ' ') : '' }} {{ $item->unit }}</span>
-                            @endif
-                            <span class="tv-item-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                        <div class="tv-item-variants">
+                            @foreach ($item->variants as $variant)
+                                <div class="tv-item-meta">
+                                    @if ($variant->weight !== null || $variant->unit)
+                                        <span class="tv-item-weight">{{ $variant->weight !== null ? number_format((float) $variant->weight, 0, ',', ' ') : '' }} {{ $variant->unit }}</span>
+                                    @endif
+                                    <span class="tv-item-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                </div>
+                            @endforeach
                         </div>
                     </article>
                 @empty
