@@ -295,7 +295,7 @@ class OrganizationTVController extends Controller
     public function constructor(Organization $organization, int $screen): View
     {
         abort_unless((int) $organization->id === 2, 404);
-        abort_unless($screen >= 1 && $screen <= 8, 404);
+        abort_unless($screen >= 1 && $screen <= min(20, (int) ($organization->tv_screens_count ?? 3)), 404);
 
         $config = ($organization->tv_screens_config ?? [])[$screen] ?? [];
         $sections = $organization->menuSections()
@@ -332,7 +332,7 @@ class OrganizationTVController extends Controller
     public function saveConstructor(Request $request, Organization $organization, int $screen)
     {
         abort_unless((int) $organization->id === 2, 404);
-        abort_unless($screen >= 1 && $screen <= 8, 404);
+        abort_unless($screen >= 1 && $screen <= min(20, (int) ($organization->tv_screens_count ?? 3)), 404);
 
         $validated = $request->validate([
             'screen_name' => ['required', 'string', 'max:60'],
