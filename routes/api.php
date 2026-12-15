@@ -40,7 +40,7 @@ Route::middleware(['web', 'auth'])->group(function () {
         return app(UserStatusController::class)->online(request());
     })
         ->withoutMiddleware([VerifyCsrfToken::class])
-        ->name('user.online');
+        ->name('api.user.online');
 });
 
 /*
