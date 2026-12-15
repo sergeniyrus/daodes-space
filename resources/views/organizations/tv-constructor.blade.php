@@ -18,7 +18,7 @@ $defaults = [
  'item_size'=>match((int)$screen){1=>25,2=>32,default=>27},
  'description_size'=>match((int)$screen){1=>13,4=>20,default=>18},
  'weight_size'=>(int)$screen===1?14:20,'price_size'=>(int)$screen===1?20:34,
- 'font_weight'=>900,'line_height'=>(int)$screen===1?1.1:1.2,'grid_columns'=>0,'dish_columns'=>0,
+ 'font_weight'=>900,'line_height'=>(int)$screen===1?1.1:1.2,'grid_columns'=>0,'dish_columns'=>0,'dish_rows'=>0,
  'card_gap'=>(int)$screen===2?0:12,'card_padding'=>(int)$screen===2?12:((int)$screen===4?8:0),
  'image_size'=>match((int)$screen){1=>31,2=>28,default=>25},
  'card_radius'=>match((int)$screen){1=>16,5,6,7,8=>18,default=>14},
@@ -140,12 +140,20 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
      @foreach(['grid_columns'=>'Колонки разделов (0 — авто)','card_gap'=>'Интервал, px','card_padding'=>'Отступ карточки, px','card_radius'=>'Скругление, px','card_opacity'=>'Прозрачность, %','image_size'=>'Размер фото, %'] as $key=>$label)
       <label>{{ $label }}<input type="number" name="design[{{ $key }}]" data-design="{{ $key }}" value="{{ $d[$key] }}" min="{{ $key==='grid_columns'?0:($key==='card_opacity'?20:0) }}" max="{{ $key==='grid_columns'?4:($key==='card_opacity'?100:($key==='image_size'?45:40)) }}"></label>
      @endforeach
-     <label>Колонки блюд внутри раздела
+     <label>Столбцы блюд в разделе
       <select name="design[dish_columns]" data-design="dish_columns">
-       <option value="0" @selected((int)$d['dish_columns']===0)>Авто — по количеству блюд</option>
-       <option value="1" @selected((int)$d['dish_columns']===1)>1 колонка</option>
-       <option value="2" @selected((int)$d['dish_columns']===2)>2 колонки</option>
-       <option value="3" @selected((int)$d['dish_columns']===3)>3 колонки</option>
+       <option value="0" @selected((int)$d['dish_columns']===0)>Авто — как в теме экрана</option>
+       @foreach([1,2,3,4] as $count)
+        <option value="{{ $count }}" @selected((int)$d['dish_columns']===$count)>{{ $count }} {{ $count===1?'столбец':'столбца' }}</option>
+       @endforeach
+      </select>
+     </label>
+     <label>Строки блюд в разделе
+      <select name="design[dish_rows]" data-design="dish_rows">
+       <option value="0" @selected((int)$d['dish_rows']===0)>Авто — 3 строки при перелистывании</option>
+       @foreach([1,2,3,4,5,6] as $count)
+        <option value="{{ $count }}" @selected((int)$d['dish_rows']===$count)>{{ $count }} {{ $count===1?'строка':'строки' }}</option>
+       @endforeach
       </select>
      </label>
     </div>
@@ -183,7 +191,16 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
   canvas.style.setProperty('--radius',(v.card_radius||12)+'px');canvas.style.setProperty('--opacity',v.card_opacity||82);
   canvas.style.setProperty('--title-size',(v.title_size||72)+'px');
   const cols=Number(v.grid_columns)||2;grid.style.setProperty('--cols',cols);
-  grid.querySelectorAll('.studio-preview-card').forEach(card=>{card.querySelector('strong').style.color=v.item_color;card.querySelector('span').style.color=v.description_color;card.querySelector('small').style.color=v.price_color;});
+  const dishCols=Math.max(1,Number(v.dish_columns)||2);
+  const dishRows=Math.max(1,Number(v.dish_rows)||2);
+  grid.style.gridTemplateColumns='repeat('+dishCols+',minmax(0,1fr))';
+  grid.style.gridTemplateRows='repeat('+dishRows+',minmax(0,1fr))';
+  grid.querySelectorAll('.studio-preview-card').forEach((card,index)=>{
+   card.hidden=index>=dishCols*dishRows;
+   card.querySelector('strong').style.color=v.item_color;
+   card.querySelector('span').style.color=v.description_color;
+   card.querySelector('small').style.color=v.price_color;
+  });
   document.getElementById('preview-title').style.color=v.title_color;
   document.getElementById('preview-title').textContent=form.querySelector('[name="screen_name"]').value;
   const frame=document.getElementById('studio-live-frame');
@@ -208,7 +225,14 @@ html,body{background:#080d16;color:#eaf0f6;margin:0}.tv-studio{min-height:100vh;
     const gridColumns=Number(v.grid_columns||0);
     if(gridColumns>0)rules.push('.tv1-columns,.menu-columns,.tv-sections,.tv5-grid,.tv6-grid,.tv7-grid,.tv8-grid{grid-template-columns:repeat('+gridColumns+',minmax(0,1fr))!important}');
     const dishColumns=Number(v.dish_columns||0);
-    if(dishColumns>0){rules.push('.tv1-grid,.section-items.tv-layout-grid,.section-items{display:grid!important;grid-template-columns:repeat('+dishColumns+',minmax(0,1fr))!important;align-content:stretch!important}');rules.push('.tv1-grid,.section-items:not(.tv-layout-grid){grid-template-rows:none!important;grid-auto-rows:minmax(0,1fr)!important}');rules.push('.tv5-page,.tv6-page,.tv7-page,.tv8-page{grid-template-columns:repeat('+dishColumns+',minmax(0,1fr))!important}');}
+    const dishRows=Number(v.dish_rows||0);
+    const dishGridSelector={1:'.tv1-grid',2:'.section-items.tv-layout-grid',3:'.section-items',4:'.tv-items',5:'.tv5-grid',6:'.tv6-grid',7:'.tv7-grid',8:'.tv8-grid'}[{{ (int) $screen }}];
+    if(dishGridSelector && (dishColumns>0 || dishRows>0)){
+     const gridRules=['display:grid!important','align-content:stretch!important','grid-auto-rows:minmax(0,1fr)!important'];
+     if(dishColumns>0)gridRules.push('grid-template-columns:repeat('+dishColumns+',minmax(0,1fr))!important');
+     if(dishRows>0 || dishColumns>0)gridRules.push('grid-template-rows:repeat('+(dishRows||3)+',minmax(0,1fr))!important');
+     rules.push(dishGridSelector+'{'+gridRules.join(';')+'}');
+    }
     liveStyle.textContent=rules.join('\n');
    }
   } catch(error) {}
