@@ -664,6 +664,7 @@
             }
         }
 
+        @include('tv.partials.constructor-styles')
     </style>
 </head>
 
