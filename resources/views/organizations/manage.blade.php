@@ -2424,14 +2424,47 @@
                     'image_size' => 28,
                     'card_radius' => 14,
                     'card_opacity' => $screen === 2 ? 68 : 82,
-                    'background_color' => $screen === 2 ? (($tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red' ? '#FFF0F0' : '#F3EDE2') : '#E9E3D8',
-                    'title_color' => $screen === 2 ? ($tvScreenConfig['colors']['screen_title'] ?? '#C90016') : '#39332C',
-                    'section_color' => $screen === 2 ? ($tvScreenConfig['colors']['section_title'] ?? '#C90016') : '#6B563E',
-                    'item_color' => $screen === 2 ? ($tvScreenConfig['colors']['item_name'] ?? '#A90012') : '#39332C',
-                    'description_color' => $screen === 2 ? ($tvScreenConfig['colors']['description'] ?? '#492126') : '#655F56',
-                    'weight_color' => $screen === 2 ? ($tvScreenConfig['colors']['weight'] ?? '#8D1B28') : '#78836B',
-                    'price_color' => $screen === 2 ? ($tvScreenConfig['colors']['price'] ?? '#E00018') : '#9B5E2E',
-                    'card_color' => $screen === 2 ? ($tvScreenConfig['colors']['card_bg'] ?? '#FFFFFF') : '#FFF9EF',
+                    'background_color' => match ((int) $screen) {
+                        1, 3 => '#101B19',
+                        2 => ($tvScreenConfig['theme'] ?? 'bright-red') === 'bright-red' ? '#FFF0F0' : '#F3EDE2',
+                        default => '#E9E3D8',
+                    },
+                    'title_color' => match ((int) $screen) {
+                        1, 3 => '#E8FFF8',
+                        2 => $tvScreenConfig['colors']['screen_title'] ?? '#C90016',
+                        5, 6, 7, 8 => '#DAA520',
+                        default => '#39332C',
+                    },
+                    'section_color' => match ((int) $screen) {
+                        1, 3 => '#CAFFEE',
+                        2 => $tvScreenConfig['colors']['section_title'] ?? '#C90016',
+                        default => '#6B563E',
+                    },
+                    'item_color' => match ((int) $screen) {
+                        1, 3 => '#EDFFF9',
+                        2 => $tvScreenConfig['colors']['item_name'] ?? '#A90012',
+                        default => '#38332D',
+                    },
+                    'description_color' => match ((int) $screen) {
+                        1, 3 => '#C8E5DC',
+                        2 => $tvScreenConfig['colors']['description'] ?? '#492126',
+                        default => '#655F56',
+                    },
+                    'weight_color' => match ((int) $screen) {
+                        1, 3 => '#B9E8D9',
+                        2 => $tvScreenConfig['colors']['weight'] ?? '#8D1B28',
+                        default => '#71695F',
+                    },
+                    'price_color' => match ((int) $screen) {
+                        1, 3 => '#AAFFDF',
+                        2 => $tvScreenConfig['colors']['price'] ?? '#E00018',
+                        default => '#9B5E2E',
+                    },
+                    'card_color' => match ((int) $screen) {
+                        1, 3 => '#42635A',
+                        2 => $tvScreenConfig['colors']['card_bg'] ?? '#FFFFFF',
+                        default => '#FFF9EF',
+                    },
                 ];
                 $tvScreenName = $tvScreenConfig['name'] ?? ('TV-экран ' . $screen);
                 $tvBackgroundUrl = !empty($tvScreenConfig['background_cid'])
