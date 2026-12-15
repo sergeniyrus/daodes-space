@@ -726,6 +726,8 @@
         .tv6-section--pasta .tv6-card::before {
             background:linear-gradient(90deg,transparent,#c49a6c,#d9bd96,transparent) !important;
         }
+        .tv6-variants { display:flex; flex-direction:column; gap:4px; min-width:0; }
+        .tv6-variants .tv6-meta { margin-top:0; }
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 6])
@@ -752,7 +754,7 @@
                 {{-- Section names hidden: the main title already identifies the menu. --}}
 
                 <div class="tv6-grid">
-                    @forelse ($section->items as $item)
+                    @forelse ($section->tv_display_items as $item)
                         <article class="tv6-card">
                             <div class="tv6-photo">
                                 @if ($item->image_url)
@@ -774,14 +776,18 @@
                                     @endif
                                 </div>
 
-                                <div class="tv6-meta">
-                                    <span class="tv6-weight">
-                                        @if ($item->weight !== null)
-                                            {{ number_format((float) $item->weight, 0, ',', ' ') }}
-                                        @endif
-                                        {{ $item->unit }}
-                                    </span>
-                                    <span class="tv6-price">{{ number_format((float) $item->price, 0, ',', ' ') }} ₽</span>
+                                <div class="tv6-variants">
+                                    @foreach ($item->variants as $variant)
+                                        <div class="tv6-meta">
+                                            <span class="tv6-weight">
+                                                @if ($variant->weight !== null)
+                                                    {{ number_format((float) $variant->weight, 0, ',', ' ') }}
+                                                @endif
+                                                {{ $variant->unit }}
+                                            </span>
+                                            <span class="tv6-price">{{ number_format((float) $variant->price, 0, ',', ' ') }} ₽</span>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                         </article>
