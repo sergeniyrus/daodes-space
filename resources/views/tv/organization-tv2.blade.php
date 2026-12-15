@@ -1063,6 +1063,17 @@
             }
         }
 
+
+        /* Keep dish photos clear of the card edges in normal windowed mode. */
+        .tv2-item-photo {
+            align-self: center;
+            flex-shrink: 0;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            max-height: calc(100% - 20px);
+            max-width: calc(100% - 20px);
+        }
+
     </style>
 </head>
 
