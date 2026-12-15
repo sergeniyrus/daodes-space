@@ -735,6 +735,7 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 6])
+    @include('tv.partials.shared-tv-layout')
 </head>
 <body>
     <main class="tv6-page">
@@ -755,7 +756,7 @@
             @endphp
 
             <section class="tv6-section {{ $isPastaSection ? 'tv6-section--pasta' : 'tv6-section--wok' }}">
-                {{-- Section names hidden: the main title already identifies the menu. --}}
+                <h2 class="tv6-section-title">{{ $section->name }}</h2>
 
                 <div class="tv6-grid">
                     @forelse ($section->tv_display_items as $item)
