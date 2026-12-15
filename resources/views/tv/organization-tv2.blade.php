@@ -342,14 +342,14 @@
 
         /* TV2 — DESCRIPTION IN SETS AND SNACKS */
 .left-column .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
 
 /* TV2 — SANDWICHES DESCRIPTION */
 .right-column .menu-section:last-child .item-description {
-    font-size: clamp(15px, 1.05vw, 20px);
+    font-size: clamp(14px, 0.95vw, 18px);
     line-height: 1.4;
     -webkit-line-clamp: 3;
 }
@@ -1061,6 +1061,17 @@
                 width: clamp(124px, 34vw, 180px);
                 max-width: 48%;
             }
+        }
+
+
+        /* Keep dish photos clear of the card edges in normal windowed mode. */
+        .tv2-item-photo {
+            align-self: center;
+            flex-shrink: 0;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            max-height: calc(100% - 20px);
+            max-width: calc(100% - 20px);
         }
 
     </style>
