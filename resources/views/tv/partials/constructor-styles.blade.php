@@ -35,6 +35,7 @@
     $priceColor = $color('price_color', '#9B5E2E');
     $cardColor = $color('card_color', '#FFF9EF');
 @endphp
+@if($hasCustomScreenDesign)
 :root {
     --tv-design-font-family: {!! $fontFamily !!};
     --tv-design-title-size: {{ $titleSize }}px;
@@ -123,4 +124,6 @@ body.tv-screen--4 {
 .section-items.tv-layout-grid {
     grid-template-columns: repeat({{ (int) $gridColumns }}, minmax(0, 1fr)) !important;
 }
+@endif
+
 @endif
