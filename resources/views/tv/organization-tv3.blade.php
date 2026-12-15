@@ -894,7 +894,7 @@
 
                                                 <article class="menu-card milkshake-card">
                                                     <div class="tv3-item-photo">
-                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';">
                                                     </div>
                                                     <div class="item-info">
 
@@ -947,7 +947,7 @@
 
                                                 <article class="menu-card compact-card">
                                                     <div class="tv3-item-photo">
-                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';">
                                                     </div>
                                                     <div class="item-info">
 
@@ -978,7 +978,7 @@
 
                                                 <article class="menu-card {{ $isBeer ? 'beer-card' : '' }}">
                                                     <div class="tv3-item-photo">
-                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.png') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.png') }}';">
+                                                        <img src="{{ $item->image_url ?: asset('images/org/' . $organization->id . '/not-img.jpeg') }}" alt="{{ $item->name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('images/org/' . $organization->id . '/not-img.jpeg') }}';">
                                                     </div>
                                                     <div class="item-info">
 
