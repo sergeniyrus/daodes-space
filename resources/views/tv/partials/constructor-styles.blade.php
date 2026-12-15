@@ -81,7 +81,7 @@ body.tv-screen--4 {
     font-weight: var(--tv-design-font-weight) !important;
     line-height: var(--tv-design-line-height) !important;
 }
-.tv1-name, .item-name, .tv-item-name, .tv5-name, .tv6-name, .tv7-name, .tv8-name, .tv-shawarma-name {
+.tv1-name, .item-name, .tv-item-name, .tv5-name, .tv6-name, .tv7-name, .tv8-name, .tv-shawarma-name, .tv5-option-label {
     color: var(--tv-design-item-color) !important;
     font-size: var(--tv-design-item-size) !important;
     font-family: var(--tv-design-font-family) !important;
