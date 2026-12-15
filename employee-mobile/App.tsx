@@ -493,6 +493,7 @@ function OrderCard({ order, role, busy, onAction }: { order: Order; role: string
   return <View style={styles.orderCard}>
     <View style={styles.orderTop}><Text style={styles.cardTitle}>Заказ №{order.order_number || order.id}</Text><Text style={styles.status}>{statusName(order.status)}</Text></View>
     <Text style={styles.muted}>{order.customer_name || "Клиент"} · {order.customer_phone || "Телефон не указан"}</Text>
+    {order.fulfillment_type === "delivery" && order.delivery_address ? <Text style={styles.deliveryAddress}>Адрес доставки: {formatDeliveryAddress(order.delivery_address)}</Text> : null}
     {order.items?.map(item => <Text key={item.id} style={styles.itemText}>{itemLabel(item)} × {item.quantity}</Text>)}
     <Text style={styles.total}>{order.total} {order.currency || "₽"}</Text>
     {role === "courier" && order.status === "ready" && !assigned ? <PrimaryButton title="Забрать доставку" onPress={() => onAction(order, "claim")} busy={busy} /> : null}
@@ -503,6 +504,16 @@ function OrderCard({ order, role, busy, onAction }: { order: Order; role: string
     {managerCanComplete ? <PrimaryButton title="Завершить заказ" onPress={() => onAction(order, "status", "completed")} busy={busy} secondary /> : null}
     {managerCanCancel ? <PrimaryButton title="Отменить заказ" onPress={() => onAction(order, "status", "cancelled")} busy={busy} secondary /> : null}
   </View>;
+}
+
+function formatDeliveryAddress(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return "Адрес не указан";
+  const values = Object.values(value as Record<string, unknown>)
+    .filter((item): item is string | number => typeof item === "string" || typeof item === "number")
+    .map(item => String(item).trim())
+    .filter(Boolean);
+  return values.length ? values.join(", ") : "Адрес не указан";
 }
 
 function roleName(role: string) { return ({ admin: "Администратор", cook: "Повар", courier: "Курьер", employee: "Сотрудник" } as Record<string, string>)[role] || role; }
@@ -558,6 +569,7 @@ const styles = StyleSheet.create({
   orderCard: { borderWidth: 1, borderColor: "#e4e9e0", borderRadius: 13, padding: 13, gap: 8, marginTop: 8 },
   orderTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   itemText: { color: "#475447", fontSize: 13 },
+  deliveryAddress: { color: "#536c38", fontSize: 13, lineHeight: 19, backgroundColor: "#f1f5ec", padding: 10, borderRadius: 9 },
   total: { color: "#34482c", fontWeight: "800", fontSize: 17, marginTop: 2 },
   warning: { color: "#8b5034", fontSize: 12, paddingVertical: 4 },
   busy: { position: "absolute", bottom: 24, alignSelf: "center", backgroundColor: "#263126", borderRadius: 24, padding: 12 },
