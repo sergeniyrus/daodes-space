@@ -735,6 +735,7 @@
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 8])
+    @include('tv.partials.shared-tv-layout')
 </head>
 <body>
     <main class="tv8-page">
@@ -745,12 +746,13 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv8-heading">
-                <h1 class="tv8-title">{{ mb_strtoupper($sections->first()?->name ?? $screenName) }}</h1>
+                <h1 class="tv8-title">{{ mb_strtoupper($screenName) }}</h1>
             </div>
         </header>
 
         @forelse ($sections as $section)
             <section class="tv8-section tv8-section--wok">
+                <h2 class="tv8-section-title">{{ $section->name }}</h2>
                 <div class="tv8-grid">
                     @forelse ($section->tv_display_items as $item)
                         <article class="tv8-card">
