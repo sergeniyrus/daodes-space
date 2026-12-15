@@ -208,7 +208,7 @@ class OrganizationTVController extends Controller
                     ? (trim((string) ($screenConfig['name'] ?? '')) !== ''
                         && !in_array(trim((string) ($screenConfig['name'] ?? '')), ['TV1', 'TV-экран 1'], true)
                         ? trim((string) $screenConfig['name'])
-                        : 'Лапша WOK, паста, курица гриль и хот-доги')
+                        : 'НАШИ НОВИНКИ')
                     : (trim((string) ($screenConfig['name'] ?? '')) ?: 'TV1'),
                 2 => trim((string) ($screenConfig['name'] ?? '')) ?: 'TV2',
                 3 => 'TV3',

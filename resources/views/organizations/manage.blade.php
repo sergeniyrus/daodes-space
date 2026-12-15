@@ -2483,7 +2483,12 @@
                         default => '#FFF9EF',
                     },
                 ];
-                $tvScreenName = $tvScreenConfig['name'] ?? ('TV-экран ' . $screen);
+                $configuredTvScreenName = trim((string) ($tvScreenConfig['name'] ?? ''));
+                $tvScreenName = $configuredTvScreenName !== '' ? $configuredTvScreenName : 'TV-экран ' . $screen;
+                if ((int) $organization->id === 2 && (int) $screen === 1
+                    && in_array($tvScreenName, ['TV1', 'TV-экран 1'], true)) {
+                    $tvScreenName = 'НАШИ НОВИНКИ';
+                }
                 $tvBackgroundUrl = !empty($tvScreenConfig['background_cid'])
                     ? app(\App\Services\IPFSService::class)->gatewayUrl($tvScreenConfig['background_cid'])
                     : null;
