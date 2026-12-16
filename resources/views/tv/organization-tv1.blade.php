@@ -822,6 +822,7 @@
         .tv1-variants .tv1-weight { margin:0; font-size:clamp(10px,.8vw,15px); }
         .tv1-variants .tv1-price { font-size:clamp(16px,1.35vw,25px); }
         @include('tv.partials.constructor-styles')
+        @include('tv.partials.header-system-styles', ['tvHeaderScreen' => 1])
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 1])
 </head>

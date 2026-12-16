@@ -676,6 +676,7 @@
         .tv-item-variants .tv-item-meta { margin:0; }
         .tv-shawarma-variant { display:flex; flex-direction:column; gap:2px; padding:3px 0; }
         @include('tv.partials.constructor-styles')
+        @include('tv.partials.header-system-styles', ['tvHeaderScreen' => 4])
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 4])
 </head>
@@ -685,6 +686,17 @@
             <header class="tv-heading">
                 <div class="tv-brand">{{ $organization->name }}</div>
                 <div class="tv-number">МЕНЮ · {{ $screenName }}</div>
+            </header>
+        @else
+            <header class="tv4-header">
+                <img
+                    class="tv4-logo"
+                    src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
+                    alt="{{ $organization->name }}"
+                >
+                <div class="tv4-heading">
+                    <h1 class="tv4-title">{{ mb_strtoupper($screenName) }}</h1>
+                </div>
             </header>
         @endif
 
