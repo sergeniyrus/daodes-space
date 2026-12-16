@@ -19,12 +19,15 @@ class QrLoginController extends Controller
 
     public function create(Request $request): JsonResponse
     {
-        $challenge = DB::table('web_qr_login_challenges')->insertGetId([
-            'id' => (string) Str::uuid(),
+        $challenge = (string) Str::uuid();
+        $expiresAt = now()->addSeconds(self::LIFETIME_SECONDS);
+
+        DB::table('web_qr_login_challenges')->insert([
+            'id' => $challenge,
             'browser_session_hash' => hash('sha256', $request->session()->getId()),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
             'status' => 'pending',
-            'expires_at' => now()->addSeconds(self::LIFETIME_SECONDS),
+            'expires_at' => $expiresAt,
             'created_at' => now(),
             'updated_at' => now(),
         ], 'id');
@@ -32,7 +35,7 @@ class QrLoginController extends Controller
         return response()->json([
             'challenge_id' => $challenge,
             'confirm_url' => route('login.qr.confirm', ['challenge' => $challenge]),
-            'expires_at' => now()->addSeconds(self::LIFETIME_SECONDS)->toIso8601String(),
+            'expires_at' => $expiresAt->toIso8601String(),
             'expires_in' => self::LIFETIME_SECONDS,
         ]);
     }
