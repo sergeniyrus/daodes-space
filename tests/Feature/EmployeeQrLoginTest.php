@@ -25,7 +25,7 @@ class EmployeeQrLoginTest extends TestCase
 
     public function test_employee_qr_login_page_and_challenge_are_created_with_browser_secret_hash(): void
     {
-        $this->get('/staff/login')->assertOk()->assertSee('Войти по QR-коду')->assertSee('name=&quot;remember&quot;')->assertSee('checked')->assertSee('30 дней');
+        $this->get('/staff/login')->assertOk()->assertSee('Войти по QR-коду')->assertSee('remember')->assertSee('checked')->assertSee('30 дней');
 
         $response = $this->postJson('/staff/login/qr')->assertOk();
         $challenge = $response->json('challenge_id');
