@@ -90,7 +90,7 @@ class CustomerQrLoginTest extends TestCase
             ->get(route('customer.login.qr.confirm', ['challenge' => $challenge]))
             ->assertOk()
             ->assertSee('Подтвердить вход')
-            ->assertSee($customer->phone);
+            ->assertSee($customer->name);
 
         $this->post(route('customer.login.qr.approve', ['challenge' => $challenge]))
             ->assertRedirect(route('customer.organizations.index'));
