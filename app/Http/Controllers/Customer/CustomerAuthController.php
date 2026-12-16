@@ -63,7 +63,7 @@ class CustomerAuthController extends Controller
         if (!$guard->attempt([
             'phone' => $phone,
             'password' => $validator->validated()['password'],
-        ])) {
+        ], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 900);
             throw ValidationException::withMessages([
                 'phone' => 'Неверный номер телефона или пароль.',
