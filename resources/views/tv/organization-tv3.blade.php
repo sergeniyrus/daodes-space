@@ -684,6 +684,7 @@
         }
 
         @include('tv.partials.constructor-styles')
+        @include('tv.partials.header-system-styles', ['tvHeaderScreen' => 3])
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 3])
 </head>
@@ -850,6 +851,9 @@
                     src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}"
                     alt="{{ $organization->name }}"
                 >
+                <div class="tv3-heading">
+                    <h1 class="tv3-title">{{ mb_strtoupper($screenName) }}</h1>
+                </div>
             </header>
 
             <main class="menu-columns">
