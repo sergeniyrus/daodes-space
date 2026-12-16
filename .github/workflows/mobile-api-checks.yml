@@ -38,6 +38,7 @@ jobs:
       - name: PHP syntax
         run: |
           php -l app/Http/Controllers/Api/Mobile/V1/AuthController.php
+          php -l app/Http/Controllers/Api/Mobile/V1/QrLoginController.php
           php -l app/Http/Controllers/Api/Mobile/V1/OrganizationController.php
           php -l app/Http/Controllers/Api/Mobile/V1/CartController.php
           php -l app/Http/Controllers/Api/Mobile/V1/AddressController.php
