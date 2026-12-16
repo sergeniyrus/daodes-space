@@ -166,6 +166,7 @@ class CustomerQrLoginController extends Controller
             ->where('id', $challenge)
             ->value('remember');
 
+        Auth::guard('customer')->setRememberDuration(30 * 24 * 60);
         Auth::guard('customer')->login($customer, $remember);
         $request->session()->regenerate();
 
