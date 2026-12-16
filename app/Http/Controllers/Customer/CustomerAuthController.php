@@ -59,6 +59,7 @@ class CustomerAuthController extends Controller
         }
 
         $guard = Auth::guard('customer');
+        $guard->setRememberDuration(30 * 24 * 60);
 
         if (!$guard->attempt([
             'phone' => $phone,
