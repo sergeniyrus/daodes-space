@@ -51,7 +51,12 @@
         {{ $browserName }}
     </div>
 
-    <p>Подтверждая запрос, вы войдёте в свой основной аккаунт DAODES в этом браузере на компьютере.</p>
+    <div class="qr-confirm-device">
+        <strong>Вы подтверждаете вход как:</strong><br>
+        {{ $userName }}
+    </div>
+
+    <p>Подтверждая запрос, вы войдёте в этот аккаунт DAODES в браузере на компьютере.</p>
 
     <form method="POST" action="{{ route('login.qr.approve', ['challenge' => $challenge]) }}">
         @csrf
