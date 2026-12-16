@@ -69,11 +69,21 @@ use App\Http\Controllers\OrganizationTVController;
 use App\Http\Controllers\OrganizationStaffController;
 use App\Http\Controllers\OrganizationOrderController;
 use App\Http\Controllers\Customer\CustomerPushController;
+use App\Http\Controllers\Employee\EmployeeQrLoginController;
 use App\Http\Controllers\OrderNotificationController;
 use App\Http\Controllers\OrganizationFeedbackController;
 
 Route::get('/firebase-messaging-sw.js', [CustomerPushController::class, 'serviceWorker'])
     ->name('firebase.messaging.sw');
+
+// Отдельный вход сотрудников организаций через подтверждение в Employee app.
+Route::prefix('employee')->name('employee.')->group(function () {
+    Route::get('/login', [EmployeeQrLoginController::class, 'show'])->name('login');
+    Route::post('/login/qr', [EmployeeQrLoginController::class, 'create'])->middleware('throttle:10,1')->name('login.qr.create');
+    Route::get('/login/qr/{challenge}/status', [EmployeeQrLoginController::class, 'status'])->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
+    Route::post('/login/qr/{challenge}/complete', [EmployeeQrLoginController::class, 'complete'])->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
+    Route::get('/login/qr/{challenge}', [EmployeeQrLoginController::class, 'confirm'])->whereUuid('challenge')->name('login.qr.confirm');
+});
 
 Route::middleware(['auth', ReleaseAdmin::class])
     ->get('/admin/ai/approval', function () {
