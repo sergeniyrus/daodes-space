@@ -19,6 +19,8 @@ class QrLoginController extends Controller
 
     public function create(Request $request): JsonResponse
     {
+        DB::table('web_qr_login_challenges')->where('expires_at', '<', now()->subDay())->delete();
+
         $challenge = (string) Str::uuid();
         $expiresAt = now()->addSeconds(self::LIFETIME_SECONDS);
 
@@ -30,7 +32,7 @@ class QrLoginController extends Controller
             'expires_at' => $expiresAt,
             'created_at' => now(),
             'updated_at' => now(),
-        ], 'id');
+        ]);
 
         return response()->json([
             'challenge_id' => $challenge,
