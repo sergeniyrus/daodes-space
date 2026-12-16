@@ -25,9 +25,9 @@ class EmployeeQrLoginTest extends TestCase
 
     public function test_employee_qr_login_page_and_challenge_are_created_with_browser_secret_hash(): void
     {
-        $this->get('/employee/login')->assertOk()->assertSee('Войти по QR-коду');
+        $this->get('/staff/login')->assertOk()->assertSee('Войти по QR-коду');
 
-        $response = $this->postJson('/employee/login/qr')->assertOk();
+        $response = $this->postJson('/staff/login/qr')->assertOk();
         $challenge = $response->json('challenge_id');
         $browserKey = $response->json('browser_key');
 
@@ -47,7 +47,7 @@ class EmployeeQrLoginTest extends TestCase
     public function test_verified_employee_can_approve_and_complete_browser_login_once(): void
     {
         $employee = $this->createEmployee();
-        $created = $this->postJson('/employee/login/qr')->assertOk();
+        $created = $this->postJson('/staff/login/qr')->assertOk();
         $challenge = $created->json('challenge_id');
         $browserKey = $created->json('browser_key');
 
@@ -57,14 +57,14 @@ class EmployeeQrLoginTest extends TestCase
         ])->assertOk()->assertJsonPath('status', 'approved');
 
         $this->withHeader('X-QR-Browser-Key', $browserKey)
-            ->getJson('/employee/login/qr/' . $challenge . '/status')
+            ->getJson('/staff/login/qr/' . $challenge . '/status')
             ->assertOk()->assertJsonPath('status', 'approved');
 
         $this->withHeader('X-QR-Browser-Key', $browserKey)
-            ->postJson('/employee/login/qr/' . $challenge . '/complete')
+            ->postJson('/staff/login/qr/' . $challenge . '/complete')
             ->assertOk()
             ->assertJsonPath('status', 'authenticated')
-            ->assertJsonPath('redirect', route('employee.home'));
+            ->assertJsonPath('redirect', route('employee.dashboard'));
 
         $this->assertAuthenticatedAs($employee, 'employee');
         $this->assertDatabaseHas('employee_web_qr_login_challenges', [
@@ -73,7 +73,7 @@ class EmployeeQrLoginTest extends TestCase
         ]);
 
         $this->withHeader('X-QR-Browser-Key', $browserKey)
-            ->postJson('/employee/login/qr/' . $challenge . '/complete')
+            ->postJson('/staff/login/qr/' . $challenge . '/complete')
             ->assertStatus(410);
     }
 
@@ -86,7 +86,7 @@ class EmployeeQrLoginTest extends TestCase
     public function test_expired_employee_qr_challenge_cannot_be_approved_or_completed(): void
     {
         $employee = $this->createEmployee();
-        $created = $this->postJson('/employee/login/qr')->assertOk();
+        $created = $this->postJson('/staff/login/qr')->assertOk();
         $challenge = $created->json('challenge_id');
         $browserKey = $created->json('browser_key');
 
@@ -100,7 +100,7 @@ class EmployeeQrLoginTest extends TestCase
         ])->assertStatus(410);
 
         $this->withHeader('X-QR-Browser-Key', $browserKey)
-            ->getJson('/employee/login/qr/' . $challenge . '/status')
+            ->getJson('/staff/login/qr/' . $challenge . '/status')
             ->assertOk()->assertJsonPath('status', 'expired');
     }
 
