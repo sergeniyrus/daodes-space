@@ -263,14 +263,26 @@ export default function App() {
     setMode("login"); setScreen("organizations");
   };
 
-  const approveBrowserLogin = async (value: string) => {
+  const [qrChallenge, setQrChallenge] = useState<string | null>(null);
+
+  const readBrowserQr = (value: string) => {
     if (qrScanned || busy) return;
     setQrScanned(true);
-    setBusy(true);
-    setMessage("Проверяем QR-код…");
     try {
-      const challenge = api.employeeQrChallengeFromUrl(value);
-      const result = await api.approveQrLogin(challenge);
+      setQrChallenge(api.employeeQrChallengeFromUrl(value));
+      setMessage("Запрос найден. Проверьте, что вы сами начали вход на этом сайте, и подтвердите его.");
+    } catch (error) {
+      setQrScanned(false);
+      setMessage(error instanceof Error ? error.message : "Не удалось прочитать QR-код.");
+    }
+  };
+
+  const approveBrowserLogin = async () => {
+    if (!qrChallenge || busy) return;
+    setBusy(true);
+    setMessage("Отправляем подтверждение…");
+    try {
+      const result = await api.approveQrLogin(qrChallenge);
       setMessage(result.message || "Вход в браузере подтверждён. Можно закрыть сканер.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Не удалось подтвердить вход.");
@@ -334,11 +346,14 @@ export default function App() {
               style={styles.qrCamera}
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={qrScanned ? undefined : ({ data }) => approveBrowserLogin(data)}
+              onBarcodeScanned={qrScanned ? undefined : ({ data }) => readBrowserQr(data)}
             />
           )}
           {message ? <Text style={styles.message}>{message}</Text> : null}
-          {qrScanned ? <PrimaryButton title="Сканировать ещё раз" onPress={() => { setQrScanned(false); setMessage(""); }} busy={busy} secondary /> : null}
+          {qrChallenge && !message.includes("подтверждён") ? (
+            <PrimaryButton title="Подтвердить вход на сайте" onPress={approveBrowserLogin} busy={busy} />
+          ) : null}
+          {qrScanned ? <PrimaryButton title="Сканировать ещё раз" onPress={() => { setQrScanned(false); setQrChallenge(null); setMessage(""); }} busy={busy} secondary /> : null}
           <PrimaryButton title="Назад в приложение" onPress={() => { setMode("login"); setMessage(""); }} busy={busy} secondary />
         </ScrollView>
       ) : showAuth ? (
