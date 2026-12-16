@@ -23,7 +23,8 @@ class PrimaryAccountQrLoginTest extends TestCase
         $this->get(route('partner.login'))
             ->assertOk()
             ->assertSee('Войти по QR-коду')
-            ->assertSee('qr-login-start');
+            ->assertSee('qr-login-start')
+            ->assertSee('login.remember_me');
     }
 
     public function test_qr_challenge_is_created_and_bound_to_browser_secret(): void
@@ -97,6 +98,7 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertJsonPath('redirect', route('auth.seed.setup'));
 
         $this->assertAuthenticatedAs($user);
+        $this->assertNotEmpty($user->fresh()->getRememberToken(), 'QR sign-in must issue a persistent remember token.');
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'consumed',
