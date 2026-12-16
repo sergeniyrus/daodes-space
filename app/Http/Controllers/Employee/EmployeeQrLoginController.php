@@ -32,7 +32,7 @@ class EmployeeQrLoginController extends Controller
         return view('employee.home', compact('employee', 'memberships'));
     }
 
-    public function logout(Request $request): \\Illuminate\\Http\\RedirectResponse
+    public function logout(Request $request)
     {
         Auth::guard('employee')->logout();
         $request->session()->regenerate();
