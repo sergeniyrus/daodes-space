@@ -61,13 +61,159 @@ label{display:block;margin:10px 0 5px;color:#fff}
                     </a>
                 </div>
             </form>
+
+            <div class="qr-login-entry">
+                <button type="button" id="qr-login-start" class="qr-login-start">
+                    <span aria-hidden="true">▦</span> Войти по QR-коду
+                </button>
+                <div id="qr-login-panel" class="qr-login-panel" hidden>
+                    <p class="qr-login-instruction">Откройте камеру телефона и отсканируйте код. Затем подтвердите вход на телефоне.</p>
+                    <div id="qr-login-code" class="qr-login-code" aria-label="QR-код для входа"></div>
+                    <p id="qr-login-message" class="qr-login-message" role="status" aria-live="polite"></p>
+                    <button type="button" id="qr-login-retry" class="qr-login-retry" hidden>Создать новый QR-код</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+<style>
+.qr-login-entry { margin: 22px auto 4px; text-align: center; }
+.qr-login-start, .qr-login-retry {
+    padding: 11px 20px; color: gold; background: rgba(255,215,0,.06);
+    border: 1px solid rgba(255,215,0,.65); border-radius: 10px;
+    cursor: pointer; font-weight: 700;
+}
+.qr-login-start:hover, .qr-login-retry:hover { background: rgba(255,215,0,.14); }
+.qr-login-panel {
+    max-width: 340px; margin: 16px auto 0; padding: 18px;
+    color: #fff; background: #111323; border: 1px solid rgba(255,215,0,.4);
+    border-radius: 14px;
+}
+.qr-login-panel[hidden], .qr-login-retry[hidden] { display: none; }
+.qr-login-instruction, .qr-login-message { color: #ccc; line-height: 1.5; }
+.qr-login-code {
+    display: flex; justify-content: center; align-items: center;
+    width: 256px; min-height: 256px; max-width: 100%; margin: 14px auto;
+    padding: 8px; box-sizing: border-box; background: #fff; border-radius: 8px;
+}
+.qr-login-code img, .qr-login-code canvas { max-width: 100%; height: auto; }
+.qr-login-message { min-height: 24px; font-size: .9rem; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
 <script>
 function togglePasswordVisibility() {
     const passwordInput = document.getElementById('password');
     passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
 }
+</script>
+
+<script>
+(() => {
+    const startButton = document.getElementById('qr-login-start');
+    const panel = document.getElementById('qr-login-panel');
+    const codeBox = document.getElementById('qr-login-code');
+    const message = document.getElementById('qr-login-message');
+    const retryButton = document.getElementById('qr-login-retry');
+    if (!startButton || !panel) return;
+
+    const csrfToken = @json(csrf_token());
+    const createUrl = @json(route('login.qr.create'));
+    const statusUrlTemplate = @json(route('login.qr.status', ['challenge' => '__CHALLENGE__']));
+    const completeUrlTemplate = @json(route('login.qr.complete', ['challenge' => '__CHALLENGE__']));
+    let pollTimer = null;
+    let activeChallenge = null;
+    let activeBrowserKey = null;
+
+    function stopPolling() {
+        if (pollTimer) window.clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+
+    function showExpired(text) {
+        stopPolling();
+        message.textContent = text;
+        retryButton.hidden = false;
+    }
+
+    async function pollStatus() {
+        if (!activeChallenge) return;
+        try {
+            const url = statusUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
+            const response = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-QR-Browser-Key': activeBrowserKey } });
+            if (!response.ok) throw new Error('Не удалось проверить статус запроса.');
+            const data = await response.json();
+
+            if (data.status === 'approved') {
+                message.textContent = 'Вход подтверждён. Выполняем авторизацию…';
+                const completeUrl = completeUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
+                const completeResponse = await fetch(completeUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-QR-Browser-Key': activeBrowserKey }
+                });
+                const completed = await completeResponse.json();
+                if (!completeResponse.ok || !completed.redirect) {
+                    throw new Error(completed.message || 'Не удалось завершить вход.');
+                }
+                stopPolling();
+                window.location.assign(completed.redirect);
+                return;
+            }
+
+            if (data.status === 'expired' || data.status === 'consumed') {
+                showExpired('Срок действия QR-кода истёк. Создайте новый код.');
+                return;
+            }
+
+            pollTimer = window.setTimeout(pollStatus, 1800);
+        } catch (error) {
+            showExpired(error.message || 'Ошибка соединения. Создайте новый QR-код.');
+        }
+    }
+
+    async function createChallenge() {
+        stopPolling();
+        activeChallenge = null;
+        activeBrowserKey = null;
+        codeBox.innerHTML = '';
+        retryButton.hidden = true;
+        message.textContent = 'Создаём защищённый запрос…';
+        panel.hidden = false;
+
+        try {
+            const response = await fetch(createUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+            });
+            const data = await response.json();
+            if (!response.ok || !data.challenge_id || !data.confirm_url || !data.browser_key) {
+                throw new Error(data.message || 'Не удалось создать QR-код.');
+            }
+            if (typeof QRCode === 'undefined') {
+                throw new Error('Не загрузился генератор QR-кода. Обновите страницу.');
+            }
+
+            activeChallenge = data.challenge_id;
+            activeBrowserKey = data.browser_key;
+            new QRCode(codeBox, {
+                text: data.confirm_url,
+                width: 240,
+                height: 240,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+            message.textContent = 'Ожидаем подтверждение с телефона… Код действует 2 минуты.';
+            pollStatus();
+        } catch (error) {
+            showExpired(error.message || 'Не удалось создать QR-код.');
+        }
+    }
+
+    startButton.addEventListener('click', createChallenge);
+    retryButton.addEventListener('click', createChallenge);
+    window.addEventListener('pagehide', stopPolling);
+})();
 </script>
 @endsection
