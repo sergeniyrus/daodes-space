@@ -122,6 +122,7 @@ class EmployeeQrLoginController extends Controller
             ], 410);
         }
 
+        Auth::guard('employee')->setRememberDuration(30 * 24 * 60);
         Auth::guard('employee')->login($employee, true);
         $request->session()->regenerate();
 

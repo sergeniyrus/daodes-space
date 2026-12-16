@@ -14,7 +14,7 @@
 .employee-auth-button{display:block;width:100%;min-height:46px;margin-top:24px;background:#0b0c18;color:gold;border:1px solid gold;border-radius:23px;font-weight:700;cursor:pointer;transition:.2s}
 .employee-auth-button:hover{background:gold;color:#0b0c18;box-shadow:0 0 14px rgba(255,215,0,.3)}
 .employee-auth-note{margin-top:18px;color:#888;font-size:.8rem;line-height:1.5;text-align:center}
-.employee-auth-note a{color:#00e5d4}.employee-auth-note a:hover{color:gold}
+.employee-auth-remember{display:flex;align-items:center;gap:9px;margin-top:16px;color:#ddd;font-size:.9rem}.employee-auth-remember input{width:17px;height:17px;accent-color:gold}.employee-auth-note a{color:#00e5d4}.employee-auth-note a:hover{color:gold}
 .employee-qr-entry{margin:20px auto;text-align:center}.employee-qr-start,.employee-qr-retry{padding:11px 20px;color:gold;background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.65);border-radius:10px;cursor:pointer;font-weight:700}.employee-qr-panel{max-width:330px;margin:14px auto 0;padding:16px;background:#101321;border:1px solid rgba(255,215,0,.4);border-radius:12px}.employee-qr-panel[hidden],.employee-qr-retry[hidden]{display:none}.employee-qr-code{display:flex;justify-content:center;align-items:center;width:256px;min-height:256px;max-width:100%;margin:12px auto;padding:8px;box-sizing:border-box;background:#fff;border-radius:8px}.employee-qr-message{min-height:24px;color:#ccc;font-size:.88rem}
 @media(max-width:520px){.employee-auth-page{margin:20px 10px 35px;padding:19px;border-radius:17px}.employee-auth-title{font-size:1.3rem}}
 </style>
@@ -39,6 +39,10 @@
         <label for="employee-password" class="employee-auth-label">Пароль</label>
         <input id="employee-password" class="employee-auth-input" type="password" name="password" autocomplete="current-password" required>
         @error('password') <div class="employee-auth-error">{{ $message }}</div> @enderror
+        <label for="employee-remember" class="employee-auth-remember">
+            <input id="employee-remember" type="checkbox" name="remember" value="1" checked>
+            <span>Запомнить меня на этом устройстве (30 дней)</span>
+        </label>
         <button type="submit" class="employee-auth-button">Войти</button>
     </form>
     <div class="employee-auth-note">Для входа необходим подтверждённый номер телефона и активное членство хотя бы в одной организации.</div>

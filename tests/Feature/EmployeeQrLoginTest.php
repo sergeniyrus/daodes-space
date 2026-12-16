@@ -67,6 +67,7 @@ class EmployeeQrLoginTest extends TestCase
             ->assertJsonPath('redirect', route('employee.dashboard'));
 
         $this->assertAuthenticatedAs($employee, 'employee');
+        $this->assertNotNull($employee->fresh()->getRememberToken());
         $this->assertDatabaseHas('employee_web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'consumed',
@@ -75,6 +76,27 @@ class EmployeeQrLoginTest extends TestCase
         $this->withHeader('X-QR-Browser-Key', $browserKey)
             ->postJson('/staff/login/qr/' . $challenge . '/complete')
             ->assertStatus(410);
+    }
+
+    public function test_employee_password_login_remembers_device_for_thirty_days(): void
+    {
+        $password = 'Employee-pass-123';
+        $employee = $this->createEmployee($password);
+
+        $this->get('/staff/login')
+            ->assertOk()
+            ->assertSee('name="remember"', false)
+            ->assertSee('checked', false)
+            ->assertSee('30 дней');
+
+        $this->post('/staff/login', [
+            'phone' => $employee->phone,
+            'password' => $password,
+            'remember' => '1',
+        ])->assertRedirect(route('employee.dashboard'));
+
+        $this->assertAuthenticatedAs($employee, 'employee');
+        $this->assertNotNull($employee->fresh()->getRememberToken());
     }
 
     public function test_employee_qr_approval_rejects_customer_or_invalid_tokens(): void
@@ -104,7 +126,7 @@ class EmployeeQrLoginTest extends TestCase
             ->assertOk()->assertJsonPath('status', 'expired');
     }
 
-    private function createEmployee(): OrganizationEmployee
+    private function createEmployee(?string $password = null): OrganizationEmployee
     {
         $organization = Organization::query()->create([
             'name' => 'Employee QR test',
@@ -114,7 +136,7 @@ class EmployeeQrLoginTest extends TestCase
         $employee = OrganizationEmployee::query()->create([
             'name' => 'QR employee',
             'phone' => '+436601234899',
-            'password' => Str::random(64),
+            'password' => $password ?? Str::random(64),
             'phone_verified_at' => now(),
         ]);
 
