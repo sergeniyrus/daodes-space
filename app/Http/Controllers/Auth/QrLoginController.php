@@ -25,7 +25,7 @@ class QrLoginController extends Controller
 
         DB::table('web_qr_login_challenges')->insert([
             'id' => $challenge,
-            'browser_session_hash' => hash('sha256', $request->session()->getId()),
+            'browser_secret_hash' => hash('sha256', $browserKey = Str::random(64)),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
             'status' => 'pending',
             'expires_at' => $expiresAt,
@@ -35,6 +35,7 @@ class QrLoginController extends Controller
 
         return response()->json([
             'challenge_id' => $challenge,
+            'browser_key' => $browserKey,
             'confirm_url' => route('login.qr.confirm', ['challenge' => $challenge]),
             'expires_at' => $expiresAt->toIso8601String(),
             'expires_in' => self::LIFETIME_SECONDS,
@@ -100,8 +101,12 @@ class QrLoginController extends Controller
     {
         $record = DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
-            ->where('browser_session_hash', hash('sha256', $request->session()->getId()))
             ->first();
+
+        abort_unless(
+            $this->hasValidBrowserKey($request, $record?->browser_secret_hash),
+            404
+        );
 
         abort_unless($record, 404);
 
@@ -117,6 +122,15 @@ class QrLoginController extends Controller
         return response()->json(['status' => $record->status]);
     }
 
+    private function hasValidBrowserKey(Request $request, ?string $storedHash): bool
+    {
+        $browserKey = (string) $request->header('X-QR-Browser-Key', '');
+
+        return $storedHash !== null
+            && strlen($browserKey) === 64
+            && hash_equals($storedHash, hash('sha256', $browserKey));
+    }
+
     public function complete(Request $request, string $challenge): JsonResponse
     {
         $user = DB::transaction(function () use ($request, $challenge) {
@@ -127,7 +141,7 @@ class QrLoginController extends Controller
 
             if (
                 !$record
-                || !hash_equals($record->browser_session_hash, hash('sha256', $request->session()->getId()))
+                || !$this->hasValidBrowserKey($request, $record->browser_secret_hash)
                 || $record->status !== 'approved'
                 || $record->consumed_at !== null
                 || now()->greaterThanOrEqualTo($record->expires_at)
