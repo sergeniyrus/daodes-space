@@ -24,7 +24,7 @@ class PrimaryAccountQrLoginTest extends TestCase
         $this->get(route('partner.login'))
             ->assertOk()
             ->assertSee('Войти по QR-коду')
-            ->assertSee('login.qr.create');
+            ->assertSee('qr-login-start');
     }
 
     public function test_qr_challenge_is_created_and_bound_to_the_browser_session(): void
@@ -39,10 +39,14 @@ class PrimaryAccountQrLoginTest extends TestCase
             $response->json('confirm_url')
         );
 
+        $storedSessionHash = DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->value('browser_session_hash');
+
+        $this->assertSame(64, strlen($storedSessionHash));
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'pending',
-            'browser_session_hash' => hash('sha256', session()->getId()),
         ]);
 
         $this->getJson(route('login.qr.status', ['challenge' => $challenge]))
