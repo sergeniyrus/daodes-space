@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Customer\CustomerAuthController;
+use App\Http\Controllers\Customer\CustomerQrLoginController;
 use App\Http\Controllers\Customer\CustomerPasswordRecoveryController;
 use App\Http\Controllers\Customer\CustomerCatalogController;
 use App\Http\Controllers\Customer\CustomerCartController;
@@ -15,6 +16,19 @@ Route::prefix('customer')->name('customer.')->group(function () {
     Route::get('/login', [CustomerAuthController::class, 'create'])->name('login');
     Route::post('/login', [CustomerAuthController::class, 'store'])
         ->middleware('throttle:10,1')->name('login.store');
+
+    Route::post('/login/qr', [CustomerQrLoginController::class, 'create'])
+        ->middleware('throttle:10,1')->name('login.qr.create');
+    Route::get('/login/qr/{challenge}/status', [CustomerQrLoginController::class, 'status'])
+        ->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
+    Route::post('/login/qr/{challenge}/complete', [CustomerQrLoginController::class, 'complete'])
+        ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
+    Route::middleware('auth:customer')->group(function () {
+        Route::get('/login/qr/{challenge}', [CustomerQrLoginController::class, 'confirm'])
+            ->whereUuid('challenge')->name('login.qr.confirm');
+        Route::post('/login/qr/{challenge}/approve', [CustomerQrLoginController::class, 'approve'])
+            ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.approve');
+    });
 
     Route::get('/password/forgot', [CustomerPasswordRecoveryController::class, 'create'])
         ->name('password.request');
