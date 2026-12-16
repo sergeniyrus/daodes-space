@@ -792,6 +792,7 @@
         }
 
         @include('tv.partials.constructor-styles')
+        @include('tv.partials.header-system-styles', ['tvHeaderScreen' => 7])
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 7])
 </head>
