@@ -11,4 +11,5 @@ return [
     'password_placeholder' => 'Enter password',
     'login' => 'You are logged in!',
     'logout' => 'You are logged out!',
+    'remember_me' => 'Remember me on this device (30 days)',
 ];
