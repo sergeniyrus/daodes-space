@@ -51,10 +51,11 @@ class EmployeeAuthenticatedSessionController extends Controller
         }
 
         $guard = Auth::guard('employee');
+        $guard->setRememberDuration(30 * 24 * 60);
         $authenticated = $guard->attempt([
             'phone' => $phone,
             'password' => $validated['password'],
-        ]);
+        ], $request->boolean('remember'));
 
         if (!$authenticated) {
             RateLimiter::hit($throttleKey, 900);
