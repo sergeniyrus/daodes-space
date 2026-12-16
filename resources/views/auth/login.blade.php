@@ -45,6 +45,12 @@ label{display:block;margin:10px 0 5px;color:#fff}
                     </div>
                     @if ($errors->has('password')) <div class="error-message">{{ $errors->first('password') }}</div> @endif
                 </div>
+                <div class="remember-me" style="text-align:left;margin:12px 0;color:#fff">
+                    <label for="remember" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                        <input id="remember" type="checkbox" name="remember" value="1" checked>
+                        {{ __('login.remember_me') }}
+                    </label>
+                </div>
                 <br>
                 <div class="button-container">
                     <button type="submit" class="submit-button" title="{{ __('login.login_button') }}">
