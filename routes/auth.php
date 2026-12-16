@@ -28,6 +28,10 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
+    Route::post('login/qr', [QrLoginController::class, 'create'])
+        ->middleware('throttle:10,1')
+        ->name('login.qr.create');
+
     Route::get('forgot-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'show'])
                 ->name('password.request');
 
@@ -47,7 +51,24 @@ Route::middleware('guest')->group(function () {
                 ->name('partner.password.update');
 });
 
+Route::get('login/qr/{challenge}/status', [QrLoginController::class, 'status'])
+    ->middleware('throttle:60,1')
+    ->name('login.qr.status');
+
+Route::post('login/qr/{challenge}/complete', [QrLoginController::class, 'complete'])
+    ->middleware('throttle:10,1')
+    ->name('login.qr.complete');
+
 Route::middleware('auth')->group(function () {
+    Route::get('login/qr/{challenge}', [QrLoginController::class, 'confirm'])
+        ->whereUuid('challenge')
+        ->name('login.qr.confirm');
+
+    Route::post('login/qr/{challenge}/approve', [QrLoginController::class, 'approve'])
+        ->whereUuid('challenge')
+        ->middleware('throttle:10,1')
+        ->name('login.qr.approve');
+
     // Route::get('verify-email', EmailVerificationPromptController::class)
     //             ->name('verification.notice');
 
