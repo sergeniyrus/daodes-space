@@ -15,32 +15,6 @@ class EmployeeQrLoginController extends Controller
 {
     private const LIFETIME_SECONDS = 120;
 
-    public function show(): View|\Illuminate\Http\RedirectResponse
-    {
-        if (Auth::guard('employee')->check()) {
-            return redirect()->route('employee.home');
-        }
-
-        return view('employee.auth.login');
-    }
-
-    public function home(): View
-    {
-        $employee = Auth::guard('employee')->user();
-        $memberships = $employee->activeMemberships()->with('organization:id,name,status')->get();
-
-        return view('employee.home', compact('employee', 'memberships'));
-    }
-
-    public function logout(Request $request)
-    {
-        Auth::guard('employee')->logout();
-        $request->session()->regenerate();
-        $request->session()->regenerateToken();
-
-        return redirect()->route('employee.login')->with('status', 'Вы вышли из рабочего кабинета.');
-    }
-
     public function create(Request $request): JsonResponse
     {
         DB::table('employee_web_qr_login_challenges')
@@ -153,7 +127,7 @@ class EmployeeQrLoginController extends Controller
 
         return response()->json([
             'status' => 'authenticated',
-            'redirect' => route('employee.home'),
+            'redirect' => route('employee.dashboard'),
         ]);
     }
 
