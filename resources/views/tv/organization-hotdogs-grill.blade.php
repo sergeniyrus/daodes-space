@@ -753,6 +753,44 @@
         .tv7-variants .tv7-meta { height:auto; margin:0; padding:3px 4px; }
         .tv7-variants .tv7-weight { margin:3px 0 0; font-size:clamp(10px,.8vw,15px); }
         .tv7-variants .tv7-price { font-size:clamp(16px,1.35vw,25px); }
+
+        /* Общие пропорции шапки TV5–TV8; цветовые темы экранов остаются индивидуальными. */
+        .tv7-header {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:clamp(12px,2vw,32px);
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            margin:0;
+            padding:0 clamp(8px,1vw,18px);
+            border:0 !important;
+        }
+        .tv7-logo {
+            flex:0 1 auto;
+            width:auto;
+            height:90%;
+            max-width:32%;
+            max-height:90%;
+            object-fit:contain;
+            object-position:left center;
+        }
+        .tv7-heading {
+            flex:1 1 0;
+            min-width:0;
+            margin-left:auto;
+            text-align:right;
+        }
+        .tv7-title {
+            max-width:100%;
+            margin:0;
+            font-size:clamp(26px,3.2vw,58px);
+            line-height:1.02;
+            overflow-wrap:anywhere;
+        }
+
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 7])

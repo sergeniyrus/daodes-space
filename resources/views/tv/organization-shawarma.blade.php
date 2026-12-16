@@ -705,6 +705,44 @@
             background:#fff9ef !important;
             border-color:rgba(155,112,68,.3) !important;
         }
+
+        /* Общие пропорции шапки TV5–TV8; цветовые темы экранов остаются индивидуальными. */
+        .tv5-header {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:clamp(12px,2vw,32px);
+            width:100%;
+            height:100%;
+            min-width:0;
+            min-height:0;
+            margin:0;
+            padding:0 clamp(8px,1vw,18px);
+            border:0 !important;
+        }
+        .tv5-logo {
+            flex:0 1 auto;
+            width:auto;
+            height:90%;
+            max-width:32%;
+            max-height:90%;
+            object-fit:contain;
+            object-position:left center;
+        }
+        .tv5-heading {
+            flex:1 1 0;
+            min-width:0;
+            margin-left:auto;
+            text-align:right;
+        }
+        .tv5-title {
+            max-width:100%;
+            margin:0;
+            font-size:clamp(26px,3.2vw,58px);
+            line-height:1.02;
+            overflow-wrap:anywhere;
+        }
+
         @include('tv.partials.constructor-styles')
     </style>
     @include('tv.partials.dish-grid-styles', ['dishGridScreen' => 5])
