@@ -144,6 +144,8 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         ->name('organizations.show');
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiAbility::class])->group(function () {
+        Route::post('/auth/qr/{challenge}/approve', [\App\Http\Controllers\Api\Mobile\V1\QrLoginController::class, 'approve'])
+            ->whereUuid('challenge')->middleware('throttle:10,1')->name('auth.qr.approve');
         Route::get('/cart', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'show'])->name('cart.show');
         Route::post('/cart/items', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'add'])->name('cart.items.add');
         Route::patch('/cart/items/{menuItem}', [\App\Http\Controllers\Api\Mobile\V1\CartController::class, 'update'])->whereNumber('menuItem')->name('cart.items.update');

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -149,6 +150,62 @@ class MobileApiAuthTest extends TestCase
         $this->getJson('/api/mobile/v1/organizations')
             ->assertOk()
             ->assertJsonStructure(['data']);
+    }
+
+    public function test_verified_mobile_customer_can_approve_a_pending_web_qr_login(): void
+    {
+        $customer = $this->createCustomer();
+        $created = $this->postJson('/customer/login/qr', ['remember' => true])->assertOk();
+        $challenge = $created->json('challenge_id');
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/mobile/v1/auth/qr/' . $challenge . '/approve')
+            ->assertOk()
+            ->assertJsonPath('status', 'approved');
+
+        $this->assertDatabaseHas('customer_web_qr_login_challenges', [
+            'id' => $challenge,
+            'approved_customer_id' => $customer->id,
+            'status' => 'approved',
+        ]);
+    }
+
+    public function test_unverified_mobile_customer_cannot_approve_a_web_qr_login(): void
+    {
+        $customer = $this->createCustomer(verified: false);
+        $created = $this->postJson('/customer/login/qr')->assertOk();
+        $challenge = $created->json('challenge_id');
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/mobile/v1/auth/qr/' . $challenge . '/approve')
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('customer_web_qr_login_challenges', [
+            'id' => $challenge,
+            'status' => 'pending',
+            'approved_customer_id' => null,
+        ]);
+    }
+
+    public function test_expired_mobile_customer_qr_challenge_cannot_be_approved(): void
+    {
+        $customer = $this->createCustomer();
+        $created = $this->postJson('/customer/login/qr')->assertOk();
+        $challenge = $created->json('challenge_id');
+
+        DB::table('customer_web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->update(['expires_at' => now()->subSecond()]);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/mobile/v1/auth/qr/' . $challenge . '/approve')
+            ->assertStatus(410);
+
+        $this->assertDatabaseHas('customer_web_qr_login_challenges', [
+            'id' => $challenge,
+            'status' => 'pending',
+            'approved_customer_id' => null,
+        ]);
     }
 
     private function createPublicCatalogSchema(): void
