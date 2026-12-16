@@ -23,6 +23,13 @@
         {
           "configureAndroidBackup": true
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Разрешите DAODES Employee использовать камеру для сканирования QR-кодов.",
+          "barcodeScannerEnabled": true
+        }
       ]
     ],
     "extra": {
