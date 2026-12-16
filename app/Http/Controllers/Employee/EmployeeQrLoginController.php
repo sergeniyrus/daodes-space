@@ -15,9 +15,21 @@ class EmployeeQrLoginController extends Controller
 {
     private const LIFETIME_SECONDS = 120;
 
-    public function show(): View
+    public function show(): View|\\Illuminate\\Http\\RedirectResponse
     {
+        if (Auth::guard('employee')->check()) {
+            return redirect()->route('employee.home');
+        }
+
         return view('employee.auth.login');
+    }
+
+    public function home(): View
+    {
+        $employee = Auth::guard('employee')->user();
+        $memberships = $employee->activeMemberships()->with('organization:id,name,status')->get();
+
+        return view('employee.home', compact('employee', 'memberships'));
     }
 
     public function create(Request $request): JsonResponse
@@ -132,7 +144,7 @@ class EmployeeQrLoginController extends Controller
 
         return response()->json([
             'status' => 'authenticated',
-            'redirect' => url('/'),
+            'redirect' => route('employee.home'),
         ]);
     }
 
