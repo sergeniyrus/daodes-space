@@ -33,10 +33,28 @@ export type Order = {
 };
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || "https://daodes.space/api/employee/v1").replace(/\/$/, "");
+const API_ORIGIN = new URL(API_URL).origin;
 let token: string | null = null;
 
 export function setApiToken(value: string | null) {
   token = value;
+}
+
+function employeeQrChallengeFromUrl(value: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error("Это не ссылка подтверждения DAODES.");
+  }
+
+  if (parsed.protocol !== "https:" || parsed.origin !== API_ORIGIN) {
+    throw new Error("QR-код принадлежит неизвестному сайту. Откройте QR-код на DAODES.");
+  }
+
+  const match = parsed.pathname.match(/^\/staff\/login\/qr\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
+  if (!match) throw new Error("В QR-коде нет действительного запроса входа сотрудника.");
+  return match[1];
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -70,6 +88,9 @@ export const api = {
     request<{ token: string; employee: Employee }>("/auth/login", json("POST", { phone, password, device_name: "DAODES Employee Android" })),
   me: () => request<{ employee: Employee }>("/me"),
   logout: () => request<{ message: string }>("/auth/logout", json("POST")),
+  employeeQrChallengeFromUrl,
+  approveQrLogin: (challenge: string) =>
+    request<{ status: string; message: string }>(`/auth/qr/${encodeURIComponent(challenge)}/approve`, json("POST")),
   requestActivation: (phone: string, organization_id: number) =>
     request<{ message: string }>("/activation/request", json("POST", { phone, organization_id })),
   activate: (phone: string, organization_id: number, code: string, password: string) =>
