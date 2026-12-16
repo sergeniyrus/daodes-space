@@ -54,6 +54,7 @@ class QrLoginController extends Controller
         return view('auth.qr-confirm', [
             'challenge' => $challenge,
             'browserName' => $record->browser_name ?: 'Неизвестный браузер',
+            'userName' => auth()->user()->name,
             'expiresAt' => $record->expires_at,
         ]);
     }
