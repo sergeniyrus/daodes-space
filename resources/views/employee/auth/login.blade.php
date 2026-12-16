@@ -39,6 +39,10 @@
         <label for="employee-password" class="employee-auth-label">Пароль</label>
         <input id="employee-password" class="employee-auth-input" type="password" name="password" autocomplete="current-password" required>
         @error('password') <div class="employee-auth-error">{{ $message }}</div> @enderror
+        <label style="display:flex;align-items:center;gap:9px;margin-top:16px;color:#ddd;font-size:.9rem;">
+            <input type="checkbox" name="remember" value="1" checked style="width:17px;height:17px;accent-color:gold;">
+            Запомнить меня на этом устройстве (30 дней)
+        </label>
         <button type="submit" class="employee-auth-button">Войти</button>
     </form>
     <div class="employee-auth-note">Для входа необходим подтверждённый номер телефона и активное членство хотя бы в одной организации.</div>
