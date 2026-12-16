@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
@@ -6,11 +7,13 @@ import {
 import { api, setApiToken, type Employee, type Order } from "./src/api";
 import { storage } from "./src/storage";
 
-type Mode = "login" | "activate" | "recovery";
+type Mode = "login" | "activate" | "recovery" | "qr";
 type Screen = "organizations" | "home" | "orders" | "team" | "chat" | "notifications";
 
 export default function App() {
   const [mode, setMode] = useState<Mode>("login");
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [qrScanned, setQrScanned] = useState(false);
   const [screen, setScreen] = useState<Screen>("organizations");
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
@@ -260,6 +263,34 @@ export default function App() {
     setMode("login"); setScreen("organizations");
   };
 
+  const [qrChallenge, setQrChallenge] = useState<string | null>(null);
+
+  const readBrowserQr = (value: string) => {
+    if (qrScanned || busy) return;
+    setQrScanned(true);
+    try {
+      setQrChallenge(api.employeeQrChallengeFromUrl(value));
+      setMessage("Запрос найден. Проверьте, что вы сами начали вход на этом сайте, и подтвердите его.");
+    } catch (error) {
+      setQrScanned(false);
+      setMessage(error instanceof Error ? error.message : "Не удалось прочитать QR-код.");
+    }
+  };
+
+  const approveBrowserLogin = async () => {
+    if (!qrChallenge || busy) return;
+    setBusy(true);
+    setMessage("Отправляем подтверждение…");
+    try {
+      const result = await api.approveQrLogin(qrChallenge);
+      setMessage(result.message || "Вход в браузере подтверждён. Можно закрыть сканер.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось подтвердить вход.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const orderAction = async (order: Order, action: "claim" | "status" | "payment", status?: string) => {
     if (!organizationId) return;
     setBusy(true); setMessage("");
@@ -289,10 +320,43 @@ export default function App() {
           <Text style={styles.brand}>DAODES</Text>
           <Text style={styles.headerTitle}>{showAuth ? "Рабочее приложение" : title}</Text>
         </View>
-        {employee ? <Pressable onPress={logout}><Text style={styles.headerAction}>Выйти</Text></Pressable> : null}
+        {employee ? (
+          <View style={styles.headerActions}>
+            <Pressable onPress={() => { setMode("qr"); setQrScanned(false); setMessage(""); }}>
+              <Text style={styles.headerQrAction}>▦ QR-вход</Text>
+            </Pressable>
+            <Pressable onPress={logout}><Text style={styles.headerAction}>Выйти</Text></Pressable>
+          </View>
+        ) : null}
       </View>
 
-      {showAuth ? (
+      {mode === "qr" && employee ? (
+        <ScrollView contentContainerStyle={styles.authContent}>
+          <Text style={styles.heroTitle}>Подтверждение входа на сайте</Text>
+          <Text style={styles.muted}>Наведите камеру на QR-код, показанный на странице входа DAODES. Убедитесь, что адрес сайта — daodes.space.</Text>
+          {!cameraPermission ? (
+            <ActivityIndicator size="large" color="#647a45" />
+          ) : !cameraPermission.granted ? (
+            <View style={styles.panel}>
+              <Text style={styles.muted}>Для сканирования QR-кода требуется доступ к камере.</Text>
+              <PrimaryButton title="Разрешить доступ к камере" onPress={requestCameraPermission} busy={busy} />
+            </View>
+          ) : (
+            <CameraView
+              style={styles.qrCamera}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={qrScanned ? undefined : ({ data }) => readBrowserQr(data)}
+            />
+          )}
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+          {qrChallenge && !message.includes("подтверждён") ? (
+            <PrimaryButton title="Подтвердить вход на сайте" onPress={approveBrowserLogin} busy={busy} />
+          ) : null}
+          {qrScanned ? <PrimaryButton title="Сканировать ещё раз" onPress={() => { setQrScanned(false); setQrChallenge(null); setMessage(""); }} busy={busy} secondary /> : null}
+          <PrimaryButton title="Назад в приложение" onPress={() => { setMode("login"); setMessage(""); }} busy={busy} secondary />
+        </ScrollView>
+      ) : showAuth ? (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
             <Text style={styles.heroTitle}>{mode === "login" ? "Вход сотрудника" : mode === "activate" ? "Активация доступа" : "Восстановление пароля"}</Text>
@@ -529,6 +593,9 @@ const styles = StyleSheet.create({
   brand: { color: "#647a45", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   headerTitle: { color: "#263126", fontSize: 19, fontWeight: "800", marginTop: 3 },
   headerAction: { color: "#8b5034", fontWeight: "700" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 16 },
+  headerQrAction: { color: "#647a45", fontWeight: "800" },
+  qrCamera: { width: "100%", height: 360, overflow: "hidden", borderRadius: 16, backgroundColor: "#172019" },
   authContent: { padding: 22, paddingTop: 42, gap: 14 },
   content: { padding: 16, gap: 14, paddingBottom: 36 },
   heroTitle: { color: "#263126", fontSize: 25, fontWeight: "800", marginBottom: 4 },
