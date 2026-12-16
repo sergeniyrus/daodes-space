@@ -79,6 +79,10 @@ Route::get('/firebase-messaging-sw.js', [CustomerPushController::class, 'service
 // Отдельный вход сотрудников организаций через подтверждение в Employee app.
 Route::prefix('employee')->name('employee.')->group(function () {
     Route::get('/login', [EmployeeQrLoginController::class, 'show'])->name('login');
+    Route::middleware('employee.auth')->group(function () {
+        Route::get('/', [EmployeeQrLoginController::class, 'home'])->name('home');
+        Route::post('/logout', [EmployeeQrLoginController::class, 'logout'])->name('logout');
+    });
     Route::post('/login/qr', [EmployeeQrLoginController::class, 'create'])->middleware('throttle:10,1')->name('login.qr.create');
     Route::get('/login/qr/{challenge}/status', [EmployeeQrLoginController::class, 'status'])->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
     Route::post('/login/qr/{challenge}/complete', [EmployeeQrLoginController::class, 'complete'])->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
