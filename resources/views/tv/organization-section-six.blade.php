@@ -784,7 +784,7 @@
                 alt="{{ $organization->name }}"
             >
             <div class="tv8-heading">
-                <h1 class="tv8-title">{{ mb_strtoupper($sections->first()?->name ?? $screenName) }}</h1>
+                <h1 class="tv8-title">{{ mb_strtoupper($screenName) }}</h1>
             </div>
         </header>
 
