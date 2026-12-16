@@ -58,6 +58,17 @@ while IFS= read -r entry; do
     if [[ "$entry" == "?? "* ]]; then
         case "$path" in
             public/.well-known/*|public/.well-known/|app/Console/Commands/*.bak-*) continue ;;
+            public/images/not-img.jpeg)
+                # Пользовательский локальный fallback сохраняется и не входит в Git.
+                # Если целевой commit начнёт отслеживать этот путь, деплой запрещён,
+                # чтобы Git не перезаписал или не удалил локальный файл.
+                if git cat-file -e "$EXPECTED_SHA:$path" 2>/dev/null; then
+                    echo "Целевой commit отслеживает защищённый локальный файл $path. Деплой остановлен." >&2
+                    exit 1
+                fi
+                echo "Сохраняю пользовательский локальный файл без изменений: $path"
+                continue
+                ;;
         esac
     fi
 
