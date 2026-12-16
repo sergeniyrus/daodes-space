@@ -52,10 +52,12 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::get('login/qr/{challenge}/status', [QrLoginController::class, 'status'])
+    ->whereUuid('challenge')
     ->middleware('throttle:60,1')
     ->name('login.qr.status');
 
 Route::post('login/qr/{challenge}/complete', [QrLoginController::class, 'complete'])
+    ->whereUuid('challenge')
     ->middleware('throttle:10,1')
     ->name('login.qr.complete');
 
