@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('web_qr_login_challenges', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->char('browser_session_hash', 64);
+            $table->char('browser_secret_hash', 64);
             $table->string('browser_name', 100)->nullable();
             $table->foreignId('approved_user_id')->nullable()
                 ->constrained('users')->nullOnDelete();
