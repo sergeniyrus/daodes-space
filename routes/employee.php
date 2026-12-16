@@ -12,13 +12,13 @@ Route::prefix('staff')->name('employee.')->group(function () {
     Route::post('/login', [EmployeeAuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:10,1')->name('login.store');
 
-    Route::post('/login/qr', [\App\\Http\\Controllers\\Employee\\EmployeeQrLoginController::class, 'create'])
+    Route::post('/login/qr', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'create'])
         ->middleware('throttle:10,1')->name('login.qr.create');
-    Route::get('/login/qr/{challenge}/status', [\App\\Http\\Controllers\\Employee\\EmployeeQrLoginController::class, 'status'])
+    Route::get('/login/qr/{challenge}/status', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'status'])
         ->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
-    Route::post('/login/qr/{challenge}/complete', [\App\\Http\\Controllers\\Employee\\EmployeeQrLoginController::class, 'complete'])
+    Route::post('/login/qr/{challenge}/complete', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'complete'])
         ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
-    Route::get('/login/qr/{challenge}', [\App\\Http\\Controllers\\Employee\\EmployeeQrLoginController::class, 'confirm'])
+    Route::get('/login/qr/{challenge}', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'confirm'])
         ->whereUuid('challenge')->name('login.qr.confirm');
 
     Route::get('/password/forgot', [EmployeePasswordRecoveryController::class, 'create'])
