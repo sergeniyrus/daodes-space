@@ -214,3 +214,4 @@ function togglePasswordVisibility() {
     window.addEventListener('pagehide', stopPolling);
 })();
 </script>
+@endsection
