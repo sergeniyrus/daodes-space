@@ -171,7 +171,8 @@ class QrLoginController extends Controller
             return response()->json(['message' => 'Подтверждение не найдено, истекло или уже использовано.'], 410);
         }
 
-        Auth::guard('web')->login($user);
+        Auth::guard('web')->setRememberDuration(30 * 24 * 60);
+        Auth::guard('web')->login($user, true);
         $request->session()->regenerate();
 
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
