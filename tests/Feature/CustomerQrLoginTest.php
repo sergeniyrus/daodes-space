@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Services\CustomerCartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,6 +26,24 @@ class CustomerQrLoginTest extends TestCase
             ->assertSee('Войти по QR-коду')
             ->assertSee('Запомнить меня')
             ->assertSee('customer-qr-login-start');
+    }
+
+    public function test_password_login_can_remember_customer_for_thirty_days(): void
+    {
+        $customer = $this->createCustomer();
+
+        $cartService = \\Mockery::mock(CustomerCartService::class);
+        $cartService->shouldReceive('loadForOrganization')->once();
+        $this->app->instance(CustomerCartService::class, $cartService);
+
+        $this->post(route('customer.login.store'), [
+            'phone' => $customer->phone,
+            'password' => 'test-password',
+            'remember' => '1',
+        ])->assertRedirect(route('customer.organizations.index'));
+
+        $this->assertAuthenticatedAs($customer, 'customer');
+        $this->assertNotNull($customer->fresh()->remember_token);
     }
 
     public function test_customer_qr_challenge_is_bound_to_browser_secret_and_remember_preference(): void
