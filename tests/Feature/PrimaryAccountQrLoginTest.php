@@ -15,7 +15,6 @@ class PrimaryAccountQrLoginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-
         $this->withoutVite();
     }
 
@@ -27,39 +26,53 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertSee('qr-login-start');
     }
 
-    public function test_qr_challenge_is_created_and_bound_to_the_browser_session(): void
+    public function test_qr_challenge_is_created_and_bound_to_browser_secret(): void
     {
         $response = $this->postJson(route('login.qr.create'))->assertOk();
-
         $challenge = $response->json('challenge_id');
+        $browserKey = $response->json('browser_key');
 
         $this->assertNotEmpty($challenge);
+        $this->assertSame(64, strlen($browserKey));
         $this->assertSame(
             route('login.qr.confirm', ['challenge' => $challenge]),
             $response->json('confirm_url')
         );
 
-        $storedSessionHash = DB::table('web_qr_login_challenges')
+        $storedHash = DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
-            ->value('browser_session_hash');
+            ->value('browser_secret_hash');
 
-        $this->assertSame(64, strlen($storedSessionHash));
+        $this->assertSame(hash('sha256', $browserKey), $storedHash);
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'pending',
         ]);
 
-        $this->getJson(route('login.qr.status', ['challenge' => $challenge]))
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->getJson(route('login.qr.status', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'pending');
     }
 
+    public function test_qr_status_rejects_missing_or_invalid_browser_secret(): void
+    {
+        $response = $this->postJson(route('login.qr.create'))->assertOk();
+        $challenge = $response->json('challenge_id');
+
+        $this->getJson(route('login.qr.status', ['challenge' => $challenge]))
+            ->assertNotFound();
+
+        $this->withHeader('X-QR-Browser-Key', str_repeat('x', 64))
+            ->getJson(route('login.qr.status', ['challenge' => $challenge]))
+            ->assertNotFound();
+    }
+
     public function test_authenticated_user_can_approve_and_complete_qr_login_only_once(): void
     {
-        $challenge = $this->postJson(route('login.qr.create'))
-            ->assertOk()
-            ->json('challenge_id');
-
+        $created = $this->postJson(route('login.qr.create'))->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
         $user = $this->createUser();
 
         $this->actingAs($user)
@@ -77,39 +90,40 @@ class PrimaryAccountQrLoginTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $this->postJson(route('login.qr.complete', ['challenge' => $challenge]))
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'authenticated')
             ->assertJsonPath('redirect', route('auth.seed.setup'));
 
         $this->assertAuthenticatedAs($user);
-
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'consumed',
         ]);
 
-        $this->postJson(route('login.qr.complete', ['challenge' => $challenge]))
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
             ->assertStatus(410);
     }
 
     public function test_expired_qr_challenge_cannot_be_confirmed(): void
     {
-        $challenge = $this->postJson(route('login.qr.create'))
-            ->assertOk()
-            ->json('challenge_id');
+        $created = $this->postJson(route('login.qr.create'))->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
 
         DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
             ->update(['expires_at' => now()->subSecond()]);
 
         $user = $this->createUser();
-
         $this->actingAs($user)
             ->get(route('login.qr.confirm', ['challenge' => $challenge]))
             ->assertNotFound();
 
-        $this->getJson(route('login.qr.status', ['challenge' => $challenge]))
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->getJson(route('login.qr.status', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'expired');
     }
