@@ -63,7 +63,7 @@ class CustomerAuthController extends Controller
         if (!$guard->attempt([
             'phone' => $phone,
             'password' => $validator->validated()['password'],
-        ])) {
+        ], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 900);
             throw ValidationException::withMessages([
                 'phone' => 'Неверный номер телефона или пароль.',
@@ -81,6 +81,12 @@ class CustomerAuthController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+
+        if ($request->boolean('remember')) {
+            $guard->setRememberDuration(30 * 24 * 60);
+            $guard->login($customer, true);
+        }
+
         $request->session()->regenerate();
 
         // Переносим гостевую корзину в постоянную корзину клиента.
