@@ -6,7 +6,6 @@ use App\Models\Customer;
 use App\Services\CustomerCartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CustomerQrLoginTest extends TestCase
@@ -32,7 +31,7 @@ class CustomerQrLoginTest extends TestCase
     {
         $customer = $this->createCustomer();
 
-        $cartService = \\Mockery::mock(CustomerCartService::class);
+        $cartService = \Mockery::mock(CustomerCartService::class);
         $cartService->shouldReceive('loadForOrganization')->once();
         $this->app->instance(CustomerCartService::class, $cartService);
 
