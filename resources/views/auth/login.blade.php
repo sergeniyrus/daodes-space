@@ -122,6 +122,7 @@ function togglePasswordVisibility() {
     const completeUrlTemplate = @json(route('login.qr.complete', ['challenge' => '__CHALLENGE__']));
     let pollTimer = null;
     let activeChallenge = null;
+    let activeBrowserKey = null;
 
     function stopPolling() {
         if (pollTimer) window.clearTimeout(pollTimer);
@@ -138,7 +139,7 @@ function togglePasswordVisibility() {
         if (!activeChallenge) return;
         try {
             const url = statusUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
-            const response = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+            const response = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-QR-Browser-Key': activeBrowserKey } });
             if (!response.ok) throw new Error('Не удалось проверить статус запроса.');
             const data = await response.json();
 
@@ -148,7 +149,7 @@ function togglePasswordVisibility() {
                 const completeResponse = await fetch(completeUrl, {
                     method: 'POST',
                     credentials: 'same-origin',
-                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-QR-Browser-Key': activeBrowserKey }
                 });
                 const completed = await completeResponse.json();
                 if (!completeResponse.ok || !completed.redirect) {
@@ -173,6 +174,7 @@ function togglePasswordVisibility() {
     async function createChallenge() {
         stopPolling();
         activeChallenge = null;
+        activeBrowserKey = null;
         codeBox.innerHTML = '';
         retryButton.hidden = true;
         message.textContent = 'Создаём защищённый запрос…';
@@ -185,7 +187,7 @@ function togglePasswordVisibility() {
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
             });
             const data = await response.json();
-            if (!response.ok || !data.challenge_id || !data.confirm_url) {
+            if (!response.ok || !data.challenge_id || !data.confirm_url || !data.browser_key) {
                 throw new Error(data.message || 'Не удалось создать QR-код.');
             }
             if (typeof QRCode === 'undefined') {
@@ -193,6 +195,7 @@ function togglePasswordVisibility() {
             }
 
             activeChallenge = data.challenge_id;
+            activeBrowserKey = data.browser_key;
             new QRCode(codeBox, {
                 text: data.confirm_url,
                 width: 240,
