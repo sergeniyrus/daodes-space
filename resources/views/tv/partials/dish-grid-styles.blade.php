@@ -79,6 +79,8 @@
             align-content: stretch !important;
         }
     @endif
+    /* Авторские display-правила карточек перекрывают стандартный [hidden] браузера. */
+    .tv1-card[hidden], .menu-card[hidden], .tv-item[hidden],
     .tv5-card[hidden], .tv6-card[hidden], .tv7-card[hidden], .tv8-card[hidden] {
         display: none !important;
     }
