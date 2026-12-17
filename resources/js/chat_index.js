@@ -65,6 +65,7 @@ onMessengerPageMounted(() => {
     window.Echo = echo;
 
     const subscribedChatIds = [];
+    const userId = Number(root.dataset.userId || 0);
     rows.forEach(row => {
         const chatId = String(row.dataset.chatId || '');
         if (!/^\d+$/.test(chatId)) return;
@@ -99,8 +100,40 @@ onMessengerPageMounted(() => {
         subscribedChatIds.push(chatId);
     });
 
+    if (Number.isSafeInteger(userId) && userId > 0) {
+        echo.private('user.' + userId).listen('.chat.unread.count.updated', event => {
+            const row = rows.find(item => String(item.dataset.chatId) === String(event.chat_id));
+            if (!row) return;
+            const unreadCount = Math.max(0, Number(event.unread_count) || 0);
+            const nameLine = row.querySelector('.chat-name-line');
+            let nameBadge = nameLine?.querySelector('.chat-message-badge');
+            if (unreadCount > 0 && nameLine && !nameBadge) {
+                nameBadge = document.createElement('span');
+                nameBadge.className = 'badge chat-message-badge';
+                nameLine.appendChild(nameBadge);
+            }
+            if (nameBadge) {
+                if (unreadCount > 0) nameBadge.textContent = String(unreadCount);
+                else nameBadge.remove();
+            }
+
+            const countCell = row.querySelector('.chat-count-cell');
+            let countBadge = countCell?.querySelector('.badge');
+            if (unreadCount > 0 && countCell && !countBadge) {
+                countBadge = document.createElement('span');
+                countBadge.className = 'badge';
+                countCell.appendChild(countBadge);
+            }
+            if (countBadge) {
+                if (unreadCount > 0) countBadge.textContent = String(unreadCount);
+                else countBadge.remove();
+            }
+        });
+    }
+
     const cleanup = () => {
         subscribedChatIds.forEach(chatId => echo.leave('chat.' + chatId));
+        if (Number.isSafeInteger(userId) && userId > 0) echo.leave('user.' + userId);
         echo.disconnect();
         if (window.Echo === echo) window.Echo = null;
         if (chatListRealtimeCleanup === cleanup) chatListRealtimeCleanup = null;
