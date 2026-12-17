@@ -4,6 +4,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\ChatMessageCreated;
+use App\Events\ChatUnreadCountUpdated;
 use App\Models\Message;
 use App\Models\ChatUpload;
 use App\Models\MessageAttachment;
@@ -615,6 +616,32 @@ class MessageController extends Controller
                     'updated_at' => now(),
                 ])->toArray();
                 Notification::insert($notifications);
+
+                // Each user receives only their own unread count over a private user channel.
+                // Muted members are excluded above and never receive this notification event.
+                try {
+                    $unreadCounts = DB::table('notifications')
+                        ->join('messages', 'messages.id', '=', 'notifications.message_id')
+                        ->whereIn('notifications.user_id', $recipientIds)
+                        ->where('notifications.is_read', false)
+                        ->where('messages.chat_id', $chat->id)
+                        ->select('notifications.user_id', DB::raw('COUNT(*) as unread_count'))
+                        ->groupBy('notifications.user_id')
+                        ->pluck('unread_count', 'notifications.user_id');
+
+                    foreach ($recipientIds as $recipientId) {
+                        broadcast(new ChatUnreadCountUpdated(
+                            userId: (int) $recipientId,
+                            chatId: (int) $chat->id,
+                            unreadCount: (int) ($unreadCounts[$recipientId] ?? 0),
+                        ));
+                    }
+                } catch (\Throwable $unreadBroadcastException) {
+                    Log::warning('Chat unread-count broadcast failed', [
+                        'chat_id' => $chat->id,
+                        'error' => $unreadBroadcastException->getMessage(),
+                    ]);
+                }
             }
 
             // Telegram-уведомления
@@ -642,6 +669,7 @@ class MessageController extends Controller
                     chatId: (int) $chat->id,
                     messageId: (int) $message->id,
                     senderId: (int) $message->sender_id,
+                    senderName: (string) $sender->name,
                     topicId: $message->topic_id ? (int) $message->topic_id : null,
                     createdAt: $message->created_at->toIso8601String(),
                 ));
