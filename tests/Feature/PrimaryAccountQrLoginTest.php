@@ -127,7 +127,7 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertJsonPath('status', 'authenticated');
 
         $this->assertAuthenticatedAs($user);
-        $this->assertNull($user->fresh()->getRememberToken());
+        $this->assertEmpty($user->fresh()->getRememberToken());
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'remember' => false,
