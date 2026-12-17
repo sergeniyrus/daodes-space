@@ -56,11 +56,13 @@ class ChatController extends Controller
         $showGroupChats = in_array($filter, ['all', 'groups', 'channels', 'unread', 'favorites'], true);
         $showPrivateChats = in_array($filter, ['all', 'private', 'unread', 'favorites'], true);
 
-        $groupQuery = Chat::with('users.profile')
+        $groupQuery = Chat::with(['users.profile', 'latestMessage.sender'])
+            ->withMax('messages', 'created_at')
             ->whereIn('type', $filter === 'channels' ? ['channel'] : ['group', 'channel'])
             ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id));
 
-        $privateQuery = Chat::with('users.profile')
+        $privateQuery = Chat::with(['users.profile', 'latestMessage.sender'])
+            ->withMax('messages', 'created_at')
             ->whereIn('type', ['personal', 'saved'])
             ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id));
 
@@ -87,11 +89,11 @@ class ChatController extends Controller
         }
 
         $groupChats = $showGroupChats
-            ? $groupQuery->orderByDesc('updated_at')->paginate(10, ['*'], 'groups_page')->withQueryString()
+            ? $groupQuery->orderByDesc('messages_max_created_at')->orderByDesc('updated_at')->paginate(10, ['*'], 'groups_page')->withQueryString()
             : Chat::whereRaw('1 = 0')->paginate(10, ['*'], 'groups_page')->withQueryString();
 
         $privateChats = $showPrivateChats
-            ? $privateQuery->orderByDesc('updated_at')->paginate(10, ['*'], 'private_page')->withQueryString()
+            ? $privateQuery->orderByDesc('messages_max_created_at')->orderByDesc('updated_at')->paginate(10, ['*'], 'private_page')->withQueryString()
             : Chat::whereRaw('1 = 0')->paginate(10, ['*'], 'private_page')->withQueryString();
 
         $uniqueChats = $this->getUnreadMessagesCount($groupChats->getCollection()->merge($privateChats->getCollection()));
