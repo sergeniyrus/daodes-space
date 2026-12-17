@@ -78,6 +78,40 @@ class EmployeeQrLoginTest extends TestCase
             ->assertStatus(410);
     }
 
+    public function test_verified_employee_can_approve_browser_qr_login_from_mobile_browser(): void
+    {
+        $employee = $this->createEmployee();
+        $created = $this->postJson('/staff/login/qr')->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+
+        $this->get('/staff/login/qr/' . $challenge)
+            ->assertRedirect(route('employee.login'));
+
+        $this->actingAs($employee, 'employee')
+            ->get('/staff/login/qr/' . $challenge)
+            ->assertOk()
+            ->assertSee($employee->name)
+            ->assertSee('Подтвердить вход');
+
+        $this->post('/staff/login/qr/' . $challenge . '/approve')
+            ->assertRedirect(route('employee.dashboard'));
+
+        $this->assertDatabaseHas('employee_web_qr_login_challenges', [
+            'id' => $challenge,
+            'approved_employee_id' => $employee->id,
+            'status' => 'approved',
+        ]);
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson('/staff/login/qr/' . $challenge . '/complete')
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated')
+            ->assertJsonPath('redirect', route('employee.dashboard'));
+
+        $this->assertAuthenticatedAs($employee, 'employee');
+    }
+
     public function test_employee_password_login_remembers_device_for_thirty_days_when_checked(): void
     {
         $employee = $this->createEmployee('employee-test-password');
