@@ -156,6 +156,37 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertJsonPath('status', 'expired');
     }
 
+    public function test_approved_qr_challenge_transitions_to_expired_after_deadline(): void
+    {
+        $created = $this->postJson(route('login.qr.create'))->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+        $user = $this->createUser();
+
+        $this->actingAs($user)
+            ->post(route('login.qr.approve', ['challenge' => $challenge]))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'status' => 'approved',
+        ]);
+
+        DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->update(['expires_at' => now()->subSecond()]);
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->getJson(route('login.qr.status', ['challenge' => $challenge]))
+            ->assertOk()
+            ->assertJsonPath('status', 'expired');
+
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'status' => 'expired',
+        ]);
+    }
+
     private function createUser(): User
     {
         $user = new User();
