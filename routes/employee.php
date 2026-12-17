@@ -18,8 +18,13 @@ Route::prefix('staff')->name('employee.')->group(function () {
         ->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
     Route::post('/login/qr/{challenge}/complete', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'complete'])
         ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
-    Route::get('/login/qr/{challenge}', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'confirm'])
-        ->whereUuid('challenge')->name('login.qr.confirm');
+    // Подтверждение сотрудником через авторизованный мобильный браузер.
+    Route::middleware('employee.auth')->group(function () {
+        Route::get('/login/qr/{challenge}', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'confirm'])
+            ->whereUuid('challenge')->name('login.qr.confirm');
+        Route::post('/login/qr/{challenge}/approve', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'approveFromBrowser'])
+            ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.approve');
+    });
 
     Route::get('/password/forgot', [EmployeePasswordRecoveryController::class, 'create'])
         ->name('password.request');
