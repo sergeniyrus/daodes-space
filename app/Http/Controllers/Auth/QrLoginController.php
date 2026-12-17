@@ -111,10 +111,11 @@ class QrLoginController extends Controller
 
         abort_unless($record, 404);
 
-        if ($record->status === 'pending' && now()->greaterThanOrEqualTo($record->expires_at)) {
+        if (in_array($record->status, ['pending', 'approved'], true)
+            && now()->greaterThanOrEqualTo($record->expires_at)) {
             DB::table('web_qr_login_challenges')
                 ->where('id', $challenge)
-                ->where('status', 'pending')
+                ->whereIn('status', ['pending', 'approved'])
                 ->update(['status' => 'expired', 'updated_at' => now()]);
 
             return response()->json(['status' => 'expired']);
