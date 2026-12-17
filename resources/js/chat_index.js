@@ -1,4 +1,6 @@
 import { initChatStories } from './chat/stories.js';
+import Echo from 'laravel-echo';
+import Pusher from 'pusher-js';
 
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice } from './chat/device-keys.js';
@@ -11,6 +13,102 @@ const onMessengerPageMounted = callback => {
     }
 };
 
+// Reverb updates only visible chat-list metadata. Encrypted payloads are never requested.
+let chatListRealtimeCleanup = null;
+
+const formatChatListTimestamp = value => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const today = new Date();
+    const isToday = date.getFullYear() === today.getFullYear()
+        && date.getMonth() === today.getMonth()
+        && date.getDate() === today.getDate();
+    return {
+        visible: isToday
+            ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(date)
+            : new Intl.DateTimeFormat(undefined, { day: '2-digit', month: '2-digit' }).format(date),
+        title: new Intl.DateTimeFormat(undefined, {
+            day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        }).format(date),
+    };
+};
+
+onMessengerPageMounted(() => {
+    const root = document.querySelector('[data-messenger-root]');
+    if (!root || root.dataset.chatRealtimeReady === '1') return;
+    const rows = Array.from(root.querySelectorAll('.chat-row[data-chat-id]'));
+    if (!rows.length) return;
+
+    const key = import.meta.env.VITE_REVERB_APP_KEY;
+    const host = import.meta.env.VITE_REVERB_HOST;
+    if (!key || !host) {
+        console.warn('[ChatRealtime] Reverb is not configured for this frontend build.');
+        return;
+    }
+
+    root.dataset.chatRealtimeReady = '1';
+    window.Pusher = Pusher;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const scheme = import.meta.env.VITE_REVERB_SCHEME || 'https';
+    const port = Number(import.meta.env.VITE_REVERB_PORT || (scheme === 'https' ? 443 : 80));
+    const echo = new Echo({
+        broadcaster: 'reverb',
+        key,
+        wsHost: host,
+        wsPort: port,
+        wssPort: port,
+        forceTLS: scheme === 'https',
+        enabledTransports: ['ws', 'wss'],
+        authEndpoint: '/broadcasting/auth',
+        auth: { headers: { 'X-CSRF-TOKEN': csrfToken, 'X-Requested-With': 'XMLHttpRequest' } },
+    });
+    window.Echo = echo;
+
+    const subscribedChatIds = [];
+    rows.forEach(row => {
+        const chatId = String(row.dataset.chatId || '');
+        if (!/^\d+$/.test(chatId)) return;
+        echo.join('chat.' + chatId).listen('.chat.message.created', event => {
+            if (String(event.chat_id) !== chatId || !event.created_at) return;
+            const formatted = formatChatListTimestamp(event.created_at);
+            if (!formatted) return;
+            const info = row.querySelector('.chat-main-info');
+            if (!info) return;
+            let metadata = info.querySelector('.chat-last-message');
+            if (!metadata) {
+                metadata = document.createElement('div');
+                metadata.className = 'chat-last-message';
+                info.appendChild(metadata);
+            }
+            const author = document.createElement('span');
+            author.className = 'chat-last-message-author';
+            author.textContent = event.sender_name || root.dataset.labelLastMessage || 'Последнее сообщение';
+            const separator = document.createElement('span');
+            separator.className = 'chat-last-message-separator';
+            separator.setAttribute('aria-hidden', 'true');
+            separator.textContent = '·';
+            const time = document.createElement('time');
+            time.dateTime = event.created_at;
+            time.title = formatted.title;
+            time.textContent = formatted.visible;
+            metadata.classList.remove('chat-last-message-empty');
+            metadata.replaceChildren(author, separator, time);
+            // Keep group and private sections separate; reorder within the current table.
+            row.parentElement?.prepend(row);
+        });
+        subscribedChatIds.push(chatId);
+    });
+
+    const cleanup = () => {
+        subscribedChatIds.forEach(chatId => echo.leave('chat.' + chatId));
+        echo.disconnect();
+        if (window.Echo === echo) window.Echo = null;
+        if (chatListRealtimeCleanup === cleanup) chatListRealtimeCleanup = null;
+    };
+    chatListRealtimeCleanup?.();
+    chatListRealtimeCleanup = cleanup;
+    document.addEventListener('messenger:page-leave', cleanup, { once: true });
+});
 
 ;
 
