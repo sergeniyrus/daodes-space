@@ -25,7 +25,7 @@ class EmployeeQrLoginTest extends TestCase
 
     public function test_employee_qr_login_page_and_challenge_are_created_with_browser_secret_hash(): void
     {
-        $this->get('/staff/login')->assertOk()->assertSee('Войти по QR-коду')->assertSee('remember')->assertSee('checked')->assertSee('30 дней');
+        $this->get('/staff/login')->assertOk()->assertSee('Войти по QR-коду')->assertSee('remember')->assertSee('checked')->assertSee('30 дней')->assertSee('id="employee-remember"', false);
 
         $response = $this->postJson('/staff/login/qr')->assertOk();
         $challenge = $response->json('challenge_id');
@@ -90,6 +90,32 @@ class EmployeeQrLoginTest extends TestCase
 
         $this->assertAuthenticatedAs($employee, 'employee');
         $this->assertNotEmpty($employee->fresh()->getRememberToken());
+    }
+
+    public function test_employee_qr_login_respects_disabled_remember_preference(): void
+    {
+        $employee = $this->createEmployee();
+        $created = $this->postJson('/staff/login/qr', ['remember' => false])->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+
+        $token = $employee->createToken('qr-no-remember-test', ['employee:access'])->plainTextToken;
+        $this->postJson('/api/employee/v1/auth/qr/' . $challenge . '/approve', [], [
+            'Authorization' => 'Bearer ' . $token,
+        ])->assertOk()->assertJsonPath('status', 'approved');
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson('/staff/login/qr/' . $challenge . '/complete')
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated');
+
+        $this->assertAuthenticatedAs($employee, 'employee');
+        $this->assertNull($employee->fresh()->getRememberToken());
+        $this->assertDatabaseHas('employee_web_qr_login_challenges', [
+            'id' => $challenge,
+            'remember' => false,
+            'status' => 'consumed',
+        ]);
     }
 
     public function test_employee_qr_approval_rejects_customer_or_invalid_tokens(): void
