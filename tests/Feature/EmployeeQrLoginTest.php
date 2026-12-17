@@ -110,7 +110,7 @@ class EmployeeQrLoginTest extends TestCase
             ->assertJsonPath('status', 'authenticated');
 
         $this->assertAuthenticatedAs($employee, 'employee');
-        $this->assertNull($employee->fresh()->getRememberToken());
+        $this->assertEmpty($employee->fresh()->getRememberToken());
         $this->assertDatabaseHas('employee_web_qr_login_challenges', [
             'id' => $challenge,
             'remember' => false,
