@@ -52,6 +52,8 @@ return [
     'chat_exists' => 'Chat with this user already exists.',
     'chat_created' => 'Chat created successfully!',
     'message_sent' => 'Message sent!',
+    'last_message' => 'Last message',
+    'no_messages_yet' => 'No messages yet',
     'message_send_error' => 'Error sending message.',
     'notification_read' => 'Notification read!',
     'footnote' => 'Press Enter to send a message.',
