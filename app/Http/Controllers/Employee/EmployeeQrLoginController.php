@@ -29,7 +29,7 @@ class EmployeeQrLoginController extends Controller
             'id' => $challenge,
             'browser_secret_hash' => hash('sha256', $browserKey),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
-            'remember' => true,
+            'remember' => $request->boolean('remember', true),
             'status' => 'pending',
             'expires_at' => $expiresAt,
             'created_at' => now(),
@@ -122,9 +122,13 @@ class EmployeeQrLoginController extends Controller
             ], 410);
         }
 
+        $remember = (bool) DB::table('employee_web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->value('remember');
+
         $guard = Auth::guard('employee');
         $guard->setRememberDuration(30 * 24 * 60);
-        $guard->login($employee, true);
+        $guard->login($employee, $remember);
         $request->session()->regenerate();
 
         return response()->json([

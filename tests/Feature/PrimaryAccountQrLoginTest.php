@@ -110,6 +110,31 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertStatus(410);
     }
 
+    public function test_primary_qr_login_respects_disabled_remember_preference(): void
+    {
+        $created = $this->postJson(route('login.qr.create'), ['remember' => false])->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+        $user = $this->createUser();
+
+        $this->actingAs($user)
+            ->post(route('login.qr.approve', ['challenge' => $challenge]))
+            ->assertRedirect(route('home'));
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertEmpty($user->fresh()->getRememberToken());
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'remember' => false,
+            'status' => 'consumed',
+        ]);
+    }
+
     public function test_expired_qr_challenge_cannot_be_confirmed(): void
     {
         $created = $this->postJson(route('login.qr.create'))->assertOk();

@@ -27,6 +27,7 @@ class QrLoginController extends Controller
             'id' => $challenge,
             'browser_secret_hash' => hash('sha256', $browserKey = Str::random(64)),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
+            'remember' => $request->boolean('remember', true),
             'status' => 'pending',
             'expires_at' => $expiresAt,
             'created_at' => now(),
@@ -171,8 +172,12 @@ class QrLoginController extends Controller
             return response()->json(['message' => 'Подтверждение не найдено, истекло или уже использовано.'], 410);
         }
 
+        $remember = (bool) DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->value('remember');
+
         Auth::guard('web')->setRememberDuration(30 * 24 * 60);
-        Auth::guard('web')->login($user, true);
+        Auth::guard('web')->login($user, $remember);
         $request->session()->regenerate();
 
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
