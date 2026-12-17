@@ -11,8 +11,8 @@ use Illuminate\Queue\SerializesModels;
 /**
  * Real-time notification that a chat message was created.
  *
- * Only identifiers and timestamps are broadcast. Encrypted content, IPFS CIDs,
- * attachment metadata and encryption keys are deliberately excluded.
+ * Only identifiers, sender display name and timestamps are broadcast.
+ * Encrypted content, IPFS CIDs, attachment metadata and encryption keys are excluded.
  */
 class ChatMessageCreated implements ShouldBroadcastNow
 {
