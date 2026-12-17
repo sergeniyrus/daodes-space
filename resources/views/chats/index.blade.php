@@ -1292,7 +1292,7 @@
                                         <div class="chat-last-message">
                                             <span class="chat-last-message-author">{{ $chat->latestMessage->sender?->name ?? __('chats.last_message') }}</span>
                                             <span class="chat-last-message-separator" aria-hidden="true">·</span>
-                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}">{{ $chat->latestMessage->created_at?->format('H:i') }}</time>
+                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}" title="{{ $chat->latestMessage->created_at?->format('d.m.Y H:i') }}">{{ $chat->latestMessage->created_at?->format($chat->latestMessage->created_at->isToday() ? 'H:i' : 'd.m') }}</time>
                                         </div>
                                     @else
                                         <div class="chat-last-message chat-last-message-empty">{{ __('chats.no_messages_yet') }}</div>
@@ -1461,7 +1461,7 @@
                                         <div class="chat-last-message">
                                             <span class="chat-last-message-author">{{ $chat->latestMessage->sender?->name ?? __('chats.last_message') }}</span>
                                             <span class="chat-last-message-separator" aria-hidden="true">·</span>
-                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}">{{ $chat->latestMessage->created_at?->format('H:i') }}</time>
+                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}" title="{{ $chat->latestMessage->created_at?->format('d.m.Y H:i') }}">{{ $chat->latestMessage->created_at?->format($chat->latestMessage->created_at->isToday() ? 'H:i' : 'd.m') }}</time>
                                         </div>
                                     @else
                                         <div class="chat-last-message chat-last-message-empty">{{ __('chats.no_messages_yet') }}</div>
