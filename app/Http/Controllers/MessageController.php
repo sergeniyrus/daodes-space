@@ -636,7 +636,7 @@ class MessageController extends Controller
                             unreadCount: (int) ($unreadCounts[$recipientId] ?? 0),
                         ));
                     }
-                } catch (\\Throwable $unreadBroadcastException) {
+                } catch (\Throwable $unreadBroadcastException) {
                     Log::warning('Chat unread-count broadcast failed', [
                         'chat_id' => $chat->id,
                         'error' => $unreadBroadcastException->getMessage(),
