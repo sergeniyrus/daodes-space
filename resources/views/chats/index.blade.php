@@ -7,7 +7,7 @@
 @endpush
 
 @section('main')
-<div id="messengerAppRoot" data-messenger-root>
+<div id="messengerAppRoot" data-messenger-root data-label-last-message="{{ __('chats.last_message') }}">
 
 
 <style>
@@ -1265,7 +1265,7 @@
 
                 @foreach ($groupChats as $chat)
 
-                    <tr class="chat-row">
+                    <tr class="chat-row" data-chat-id="{{ $chat->id }}">
 
                         {{-- =================================================
                              НАЗВАНИЕ + СЧЁТЧИК
@@ -1424,7 +1424,7 @@
 
                 @foreach ($privateChats as $chat)
 
-                    <tr class="chat-row private-chat-row">
+                    <tr class="chat-row private-chat-row" data-chat-id="{{ $chat->id }}">
 
                         {{-- =================================================
                              НАЗВАНИЕ + СЧЁТЧИК
