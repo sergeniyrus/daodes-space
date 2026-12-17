@@ -24,6 +24,7 @@ class ChatMessageCreated implements ShouldBroadcastNow
         public int $chatId,
         public int $messageId,
         public int $senderId,
+        public string $senderName,
         public ?int $topicId,
         public string $createdAt,
     ) {
@@ -47,6 +48,7 @@ class ChatMessageCreated implements ShouldBroadcastNow
             'chat_id' => $this->chatId,
             'message_id' => $this->messageId,
             'sender_id' => $this->senderId,
+            'sender_name' => $this->senderName,
             'topic_id' => $this->topicId,
             'created_at' => $this->createdAt,
         ];
