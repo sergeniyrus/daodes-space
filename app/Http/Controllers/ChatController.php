@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\ChatUnreadCountUpdated;
 use App\Models\Chat;
 use App\Models\User;
 use App\Models\ChatMemberKey;
@@ -336,6 +337,33 @@ class ChatController extends Controller
         return $counts;
     }
 
+    /**
+     * Publish only the current user's unread count to their private channel.
+     */
+    private function broadcastUnreadCountForUser(int $userId, int $chatId): void
+    {
+        try {
+            $unreadCount = DB::table('notifications')
+                ->join('messages', 'messages.id', '=', 'notifications.message_id')
+                ->where('notifications.user_id', $userId)
+                ->where('notifications.is_read', false)
+                ->where('messages.chat_id', $chatId)
+                ->count();
+
+            broadcast(new ChatUnreadCountUpdated(
+                userId: $userId,
+                chatId: $chatId,
+                unreadCount: $unreadCount,
+            ));
+        } catch (\Throwable $exception) {
+            Log::warning('Chat unread-count refresh broadcast failed', [
+                'chat_id' => $chatId,
+                'user_id' => $userId,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
     public function create(Request $request)
     {
         $currentUser = Auth::user();
@@ -542,6 +570,8 @@ class ChatController extends Controller
             ->where('user_id', $userId)
             ->delete();
 
+        $this->broadcastUnreadCountForUser((int) $userId, (int) $chatId);
+
         return view('chats.show', compact(
             'chat',
             'otherUser',
@@ -581,7 +611,14 @@ class ChatController extends Controller
     public function markAsRead($notificationId)
     {
         $notification = Auth::user()->notifications()->findOrFail($notificationId);
+        $chatId = (int) ($notification->message?->chat_id ?? 0);
+        $userId = (int) Auth::id();
         $notification->delete();
+
+        if ($chatId > 0) {
+            $this->broadcastUnreadCountForUser($userId, $chatId);
+        }
+
         return redirect()->back();
     }
 

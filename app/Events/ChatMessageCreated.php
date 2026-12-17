@@ -11,8 +11,8 @@ use Illuminate\Queue\SerializesModels;
 /**
  * Real-time notification that a chat message was created.
  *
- * Only identifiers and timestamps are broadcast. Encrypted content, IPFS CIDs,
- * attachment metadata and encryption keys are deliberately excluded.
+ * Only identifiers, sender display name and timestamps are broadcast.
+ * Encrypted content, IPFS CIDs, attachment metadata and encryption keys are excluded.
  */
 class ChatMessageCreated implements ShouldBroadcastNow
 {
@@ -24,6 +24,7 @@ class ChatMessageCreated implements ShouldBroadcastNow
         public int $chatId,
         public int $messageId,
         public int $senderId,
+        public string $senderName,
         public ?int $topicId,
         public string $createdAt,
     ) {
@@ -47,6 +48,7 @@ class ChatMessageCreated implements ShouldBroadcastNow
             'chat_id' => $this->chatId,
             'message_id' => $this->messageId,
             'sender_id' => $this->senderId,
+            'sender_name' => $this->senderName,
             'topic_id' => $this->topicId,
             'created_at' => $this->createdAt,
         ];

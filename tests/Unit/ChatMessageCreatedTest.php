@@ -14,6 +14,7 @@ class ChatMessageCreatedTest extends TestCase
             chatId: 12,
             messageId: 345,
             senderId: 67,
+            senderName: 'Test Sender',
             topicId: 8,
             createdAt: '2026-11-24T10:00:00+00:00',
         );
@@ -30,6 +31,7 @@ class ChatMessageCreatedTest extends TestCase
             'chat_id' => 12,
             'message_id' => 345,
             'sender_id' => 67,
+            'sender_name' => 'Test Sender',
             'topic_id' => 8,
             'created_at' => '2026-11-24T10:00:00+00:00',
         ], $payload);

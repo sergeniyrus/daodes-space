@@ -12,3 +12,8 @@ Broadcast::channel('chat.{chatId}', function ($user, $chatId) {
         ];
     }
 });
+
+// A user may subscribe only to their own unread-count notification channel.
+Broadcast::channel('user.{userId}', function ($user, $userId) {
+    return (int) $user->id === (int) $userId;
+});
