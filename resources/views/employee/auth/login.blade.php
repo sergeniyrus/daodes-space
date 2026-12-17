@@ -40,7 +40,7 @@
         <input id="employee-password" class="employee-auth-input" type="password" name="password" autocomplete="current-password" required>
         @error('password') <div class="employee-auth-error">{{ $message }}</div> @enderror
         <label style="display:flex;align-items:center;gap:9px;margin-top:16px;color:#ddd;font-size:.9rem;">
-            <input type="checkbox" name="remember" value="1" checked style="width:17px;height:17px;accent-color:gold;">
+            <input id="employee-remember" type="checkbox" name="remember" value="1" checked style="width:17px;height:17px;accent-color:gold;">
             Запомнить меня на этом устройстве (30 дней)
         </label>
         <button type="submit" class="employee-auth-button">Войти</button>
@@ -60,6 +60,7 @@
     const code = document.getElementById('employee-qr-code');
     const message = document.getElementById('employee-qr-message');
     const retry = document.getElementById('employee-qr-retry');
+    const rememberCheckbox = document.getElementById('employee-remember');
     if (!start || !panel) return;
 
     const csrf = @json(csrf_token());
@@ -131,7 +132,8 @@
             const response = await fetch(createUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: {'Accept': 'application/json', 'X-CSRF-TOKEN': csrf}
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf},
+                body: JSON.stringify({ remember: !!rememberCheckbox?.checked })
             });
             const data = await response.json();
             if (!response.ok || !data.challenge_id || !data.confirm_url || !data.browser_key) {
