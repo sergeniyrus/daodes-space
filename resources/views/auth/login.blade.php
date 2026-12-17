@@ -120,6 +120,7 @@ function togglePasswordVisibility() {
     const codeBox = document.getElementById('qr-login-code');
     const message = document.getElementById('qr-login-message');
     const retryButton = document.getElementById('qr-login-retry');
+    const rememberCheckbox = document.querySelector('input[name="remember"]');
     if (!startButton || !panel) return;
 
     const csrfToken = @json(csrf_token());
@@ -190,7 +191,8 @@ function togglePasswordVisibility() {
             const response = await fetch(createUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ remember: !!rememberCheckbox?.checked })
             });
             const data = await response.json();
             if (!response.ok || !data.challenge_id || !data.confirm_url || !data.browser_key) {
