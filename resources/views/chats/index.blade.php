@@ -1281,12 +1281,23 @@
                                     </span>
                                 @endif
 
-                                <a
-                                    href="{{ route('chats.show', $chat->id) }}"
-                                    class="chat-name-link"
-                                >
-                                    {{ $chat->getChatNameForUser(auth()->id()) }}
-                                </a>
+                                <div class="chat-main-info">
+                                    <a
+                                        href="{{ route('chats.show', $chat->id) }}"
+                                        class="chat-name-link"
+                                    >
+                                        {{ $chat->getChatNameForUser(auth()->id()) }}
+                                    </a>
+                                    @if ($chat->latestMessage)
+                                        <div class="chat-last-message">
+                                            <span class="chat-last-message-author">{{ $chat->latestMessage->sender?->name ?? __('chats.last_message') }}</span>
+                                            <span class="chat-last-message-separator" aria-hidden="true">·</span>
+                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}" title="{{ $chat->latestMessage->created_at?->format('d.m.Y H:i') }}">{{ $chat->latestMessage->created_at?->format($chat->latestMessage->created_at->isToday() ? 'H:i' : 'd.m') }}</time>
+                                        </div>
+                                    @else
+                                        <div class="chat-last-message chat-last-message-empty">{{ __('chats.no_messages_yet') }}</div>
+                                    @endif
+                                </div>
 
                                 <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
 <select class="chat-folder-select" data-chat-id="{{ $chat->id }}" data-current="{{ $chatFolderPreferences[$chat->id] ?? '' }}" aria-label="Папка чата">
@@ -1439,12 +1450,23 @@
                                     >
                                 @endif
 
-                                <a
-                                    href="{{ route('chats.show', $chat->id) }}"
-                                    class="chat-name-link"
-                                >
-                                    {{ $chat->getChatNameForUser(auth()->id()) }}
-                                </a>
+                                <div class="chat-main-info">
+                                    <a
+                                        href="{{ route('chats.show', $chat->id) }}"
+                                        class="chat-name-link"
+                                    >
+                                        {{ $chat->getChatNameForUser(auth()->id()) }}
+                                    </a>
+                                    @if ($chat->latestMessage)
+                                        <div class="chat-last-message">
+                                            <span class="chat-last-message-author">{{ $chat->latestMessage->sender?->name ?? __('chats.last_message') }}</span>
+                                            <span class="chat-last-message-separator" aria-hidden="true">·</span>
+                                            <time datetime="{{ $chat->latestMessage->created_at?->toIso8601String() }}" title="{{ $chat->latestMessage->created_at?->format('d.m.Y H:i') }}">{{ $chat->latestMessage->created_at?->format($chat->latestMessage->created_at->isToday() ? 'H:i' : 'd.m') }}</time>
+                                        </div>
+                                    @else
+                                        <div class="chat-last-message chat-last-message-empty">{{ __('chats.no_messages_yet') }}</div>
+                                    @endif
+                                </div>
 
                                 <button type="button" class="chat-favorite-toggle" data-chat-id="{{ $chat->id }}" data-favorite="{{ ($chatPreferences[$chat->id] ?? false) ? '1' : '0' }}" aria-label="{{ ($chatPreferences[$chat->id] ?? false) ? 'Убрать из избранного' : 'Добавить в избранное' }}" title="{{ ($chatPreferences[$chat->id] ?? false) ? 'В избранном' : 'Избранное' }}">★</button>
 <select class="chat-folder-select" data-chat-id="{{ $chat->id }}" data-current="{{ $chatFolderPreferences[$chat->id] ?? '' }}" aria-label="Папка чата">
