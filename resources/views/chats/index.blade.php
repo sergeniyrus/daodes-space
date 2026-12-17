@@ -7,7 +7,7 @@
 @endpush
 
 @section('main')
-<div id="messengerAppRoot" data-messenger-root data-label-last-message="{{ __('chats.last_message') }}">
+<div id="messengerAppRoot" data-messenger-root data-user-id="{{ auth()->id() }}" data-label-last-message="{{ __('chats.last_message') }}">
 
 
 <style>
