@@ -130,6 +130,7 @@ function togglePasswordVisibility() {
     let pollTimer = null;
     let activeChallenge = null;
     let activeBrowserKey = null;
+    let creatingChallenge = false;
 
     function stopPolling() {
         if (pollTimer) window.clearTimeout(pollTimer);
@@ -179,6 +180,12 @@ function togglePasswordVisibility() {
     }
 
     async function createChallenge() {
+        // Prevent rapid repeated clicks from creating multiple challenges and exhausting
+        // the server-side rate limit.
+        if (creatingChallenge) return;
+        creatingChallenge = true;
+        startButton.disabled = true;
+        retryButton.disabled = true;
         stopPolling();
         activeChallenge = null;
         activeBrowserKey = null;
@@ -216,6 +223,10 @@ function togglePasswordVisibility() {
             pollStatus();
         } catch (error) {
             showExpired(error.message || 'Не удалось создать QR-код.');
+        } finally {
+            creatingChallenge = false;
+            startButton.disabled = false;
+            retryButton.disabled = false;
         }
     }
 
