@@ -71,6 +71,11 @@ onMessengerPageMounted(() => {
         if (!/^\d+$/.test(chatId)) return;
         echo.join('chat.' + chatId).listen('.chat.message.created', event => {
             if (String(event.chat_id) !== chatId || !event.created_at) return;
+            const incomingTimestamp = Date.parse(event.created_at);
+            const currentTimestamp = Date.parse(row.dataset.lastMessageAt || '');
+            if (!Number.isFinite(incomingTimestamp)) return;
+            if (Number.isFinite(currentTimestamp) && incomingTimestamp < currentTimestamp) return;
+            row.dataset.lastMessageAt = event.created_at;
             const formatted = formatChatListTimestamp(event.created_at);
             if (!formatted) return;
             const info = row.querySelector('.chat-main-info');
