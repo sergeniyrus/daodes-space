@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Employee;
 use App\Http\Controllers\Controller;
 use App\Models\OrganizationEmployee;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,15 @@ class EmployeeQrLoginController extends Controller
 
     public function confirm(string $challenge): View
     {
+        $employee = Auth::guard('employee')->user();
+
+        abort_unless(
+            $employee instanceof OrganizationEmployee
+                && $employee->phone_verified_at
+                && $employee->activeMemberships()->exists(),
+            403
+        );
+
         $record = DB::table('employee_web_qr_login_challenges')
             ->where('id', $challenge)
             ->where('status', 'pending')
@@ -58,7 +68,56 @@ class EmployeeQrLoginController extends Controller
         return view('employee.auth.qr-confirm', [
             'challenge' => $challenge,
             'browserName' => $record->browser_name ?: 'Неизвестный браузер',
+            'employeeName' => $employee->name ?: $employee->phone,
         ]);
+    }
+
+    public function approveFromBrowser(Request $request, string $challenge): RedirectResponse
+    {
+        $employee = Auth::guard('employee')->user();
+
+        abort_unless(
+            $employee instanceof OrganizationEmployee
+                && $employee->phone_verified_at
+                && $employee->activeMemberships()->exists(),
+            403
+        );
+
+        $approved = DB::transaction(function () use ($challenge, $employee) {
+            $record = DB::table('employee_web_qr_login_challenges')
+                ->where('id', $challenge)
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$record
+                || $record->status !== 'pending'
+                || now()->greaterThanOrEqualTo($record->expires_at)
+            ) {
+                return false;
+            }
+
+            DB::table('employee_web_qr_login_challenges')
+                ->where('id', $challenge)
+                ->update([
+                    'approved_employee_id' => $employee->id,
+                    'status' => 'approved',
+                    'approved_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            return true;
+        });
+
+        if (!$approved) {
+            return redirect()->route('employee.login')
+                ->withErrors([
+                    'qr' => 'Запрос входа уже подтверждён или срок его действия истёк. Создайте новый QR-код.',
+                ]);
+        }
+
+        return redirect()->route('employee.dashboard')
+            ->with('status', 'Вход на компьютере подтверждён.');
     }
 
     public function status(Request $request, string $challenge): JsonResponse
