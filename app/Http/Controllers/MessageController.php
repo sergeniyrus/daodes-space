@@ -642,6 +642,7 @@ class MessageController extends Controller
                     chatId: (int) $chat->id,
                     messageId: (int) $message->id,
                     senderId: (int) $message->sender_id,
+                    senderName: (string) $sender->name,
                     topicId: $message->topic_id ? (int) $message->topic_id : null,
                     createdAt: $message->created_at->toIso8601String(),
                 ));
