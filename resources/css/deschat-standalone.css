@@ -1175,3 +1175,62 @@ body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-create-wrapper .
         transition: none;
     }
 }
+
+
+/* Last-message metadata: sender and local display time only.
+ * Message bodies stay encrypted and are never fetched for the chat index.
+ */
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-main-info {
+    display: flex;
+    flex: 1 1 190px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-main-info .chat-name-link {
+    width: 100%;
+    flex: 0 1 auto;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--deschat-app-muted);
+    font-size: .76rem;
+    line-height: 1.35;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message-author {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--deschat-app-muted);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message-separator {
+    flex: 0 0 auto;
+    opacity: .65;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message time {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--deschat-app-muted);
+    font-size: .72rem;
+    font-variant-numeric: tabular-nums;
+}
+body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message-empty {
+    font-style: italic;
+    opacity: .75;
+}
+@media (max-width: 760px) {
+    body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-main-info {
+        flex-basis: calc(100% - 58px);
+    }
+    body.deschat-standalone:not(.chat-page) #messengerAppRoot .chat-last-message {
+        font-size: .73rem;
+    }
+}
