@@ -1265,7 +1265,7 @@
 
                 @foreach ($groupChats as $chat)
 
-                    <tr class="chat-row" data-chat-id="{{ $chat->id }}">
+                    <tr class="chat-row" data-chat-id="{{ $chat->id }}" data-last-message-at="{{ $chat->latestMessage?->created_at?->toIso8601String() }}">
 
                         {{-- =================================================
                              НАЗВАНИЕ + СЧЁТЧИК
@@ -1424,7 +1424,7 @@
 
                 @foreach ($privateChats as $chat)
 
-                    <tr class="chat-row private-chat-row" data-chat-id="{{ $chat->id }}">
+                    <tr class="chat-row private-chat-row" data-chat-id="{{ $chat->id }}" data-last-message-at="{{ $chat->latestMessage?->created_at?->toIso8601String() }}">
 
                         {{-- =================================================
                              НАЗВАНИЕ + СЧЁТЧИК
