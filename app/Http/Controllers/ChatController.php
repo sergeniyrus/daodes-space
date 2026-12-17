@@ -355,7 +355,7 @@ class ChatController extends Controller
                 chatId: $chatId,
                 unreadCount: $unreadCount,
             ));
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Log::warning('Chat unread-count refresh broadcast failed', [
                 'chat_id' => $chatId,
                 'user_id' => $userId,
