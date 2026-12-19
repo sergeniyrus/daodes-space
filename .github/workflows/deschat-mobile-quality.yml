@@ -49,10 +49,16 @@ jobs:
           set -o pipefail
           npx expo config --type public 2>&1 | tee -a deschat-mobile-quality.log
 
+      - name: Expo package version diagnostics
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx expo install --check 2>&1 | tee -a deschat-mobile-quality.log
+
       - name: Expo dependency diagnostics
         run: |
           set -o pipefail
-          npx expo-doctor 2>&1 | tee -a deschat-mobile-quality.log
+          npx expo-doctor --verbose 2>&1 | tee -a deschat-mobile-quality.log
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
