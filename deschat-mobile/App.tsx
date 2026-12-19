@@ -397,7 +397,7 @@ export default function App() {
             catch { plaintext = 'Не удалось расшифровать сообщение.'; }
           }
         }
-        return { ...message, plaintext };
+        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
       }));
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
@@ -428,7 +428,7 @@ export default function App() {
             catch { plaintext = 'Не удалось расшифровать сообщение.'; }
           }
         }
-        return { ...message, plaintext };
+        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
       });
       setMessages(previous => [...decoded, ...previous]);
     } catch (exception) {
