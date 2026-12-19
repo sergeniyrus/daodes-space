@@ -249,11 +249,19 @@ export async function sendEncryptedMessage(
   message: string,
   nonce: string,
   keyEpoch: number,
+  messageType = 'text',
+  attachmentUploadIds?: number[],
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
     token,
-    body: { message, nonce, key_epoch: keyEpoch, message_type: 'text' },
+    body: {
+      message,
+      nonce,
+      key_epoch: keyEpoch,
+      message_type: messageType,
+      ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
+    },
   });
 }
 
@@ -361,4 +369,34 @@ export async function rotateChatKey(
     headers: { 'X-DAODES-DEVICE-ID': deviceId },
     body: { expected_epoch: expectedEpoch, encrypted_device_keys: encryptedDeviceKeys },
   });
+}
+
+export async function uploadEncryptedAttachment(
+  token: string,
+  chatId: number,
+  file: { uri: string; name: string; mimeType: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
+): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
+  const form = new FormData();
+  form.append('file', {
+    uri: file.uri,
+    name: file.name,
+    type: file.mimeType,
+  } as unknown as Blob);
+  form.append('media_type', file.mediaType);
+  form.append('original_file_name', file.name);
+  form.append('encrypted', '1');
+
+  const response = await fetch(`${API_BASE}/conversations/${chatId}/attachments`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки: ${response.status}`);
+  }
+  return data as { status: string; upload_id: number; media_type: string; byte_size: number };
 }
