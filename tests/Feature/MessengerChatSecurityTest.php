@@ -389,6 +389,40 @@ class MessengerChatSecurityTest extends TestCase
             ->assertJsonPath('key_epochs.1.encrypted_key', $deviceCiphertext);
     }
 
+    public function test_recovery_inventory_reports_missing_envelopes_without_exposing_or_mutating_keys(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = Chat::create(['name' => 'Recovery inventory test', 'type' => 'group', 'initiator_id' => $owner->id]);
+        $chat->users()->attach($owner->id, ['role' => 'owner']);
+        $chat->users()->attach($member->id, ['role' => 'member']);
+
+        $deviceUuid = (string) Str::uuid();
+        $this->createDevice($member, $deviceUuid);
+
+        $response = $this->actingAs($member)
+            ->withHeaders(['X-DAODES-DEVICE-ID' => $deviceUuid])
+            ->getJson('/messenger/devices/recovery-status')
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('current_device_registered', true)
+            ->assertJsonPath('active_device_count', 1)
+            ->assertJsonPath('chat_count', 1)
+            ->assertJsonPath('recoverable_chat_count', 0)
+            ->assertJsonPath('chats.0.chat_id', $chat->id)
+            ->assertJsonPath('chats.0.current_epoch', 1)
+            ->assertJsonPath('chats.0.current_device_has_key', false)
+            ->assertJsonPath('chats.0.active_devices_with_current_key', 0)
+            ->assertJsonPath('chats.0.legacy_account_key_available', false)
+            ->assertJsonPath('chats.0.recoverable_from_registered_device', false)
+            ->assertJsonPath('chats.0.recoverable_from_legacy_key', false);
+
+        $this->assertStringNotContainsString('encrypted_key', $response->getContent());
+        $this->assertStringNotContainsString('encrypted_private_key', $response->getContent());
+        $this->assertDatabaseCount('chat_device_keys', 0);
+        $this->assertDatabaseCount('chat_member_keys', 0);
+    }
+
     private function createDevice(User $user, ?string $uuid = null): int
     {
         return (int) DB::table('chat_devices')->insertGetId([
