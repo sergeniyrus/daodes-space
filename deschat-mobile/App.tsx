@@ -140,6 +140,21 @@ type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: 
 
 registerGlobals();
 
+async function cleanupTemporaryPlaintextFiles() {
+  const directory = FileSystem.cacheDirectory;
+  if (!directory) return;
+  try {
+    const names = await FileSystem.readDirectoryAsync(directory);
+    await Promise.all(
+      names
+        .filter(name => name.startsWith('deschat-plaintext-'))
+        .map(name => FileSystem.deleteAsync(`${directory}${name}`, { idempotent: true })),
+    );
+  } catch {
+    // Cache cleanup is best-effort; the encrypted source files remain untouched.
+  }
+}
+
 const colors = {
   background: '#090D14',
   surface: '#111A25',
@@ -353,6 +368,7 @@ function NativeCallRoomContent({ onLeave }: { onLeave: () => void }) {
 }
 
 export default function App() {
+  useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -923,7 +939,7 @@ export default function App() {
       encrypted.fill(0);
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const safeName = message.attachmentData.file_name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
-      const fileUri = `${FileSystem.cacheDirectory}${Date.now()}-${safeName}`;
+      const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-attachment-${Date.now()}-${safeName}`;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(decrypted), {
         encoding: FileSystem.EncodingType.Base64,
       });
@@ -1411,7 +1427,7 @@ export default function App() {
       encryptedMedia.fill(0);
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
-      const fileUri = `${FileSystem.cacheDirectory}channel-story-${story.id}-${Date.now()}.${extension}`;
+      const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-channel-story-${story.id}-${Date.now()}.${extension}`;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), { encoding: FileSystem.EncodingType.Base64 });
       plaintext.fill(0);
       plaintext = null;
@@ -1571,7 +1587,7 @@ export default function App() {
       encryptedMedia.fill(0);
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
-      const fileUri = `${FileSystem.cacheDirectory}story-${story.id}-${Date.now()}.${extension}`;
+      const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-story-${story.id}-${Date.now()}.${extension}`;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), {
         encoding: FileSystem.EncodingType.Base64,
       });
