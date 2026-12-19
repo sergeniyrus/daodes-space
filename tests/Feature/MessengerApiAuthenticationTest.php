@@ -123,10 +123,20 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertJsonPath('0.name', 'Important')
             ->assertJsonPath('0.chats_count', 1);
 
+        $topic = $this->withToken($token)
+            ->postJson("/api/messenger/v1/chats/{$chat->id}/topics", ['name' => 'Planning'])
+            ->assertCreated()
+            ->json('topic');
+
+        $this->withToken($token)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/messages?topic_id={$topic['id']}")
+            ->assertOk();
+
         $this->withToken($token)
             ->getJson("/api/messenger/v1/conversations/{$chat->id}")
             ->assertOk()
-            ->assertJsonPath('conversation.id', $chat->id);
+            ->assertJsonPath('conversation.id', $chat->id)
+            ->assertJsonPath('conversation.topics.0.name', 'Planning');
 
         $outsider = $this->createUser();
         $outsiderToken = $outsider->createToken('DESChat outsider', ['messenger:access'])->plainTextToken;
