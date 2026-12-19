@@ -1,3 +1,4 @@
+import 'fast-text-encoding';
 import nacl from 'tweetnacl';
 import { getRandomBytes } from 'expo-crypto';
 import { fromByteArray, toByteArray } from 'base64-js';
