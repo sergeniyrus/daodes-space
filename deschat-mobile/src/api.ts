@@ -1003,3 +1003,17 @@ export async function createSavedMessages(
     body: { encrypted_device_keys: encryptedDeviceKeys },
   });
 }
+
+export async function reportMessage(
+  token: string,
+  chatId: number,
+  messageId: number,
+  messageText: string,
+  reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other',
+): Promise<void> {
+  await request(`/chats/${chatId}/messages/${messageId}/reports`, {
+    method: 'POST',
+    token,
+    body: { message_text: messageText, reason },
+  });
+}
