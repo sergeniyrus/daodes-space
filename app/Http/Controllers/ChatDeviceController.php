@@ -178,6 +178,46 @@ class ChatDeviceController extends Controller
     }
 
     /**
+     * Return one device's account-seed-encrypted private-key backup after a fresh
+     * client-side Seed v2 proof. The server never decrypts or receives the seed.
+     */
+    public function recoveryBackup(Request $request, string $deviceUuid)
+    {
+        $verifiedAt = (int) $request->session()->get('messenger_device_seed_verified_at', 0);
+        abort_if(
+            $verifiedAt < now()->subMinutes(5)->timestamp || $verifiedAt > now()->timestamp,
+            403,
+            'Повторно подтвердите владение ключом аккаунта.'
+        );
+
+        $device = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first([
+                'device_uuid',
+                'public_key',
+                'encrypted_private_key',
+                'nonce',
+            ]);
+
+        abort_unless($device, 404, 'Активное устройство для восстановления не найдено.');
+        abort_unless(
+            $device->encrypted_private_key && $device->nonce && $device->public_key,
+            404,
+            'Для устройства нет резервной копии ключа.'
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'device_uuid' => $device->device_uuid,
+            'public_key' => $device->public_key,
+            'encrypted_private_key' => $device->encrypted_private_key,
+            'nonce' => $device->nonce,
+        ]);
+    }
+
+    /**
      * Read-only recovery inventory. Never returns encrypted key material or message content.
      * This endpoint helps distinguish a missing device envelope from a missing recovery source.
      */
