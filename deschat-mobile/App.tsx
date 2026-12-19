@@ -824,6 +824,12 @@ export default function App() {
           },
         });
         channel = pusher.subscribe(channelName);
+        channel.bind('pusher:subscription_succeeded', () => {
+          if (!cancelled) setPollingInterval(60000);
+        });
+        channel.bind('pusher:subscription_error', () => {
+          if (!cancelled) setPollingInterval(5000);
+        });
         channel.bind('chat.message.created', event => {
           if (cancelled || Number(event.chat_id) !== Number(selectedConversation.id)) return;
           if (activeTopicId && Number(event.topic_id || 0) !== Number(activeTopicId)) return;
@@ -842,6 +848,8 @@ export default function App() {
     return () => {
       cancelled = true;
       channel?.unbind('chat.message.created');
+      channel?.unbind('pusher:subscription_succeeded');
+      channel?.unbind('pusher:subscription_error');
       pusher?.connection.unbind('state_change');
       pusher?.unsubscribe(channelName);
       pusher?.disconnect();
