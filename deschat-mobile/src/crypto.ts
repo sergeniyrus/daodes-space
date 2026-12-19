@@ -106,13 +106,13 @@ export function decryptMessagePayload(payload: string, chatKey: Uint8Array): str
   return decoder.decode(plaintext);
 }
 
-export function encryptMessagePayload(plaintext: string, chatKey: Uint8Array) {
+export function encryptMessagePayload(plaintext: string, chatKey: Uint8Array, keyEpoch = 1) {
   const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
   const ciphertext = nacl.secretbox(encoder.encode(plaintext), nonce, chatKey);
   if (!ciphertext) throw new Error('Не удалось зашифровать сообщение.');
   return {
     message: encodeBase64(ciphertext),
     nonce: encodeBase64(nonce),
-    keyEpoch: 1,
+    keyEpoch,
   };
 }
