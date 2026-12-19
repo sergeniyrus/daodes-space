@@ -263,6 +263,8 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::post('/chats/{chat}/channel-photo', [\App\Http\Controllers\ChatChannelSettingsController::class, 'photo'])->whereNumber('chat')->middleware('throttle:10,1')->name('channel.photo');
 
         // Chat notification preferences and public key discovery.
+        Route::get('/realtime/config', [\App\Http\Controllers\Api\Messenger\V1\RealtimeController::class, 'config'])->name('realtime.config');
+        Route::post('/broadcasting/auth', [\App\Http\Controllers\Api\Messenger\V1\RealtimeController::class, 'auth'])->name('broadcasting.auth');
         Route::get('/notifications', [\App\Http\Controllers\ChatController::class, 'notificationsApi'])->name('notifications.index');
         Route::post('/notifications/{notification}/mark-as-read', [\App\Http\Controllers\ChatController::class, 'markAsReadApi'])->whereNumber('notification')->name('notifications.read');
         Route::post('/chat-call-push/devices/status', [\App\Http\Controllers\ChatCallPushDeviceController::class, 'status'])->middleware('throttle:30,1')->name('call-push.status');
