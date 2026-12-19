@@ -43,6 +43,26 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_authenticated_messenger_app_can_approve_primary_account_web_qr_login(): void
+    {
+        $user = $this->createUser();
+        $challenge = $this->postJson('/login/qr')
+            ->assertOk()
+            ->json('challenge_id');
+
+        $token = $user->createToken('DESChat QR approval', ['messenger:access'])->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/auth/qr/{$challenge}/approve")
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'approved_user_id' => $user->id,
+            'status' => 'approved',
+        ]);
+    }
+
     public function test_messenger_login_rejects_invalid_password_without_issuing_token(): void
     {
         $user = $this->createUser();
