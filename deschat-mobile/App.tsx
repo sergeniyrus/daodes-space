@@ -17,6 +17,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { AudioSession, LiveKitRoom, VideoTrack, isTrackReference, registerGlobals, RNKeyProvider, RNE2EEManager, useRoomContext, useTracks } from '@livekit/react-native';
 import { Room, RoomEvent, Track } from 'livekit-client';
+import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import {
   acceptContactRequest,
@@ -2813,6 +2814,15 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  recoveryCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
+  recoveryDetail: { backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 14, marginTop: 16 },
+  welcome: { color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: '800', marginBottom: 10 },
+  nextTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 8 },
+  folderFilters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 },
+  folderChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: colors.surface },
+  folderChipActive: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  folderChipText: { color: colors.text, fontSize: 11, fontWeight: '700' },
+  conversationActions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 8 },
   callScreen: { flex: 1, backgroundColor: colors.background, paddingTop: 54, paddingHorizontal: 18 },
   callTitle: { color: colors.text, fontSize: 23, fontWeight: '800', textAlign: 'center' },
   callSubtitle: { color: colors.accent, fontSize: 12, textAlign: 'center', marginTop: 6, marginBottom: 16 },
