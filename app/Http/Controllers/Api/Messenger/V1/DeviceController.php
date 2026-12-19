@@ -283,6 +283,89 @@ class DeviceController extends Controller
         ]);
     }
 
+    public function revoke(Request $request, int $device): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_id' => ['required', 'uuid'],
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+
+        $userId = (int) $request->user()->id;
+        abort_unless(
+            $this->consumeChallenge($userId, $validated['challenge_id'], $validated['public_key'], $validated['challenge_response']),
+            403,
+            'Подтверждение Seed v2 недействительно или истекло.'
+        );
+        $storedPublicKey = $request->user()->profile?->public_key;
+        abort_unless(
+            $storedPublicKey && hash_equals((string) $storedPublicKey, $validated['public_key']),
+            409,
+            'Публичный ключ не совпадает с Seed v2 этого аккаунта.'
+        );
+
+        $candidate = DB::table('chat_devices')
+            ->where('id', $device)
+            ->where('user_id', $userId)
+            ->first();
+        abort_unless($candidate, 404, 'Устройство не найдено.');
+        abort_if($candidate->revoked_at, 409, 'Устройство уже отозвано.');
+
+        $chatIds = DB::table('chat_user')
+            ->where('user_id', $userId)
+            ->orderBy('chat_id')
+            ->pluck('chat_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        $deleted = DB::transaction(function () use ($device, $userId, $chatIds) {
+            if ($chatIds->isNotEmpty()) {
+                DB::table('chats')->whereIn('id', $chatIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            }
+
+            $record = DB::table('chat_devices')
+                ->where('id', $device)
+                ->where('user_id', $userId)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($record, 404, 'Устройство не найдено.');
+            abort_if($record->revoked_at, 409, 'Устройство уже отозвано.');
+
+            $now = now();
+            foreach ($chatIds as $chatId) {
+                $epoch = DB::table('chat_key_epochs')->where('chat_id', $chatId)->lockForUpdate()->first();
+                if (!$epoch) {
+                    DB::table('chat_key_epochs')->insert([
+                        'chat_id' => $chatId,
+                        'current_epoch' => 1,
+                        'rotation_required' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                } else {
+                    DB::table('chat_key_epochs')->where('chat_id', $chatId)->update([
+                        'rotation_required' => true,
+                        'updated_at' => $now,
+                    ]);
+                }
+            }
+
+            DB::table('chat_devices')->where('id', $record->id)->update([
+                'revoked_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return DB::table('chat_device_keys')->where('device_id', $record->id)->delete();
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'deleted_envelopes' => $deleted,
+            'affected_chat_count' => $chatIds->count(),
+            'message' => 'Устройство отозвано. В затронутых чатах требуется ротация ключей.',
+        ]);
+    }
+
     private function consumeChallenge(int $userId, string $challengeId, string $publicKey, string $response): bool
     {
         $key = $this->challengeCacheKey($userId, $challengeId);
