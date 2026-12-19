@@ -756,3 +756,66 @@ export async function uploadEncryptedStory(
   }
   return data as { status: string; story_id: number };
 }
+
+export type MessengerMeeting = {
+  id: number;
+  chat_id: number;
+  organizer_id: number;
+  encrypted_title: string;
+  title_nonce: string;
+  encrypted_description: string | null;
+  description_nonce: string | null;
+  starts_at: string;
+  duration_minutes: number;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  response: 'accepted' | 'pending' | 'maybe' | 'declined';
+  response_counts: { accepted: number; maybe: number; declined: number };
+};
+
+export async function getMeetings(token: string, chatId: number): Promise<MessengerMeeting[]> {
+  return request<MessengerMeeting[]>(`/chats/${chatId}/meetings`, { token });
+}
+
+export async function createMeeting(
+  token: string,
+  chatId: number,
+  payload: {
+    encrypted_title: string;
+    title_nonce: string;
+    starts_at: string;
+    duration_minutes: number;
+  },
+): Promise<{ status: string; meeting_id: number }> {
+  return request(`/chats/${chatId}/meetings`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export async function respondToMeeting(
+  token: string,
+  meetingId: number,
+  response: 'accepted' | 'maybe' | 'declined',
+): Promise<void> {
+  await request(`/meetings/${meetingId}/response`, {
+    method: 'POST',
+    token,
+    body: { response },
+  });
+}
+
+export async function deleteMeeting(token: string, meetingId: number): Promise<void> {
+  await request(`/meetings/${meetingId}`, { method: 'DELETE', token });
+}
+
+export async function getLiveKitMeetingToken(
+  token: string,
+  meetingId: number,
+): Promise<{ server_url: string; token: string; room: string; identity: string; expires_at: string; e2ee_required: boolean }> {
+  return request(`/meetings/${meetingId}/livekit-token`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
