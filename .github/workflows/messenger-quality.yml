@@ -75,6 +75,7 @@ jobs:
           php -l tests/Feature/MessengerApiAuthenticationTest.php
           php -l routes/web.php
           php -l routes/api.php
+          php -l config/broadcasting.php
           php -l routes/channels.php
 
       - name: Verify versioned Messenger routes
