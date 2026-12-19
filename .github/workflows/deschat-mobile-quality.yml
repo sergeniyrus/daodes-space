@@ -38,7 +38,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Initialize sanitized test log
-        run: : > deschat-mobile-quality.log
+        run: touch deschat-mobile-quality.log
 
       - name: TypeScript checks
         run: npx tsc --noEmit 2>&1 | tee -a deschat-mobile-quality.log
