@@ -38,6 +38,14 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'success');
 
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'token' => hash('sha256', $token),
+        ]);
+
+        // Each HTTP request in production gets a fresh guard instance. Reset the
+        // cached test guard to model the next independent native-app request.
+        Auth::forgetGuards();
+
         $this->withToken($token)
             ->getJson('/api/messenger/v1/me')
             ->assertUnauthorized();
