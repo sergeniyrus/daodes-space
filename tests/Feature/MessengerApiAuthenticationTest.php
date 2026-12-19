@@ -332,6 +332,19 @@ class MessengerApiAuthenticationTest extends TestCase
         $this->assertDatabaseCount('chat_device_keys', 2);
     }
 
+    public function test_messenger_notifications_endpoint_returns_json_for_native_clients(): void
+    {
+        $user = $this->createUser();
+        $token = $user->createToken('DESChat notifications', ['messenger:access'])->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('unread_count', 0)
+            ->assertJsonCount(0, 'notifications');
+    }
+
     public function test_messenger_login_rejects_invalid_password_without_issuing_token(): void
     {
         $user = $this->createUser();
