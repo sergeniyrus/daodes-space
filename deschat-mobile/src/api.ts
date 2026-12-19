@@ -127,6 +127,7 @@ export type Conversation = {
   is_favorite: boolean;
   folder_id: number | null;
   current_role?: string;
+  topics?: ChatTopic[];
   participants: Array<{ id: number; name: string; nickname: string | null; avatar_url: string | null; role: string | null }>;
   latest_message: { id: number; sender_id: number; sender_name: string | null; message_type: string; key_epoch: number; created_at: string } | null;
 };
