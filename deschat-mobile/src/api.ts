@@ -1,5 +1,4 @@
-const API_BASE =
-  process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1';
+const API_BASE = 'https://daodes.space/api/messenger/v1';
 
 export type MessengerUser = {
   id: number;
