@@ -198,7 +198,10 @@ function NativeGroupCallScreen({
 }) {
   const [audioReady, setAudioReady] = useState(false);
   const sharedKey = encodeBase64(chatKey);
-  const { e2eeManager } = useRNE2EEManager({ sharedKey });
+  const { e2eeManager } = useRNE2EEManager({
+    sharedKey,
+    keyProviderOptions: { ratchetWindowSize: 0, failureTolerance: -1 },
+  });
 
   useEffect(() => {
     let active = true;
