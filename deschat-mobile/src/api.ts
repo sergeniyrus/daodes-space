@@ -238,8 +238,9 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
   };
 }
 
-export async function getMessages(token: string, chatId: number): Promise<EncryptedMessage[]> {
-  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages`, { token });
+export async function getMessages(token: string, chatId: number, beforeId?: number): Promise<EncryptedMessage[]> {
+  const suffix = beforeId ? `?before_id=${beforeId}` : '';
+  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages${suffix}`, { token });
 }
 
 export async function sendEncryptedMessage(
