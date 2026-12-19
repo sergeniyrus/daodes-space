@@ -83,7 +83,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr';
+type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 const colors = {
@@ -189,6 +189,8 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
   const [passphrase, setPassphrase] = useState('');
+  const [unlockMnemonic, setUnlockMnemonic] = useState('');
+  const [unlockPassphrase, setUnlockPassphrase] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [generatedSeed, setGeneratedSeed] = useState(false);
   const [backupConfirmed, setBackupConfirmed] = useState(false);
@@ -300,6 +302,29 @@ export default function App() {
     }
   };
 
+  const handleUnlockLegacySeed = async () => {
+    if (!user || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    let secret: Uint8Array | null = null;
+    try {
+      secret = deriveAccountSecret(unlockMnemonic, unlockPassphrase);
+      const publicKey = encodeBase64(nacl.scalarMult.base(secret));
+      if (publicKey !== user.public_key) {
+        throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
+      }
+      setAccountSecret(secret.slice());
+      setUnlockMnemonic('');
+      setUnlockPassphrase('');
+      await openConversation(selectedConversation, secret);
+    } catch (exception) {
+      secret?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось разблокировать старые ключи.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleGenerateSeed = () => {
     try {
       const generated = generateNewSeed();
@@ -396,7 +421,7 @@ export default function App() {
     }
   };
 
-  const openConversation = async (conversation: Conversation) => {
+  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     setBusy(true);
     setError('');
@@ -414,10 +439,18 @@ export default function App() {
             initiator_public_key: keyData.initiator_public_key,
             key_scope: keyData.key_scope,
           }];
-      const keys = decryptChatKeyEnvelopes(epochs, devicePrivateKey, accountSecret ?? undefined);
+      const activeAccountSecret = accountSecretOverride ?? accountSecret ?? undefined;
+      const keys = decryptChatKeyEnvelopes(epochs, devicePrivateKey, activeAccountSecret);
       const epoch = Number(details.conversation.current_epoch || keyData.key_epoch || 1);
       const activeKey = keys.get(epoch);
       if (!activeKey) {
+        const hasAccountEnvelope = epochs.some(envelope => envelope.key_scope === 'account');
+        if (hasAccountEnvelope && !activeAccountSecret) {
+          setSelectedConversation(conversation);
+          setScreen('unlockSeed');
+          setError('Для старых сообщений нужен Seed v2. Введите 24 слова и passphrase; они останутся только в памяти устройства.');
+          return;
+        }
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
       }
       const encryptedMessages = await getMessages(token, conversation.id);
@@ -948,6 +981,24 @@ export default function App() {
         {busy ? <ActivityIndicator color={colors.accent} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
+    );
+  }
+
+  if (screen === 'unlockSeed' && user && selectedConversation) {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Pressable onPress={() => { setError(''); setScreen('chats'); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.heading}>Разблокировать историю</Text>
+          <Text style={styles.bodyText}>Некоторые старые версии ключа чата были зашифрованы непосредственно Seed v2. Для чтения этих сообщений нужен ваш локальный секрет.</Text>
+          <TextInput value={unlockMnemonic} onChangeText={setUnlockMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
+          <TextInput value={unlockPassphrase} onChangeText={setUnlockPassphrase} placeholder="Recovery passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Pressable style={styles.primaryButton} onPress={handleUnlockLegacySeed} disabled={busy || !unlockMnemonic.trim() || !unlockPassphrase.trim()}>
+            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Разблокировать переписку</Text>}
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 
