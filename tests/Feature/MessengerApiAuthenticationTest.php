@@ -53,6 +53,11 @@ class MessengerApiAuthenticationTest extends TestCase
         $token = $user->createToken('DESChat QR approval', ['messenger:access'])->plainTextToken;
 
         $this->withToken($token)
+            ->getJson("/api/messenger/v1/auth/qr/{$challenge}")
+            ->assertOk()
+            ->assertJsonPath('status', 'pending');
+
+        $this->withToken($token)
             ->postJson("/api/messenger/v1/auth/qr/{$challenge}/approve")
             ->assertOk()
             ->assertJsonPath('status', 'approved');
