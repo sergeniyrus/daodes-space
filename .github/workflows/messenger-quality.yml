@@ -51,6 +51,7 @@ jobs:
           php -l app/Http/Controllers/ChatKeyEpochController.php
           php -l app/Http/Controllers/ChatDeviceController.php
           php -l app/Http/Controllers/Api/Messenger/V1/AuthController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/RealtimeController.php
           php -l app/Http/Controllers/Api/Messenger/V1/ConversationController.php
           php -l app/Http/Controllers/Api/Messenger/V1/DeviceController.php
           php -l app/Http/Controllers/Auth/QrLoginController.php
