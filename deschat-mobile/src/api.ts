@@ -153,6 +153,24 @@ export async function createSeedChallenge(token: string, publicKey: string): Pro
   });
 }
 
+export async function createSeedMigrationChallenge(
+  token: string,
+  publicKey: string,
+): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/devices/seed-migration-challenge', {
+    method: 'POST',
+    token,
+    body: { public_key: publicKey },
+  });
+}
+
+export async function migrateSeed(
+  token: string,
+  payload: { challenge_id: string; public_key: string; challenge_response: string; current_password: string },
+): Promise<void> {
+  await request('/devices/seed-migrate', { method: 'POST', token, body: payload });
+}
+
 export async function enrollDevice(
   token: string,
   payload: {
