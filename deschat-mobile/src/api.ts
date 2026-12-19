@@ -410,3 +410,59 @@ export async function toggleMessageReaction(
     body: { reaction },
   });
 }
+
+export type PollResults = {
+  status: string;
+  is_anonymous: boolean;
+  allows_multiple: boolean;
+  option_count: number;
+  closed_at: string | null;
+  total_voters: number;
+  counts: Array<{ option_id: number; count: number }>;
+  my_option_ids: number[];
+};
+
+export async function sendEncryptedPoll(
+  token: string,
+  chatId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+  anonymous: boolean,
+  allowsMultiple: boolean,
+  optionCount: number,
+): Promise<void> {
+  await request(`/conversations/${chatId}/messages`, {
+    method: 'POST',
+    token,
+    body: {
+      message,
+      nonce,
+      key_epoch: keyEpoch,
+      message_type: 'poll',
+      poll_is_anonymous: anonymous,
+      poll_allows_multiple: allowsMultiple,
+      poll_option_count: optionCount,
+    },
+  });
+}
+
+export async function getPollResults(token: string, messageId: number): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-results`, { token });
+}
+
+export async function votePoll(token: string, messageId: number, optionIds: number[]): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-votes`, {
+    method: 'POST',
+    token,
+    body: { option_ids: optionIds },
+  });
+}
+
+export async function closePoll(token: string, messageId: number): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-close`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
