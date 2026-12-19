@@ -12,9 +12,9 @@ Standalone Expo application for primary DAODES accounts. It is intentionally sep
 - Device enrollment with a Seed v2 encrypted private-key backup; private keys never leave the device unencrypted.
 - Recovery of an existing device identity from its server-side encrypted backup, including verification against its registered public key.
 - Device identity stored in platform SecureStore.
-- Conversation list, contact search/requests, personal chats, group creation, chat folders and favorites with a chat key envelope for every active participant device.
+- Conversation list, contact search/requests, personal chats, group creation, saved messages, chat folders and favorites with a chat key envelope for every active participant device.
 - Existing DESChat chat-key envelope decryption (TweetNaCl box) and message decryption/encryption (TweetNaCl secretbox).
-- Message sending, replies, history pagination, four-second refresh polling, read receipts, reactions and pinned messages.
+- Message sending, replies, editing/deletion, history pagination, four-second refresh polling, read receipts, reactions and pinned messages.
 - Encrypted polls with voting/results, scheduled encrypted messages, encrypted IPFS attachment upload/download, and a native notification center.
 - Encrypted story and channel-story publishing/viewing/reactions for active Seed v2 recipient devices.
 - Encrypted meeting scheduling/responses and LiveKit voice/video rooms with the chat key as the shared E2EE media key; web and native clients use the same base64-string PBKDF2 key-provider path.
