@@ -212,7 +212,7 @@ export async function getConversation(token: string, chatId: number) {
 }
 
 export async function getChatKey(token: string, chatId: number, deviceId: string) {
-  return request<{
+  const data = await request<{
     encrypted_key: string;
     nonce: string;
     initiator_public_key: string;
@@ -229,6 +229,13 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
     token,
     headers: { 'X-DAODES-DEVICE-ID': deviceId },
   });
+  return {
+    ...data,
+    key_epochs: (data.key_epochs ?? []).map(envelope => ({
+      ...envelope,
+      key_scope: envelope.key_scope ?? data.key_scope,
+    })),
+  };
 }
 
 export async function getMessages(token: string, chatId: number): Promise<EncryptedMessage[]> {
