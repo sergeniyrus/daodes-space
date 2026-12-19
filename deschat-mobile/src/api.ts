@@ -544,3 +544,44 @@ export async function shareDeviceChatKeys(
     body: { chat_id: chatId, encrypted_device_keys: encryptedDeviceKeys },
   });
 }
+
+export type ScheduledMessage = {
+  id: number;
+  encrypted_message: string;
+  nonce: string;
+  key_epoch: number;
+  scheduled_for: string;
+  status: 'pending' | 'failed';
+  last_error: string | null;
+};
+
+export async function getScheduledMessages(token: string, chatId: number): Promise<ScheduledMessage[]> {
+  return request<ScheduledMessage[]>(`/chats/${chatId}/scheduled-messages`, { token });
+}
+
+export async function scheduleEncryptedMessage(
+  token: string,
+  chatId: number,
+  encryptedMessage: string,
+  nonce: string,
+  keyEpoch: number,
+  scheduledFor: string,
+): Promise<void> {
+  await request(`/chats/${chatId}/scheduled-messages`, {
+    method: 'POST',
+    token,
+    body: {
+      encrypted_message: encryptedMessage,
+      nonce,
+      key_epoch: keyEpoch,
+      scheduled_for: scheduledFor,
+    },
+  });
+}
+
+export async function deleteScheduledMessage(token: string, chatId: number, scheduledMessageId: number): Promise<void> {
+  await request(`/chats/${chatId}/scheduled-messages/${scheduledMessageId}`, {
+    method: 'DELETE',
+    token,
+  });
+}
