@@ -86,4 +86,15 @@ jobs:
       - name: Messenger feature tests
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-        run: php artisan test --filter=Messenger --stop-on-failure
+        run: |
+          mkdir -p build/test-reports
+          set -o pipefail
+          php artisan test --filter=Messenger --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
+
+      - name: Upload sanitized messenger test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: messenger-test-report-${{ github.run_id }}
+          path: build/test-reports/messenger-tests.log
+          if-no-files-found: ignore
