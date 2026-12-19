@@ -36,5 +36,8 @@ jobs:
       - name: TypeScript checks
         run: npx tsc --noEmit
 
+      - name: Seed v2 crypto compatibility tests
+        run: npm run test:crypto
+
       - name: Validate Expo configuration
         run: npx expo config --type public
