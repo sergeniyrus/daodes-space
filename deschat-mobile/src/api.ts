@@ -334,3 +334,30 @@ export async function createPersonalConversation(
   });
   return data.chat_id;
 }
+
+export async function getChatKeyRotationContext(token: string, chatId: number, deviceId: string) {
+  return request<{
+    status: string;
+    current_epoch: number;
+    rotation_required: boolean;
+    devices: Array<{ id: number; user_id: number; public_key: string }>;
+  }>(`/chats/${chatId}/keys/rotation-context`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function rotateChatKey(
+  token: string,
+  chatId: number,
+  deviceId: string,
+  expectedEpoch: number,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<{ status: string; current_epoch: number; message: string }> {
+  return request(`/chats/${chatId}/keys/rotate`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { expected_epoch: expectedEpoch, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
