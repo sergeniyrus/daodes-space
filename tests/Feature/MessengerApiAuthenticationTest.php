@@ -342,6 +342,22 @@ class MessengerApiAuthenticationTest extends TestCase
         $this->assertDatabaseCount('chat_device_keys', 2);
     }
 
+    public function test_messenger_recovery_inventory_is_read_only_and_contains_no_key_material(): void
+    {
+        $user = $this->createUser();
+        $token = $user->createToken('DESChat recovery inventory', ['messenger:access'])->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/devices/recovery-status')
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('current_device_registered', false)
+            ->assertJsonPath('active_device_count', 0)
+            ->assertJsonPath('recoverable_chat_count', 0)
+            ->assertJsonMissingPath('private_key')
+            ->assertJsonMissingPath('encrypted_private_key');
+    }
+
     public function test_messenger_notifications_endpoint_returns_json_for_native_clients(): void
     {
         $user = $this->createUser();
