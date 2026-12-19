@@ -80,6 +80,53 @@ class MessengerApiAuthenticationTest extends TestCase
         ]);
     }
 
+    public function test_qr_web_login_preserves_existing_device_encryption_keys(): void
+    {
+        $user = $this->createUser();
+        $deviceUuid = (string) Str::uuid();
+        $publicKey = base64_encode(random_bytes(32));
+        $encryptedPrivateKey = base64_encode(random_bytes(64));
+
+        $deviceId = DB::table('chat_devices')->insertGetId([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'device_name' => 'Trusted DESChat device',
+            'public_key' => $publicKey,
+            'encrypted_private_key' => $encryptedPrivateKey,
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $created = $this->postJson('/login/qr')->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+        $token = $user->createToken('DESChat QR preservation', ['messenger:access'])->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/auth/qr/{$challenge}/approve")
+            ->assertOk()
+            ->assertJsonPath('status', 'approved');
+
+        Auth::forgetGuards();
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson("/login/qr/{$challenge}/complete")
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated');
+
+        $this->assertDatabaseHas('chat_devices', [
+            'id' => $deviceId,
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'public_key' => $publicKey,
+            'encrypted_private_key' => $encryptedPrivateKey,
+            'revoked_at' => null,
+        ]);
+    }
+
     public function test_messenger_conversation_api_returns_only_member_chats(): void
     {
         $user = $this->createUser();
