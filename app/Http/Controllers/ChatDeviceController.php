@@ -347,6 +347,7 @@ class ChatDeviceController extends Controller
             ->where('user_id', $userId)
             ->where('device_uuid', $sourceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($source, 403, 'Текущее устройство не зарегистрировано.');
@@ -355,6 +356,7 @@ class ChatDeviceController extends Controller
             ->where('id', $device)
             ->where('user_id', $userId)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($target, 404, 'Целевое устройство не найдено.');
