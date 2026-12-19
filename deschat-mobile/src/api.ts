@@ -374,14 +374,11 @@ export async function rotateChatKey(
 export async function uploadEncryptedAttachment(
   token: string,
   chatId: number,
-  file: { uri: string; name: string; mimeType: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
+  file: { encryptedBytes: Uint8Array; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
 ): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
   const form = new FormData();
-  form.append('file', {
-    uri: file.uri,
-    name: file.name,
-    type: file.mimeType,
-  } as unknown as Blob);
+  const encryptedBlob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', encryptedBlob, `${file.name}.enc`);
   form.append('media_type', file.mediaType);
   form.append('original_file_name', file.name);
   form.append('encrypted', '1');
