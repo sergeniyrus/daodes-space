@@ -37,6 +37,12 @@ The user reports that all sessions were logged out and every re-login now shows 
    - Design a durable client-side encrypted backup/recovery mechanism with versioning and restore verification before writing any production data.
 4. **Web messenger**
    - Preserve existing chat capabilities and routes while improving loading/error states, responsive layout, accessibility, offline/reconnect handling, realtime and call flows.
+### Mobile API audit
+- The existing `/api/mobile/v1` belongs to customer ordering, and `/api/employee/v1` belongs to the employee app. Neither is the primary-account DESChat API.
+- Primary-account chat operations currently live behind web-session routes; `routes/api.php` has no dedicated primary-account messenger API.
+- The primary `User` model did not use Sanctum's `HasApiTokens` trait, so a native app could not safely obtain a scoped bearer token for the main account.
+- This branch adds the separate `/api/messenger/v1` authentication foundation with a `messenger:access` token ability, login, current-user, and token revocation endpoints. It does not modify customer or employee API contracts.
+
 5. **Standalone DESChat mobile app**
    - Build a separate React Native/Expo app (not the employee app), reusing the existing API and protocol where supported.
    - Audit auth, contacts, conversations, encrypted messages/attachments, IPFS, Reverb, voice/video calls, group calls, stories, scheduled messages, polls, meetings, notifications, and device management before implementation.
