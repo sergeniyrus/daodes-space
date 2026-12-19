@@ -40,6 +40,7 @@ import {
   getConversations,
   getChatFolders,
   getDevices,
+  getDeviceRecoveryStatus,
   getMe,
   getMessages,
   getMeetings,
@@ -101,6 +102,7 @@ import {
   type MessengerContact,
   type EncryptedMessage,
   type MessengerDevice,
+  type DeviceRecoveryStatus,
   type MessengerUser,
   type MessengerNotification,
   type MessengerStory,
@@ -135,7 +137,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation';
+type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -376,6 +378,7 @@ export default function App() {
   const [devicePrivateKey, setDevicePrivateKey] = useState<Uint8Array | null>(null);
   const [accountSecret, setAccountSecret] = useState<Uint8Array | null>(null);
   const [devices, setDevices] = useState<MessengerDevice[]>([]);
+  const [recoveryStatus, setRecoveryStatus] = useState<DeviceRecoveryStatus | null>(null);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [deviceSeedMnemonic, setDeviceSeedMnemonic] = useState('');
   const [deviceSeedPassphrase, setDeviceSeedPassphrase] = useState('');
@@ -775,9 +778,37 @@ export default function App() {
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть переписку.');
+      const message = exception instanceof Error ? exception.message : 'Не удалось открыть переписку.';
+      const normalized = message.toLowerCase();
+      const missingKey = normalized.includes('encrypted key for this device')
+        || normalized.includes('нет ключа текущей версии чата');
+      if (missingKey) {
+        setSelectedConversation(conversation);
+        setError('');
+        try {
+          const status = await getDeviceRecoveryStatus(token, deviceId);
+          setRecoveryStatus(status);
+          setScreen('keyRecovery');
+        } catch {
+          setRecoveryStatus(null);
+          setError(message);
+          setScreen('keyRecovery');
+        }
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const refreshRecoveryStatus = async () => {
+    if (!token || !deviceId) return;
+    try {
+      setRecoveryStatus(await getDeviceRecoveryStatus(token, deviceId));
+      setError('');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось проверить источники восстановления.');
     }
   };
 
@@ -2279,6 +2310,58 @@ export default function App() {
           ))}
           {!notifications.length ? <Text style={styles.muted}>Новых уведомлений нет.</Text> : null}
         </ScrollView>
+      </View>
+    );
+  }
+
+  if (screen === 'keyRecovery' && selectedConversation) {
+    const chatRecovery = recoveryStatus?.chats.find(item => item.chat_id === selectedConversation.id);
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Восстановление ключа</Text>
+          <Pressable onPress={refreshRecoveryStatus}><Text style={styles.backText}>Проверить</Text></Pressable>
+        </View>
+        <View style={styles.recoveryCard}>
+          <Text style={styles.eyebrow}>ЗАЩИТА ПЕРЕПИСКИ</Text>
+          <Text style={styles.welcome}>Ключ чата не найден на этом устройстве</Text>
+          <Text style={styles.bodyText}>Это не означает, что сообщения удалены. Сервер не может создать новый ключ вместо старого: сначала нужно найти сохранённый ключ или исходное доверенное устройство.</Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Устройство зарегистрировано</Text>
+            <Text style={styles.metaValue}>{recoveryStatus?.current_device_registered ? 'Да' : 'Нет'}</Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Активных устройств</Text>
+            <Text style={styles.metaValue}>{recoveryStatus?.active_device_count ?? '—'}</Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Чатов с источником ключа</Text>
+            <Text style={styles.metaValue}>{recoveryStatus?.recoverable_chat_count ?? '—'} / {recoveryStatus?.chat_count ?? '—'}</Text>
+          </View>
+          {chatRecovery ? (
+            <View style={styles.recoveryDetail}>
+              <Text style={styles.nextTitle}>{chatRecovery.chat_name || selectedConversation.name}</Text>
+              <Text style={styles.muted}>Эпоха ключа: {chatRecovery.current_epoch}</Text>
+              <Text style={styles.muted}>Ключ на этом устройстве: {chatRecovery.current_device_has_key ? 'Есть' : 'Нет'}</Text>
+              <Text style={styles.muted}>Активных устройств с ключом: {chatRecovery.active_devices_with_current_key}</Text>
+              <Text style={styles.muted}>Резервный ключ аккаунта: {chatRecovery.legacy_account_key_available ? 'Есть' : 'Не найден'}</Text>
+              <Text style={styles.muted}>Требуется ротация: {chatRecovery.rotation_required ? 'Да' : 'Нет'}</Text>
+            </View>
+          ) : null}
+          {chatRecovery?.recoverable_from_registered_device ? (
+            <Text style={styles.notice}>Для этого чата есть ключ на другом активном устройстве. После доступа к нему можно передать ключ на это устройство.</Text>
+          ) : null}
+          {chatRecovery && !chatRecovery.recoverable_from_registered_device && !chatRecovery.recoverable_from_legacy_key ? (
+            <Text style={styles.error}>Сервер не обнаружил резервного источника ключа для этого чата. Не отзывайте устройства и не сбрасывайте Seed. Без исходного приватного ключа или его резервной копии расшифровать старый ciphertext невозможно.</Text>
+          ) : null}
+          <Pressable style={styles.primaryButton} onPress={() => openConversation(selectedConversation)} disabled={busy}>
+            <Text style={styles.primaryButtonText}>Повторить открытие чата</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={openDevices}>
+            <Text style={styles.secondaryButtonText}>Открыть управление устройствами</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
