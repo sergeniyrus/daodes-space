@@ -317,6 +317,7 @@ export default function App() {
       setUnlockMnemonic('');
       setUnlockPassphrase('');
       await openConversation(selectedConversation, secret);
+      secret.fill(0);
     } catch (exception) {
       secret?.fill(0);
       setError(exception instanceof Error ? exception.message : 'Не удалось разблокировать старые ключи.');
