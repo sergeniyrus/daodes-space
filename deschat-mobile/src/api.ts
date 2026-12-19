@@ -139,6 +139,7 @@ export type EncryptedMessage = {
   created_at: string;
   reply_to_message_id: number | null;
   reactions?: Array<{ reaction: string; count: number; mine: boolean }>;
+  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number }>;
 };
 
 export async function getDevices(token: string): Promise<MessengerDevice[]> {
@@ -465,4 +466,25 @@ export async function closePoll(token: string, messageId: number): Promise<PollR
     token,
     body: {},
   });
+}
+
+export async function downloadEncryptedAttachment(
+  token: string,
+  chatId: number,
+  messageId: number,
+  attachmentId: number,
+): Promise<Uint8Array> {
+  const response = await fetch(
+    `${API_BASE}/conversations/${chatId}/messages/${messageId}/attachments/${attachmentId}`,
+    {
+      headers: {
+        Accept: 'application/octet-stream',
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  if (!response.ok) {
+    throw new Error(response.status === 410 ? 'Одноразовое вложение уже просмотрено.' : `Файл недоступен: ${response.status}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
 }
