@@ -206,7 +206,14 @@ function NativeGroupCallScreen({
   const sharedKey = encodeBase64(chatKey);
   const { e2eeManager } = useRNE2EEManager({
     sharedKey,
-    keyProviderOptions: { ratchetWindowSize: 0, failureTolerance: -1 },
+    keyProviderOptions: {
+      sharedKey: true,
+      ratchetSalt: 'LKFrameEncryptionKey',
+      ratchetWindowSize: 0,
+      failureTolerance: -1,
+      keyringSize: 16,
+      keySize: 128,
+    },
   });
 
   useEffect(() => {
