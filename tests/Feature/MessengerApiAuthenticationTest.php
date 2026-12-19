@@ -54,7 +54,8 @@ class MessengerApiAuthenticationTest extends TestCase
 
         $this->withToken($token)
             ->postJson("/api/messenger/v1/auth/qr/{$challenge}/approve")
-            ->assertRedirect(route('home'));
+            ->assertOk()
+            ->assertJsonPath('status', 'approved');
 
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
