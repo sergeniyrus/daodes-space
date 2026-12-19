@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -41,6 +42,7 @@ import {
   markConversationRead,
   migrateSeed,
   recoverDeviceBackup,
+  revokeDevice,
   sendContactRequest,
   sendEncryptedMessage,
   sendEncryptedPoll,
@@ -166,6 +168,8 @@ export default function App() {
   const [accountSecret, setAccountSecret] = useState<Uint8Array | null>(null);
   const [devices, setDevices] = useState<MessengerDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [deviceSeedMnemonic, setDeviceSeedMnemonic] = useState('');
+  const [deviceSeedPassphrase, setDeviceSeedPassphrase] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [contactQuery, setContactQuery] = useState('');
@@ -754,6 +758,62 @@ export default function App() {
     }
   };
 
+  const openDevices = async () => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      setDevices(await getDevices(token));
+      setScreen('devices');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить устройства.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUnlockDeviceManagement = () => {
+    if (!user) return;
+    let secret: Uint8Array | null = null;
+    try {
+      secret = deriveAccountSecret(deviceSeedMnemonic, deviceSeedPassphrase);
+      if (encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key) {
+        throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
+      }
+      setAccountSecret(secret.slice());
+      setDeviceSeedMnemonic('');
+      setDeviceSeedPassphrase('');
+      secret.fill(0);
+    } catch (exception) {
+      secret?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось проверить Seed v2.');
+    }
+  };
+
+  const handleRevokeDevice = async (device: MessengerDevice) => {
+    if (!token || !accountSecret || !user?.public_key) {
+      setError('Сначала подтвердите Seed v2 для управления устройствами.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const challenge = await createSeedChallenge(token, user.public_key);
+      const proof = openSeedChallenge(challenge, accountSecret);
+      await revokeDevice(token, device.id, {
+        challenge_id: challenge.challenge_id,
+        public_key: user.public_key,
+        challenge_response: encodeBase64(proof),
+      });
+      setDevices(await getDevices(token));
+      setNotice('Устройство отозвано. В затронутых чатах потребуется обновить ключи.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отозвать устройство.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const refreshContacts = async (query = contactQuery) => {
     if (!token) return;
     setError('');
@@ -1065,6 +1125,50 @@ export default function App() {
     );
   }
 
+  if (screen === 'devices' && user) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Устройства</Text>
+          <Pressable onPress={openDevices}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        <Text style={styles.bodyText}>Отзыв устройства удаляет его ключевые конверты из чатов и требует ротации ключей. Старые сообщения не удаляются.</Text>
+        {!accountSecret ? (
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>ПОДТВЕРЖДЕНИЕ SEED V2</Text>
+            <TextInput value={deviceSeedMnemonic} onChangeText={setDeviceSeedMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
+            <TextInput value={deviceSeedPassphrase} onChangeText={setDeviceSeedPassphrase} placeholder="Recovery passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
+            <Pressable style={styles.primaryButton} onPress={handleUnlockDeviceManagement} disabled={!deviceSeedMnemonic.trim() || !deviceSeedPassphrase.trim()}>
+              <Text style={styles.primaryButtonText}>Подтвердить Seed v2</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {devices.map(device => (
+            <View key={device.id} style={styles.deviceChoice}>
+              <Text style={styles.deviceName}>{device.device_name || 'Устройство DESChat'}</Text>
+              <Text style={styles.muted}>ID: {device.device_uuid}</Text>
+              <Text style={styles.muted}>Последняя активность: {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'Неизвестно'}</Text>
+              <Text style={styles.muted}>{device.revoked_at ? 'Отозвано' : device.device_uuid === deviceId ? 'Текущее устройство' : 'Активно'}</Text>
+              {!device.revoked_at && device.device_uuid !== deviceId ? (
+                <Pressable style={styles.dangerButton} disabled={busy || !accountSecret} onPress={() => Alert.alert('Отозвать устройство?', 'Его ключи будут удалены из чатов, после чего потребуется ротация ключей.', [
+                  { text: 'Отмена', style: 'cancel' },
+                  { text: 'Отозвать', style: 'destructive', onPress: () => { void handleRevokeDevice(device); } },
+                ])}>
+                  <Text style={styles.dangerButtonText}>Отозвать устройство</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          {!devices.length ? <Text style={styles.muted}>Зарегистрированных устройств нет.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'contacts') {
     return (
       <View style={styles.container}>
@@ -1239,6 +1343,7 @@ export default function App() {
           <Text style={styles.heading}>Сообщения</Text>
           <View style={styles.headerActions}>
             <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
+            <Pressable onPress={openDevices}><Text style={styles.backText}>Устройства</Text></Pressable>
             <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
@@ -1379,6 +1484,8 @@ const styles = StyleSheet.create({
   metaValue: { color: colors.text, fontSize: 12, fontWeight: '700' },
   deviceChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, marginTop: 10 },
   deviceChoiceActive: { borderColor: colors.accent, backgroundColor: '#1C2A30' },
+  dangerButton: { borderWidth: 1, borderColor: colors.danger, borderRadius: 10, padding: 10, alignSelf: 'flex-start', marginTop: 10 },
+  dangerButtonText: { color: colors.danger, fontSize: 12, fontWeight: '800' },
   deviceName: { color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: 4 },
   seedText: { color: colors.text, fontSize: 14, lineHeight: 24, marginBottom: 14 },
   warning: { color: '#FFD18A', fontSize: 12, lineHeight: 18, marginVertical: 8 },
