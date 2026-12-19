@@ -441,7 +441,7 @@ export default function App() {
       let plaintext = 'Зашифрованное отложенное сообщение';
       const key = keys.get(Number(item.key_epoch) || 1);
       if (key) {
-        try { plaintext = decryptMessagePayload(item.encrypted_message, key); }
+        try { plaintext = decryptMessagePayload(`${item.nonce}|${item.encrypted_message}`, key); }
         catch { plaintext = 'Не удалось расшифровать отложенное сообщение.'; }
       }
       return { ...item, plaintext };
