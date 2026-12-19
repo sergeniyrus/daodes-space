@@ -39,7 +39,9 @@ async function request<T>(
     throw new Error(
       typeof data.message === 'string'
         ? data.message
-        : `Ошибка сервера: ${response.status}`,
+        : typeof data.error === 'string'
+          ? data.error
+          : `Ошибка сервера: ${response.status}`,
     );
   }
   return data as T;
