@@ -146,9 +146,9 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiAbility::class])->group(function () {
         Route::get('/devices', [\App\Http\Controllers\Api\Messenger\V1\DeviceController::class, 'index'])
             ->middleware('throttle:30,1')->name('devices.index');
-        Route::post('/devices/seed-migration-challenge', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'migrationChallenge'])
+        Route::post('/devices/seed-migration-challenge', [\App\Http\Controllers\Api\Messenger\V1\DeviceController::class, 'migrationChallenge'])
             ->middleware('throttle:5,1')->name('devices.seed-migration-challenge');
-        Route::post('/devices/seed-migrate', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'migrateSeed'])
+        Route::post('/devices/seed-migrate', [\App\Http\Controllers\Api\Messenger\V1\DeviceController::class, 'migrateSeed'])
             ->middleware('throttle:5,1')->name('devices.seed-migrate');
         Route::post('/devices/seed-challenge', [\App\Http\Controllers\Api\Messenger\V1\DeviceController::class, 'challenge'])
             ->middleware('throttle:10,1')->name('devices.seed-challenge');
