@@ -990,3 +990,16 @@ export async function uploadEncryptedChannelStory(
   if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю канала: ${response.status}`);
   return data as { status: string; story_id: number };
 }
+
+export async function createSavedMessages(
+  token: string,
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<{ status: string; redirect_url: string }> {
+  return request('/chats/saved', {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
