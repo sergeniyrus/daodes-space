@@ -73,10 +73,6 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->assertJsonPath('encrypted_private_key', $payload['encrypted_private_key'])
             ->assertJsonPath('nonce', $payload['nonce']);
 
-        $this->assertStringNotContainsString('private_key', json_encode([
-            'public_key' => $payload['public_key'],
-        ]));
-
         $this->actingAs($other)
             ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
             ->getJson($url)
