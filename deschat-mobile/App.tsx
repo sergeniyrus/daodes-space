@@ -11,10 +11,10 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { approveQrLogin, getMe, login, logout, type MessengerUser } from './src/api';
+import { approveQrLogin, getMe, getQrLoginDetails, login, logout, type MessengerUser } from './src/api';
 import { clearAccessToken, loadAccessToken, saveAccessToken } from './src/storage';
 
-type Screen = 'login' | 'home' | 'scan';
+type Screen = 'login' | 'home' | 'scan' | 'confirmQr';
 
 const colors = {
   background: '#090D14',
@@ -35,6 +35,9 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingChallenge, setPendingChallenge] = useState<string | null>(null);
+  const [pendingBrowserName, setPendingBrowserName] = useState('');
+  const [pendingExpiresAt, setPendingExpiresAt] = useState('');
   const [busy, setBusy] = useState(true);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
@@ -107,14 +110,32 @@ export default function App() {
     setBusy(true);
     setError('');
     try {
-      await approveQrLogin(match[1], token);
+      const details = await getQrLoginDetails(match[1], token);
+      setPendingChallenge(match[1]);
+      setPendingBrowserName(details.browser_name);
+      setPendingExpiresAt(details.expires_at);
+      setScreen('confirmQr');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'QR-запрос недоступен.');
+    } finally {
+      setBusy(false);
+      scanLock.current = false;
+    }
+  };
+
+  const handleApproveQr = async () => {
+    if (!token || !pendingChallenge) return;
+    setBusy(true);
+    setError('');
+    try {
+      await approveQrLogin(pendingChallenge, token);
       setNotice('Вход на компьютере подтверждён.');
+      setPendingChallenge(null);
       setScreen('home');
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось подтвердить вход.');
     } finally {
       setBusy(false);
-      scanLock.current = false;
     }
   };
 
@@ -123,6 +144,43 @@ export default function App() {
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} size="large" />
         <Text style={styles.muted}>Подключаем защищённую сессию…</Text>
+      </View>
+    );
+  }
+
+  if (screen === 'confirmQr') {
+    return (
+      <View style={styles.scanScreen}>
+        <Pressable onPress={() => {
+          setPendingChallenge(null);
+          setScreen('home');
+        }} style={styles.backButton}>
+          <Text style={styles.backText}>‹ Отмена</Text>
+        </Pressable>
+        <View style={styles.confirmCard}>
+          <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
+          <Text style={styles.scanTitle}>Подтвердить вход?</Text>
+          <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Устройство</Text>
+            <Text style={styles.metaValue}>{pendingBrowserName}</Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Срок действия</Text>
+            <Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString() : 'Ограничен'}</Text>
+          </View>
+          <Text style={styles.muted}>Подтверждайте только если вы сами начали вход на этом компьютере.</Text>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}>
+            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Подтвердить вход на компьютере</Text>}
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={() => {
+            setPendingChallenge(null);
+            setScreen('home');
+          }} disabled={busy}>
+            <Text style={styles.secondaryButtonText}>Не подтверждать</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -304,4 +362,5 @@ const styles = StyleSheet.create({
   cameraFrame: { flex: 1, maxHeight: 430, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: 20 },
   scanCorners: { position: 'absolute', top: '18%', left: '12%', right: '12%', bottom: '18%', borderWidth: 3, borderColor: colors.accent, borderRadius: 18 },
   permissionCard: { backgroundColor: colors.surface, padding: 20, borderRadius: 18, marginTop: 30 },
+  confirmCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 22, marginTop: 40 },
 });
