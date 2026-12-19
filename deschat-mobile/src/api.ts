@@ -255,3 +255,15 @@ export async function sendEncryptedMessage(
     body: { message, nonce, key_epoch: keyEpoch, message_type: 'text' },
   });
 }
+
+export async function markConversationRead(
+  token: string,
+  chatId: number,
+  messageId: number,
+): Promise<void> {
+  await request(`/conversations/${chatId}/read`, {
+    method: 'POST',
+    token,
+    body: { message_id: messageId },
+  });
+}
