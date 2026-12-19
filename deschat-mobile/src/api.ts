@@ -253,6 +253,7 @@ export async function sendEncryptedMessage(
   keyEpoch: number,
   messageType = 'text',
   attachmentUploadIds?: number[],
+  replyToMessageId?: number,
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -263,6 +264,7 @@ export async function sendEncryptedMessage(
       key_epoch: keyEpoch,
       message_type: messageType,
       ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
+      ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
     },
   });
 }
