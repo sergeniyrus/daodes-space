@@ -2356,7 +2356,7 @@ export default function App() {
                 </Pressable>
               ))}
             </View>
-            {['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+            {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
               <View style={styles.topicCreateRow}>
                 <TextInput value={topicName} onChangeText={setTopicName} placeholder="Новая тема" placeholderTextColor={colors.muted} style={styles.input} />
                 <Pressable onPress={handleCreateTopic} disabled={!topicName.trim()}><Text style={styles.backText}>Создать</Text></Pressable>
