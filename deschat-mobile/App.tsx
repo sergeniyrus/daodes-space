@@ -47,7 +47,8 @@ import {
   decodeBase64,
   openSeedChallenge,
 } from './src/crypto';
-import { deriveAccountSecret, generateNewSeed } from './src/seed';
+import { deriveAccountSecret } from './src/seed';
+import { generateNewSeed } from './src/seed-generation';
 import {
   clearAccessToken,
   loadAccessToken,
