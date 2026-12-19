@@ -28,7 +28,7 @@
     "expo-sharing": "~57.0.4",
     "fast-text-encoding": "^1.0.6",
     "@livekit/react-native": "^2.11.0",
-    "@livekit/react-native-expo-plugin": "^1.2.0",
+    "@livekit/react-native-expo-plugin": "1.0.3",
     "@livekit/react-native-webrtc": "^144.1.1",
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "livekit-client": "^2.26.3",
