@@ -13,7 +13,12 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import nacl from 'tweetnacl';
 import {
+  acceptContactRequest,
   approveQrLogin,
+  createPersonalConversation,
+  declineContactRequest,
+  getContacts,
+  getDevicePublicKeys,
   createSeedChallenge,
   createSeedMigrationChallenge,
   enrollDevice,
@@ -29,15 +34,20 @@ import {
   markConversationRead,
   migrateSeed,
   recoverDeviceBackup,
+  sendContactRequest,
   sendEncryptedMessage,
+  type ContactsResponse,
   type Conversation,
+  type MessengerContact,
   type EncryptedMessage,
   type MessengerDevice,
   type MessengerUser,
 } from './src/api';
 import {
+  createChatKey,
   createDeviceKeyPair,
   createDeviceUuid,
+  encryptChatKeyForDevice,
   decryptChatKeyEnvelopes,
   decryptDeviceBackup,
   decryptMessagePayload,
@@ -57,7 +67,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'chats' | 'conversation' | 'scan' | 'confirmQr';
+type Screen = 'login' | 'setup' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr';
 
 const colors = {
   background: '#090D14',
@@ -80,6 +90,8 @@ export default function App() {
   const [devices, setDevices] = useState<MessengerDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [contacts, setContacts] = useState<ContactsResponse | null>(null);
+  const [contactQuery, setContactQuery] = useState('');
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Array<EncryptedMessage & { plaintext: string }>>([]);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
@@ -402,6 +414,95 @@ export default function App() {
     }
   };
 
+  const refreshContacts = async (query = contactQuery) => {
+    if (!token) return;
+    setError('');
+    try {
+      const result = await getContacts(token, query.trim());
+      setContacts(result);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить контакты.');
+    }
+  };
+
+  const openContacts = async () => {
+    setScreen('contacts');
+    await refreshContacts('');
+  };
+
+  const openContactConversation = async (contact: MessengerContact) => {
+    if (!token || !user || !deviceId || !devicePrivateKey) return;
+    const existing = conversations.find(item =>
+      item.type === 'personal' && item.participants.some(participant => participant.id === contact.id),
+    );
+    if (existing) {
+      await openConversation(existing);
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    let chatKey: Uint8Array | null = null;
+    try {
+      const devicesByUser = await getDevicePublicKeys(token, [user.id, contact.id]);
+      const ownDevices = devicesByUser[String(user.id)] ?? [];
+      const targetDevices = devicesByUser[String(contact.id)] ?? [];
+      const allDevices = [...ownDevices, ...targetDevices];
+      const currentDevice = ownDevices.find(item => item.device_uuid === deviceId);
+      if (!currentDevice) throw new Error('Текущее устройство не найдено в реестре ключей. Восстановите регистрацию устройства.');
+      if (targetDevices.length === 0) throw new Error('У собеседника ещё нет зарегистрированного устройства DESChat.');
+
+      chatKey = createChatKey();
+      const encryptedDeviceKeys = allDevices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(chatKey as Uint8Array, device.public_key, devicePrivateKey),
+      }));
+      const chatId = await createPersonalConversation(token, contact.id, deviceId, encryptedDeviceKeys);
+      chatKey.fill(0);
+      chatKey = null;
+
+      const updatedList = await getConversations(token);
+      setConversations(updatedList);
+      const created = updatedList.find(item => item.id === chatId);
+      if (!created) throw new Error('Чат создан, но не появился в списке. Обновите диалоги.');
+      await openConversation(created);
+    } catch (exception) {
+      chatKey?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать защищённый чат.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendContactRequest = async (contact: MessengerContact) => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      await sendContactRequest(token, contact.id);
+      await refreshContacts(contactQuery);
+      setNotice('Заявка отправлена.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить заявку.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAcceptContactRequest = async (requestId: number) => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      await acceptContactRequest(token, requestId);
+      await refreshContacts(contactQuery);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось принять заявку.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleBarcode = async ({ data }: { data: string }) => {
     if (scanLock.current || !token) return;
     const match = data.match(/^https:\/\/daodes\.space\/login\/qr\/([0-9a-f-]{36})\/?$/i);
@@ -549,6 +650,60 @@ export default function App() {
     );
   }
 
+  if (screen === 'contacts') {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Контакты</Text>
+          <Pressable onPress={() => refreshContacts(contactQuery)}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        <View style={styles.searchRow}>
+          <TextInput value={contactQuery} onChangeText={setContactQuery} placeholder="Поиск пользователей" placeholderTextColor={colors.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} />
+          <Pressable style={styles.searchButton} onPress={() => refreshContacts(contactQuery)}><Text style={styles.sendButtonText}>⌕</Text></Pressable>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {contacts?.incoming_requests.length ? <Text style={styles.sectionLabel}>ВХОДЯЩИЕ ЗАЯВКИ</Text> : null}
+          {contacts?.incoming_requests.map(item => (
+            <View key={item.id} style={styles.contactRow}>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{item.name}</Text>
+                <Text style={styles.muted}>{item.nickname ? '@' + item.nickname : 'Запрос на добавление в контакты'}</Text>
+              </View>
+              <Pressable style={styles.smallAction} onPress={() => handleAcceptContactRequest(item.id)}><Text style={styles.smallActionText}>Принять</Text></Pressable>
+              <Pressable style={styles.smallActionMuted} onPress={async () => { if (token) { await declineContactRequest(token, item.id); await refreshContacts(contactQuery); } }}><Text style={styles.smallActionText}>×</Text></Pressable>
+            </View>
+          ))}
+          {contacts?.contacts.length ? <Text style={styles.sectionLabel}>МОИ КОНТАКТЫ</Text> : null}
+          {contacts?.contacts.map(contact => (
+            <Pressable key={contact.id} style={styles.contactRow} onPress={() => openContactConversation(contact)}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{contact.name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{contact.name}</Text>
+                <Text style={styles.muted}>{contact.nickname ? '@' + contact.nickname : 'Открыть защищённый чат'}</Text>
+              </View>
+              <Text style={styles.backText}>Чат ›</Text>
+            </Pressable>
+          ))}
+          {contacts?.search_results.length ? <Text style={styles.sectionLabel}>НАЙДЕНЫ</Text> : null}
+          {contacts?.search_results.map(contact => (
+            <View key={contact.id} style={styles.contactRow}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{contact.name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{contact.name}</Text>
+                <Text style={styles.muted}>{contact.nickname ? '@' + contact.nickname : 'Пользователь DAODES'}</Text>
+              </View>
+              <Pressable style={styles.smallAction} onPress={() => handleSendContactRequest(contact)}><Text style={styles.smallActionText}>Добавить</Text></Pressable>
+            </View>
+          ))}
+          {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'conversation' && selectedConversation) {
     return (
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -586,7 +741,10 @@ export default function App() {
         </View>
         <View style={styles.listHeader}>
           <Text style={styles.heading}>Сообщения</Text>
-          <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
+          <View style={styles.headerActions}>
+            <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
+            <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
+          </View>
         </View>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -661,6 +819,15 @@ const styles = StyleSheet.create({
   brand: { color: colors.text, fontSize: 19, fontWeight: '800' },
   brandSub: { color: colors.muted, fontSize: 10, marginTop: 2 },
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  searchRow: { flexDirection: 'row', gap: 8, marginVertical: 12 },
+  searchInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  searchButton: { width: 46, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  sectionLabel: { color: colors.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1.4, marginTop: 18, marginBottom: 7 },
+  contactRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 10 },
+  smallAction: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  smallActionMuted: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  smallActionText: { color: colors.background, fontSize: 11, fontWeight: '800' },
   chatList: { flex: 1 },
   conversationRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12 },
   avatar: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
