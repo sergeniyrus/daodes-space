@@ -35,6 +35,7 @@ import {
   getDevices,
   getMe,
   getMessages,
+  getNotifications,
   getPinnedMessages,
   getPollResults,
   getQrLoginDetails,
@@ -43,6 +44,7 @@ import {
   login,
   logout,
   markConversationRead,
+  markNotificationRead,
   migrateSeed,
   recoverDeviceBackup,
   revokeDevice,
@@ -65,6 +67,7 @@ import {
   type EncryptedMessage,
   type MessengerDevice,
   type MessengerUser,
+  type MessengerNotification,
   type PollResults,
   type ScheduledMessage,
 } from './src/api';
@@ -181,6 +184,7 @@ export default function App() {
   const [deviceSeedPassphrase, setDeviceSeedPassphrase] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
+  const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [contactQuery, setContactQuery] = useState('');
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -848,6 +852,37 @@ export default function App() {
     }
   };
 
+  const openNotifications = async () => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await getNotifications(token);
+      setNotifications(result.notifications);
+      setScreen('notifications');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить уведомления.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenNotification = async (notification: MessengerNotification) => {
+    if (!token) return;
+    try {
+      await markNotificationRead(token, notification.id);
+      setNotifications(previous => previous.filter(item => item.id !== notification.id));
+      if (notification.chat_id) {
+        const list = await getConversations(token);
+        setConversations(list);
+        const conversation = list.find(item => item.id === notification.chat_id);
+        if (conversation) await openConversation(conversation);
+      }
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть уведомление.');
+    }
+  };
+
   const openDevices = async () => {
     if (!token) return;
     setBusy(true);
@@ -1259,6 +1294,32 @@ export default function App() {
     );
   }
 
+  if (screen === 'notifications') {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Уведомления</Text>
+          <Pressable onPress={openNotifications}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {notifications.map(notification => (
+            <Pressable key={notification.id} style={styles.contactRow} onPress={() => handleOpenNotification(notification)}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>●</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{notification.sender_name || 'Новое сообщение'}</Text>
+                <Text style={styles.muted}>{notification.chat_name || 'Чат'} · {new Date(notification.created_at).toLocaleString()}</Text>
+              </View>
+              <Text style={styles.backText}>Открыть ›</Text>
+            </Pressable>
+          ))}
+          {!notifications.length ? <Text style={styles.muted}>Новых уведомлений нет.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'devices' && user) {
     return (
       <View style={styles.container}>
@@ -1516,6 +1577,7 @@ export default function App() {
           <Text style={styles.heading}>Сообщения</Text>
           <View style={styles.headerActions}>
             <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
+            <Pressable onPress={openNotifications}><Text style={styles.backText}>Уведомления</Text></Pressable>
             <Pressable onPress={openDevices}><Text style={styles.backText}>Устройства</Text></Pressable>
             <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
