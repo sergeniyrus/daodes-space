@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Http\Controllers\Api\Messenger\V1;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class DeviceController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $devices = DB::table('chat_devices')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id')
+            ->get([
+                'id', 'device_uuid', 'device_name', 'public_key',
+                'last_seen_at', 'revoked_at', 'created_at',
+            ]);
+
+        return response()->json(['status' => 'success', 'devices' => $devices]);
+    }
+
+    /**
+     * Issue a one-time proof-of-possession challenge for the account Seed v2 key.
+     * The account secret never leaves the client.
+     */
+    public function challenge(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+        ]);
+
+        $storedPublicKey = $request->user()->profile?->public_key;
+        abort_unless(
+            $storedPublicKey && hash_equals((string) $storedPublicKey, $validated['public_key']),
+            409,
+            'Публичный ключ не совпадает с Seed v2 этого аккаунта.'
+        );
+
+        $publicKey = base64_decode($validated['public_key'], true);
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        $challengeId = (string) Str::uuid();
+        $challenge = random_bytes(32);
+        $nonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $serverKeypair = sodium_crypto_box_keypair();
+        $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
+        $serverSecretKey = sodium_crypto_box_secretkey($serverKeypair);
+        $senderRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $serverSecretKey,
+            $publicKey
+        );
+        $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $senderRecipientKeypair);
+
+        Cache::put(
+            $this->challengeCacheKey((int) $request->user()->id, $challengeId),
+            [
+                'challenge' => base64_encode($challenge),
+                'public_key' => $validated['public_key'],
+            ],
+            now()->addMinutes(5)
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'challenge_id' => $challengeId,
+            'encrypted_challenge' => base64_encode($encryptedChallenge),
+            'nonce' => base64_encode($nonce),
+            'server_public_key' => base64_encode($serverPublicKey),
+            'expires_in' => 300,
+        ]);
+    }
+
+    /**
+     * Register or recover an existing device identity after a fresh Seed v2 proof.
+     */
+    public function enroll(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_id' => ['required', 'uuid'],
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+            'device_id' => ['required', 'uuid'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+            'device_public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+            'encrypted_private_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:512'],
+            'nonce' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+        ]);
+
+        $userId = (int) $request->user()->id;
+        $proof = $this->consumeChallenge($userId, $validated['challenge_id'], $validated['public_key'], $validated['challenge_response']);
+        abort_unless($proof, 403, 'Подтверждение Seed v2 недействительно или истекло.');
+
+        $storedPublicKey = $request->user()->profile?->public_key;
+        abort_unless(
+            $storedPublicKey && hash_equals((string) $storedPublicKey, $validated['public_key']),
+            409,
+            'Публичный ключ не совпадает с Seed v2 этого аккаунта.'
+        );
+
+        $devicePublicKey = base64_decode($validated['device_public_key'], true);
+        $encryptedPrivateKey = base64_decode($validated['encrypted_private_key'], true);
+        $nonce = base64_decode($validated['nonce'], true);
+        abort_unless(
+            $devicePublicKey !== false && strlen($devicePublicKey) === 32
+            && $encryptedPrivateKey !== false && strlen($encryptedPrivateKey) === 48
+            && $nonce !== false && strlen($nonce) === 24,
+            422,
+            'Некорректный формат ключей устройства.'
+        );
+
+        $existing = DB::table('chat_devices')
+            ->where('user_id', $userId)
+            ->where('device_uuid', $validated['device_id'])
+            ->first();
+
+        abort_if($existing && $existing->revoked_at, 409, 'Это устройство уже отозвано. Создайте новое устройство.');
+        abort_if(
+            $existing && !hash_equals((string) $existing->public_key, $validated['device_public_key']),
+            409,
+            'Идентификатор уже связан с другим ключом устройства.'
+        );
+
+        $now = now();
+        DB::table('chat_devices')->updateOrInsert(
+            ['user_id' => $userId, 'device_uuid' => $validated['device_id']],
+            [
+                'device_name' => $validated['device_name'] ?? 'DAODES DESChat',
+                'public_key' => $validated['device_public_key'],
+                'encrypted_private_key' => $validated['encrypted_private_key'],
+                'nonce' => $validated['nonce'],
+                'last_seen_at' => $now,
+                'updated_at' => $now,
+                'created_at' => $existing?->created_at ?? $now,
+            ]
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'device_id' => $validated['device_id'],
+            'device_public_key' => $validated['device_public_key'],
+            'recovered_existing_identity' => (bool) $existing,
+        ], $existing ? 200 : 201);
+    }
+
+    /**
+     * Return only the account-seed-encrypted private-key backup after proof.
+     * Decryption and public-key matching happen on the client.
+     */
+    public function recoveryBackup(Request $request, string $deviceUuid): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_id' => ['required', 'uuid'],
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
+        ]);
+
+        $userId = (int) $request->user()->id;
+        abort_unless(
+            $this->consumeChallenge($userId, $validated['challenge_id'], $validated['public_key'], $validated['challenge_response']),
+            403,
+            'Подтверждение Seed v2 недействительно или истекло.'
+        );
+
+        $storedPublicKey = $request->user()->profile?->public_key;
+        abort_unless(
+            $storedPublicKey && hash_equals((string) $storedPublicKey, $validated['public_key']),
+            409,
+            'Публичный ключ не совпадает с Seed v2 этого аккаунта.'
+        );
+
+        $device = DB::table('chat_devices')
+            ->where('user_id', $userId)
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first(['device_uuid', 'public_key', 'encrypted_private_key', 'nonce']);
+
+        abort_unless($device, 404, 'Активное устройство для восстановления не найдено.');
+        abort_unless(
+            $device->encrypted_private_key && $device->nonce && $device->public_key,
+            404,
+            'Для устройства нет резервной копии ключа.'
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'device_uuid' => $device->device_uuid,
+            'device_public_key' => $device->public_key,
+            'encrypted_private_key' => $device->encrypted_private_key,
+            'nonce' => $device->nonce,
+        ]);
+    }
+
+    private function consumeChallenge(int $userId, string $challengeId, string $publicKey, string $response): bool
+    {
+        $key = $this->challengeCacheKey($userId, $challengeId);
+        $record = Cache::pull($key);
+        if (!is_array($record) || !isset($record['challenge'], $record['public_key'])) return false;
+        if (!hash_equals((string) $record['public_key'], $publicKey)) return false;
+
+        $expected = base64_decode((string) $record['challenge'], true);
+        $actual = base64_decode($response, true);
+        return $expected !== false && $actual !== false && hash_equals($expected, $actual);
+    }
+
+    private function challengeCacheKey(int $userId, string $challengeId): string
+    {
+        return "messenger:api:seed-challenge:{$userId}:{$challengeId}";
+    }
+}
