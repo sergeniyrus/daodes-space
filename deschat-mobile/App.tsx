@@ -42,6 +42,7 @@ import {
   getMe,
   getMessages,
   getMeetings,
+  getModerationReports,
   getLiveKitMeetingToken,
   getNotifications,
   getPinnedMessages,
@@ -63,6 +64,7 @@ import {
   markStoryViewed,
   reactToStory,
   reportMessage,
+  updateModerationReport,
   uploadEncryptedStory,
   login,
   logout,
@@ -100,6 +102,7 @@ import {
   type MessengerNotification,
   type MessengerStory,
   type MessengerMeeting,
+  type ModerationReport,
   type PollResults,
   type ScheduledMessage,
 } from './src/api';
@@ -129,7 +132,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories';
+type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -367,6 +370,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
   const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
+  const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
   const [contactQuery, setContactQuery] = useState('');
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -1489,6 +1493,34 @@ export default function App() {
     }
   };
 
+  const openModeration = async () => {
+    if (!token || !selectedConversation) return;
+    if (!['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) {
+      setError('Раздел доступен только модераторам чата.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      setModerationReports(await getModerationReports(token, selectedConversation.id));
+      setScreen('moderation');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить жалобы.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateReport = async (report: ModerationReport, status: 'reviewing' | 'resolved' | 'rejected') => {
+    if (!token || !selectedConversation) return;
+    try {
+      await updateModerationReport(token, selectedConversation.id, report.id, status);
+      setModerationReports(previous => previous.map(item => item.id === report.id ? { ...item, status, handled_by: user?.id || 0 } as ModerationReport : item));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось обновить жалобу.');
+    }
+  };
+
   const openNotifications = async () => {
     if (!token) return;
     setBusy(true);
@@ -2012,6 +2044,34 @@ export default function App() {
     );
   }
 
+  if (screen === 'moderation' && selectedConversation) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('conversation')}><Text style={styles.backText}>‹ {selectedConversation.name}</Text></Pressable>
+          <Text style={styles.chatTitle}>Модерация</Text>
+          <Pressable onPress={openModeration}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {moderationReports.map(report => (
+            <View key={report.id} style={styles.meetingRow}>
+              <Text style={styles.conversationName}>{report.reason.toUpperCase()} · {report.status}</Text>
+              <Text style={styles.muted}>Сообщение от {report.message_author_name} · пожаловался {report.reporter_name}</Text>
+              <Text style={styles.messageText}>{report.message_text}</Text>
+              <View style={styles.meetingActions}>
+                <Pressable onPress={() => handleUpdateReport(report, 'reviewing')}><Text style={styles.backText}>В работу</Text></Pressable>
+                <Pressable onPress={() => handleUpdateReport(report, 'resolved')}><Text style={styles.backText}>Решено</Text></Pressable>
+                <Pressable onPress={() => handleUpdateReport(report, 'rejected')}><Text style={styles.dangerButtonText}>Отклонить</Text></Pressable>
+              </View>
+            </View>
+          ))}
+          {!moderationReports.length ? <Text style={styles.muted}>Новых жалоб нет.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'channelStories' && selectedConversation) {
     return (
       <View style={styles.container}>
@@ -2229,6 +2289,9 @@ export default function App() {
               <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
             ) : null}
             <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
+            {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
+              <Pressable onPress={openModeration}><Text style={styles.backText}>Жалобы</Text></Pressable>
+            ) : null}
             <Pressable onPress={async () => {
               const next = !meetingPanelOpen;
               setMeetingPanelOpen(next);
