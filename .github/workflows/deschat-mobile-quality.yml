@@ -7,12 +7,6 @@ on:
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'deschat-mobile/**'
-      - '.github/workflows/deschat-mobile-quality.yml'
   workflow_dispatch:
 
 concurrency:
