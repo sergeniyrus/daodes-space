@@ -66,4 +66,4 @@ The versioned API maps the existing web messenger controllers for contacts, conv
 The app must continue using the existing DESChat ciphertext, chat key epochs and key-envelope protocol. It must not create a parallel plaintext messaging system.
 
 
-Android CI uses the standalone Expo prebuild and assembles both debug and release-variant APKs. The Expo SDK 57 native target is Android API 36 / iOS 16.4; store distribution still requires the production signing credentials.
+Android CI uses the standalone Expo prebuild and assembles both debug and release-variant APKs. The Expo SDK 57 native target is Android API 36 / iOS 16.4; CI installs Android platform-tools, API 36 and build-tools 36.0.0. Store distribution still requires the production signing credentials.
