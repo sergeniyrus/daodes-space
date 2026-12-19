@@ -155,6 +155,8 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::post('/devices/seed-migration-challenge', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'migrationChallenge'])->middleware('throttle:5,1')->name('devices.seed-migration-challenge');
         Route::post('/devices/seed-migrate', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'migrateSeed'])->middleware('throttle:5,1')->name('devices.seed-migrate');
         Route::post('/devices/enroll', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'enroll'])->middleware('throttle:10,1')->name('devices.enroll');
+        Route::delete('/devices/{device}', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'revoke'])->whereNumber('device')->middleware('throttle:5,1')->name('devices.revoke');
+        Route::get('/devices/rotation-pending', [\\App\\Http\\Controllers\\ChatDeviceController::class, 'pendingRotations'])->middleware('throttle:30,1')->name('devices.rotation-pending');
         Route::post('/devices/{deviceUuid}/recovery-backup', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'recoveryBackup'])->whereUuid('deviceUuid')->middleware('throttle:5,1')->name('devices.recovery-backup');
         Route::get('/devices/recovery-status', [\\App\\Http\\Controllers\\ChatDeviceController::class, 'recoveryStatus'])->middleware('throttle:30,1')->name('devices.recovery-status');
         Route::get('/devices/shareable-chats', [\\App\\Http\\Controllers\\ChatDeviceController::class, 'shareableChats'])->middleware('throttle:30,1')->name('devices.shareable-chats');
@@ -167,6 +169,9 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::get('/conversations/{chat}/messages', [\\App\\Http\\Controllers\\MessageController::class, 'index'])->whereNumber('chat')->middleware('throttle:120,1')->name('conversations.messages.index');
         Route::post('/conversations/{chat}/messages', [\\App\\Http\\Controllers\\MessageController::class, 'store'])->whereNumber('chat')->middleware('throttle:30,1')->name('conversations.messages.store');
         Route::post('/conversations/{chat}/read', [\\App\\Http\\Controllers\\MessageController::class, 'markRead'])->whereNumber('chat')->middleware('throttle:120,1')->name('conversations.read');
+
+        Route::get('/chats/{chat}/keys/rotation-context', [\\App\\Http\\Controllers\\ChatKeyEpochController::class, 'rotationContext'])->whereNumber('chat')->middleware('throttle:30,1')->name('keys.rotation-context');
+        Route::post('/chats/{chat}/keys/rotate', [\\App\\Http\\Controllers\\ChatKeyEpochController::class, 'rotate'])->whereNumber('chat')->middleware('throttle:10,1')->name('keys.rotate');
 
         // Contacts and relationship management.
         Route::get('/contacts', [\\App\\Http\\Controllers\\ChatContactsController::class, 'indexApi'])->middleware('throttle:60,1')->name('contacts.index');
