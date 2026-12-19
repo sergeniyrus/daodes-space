@@ -22,6 +22,7 @@ import {
   acceptContactRequest,
   approveQrLogin,
   createPersonalConversation,
+  createChatFolder,
   createMeeting,
   createGroupConversation,
   downloadEncryptedAttachment,
@@ -35,6 +36,7 @@ import {
   getChatKeyRotationContext,
   getConversation,
   getConversations,
+  getChatFolders,
   getDevices,
   getMe,
   getMessages,
@@ -63,6 +65,8 @@ import {
   recoverDeviceBackup,
   revokeDevice,
   sendContactRequest,
+  setChatFavorite,
+  moveChatToFolder,
   shareDeviceChatKeys,
   sendEncryptedMessage,
   sendEncryptedPoll,
@@ -77,6 +81,7 @@ import {
   rotateChatKey,
   type ContactsResponse,
   type Conversation,
+  type ChatFolder,
   type MessengerContact,
   type EncryptedMessage,
   type MessengerDevice,
@@ -342,6 +347,11 @@ export default function App() {
   const [deviceSeedMnemonic, setDeviceSeedMnemonic] = useState('');
   const [deviceSeedPassphrase, setDeviceSeedPassphrase] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [folders, setFolders] = useState<ChatFolder[]>([]);
+  const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [folderComposerOpen, setFolderComposerOpen] = useState(false);
+  const [folderName, setFolderName] = useState('');
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
@@ -398,8 +408,12 @@ export default function App() {
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
   const loadChatList = async (activeToken: string) => {
-    const list = await getConversations(activeToken);
+    const [list, userFolders] = await Promise.all([
+      getConversations(activeToken),
+      getChatFolders(activeToken),
+    ]);
     setConversations(list);
+    setFolders(userFolders);
   };
 
   const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
@@ -1397,6 +1411,42 @@ export default function App() {
       setError(exception instanceof Error ? exception.message : 'Не удалось отозвать устройство.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleToggleFavorite = async (conversation: Conversation) => {
+    if (!token) return;
+    const next = !conversation.is_favorite;
+    try {
+      await setChatFavorite(token, conversation.id, next);
+      setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, is_favorite: next } : item));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось изменить избранное.');
+    }
+  };
+
+  const handleMoveChatToFolder = async (conversation: Conversation, folderId: number | null) => {
+    if (!token) return;
+    try {
+      await moveChatToFolder(token, conversation.id, folderId);
+      setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, folder_id: folderId } : item));
+      setFolders(await getChatFolders(token));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось переместить чат.');
+    }
+  };
+
+  const handleCreateFolder = async () => {
+    if (!token || !folderName.trim()) return;
+    try {
+      const folder = await createChatFolder(token, folderName.trim());
+      setFolders(previous => [...previous, folder]);
+      setFolderName('');
+      setFolderComposerOpen(false);
+      setActiveFolderId(folder.id);
+      setFavoritesOnly(false);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать папку.');
     }
   };
 
