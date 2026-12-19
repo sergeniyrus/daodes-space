@@ -116,3 +116,18 @@ export function encryptMessagePayload(plaintext: string, chatKey: Uint8Array, ke
     keyEpoch,
   };
 }
+
+export function createChatKey(): Uint8Array {
+  return nacl.randomBytes(nacl.secretbox.keyLength);
+}
+
+export function encryptChatKeyForDevice(
+  chatKey: Uint8Array,
+  recipientPublicKey: string,
+  senderPrivateKey: Uint8Array,
+): { encrypted_key: string; nonce: string } {
+  const nonce = nacl.randomBytes(nacl.box.nonceLength);
+  const encrypted = nacl.box(chatKey, nonce, decodeBase64(recipientPublicKey), senderPrivateKey);
+  if (!encrypted) throw new Error('Не удалось подготовить ключ для устройства участника.');
+  return { encrypted_key: encodeBase64(encrypted), nonce: encodeBase64(nonce) };
+}
