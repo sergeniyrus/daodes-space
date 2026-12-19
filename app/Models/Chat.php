@@ -13,7 +13,7 @@ class Chat extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'chat_user')
-            ->withPivot(['role', 'joined_at', 'muted_until']);
+            ->withPivot(['role', 'joined_at', 'muted_until', 'is_favorite', 'folder_id']);
     }
     
     // Отношение "многие ко многим" с моделью User (альтернативное название)
