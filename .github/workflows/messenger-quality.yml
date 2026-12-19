@@ -21,24 +21,6 @@ on:
       - 'routes/web.php'
       - 'tests/Feature/Messenger*.php'
       - '.github/workflows/messenger-quality.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'app/Http/Controllers/Chat*.php'
-      - 'app/Http/Controllers/MessageController.php'
-      - 'app/Http/Controllers/UserKeyController.php'
-      - 'app/Http/Controllers/Auth/QrLoginController.php'
-      - 'app/Http/Controllers/Api/Messenger/**'
-      - 'app/Http/Middleware/EnsureMessengerApiAbility.php'
-      - 'app/Models/Chat.php'
-      - 'app/Models/User.php'
-      - 'resources/js/chat/**'
-      - 'resources/js/seed-setup.js'
-      - 'routes/api.php'
-      - 'routes/web.php'
-      - 'tests/Feature/Messenger*.php'
-      - '.github/workflows/messenger-quality.yml'
   workflow_dispatch:
 
 concurrency:
