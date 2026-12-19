@@ -1515,7 +1515,7 @@ export default function App() {
     if (!token || !selectedConversation) return;
     try {
       await updateModerationReport(token, selectedConversation.id, report.id, status);
-      setModerationReports(previous => previous.map(item => item.id === report.id ? { ...item, status, handled_by: user?.id || 0 } as ModerationReport : item));
+      setModerationReports(previous => previous.map(item => item.id === report.id ? { ...item, status, handler_name: user?.name || item.handler_name } : item));
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось обновить жалобу.');
     }
