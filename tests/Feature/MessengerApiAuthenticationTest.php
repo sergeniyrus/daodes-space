@@ -89,7 +89,7 @@ class MessengerApiAuthenticationTest extends TestCase
             'type' => 'group',
             'initiator_id' => $user->id,
         ]);
-        $chat->users()->attach($user->id, ['role' => 'member', 'joined_at' => now()]);
+        $chat->users()->attach($user->id, ['role' => 'owner', 'joined_at' => now()]);
         $chat->users()->attach($otherUser->id, ['role' => 'member', 'joined_at' => now()]);
 
         $token = $user->createToken('DESChat conversations', ['messenger:access'])->plainTextToken;
