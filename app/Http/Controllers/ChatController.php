@@ -592,6 +592,49 @@ class ChatController extends Controller
         ));
     }
 
+    public function notificationsApi()
+    {
+        $user = Auth::user();
+        $notifications = $user->notifications()
+            ->where('is_read', false)
+            ->with('message.chat', 'message.sender')
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'unread_count' => $notifications->count(),
+            'notifications' => $notifications->map(function ($notification) {
+                $message = $notification->message;
+                $chat = $message?->chat;
+
+                return [
+                    'id' => (int) $notification->id,
+                    'message_id' => $message?->id ? (int) $message->id : null,
+                    'chat_id' => $chat?->id ? (int) $chat->id : null,
+                    'chat_name' => $chat ? $chat->getChatNameForUser((int) Auth::id()) : null,
+                    'sender_name' => $message?->sender?->name,
+                    'created_at' => $notification->created_at,
+                ];
+            })->values(),
+        ]);
+    }
+
+    public function markAsReadApi(int $notificationId)
+    {
+        $notification = Auth::user()->notifications()->findOrFail($notificationId);
+        $chatId = (int) ($notification->message?->chat_id ?? 0);
+        $userId = (int) Auth::id();
+        $notification->delete();
+
+        if ($chatId > 0) {
+            $this->broadcastUnreadCountForUser($userId, $chatId);
+        }
+
+        return response()->json(['status' => 'success']);
+    }
+
     public function notifications()
     {
         $user = Auth::user();
