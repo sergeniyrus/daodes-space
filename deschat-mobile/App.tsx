@@ -846,12 +846,12 @@ export default function App() {
         channel.bind('pusher:subscription_error', () => {
           if (!cancelled) setPollingInterval(5000);
         });
-        channel.bind('chat.message.created', event => {
+        channel.bind('chat.message.created', (event: { chat_id: number; topic_id?: number | null }) => {
           if (cancelled || Number(event.chat_id) !== Number(selectedConversation.id)) return;
           if (activeTopicId && Number(event.topic_id || 0) !== Number(activeTopicId)) return;
           void refreshMessages();
         });
-        pusher.connection.bind('state_change', states => {
+        pusher.connection.bind('state_change', (states: { current: string }) => {
           if (cancelled) return;
           if (states.current !== 'connected') setPollingInterval(5000);
         });
