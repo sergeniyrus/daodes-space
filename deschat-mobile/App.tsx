@@ -837,7 +837,7 @@ export default function App() {
         });
         pusher.connection.bind('state_change', states => {
           if (cancelled) return;
-          setPollingInterval(states.current === 'connected' ? 60000 : 5000);
+          if (states.current !== 'connected') setPollingInterval(5000);
         });
       } catch {
         if (!cancelled) setPollingInterval(4000);
