@@ -230,6 +230,7 @@ class ChatDeviceController extends Controller
                 ->where('user_id', $userId)
                 ->where('device_uuid', $deviceUuid)
                 ->whereNull('revoked_at')
+                ->whereNotNull('public_key')
                 ->first(['id', 'device_uuid'])
             : null;
 
@@ -259,6 +260,8 @@ class ChatDeviceController extends Controller
                     ->where('keys.user_id', $userId)
                     ->where('keys.key_epoch', $currentEpoch)
                     ->whereNull('devices.revoked_at')
+                    ->whereNotNull('devices.public_key')
+                    ->when($currentDevice, fn ($query) => $query->where('devices.id', '!=', $currentDevice->id))
                     ->count();
 
                 $currentDeviceHasKey = $currentDevice
@@ -311,6 +314,7 @@ class ChatDeviceController extends Controller
             ->where('user_id', auth()->id())
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($device, 403, 'Текущее устройство не зарегистрировано.');
