@@ -227,11 +227,10 @@ export function initGroupCalls(config, crypto) {
         }
 
         const keyProvider = new ExternalE2EEKeyProvider();
-        const keyBuffer = crypto.chatKey.buffer.slice(
-            crypto.chatKey.byteOffset,
-            crypto.chatKey.byteOffset + crypto.chatKey.byteLength
-        );
-        await keyProvider.setKey(keyBuffer);
+        // Native LiveKit clients use the same PBKDF2 string-key path. Encoding the
+        // existing 32-byte chat key as base64 keeps web and native media E2EE aligned.
+        const mediaE2EEKey = btoa(Array.from(crypto.chatKey, byte => String.fromCharCode(byte)).join(''));
+        await keyProvider.setKey(mediaE2EEKey);
 
         e2eeWorker = new Worker(
             new URL('livekit-client/e2ee-worker', import.meta.url),
