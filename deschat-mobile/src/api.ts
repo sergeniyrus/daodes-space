@@ -697,3 +697,62 @@ export async function reactToStory(token: string, deviceId: string, storyId: num
     body: { reaction },
   });
 }
+
+export type StoryRecipientDevice = {
+  user_id: number;
+  device_id: string;
+  public_key: string;
+  name: string;
+  avatar_url: string | null;
+  is_self: boolean;
+};
+
+export async function getStoryRecipientDevices(token: string, deviceId: string): Promise<StoryRecipientDevice[]> {
+  return request<StoryRecipientDevice[]>('/stories/contacts', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function uploadEncryptedStory(
+  token: string,
+  deviceId: string,
+  file: {
+    encryptedBytes: Uint8Array;
+    fileName: string;
+    mediaType: 'image' | 'video';
+    mimeType: string;
+    fileNonce: string;
+    expiresHours: 24 | 48;
+    keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
+  },
+): Promise<{ status: string; story_id: number }> {
+  const form = new FormData();
+  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', blob, `${file.fileName}.enc`);
+  form.append('media_type', file.mediaType);
+  form.append('mime_type', file.mimeType);
+  form.append('file_nonce', file.fileNonce);
+  form.append('encrypted', '1');
+  form.append('expires_hours', String(file.expiresHours));
+  file.keys.forEach((key, index) => {
+    form.append(`keys[${index}][device_id]`, key.device_id);
+    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
+    form.append(`keys[${index}][nonce]`, key.nonce);
+  });
+
+  const response = await fetch(`${API_BASE}/stories`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось загрузить историю: ${response.status}`);
+  }
+  return data as { status: string; story_id: number };
+}
