@@ -273,6 +273,7 @@ class ChatController extends Controller
             ->where('user_id', $user->id)
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         abort_unless($senderDevice, 403, 'Устройство не зарегистрировано.');
 
@@ -481,6 +482,7 @@ class ChatController extends Controller
             ->where('user_id', $initiatorId)
             ->where('device_uuid', $validated['sender_device_id'])
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         if (!$senderDevice || !$activeDeviceIds->contains((int) $senderDevice->id)) {
             return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
@@ -898,6 +900,7 @@ class ChatController extends Controller
             ->where('user_id', Auth::id())
             ->where('device_uuid', $senderDeviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         if (!$senderDevice) {
             return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
