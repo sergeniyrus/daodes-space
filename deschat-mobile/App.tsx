@@ -85,6 +85,18 @@ const colors = {
   danger: '#FF8B8B',
 };
 
+function displayMessageText(plaintext: string, messageType: string): string {
+  if (messageType === 'media' || messageType === 'file') {
+    try {
+      const payload = JSON.parse(plaintext);
+      if (payload?.type === 'attachment') return `📎 ${payload.file_name || 'Вложение'}`;
+    } catch {
+      // Ordinary encrypted text payload.
+    }
+  }
+  return plaintext;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
@@ -354,7 +366,7 @@ export default function App() {
             }
           }
         }
-        return { ...message, plaintext };
+        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
       });
       setChatKeys(keys);
       setCurrentEpoch(epoch);
