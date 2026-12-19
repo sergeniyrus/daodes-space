@@ -23,6 +23,7 @@ import {
   createSeedMigrationChallenge,
   enrollDevice,
   getChatKey,
+  getChatKeyRotationContext,
   getConversation,
   getConversations,
   getDevices,
@@ -36,6 +37,7 @@ import {
   recoverDeviceBackup,
   sendContactRequest,
   sendEncryptedMessage,
+  rotateChatKey,
   type ContactsResponse,
   type Conversation,
   type MessengerContact,
@@ -96,6 +98,7 @@ export default function App() {
   const [messages, setMessages] = useState<Array<EncryptedMessage & { plaintext: string }>>([]);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
+  const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -351,6 +354,7 @@ export default function App() {
       });
       setChatKeys(keys);
       setCurrentEpoch(epoch);
+      setRotationRequired(Boolean(details.conversation.rotation_required));
       setSelectedConversation(conversation);
       setMessages(decoded);
       const lastMessageId = encryptedMessages.at(-1)?.id;
@@ -392,8 +396,45 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch]);
 
+  const handleRotateChatKey = async () => {
+    if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    try {
+      const context = await getChatKeyRotationContext(token, selectedConversation.id, deviceId);
+      if (!context.rotation_required) {
+        setRotationRequired(false);
+        return;
+      }
+      const nextChatKey = createChatKey();
+      const encryptedDeviceKeys = context.devices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(nextChatKey, device.public_key, devicePrivateKey),
+      }));
+      const result = await rotateChatKey(
+        token,
+        selectedConversation.id,
+        deviceId,
+        context.current_epoch,
+        encryptedDeviceKeys,
+      );
+      setChatKeys(previous => {
+        const updated = new Map(previous);
+        updated.set(result.current_epoch, nextChatKey);
+        return updated;
+      });
+      setCurrentEpoch(result.current_epoch);
+      setRotationRequired(false);
+      setNotice('Ключ чата обновлён для всех активных устройств.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось обновить ключ чата.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSend = async () => {
-    if (!token || !selectedConversation || !draft.trim()) return;
+    if (!token || !selectedConversation || !draft.trim() || rotationRequired) return;
     const key = chatKeys.get(currentEpoch);
     if (!key) {
       setError('Ключ чата недоступен. Отправка остановлена.');
@@ -712,6 +753,14 @@ export default function App() {
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
           <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
         </View>
+        {rotationRequired ? (
+          <View style={styles.rotationBanner}>
+            <Text style={styles.rotationText}>После изменения списка устройств требуется обновить ключ этого чата. История остаётся зашифрованной и доступной.</Text>
+            <Pressable style={styles.primaryButton} onPress={handleRotateChatKey} disabled={busy}>
+              <Text style={styles.primaryButtonText}>{busy ? 'Обновляем…' : 'Обновить ключи чата'}</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
           {messages.map(message => (
             <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
@@ -841,6 +890,8 @@ const styles = StyleSheet.create({
   chatTitle: { color: colors.text, fontSize: 17, fontWeight: '800', flex: 1, textAlign: 'center' },
   messages: { flex: 1, marginTop: 12 },
   messagesContent: { paddingVertical: 12, gap: 10 },
+  rotationBanner: { backgroundColor: colors.surfaceRaised, borderColor: '#B58B43', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 },
+  rotationText: { color: '#FFD18A', fontSize: 12, lineHeight: 18 },
   messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12 },
   myMessage: { alignSelf: 'flex-end', backgroundColor: colors.surfaceRaised },
   messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
