@@ -25,6 +25,7 @@ class ChatKeyEpochController extends Controller
             ->where('user_id', auth()->id())
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($currentDevice, 403, 'Текущее устройство не зарегистрировано.');
