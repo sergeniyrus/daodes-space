@@ -1074,5 +1074,6 @@ export type MessengerRealtimeConfig = {
 };
 
 export async function getRealtimeConfig(token: string): Promise<MessengerRealtimeConfig> {
-  return request<MessengerRealtimeConfig>('/realtime/config', { token });
+  const config = await request<MessengerRealtimeConfig>('/realtime/config', { token });
+  return { ...config, auth_endpoint: `${API_BASE}/broadcasting/auth` };
 }
