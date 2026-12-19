@@ -609,3 +609,24 @@ export async function pinMessage(token: string, messageId: number): Promise<void
 export async function unpinMessage(token: string, messageId: number): Promise<void> {
   await request(`/messages/${messageId}/pin`, { method: 'DELETE', token });
 }
+
+export type MessengerNotification = {
+  id: number;
+  message_id: number | null;
+  chat_id: number | null;
+  chat_name: string | null;
+  sender_name: string | null;
+  created_at: string;
+};
+
+export async function getNotifications(token: string): Promise<{ unread_count: number; notifications: MessengerNotification[] }> {
+  return request('/notifications', { token });
+}
+
+export async function markNotificationRead(token: string, notificationId: number): Promise<void> {
+  await request(`/notifications/${notificationId}/mark-as-read`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
