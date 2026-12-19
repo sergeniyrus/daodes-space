@@ -42,10 +42,12 @@ import {
   getShareableChats,
   getScheduledMessages,
   getStories,
+  getStoryRecipientDevices,
   getStoryKey,
   downloadEncryptedStoryMedia,
   markStoryViewed,
   reactToStory,
+  uploadEncryptedStory,
   login,
   logout,
   markConversationRead,
@@ -873,6 +875,59 @@ export default function App() {
     }
   };
 
+  const handleCreateStory = async () => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    let storyKey: Uint8Array | null = null;
+    let originalBytes: Uint8Array | null = null;
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({
+        type: ['image/*', 'video/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
+      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
+      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
+      setBusy(true);
+      setError('');
+      const recipientDevices = await getStoryRecipientDevices(token, deviceId);
+      if (!recipientDevices.length) throw new Error('Нет зарегистрированных Seed v2 устройств для получения истории.');
+      const response = await fetch(asset.uri);
+      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
+      originalBytes = new Uint8Array(await response.arrayBuffer());
+      storyKey = createChatKey();
+      const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
+      originalBytes.fill(0);
+      originalBytes = null;
+      const keys = recipientDevices.map(device => ({
+        device_id: device.device_id,
+        ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
+      }));
+      await uploadEncryptedStory(token, deviceId, {
+        encryptedBytes: encryptedMedia.encryptedBytes,
+        fileName: asset.name || 'story',
+        mediaType,
+        mimeType,
+        fileNonce: encryptedMedia.fileNonce,
+        expiresHours: 24,
+        keys,
+      });
+      storyKey.fill(0);
+      storyKey = null;
+      setNotice('История опубликована и зашифрована для всех активных устройств контактов.');
+      await openStories();
+    } catch (exception) {
+      originalBytes?.fill(0);
+      storyKey?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать историю.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleOpenStory = async (story: MessengerStory) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     setBusy(true);
@@ -1371,7 +1426,10 @@ export default function App() {
         <View style={styles.chatHeader}>
           <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>Истории</Text>
-          <Pressable onPress={openStories}><Text style={styles.backText}>Обновить</Text></Pressable>
+          <View style={styles.headerActions}>
+            <Pressable onPress={handleCreateStory}><Text style={styles.backText}>＋ История</Text></Pressable>
+            <Pressable onPress={openStories}><Text style={styles.backText}>Обновить</Text></Pressable>
+          </View>
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <ScrollView style={styles.chatList}>
