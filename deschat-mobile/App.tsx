@@ -113,7 +113,7 @@ export default function App() {
     const registeredDevices = await getDevices(activeToken);
     setDevices(registeredDevices);
     const activeDevices = registeredDevices.filter(item => !item.revoked_at);
-    setSelectedDeviceId(activeDevices[0]?.device_uuid ?? null);
+    setSelectedDeviceId(activeUser.public_key && activeUser.seed_version === 2 ? activeDevices[0]?.device_uuid ?? null : null);
 
     const savedIdentity = await loadDeviceIdentity();
     if (savedIdentity) {
