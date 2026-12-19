@@ -836,6 +836,8 @@ export default function App() {
         starts_at: start.toISOString(),
         duration_minutes: duration,
       });
+      const invite = encryptMessagePayload(`📅 Создана встреча «${meetingTitle.trim()}». Откройте раздел «Встречи» в чате.`, key, currentEpoch);
+      await sendEncryptedMessage(token, selectedConversation.id, invite.message, invite.nonce, invite.keyEpoch);
       setMeetingTitle('');
       await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
       setNotice('Встреча создана. Участники могут принять приглашение.');
@@ -881,6 +883,8 @@ export default function App() {
         starts_at: startsAt.toISOString(),
         duration_minutes: 480,
       });
+      const invite = encryptMessagePayload('📞 Входящий защищённый звонок. Откройте раздел «Встречи» в чате, чтобы присоединиться.', key, currentEpoch);
+      await sendEncryptedMessage(token, selectedConversation.id, invite.message, invite.nonce, invite.keyEpoch);
       const access = await getLiveKitMeetingToken(token, created.meeting_id);
       if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное E2EE. Звонок отменён.');
       setActiveCall({
