@@ -62,6 +62,7 @@ import {
   downloadEncryptedStoryMedia,
   markStoryViewed,
   reactToStory,
+  reportMessage,
   uploadEncryptedStory,
   login,
   logout,
@@ -1086,6 +1087,20 @@ export default function App() {
     setReplyingTo(null);
     setEditingMessage(message);
     setDraft(message.plaintext);
+  };
+
+  const handleReportMessage = async (message: UiMessage, reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other') => {
+    if (!token || !selectedConversation) return;
+    if (!message.plaintext || message.plaintext.startsWith('Не удалось расшифровать')) {
+      setError('Сначала необходимо расшифровать сообщение на устройстве.');
+      return;
+    }
+    try {
+      await reportMessage(token, selectedConversation.id, message.id, message.plaintext, reason);
+      setNotice('Жалоба отправлена модераторам. Текст сообщения передан для рассмотрения.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить жалобу.');
+    }
   };
 
   const handleDeleteMessage = async (message: UiMessage) => {
@@ -2284,6 +2299,17 @@ export default function App() {
               ];
               if (ownMessage && message.message) actions.push({ text: 'Редактировать', onPress: () => handleEditMessage(message) });
               if (ownMessage || canModerate) actions.push({ text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(message); } });
+              if (!ownMessage && ['group', 'channel'].includes(selectedConversation.type)) {
+                actions.push({ text: 'Пожаловаться', style: 'destructive', onPress: () => Alert.alert('Отправить жалобу?', 'Расшифрованный текст этого сообщения будет передан модераторам чата.', [
+                  { text: 'Спам', onPress: () => { void handleReportMessage(message, 'spam'); } },
+                  { text: 'Оскорбления', onPress: () => { void handleReportMessage(message, 'abuse'); } },
+                  { text: 'Домогательства', onPress: () => { void handleReportMessage(message, 'harassment'); } },
+                  { text: 'Мошенничество', onPress: () => { void handleReportMessage(message, 'scam'); } },
+                  { text: 'Неприемлемое', onPress: () => { void handleReportMessage(message, 'inappropriate'); } },
+                  { text: 'Другое', onPress: () => { void handleReportMessage(message, 'other'); } },
+                  { text: 'Отмена', style: 'cancel' },
+                ]) });
+              }
               actions.push({ text: 'Отмена', style: 'cancel' });
               Alert.alert('Сообщение', 'Выберите действие', actions);
             }}>
