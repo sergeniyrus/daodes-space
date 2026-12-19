@@ -888,3 +888,102 @@ export async function updateEncryptedMessage(
 export async function deleteMessage(token: string, messageId: number): Promise<void> {
   await request(`/messages/${messageId}`, { method: 'DELETE', token });
 }
+
+export async function getChannelStories(token: string, deviceId: string, chatId: number): Promise<MessengerStory[]> {
+  return request<MessengerStory[]>(`/chats/${chatId}/stories`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getChannelStoryRecipientDevices(token: string, deviceId: string, chatId: number): Promise<StoryRecipientDevice[]> {
+  return request<StoryRecipientDevice[]>(`/chats/${chatId}/stories/contacts`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getChannelStoryKey(token: string, deviceId: string, chatId: number, storyId: number) {
+  return request<{
+    encrypted_key: string;
+    nonce: string;
+    sender_public_key: string;
+    file_nonce: string;
+    mime_type: string;
+    media_type: string;
+  }>(`/chats/${chatId}/stories/${storyId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function downloadEncryptedChannelStoryMedia(token: string, deviceId: string, chatId: number, storyId: number): Promise<Uint8Array> {
+  const response = await fetch(`${API_BASE}/chats/${chatId}/stories/${storyId}/media`, {
+    headers: {
+      Accept: 'application/octet-stream',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+  });
+  if (!response.ok) throw new Error(`История канала недоступна: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function markChannelStoryViewed(token: string, deviceId: string, chatId: number, storyId: number): Promise<void> {
+  await request(`/chats/${chatId}/stories/${storyId}/view`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: {},
+  });
+}
+
+export async function reactToChannelStory(token: string, deviceId: string, chatId: number, storyId: number, reaction: string): Promise<void> {
+  await request(`/chats/${chatId}/stories/${storyId}/reactions`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { reaction },
+  });
+}
+
+export async function uploadEncryptedChannelStory(
+  token: string,
+  deviceId: string,
+  chatId: number,
+  file: {
+    encryptedBytes: Uint8Array;
+    fileName: string;
+    mediaType: 'image' | 'video';
+    mimeType: string;
+    fileNonce: string;
+    expiresHours: 24 | 48;
+    keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
+  },
+): Promise<{ status: string; story_id: number }> {
+  const form = new FormData();
+  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', blob, `${file.fileName}.enc`);
+  form.append('media_type', file.mediaType);
+  form.append('mime_type', file.mimeType);
+  form.append('file_nonce', file.fileNonce);
+  form.append('encrypted', '1');
+  form.append('expires_hours', String(file.expiresHours));
+  file.keys.forEach((key, index) => {
+    form.append(`keys[${index}][device_id]`, key.device_id);
+    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
+    form.append(`keys[${index}][nonce]`, key.nonce);
+  });
+  const response = await fetch(`${API_BASE}/chats/${chatId}/stories`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю канала: ${response.status}`);
+  return data as { status: string; story_id: number };
+}
