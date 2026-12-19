@@ -191,13 +191,13 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         'api_version' => 'v1',
     ]))->name('health');
 
-    Route::post('/auth/login', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\AuthController::class, 'login'])
+    Route::post('/auth/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
 
     Route::middleware(['auth:sanctum', 'abilities:messenger:access'])->group(function () {
-        Route::get('/me', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\AuthController::class, 'me'])
+        Route::get('/me', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'me'])
             ->name('me');
-        Route::post('/auth/logout', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\AuthController::class, 'logout'])
+        Route::post('/auth/logout', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'logout'])
             ->name('auth.logout');
     });
 });
