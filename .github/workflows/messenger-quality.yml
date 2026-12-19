@@ -64,6 +64,7 @@ jobs:
       - name: JavaScript syntax checks
         run: |
           node --check resources/js/chat/index.js
+          node --check resources/js/seed-setup.js
           node --check resources/js/chat/sender.js
           node --check resources/js/chat/polling.js
           node --check resources/js/chat/file-validation.js
