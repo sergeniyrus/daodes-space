@@ -585,3 +585,25 @@ export async function deleteScheduledMessage(token: string, chatId: number, sche
     token,
   });
 }
+
+export type PinnedMessage = {
+  message_id: number;
+  topic_id: number | null;
+  sender_name: string;
+  pinned_by: number;
+  position: number;
+  pinned_at: string;
+  can_unpin: boolean;
+};
+
+export async function getPinnedMessages(token: string, chatId: number): Promise<PinnedMessage[]> {
+  return request<PinnedMessage[]>(`/conversations/${chatId}/pinned-messages`, { token });
+}
+
+export async function pinMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}/pin`, { method: 'POST', token, body: {} });
+}
+
+export async function unpinMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}/pin`, { method: 'DELETE', token });
+}
