@@ -237,6 +237,7 @@ button?.addEventListener('click', async () => {
 
             if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
                 existingPrivateKey.fill(0);
+                localStorage.setItem(deviceIdKey, previousDeviceId);
                 await clearLegacyAccountKeyStorage(config.userId);
                 accountKeys.secret_key.fill(0);
                 window.location.href = config.intendedUrl || '/chats';
