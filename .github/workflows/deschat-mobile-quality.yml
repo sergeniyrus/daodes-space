@@ -49,6 +49,9 @@ jobs:
       - name: Validate Expo configuration
         run: npx expo config --type public 2>&1 | tee -a deschat-mobile-quality.log
 
+      - name: Expo dependency diagnostics
+        run: npx expo-doctor 2>&1 | tee -a deschat-mobile-quality.log
+
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
