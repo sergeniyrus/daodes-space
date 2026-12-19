@@ -24,6 +24,7 @@ import {
   createPersonalConversation,
   createSavedMessages,
   createChatFolder,
+  createChatTopic,
   createMeeting,
   createGroupConversation,
   downloadEncryptedAttachment,
@@ -95,6 +96,7 @@ import {
   type ContactsResponse,
   type Conversation,
   type ChatFolder,
+  type ChatTopic,
   type MessengerContact,
   type EncryptedMessage,
   type MessengerDevice,
@@ -362,6 +364,10 @@ export default function App() {
   const [deviceSeedPassphrase, setDeviceSeedPassphrase] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [folders, setFolders] = useState<ChatFolder[]>([]);
+  const [topics, setTopics] = useState<ChatTopic[]>([]);
+  const [activeTopicId, setActiveTopicId] = useState<number | null>(null);
+  const [topicPanelOpen, setTopicPanelOpen] = useState(false);
+  const [topicName, setTopicName] = useState('');
   const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [folderComposerOpen, setFolderComposerOpen] = useState(false);
@@ -734,6 +740,8 @@ export default function App() {
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
       setSelectedConversation({ ...conversation, current_role: details.conversation.current_role });
+      setTopics(details.conversation.topics || []);
+      setActiveTopicId(null);
       setMessages(decoded);
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
@@ -758,7 +766,7 @@ export default function App() {
   const refreshMessages = async () => {
     if (!token || !selectedConversation) return;
     try {
-      const encryptedMessages = await getMessages(token, selectedConversation.id);
+      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId);
       const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys));
       setMessages(decoded);
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
@@ -788,7 +796,7 @@ export default function App() {
     setLoadingOlder(true);
     setError('');
     try {
-      const older = await getMessages(token, selectedConversation.id, messages[0].id);
+      const older = await getMessages(token, selectedConversation.id, messages[0].id, activeTopicId);
       const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys));
       setMessages(previous => [...decoded, ...previous]);
     } catch (exception) {
@@ -865,6 +873,36 @@ export default function App() {
       setError(exception instanceof Error ? exception.message : 'Не удалось открыть вложение.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSelectTopic = async (topicId: number | null) => {
+    if (!token || !selectedConversation) return;
+    setActiveTopicId(topicId);
+    setBusy(true);
+    try {
+      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, topicId);
+      setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys)));
+      setPollResults(new Map());
+      const lastMessageId = encryptedMessages.at(-1)?.id;
+      if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть тему.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateTopic = async () => {
+    if (!token || !selectedConversation || !topicName.trim()) return;
+    try {
+      const topic = await createChatTopic(token, selectedConversation.id, topicName.trim());
+      setTopics(previous => [...previous, topic]);
+      setTopicName('');
+      setTopicPanelOpen(false);
+      await handleSelectTopic(topic.id);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать тему.');
     }
   };
 
@@ -1043,6 +1081,7 @@ export default function App() {
         pollAnonymous,
         pollMultiple,
         options.length,
+        activeTopicId,
       );
       setPollComposer(false);
       setPollQuestion('');
@@ -1216,6 +1255,8 @@ export default function App() {
         encryptedMessage.keyEpoch,
         mediaType === 'file' ? 'file' : 'media',
         [uploaded.upload_id],
+        undefined,
+        activeTopicId,
       );
       await refreshMessages();
       await loadChatList(token);
@@ -1241,7 +1282,7 @@ export default function App() {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
-        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id);
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId);
       }
       setDraft('');
       setReplyingTo(null);
@@ -2288,6 +2329,9 @@ export default function App() {
             {selectedConversation.type === 'channel' ? (
               <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
             ) : null}
+            {selectedConversation.type === 'group' ? (
+              <Pressable onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.backText}>Темы</Text></Pressable>
+            ) : null}
             <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
             {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
               <Pressable onPress={openModeration}><Text style={styles.backText}>Жалобы</Text></Pressable>
@@ -2300,6 +2344,26 @@ export default function App() {
             <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
+        {topicPanelOpen && selectedConversation.type === 'group' ? (
+          <View style={styles.topicPanel}>
+            <View style={styles.topicChips}>
+              <Pressable style={[styles.folderChip, activeTopicId === null ? styles.folderChipActive : null]} onPress={() => handleSelectTopic(null)}>
+                <Text style={styles.folderChipText}>Все сообщения</Text>
+              </Pressable>
+              {topics.map(topic => (
+                <Pressable key={topic.id} style={[styles.folderChip, activeTopicId === topic.id ? styles.folderChipActive : null]} onPress={() => handleSelectTopic(topic.id)}>
+                  <Text style={styles.folderChipText}>{topic.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+              <View style={styles.topicCreateRow}>
+                <TextInput value={topicName} onChangeText={setTopicName} placeholder="Новая тема" placeholderTextColor={colors.muted} style={styles.input} />
+                <Pressable onPress={handleCreateTopic} disabled={!topicName.trim()}><Text style={styles.backText}>Создать</Text></Pressable>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {meetingPanelOpen ? (
           <View style={styles.meetingPanel}>
             <Text style={styles.eyebrow}>ЗАЩИЩЁННЫЕ ВСТРЕЧИ</Text>
@@ -2649,6 +2713,9 @@ const styles = StyleSheet.create({
   messages: { flex: 1, marginTop: 12 },
   messagesContent: { paddingVertical: 12, gap: 10 },
   loadOlderButton: { alignSelf: 'center', padding: 10, marginBottom: 8 },
+  topicPanel: { backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 10, marginTop: 8, gap: 8 },
+  topicChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  topicCreateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   meetingPanel: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12, marginTop: 10, maxHeight: 300 },
   meetingRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 10, gap: 5 },
   meetingActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
