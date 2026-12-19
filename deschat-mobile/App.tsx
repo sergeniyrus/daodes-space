@@ -492,6 +492,73 @@ export default function App() {
     }
   };
 
+  const handleCreatePoll = async () => {
+    if (!token || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    const options = pollOptionsText.split(/\\r?\\n/u).map(value => value.trim()).filter(Boolean);
+    if (!chatKey) { setError('Ключ чата недоступен.'); return; }
+    if (!pollQuestion.trim() || options.length < 2 || options.length > 10) {
+      setError('Укажите вопрос и от 2 до 10 вариантов ответа (каждый с новой строки).');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const payload = JSON.stringify({
+        type: 'poll',
+        question: pollQuestion.trim(),
+        options: options.map((text, id) => ({ id, text })),
+      });
+      const encrypted = encryptMessagePayload(payload, chatKey, currentEpoch);
+      await sendEncryptedPoll(
+        token,
+        selectedConversation.id,
+        encrypted.message,
+        encrypted.nonce,
+        currentEpoch,
+        pollAnonymous,
+        pollMultiple,
+        options.length,
+      );
+      setPollComposer(false);
+      setPollQuestion('');
+      setPollOptionsText('');
+      await refreshMessages();
+      await loadChatList(token);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать опрос.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVotePoll = async (messageId: number, optionId: number) => {
+    if (!token) return;
+    const current = pollResults.get(messageId);
+    if (current?.closed_at) return;
+    const nextOptions = current?.allows_multiple
+      ? (current.my_option_ids.includes(optionId)
+          ? current.my_option_ids.filter(id => id !== optionId)
+          : [...current.my_option_ids, optionId])
+      : [optionId];
+    try {
+      const result = await votePoll(token, messageId, nextOptions);
+      setPollResults(previous => new Map(previous).set(messageId, result));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось проголосовать.');
+    }
+  };
+
+  const handleClosePoll = async (messageId: number) => {
+    if (!token) return;
+    try {
+      const result = await closePoll(token, messageId);
+      setPollResults(previous => new Map(previous).set(messageId, result));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось закрыть опрос.');
+    }
+  };
+
   const handleToggleReaction = async (messageId: number, reaction: string) => {
     if (!token) return;
     try {
@@ -905,7 +972,28 @@ export default function App() {
           {messages.map(message => (
             <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
-              <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
+              {message.pollData ? (
+                <View style={styles.pollCard}>
+                  <Text style={styles.pollQuestion}>{message.pollData.question}</Text>
+                  {message.pollData.options.map(option => {
+                    const result = pollResults.get(message.id);
+                    const count = result?.counts.find(item => item.option_id === option.id)?.count ?? 0;
+                    const selected = result?.my_option_ids.includes(option.id) ?? false;
+                    return (
+                      <Pressable key={option.id} style={[styles.pollOption, selected ? styles.pollOptionSelected : null]} onPress={() => handleVotePoll(message.id, option.id)} disabled={Boolean(result?.closed_at)}>
+                        <Text style={styles.pollOptionText}>{option.text}</Text>
+                        <Text style={styles.pollCount}>{count}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Text style={styles.muted}>{pollResults.get(message.id)?.total_voters ?? 0} голосов · {pollResults.get(message.id)?.is_anonymous ? 'Анонимный' : 'Открытый'}{pollResults.get(message.id)?.closed_at ? ' · Закрыт' : ''}</Text>
+                  {!pollResults.get(message.id)?.closed_at && message.sender.id === user?.id ? (
+                    <Pressable onPress={() => handleClosePoll(message.id)}><Text style={styles.backText}>Закрыть опрос</Text></Pressable>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
+              )}
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
                 {message.reactions?.map(item => (
@@ -924,8 +1012,24 @@ export default function App() {
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
         </ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {pollComposer ? (
+          <View style={styles.pollComposer}>
+            <Text style={styles.eyebrow}>НОВЫЙ ОПРОС</Text>
+            <TextInput value={pollQuestion} onChangeText={setPollQuestion} placeholder="Вопрос" placeholderTextColor={colors.muted} style={styles.input} />
+            <TextInput value={pollOptionsText} onChangeText={setPollOptionsText} placeholder={'Вариант 1\\nВариант 2\\nВариант 3'} placeholderTextColor={colors.muted} style={[styles.input, styles.multiline]} multiline />
+            <View style={styles.pollSettings}>
+              <Pressable onPress={() => setPollAnonymous(!pollAnonymous)}><Text style={styles.backText}>{pollAnonymous ? '☑ Анонимный' : '□ Открытый'}</Text></Pressable>
+              <Pressable onPress={() => setPollMultiple(!pollMultiple)}><Text style={styles.backText}>{pollMultiple ? '☑ Несколько ответов' : '□ Один ответ'}</Text></Pressable>
+            </View>
+            <View style={styles.pollSettings}>
+              <Pressable onPress={() => setPollComposer(false)}><Text style={styles.muted}>Отмена</Text></Pressable>
+              <Pressable onPress={handleCreatePoll} disabled={busy}><Text style={styles.backText}>{busy ? 'Создаём…' : 'Создать опрос'}</Text></Pressable>
+            </View>
+          </View>
+        ) : null}
         <View style={styles.composer}>
           <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy}><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy}><Text style={styles.attachButtonText}>▤</Text></Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
@@ -1051,6 +1155,14 @@ const styles = StyleSheet.create({
   messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
   messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
+  pollComposer: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
+  pollSettings: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  pollCard: { marginTop: 4, gap: 7 },
+  pollQuestion: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 5 },
+  pollOption: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 9 },
+  pollOptionSelected: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  pollOptionText: { color: colors.text, fontSize: 12, flex: 1 },
+  pollCount: { color: colors.accent, fontSize: 12, fontWeight: '800' },
   reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 8 },
   reactionChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   reactionMine: { borderColor: colors.accent, backgroundColor: '#26352B' },
