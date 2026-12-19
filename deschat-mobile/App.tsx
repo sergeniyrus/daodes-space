@@ -1847,8 +1847,56 @@ export default function App() {
         <View style={styles.chatHeader}>
           <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
-          <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
+          <View style={styles.headerActions}>
+            {selectedConversation.type === 'group' ? (
+              <Pressable onPress={async () => {
+                const next = !meetingPanelOpen;
+                setMeetingPanelOpen(next);
+                if (next && token) await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+              }}><Text style={styles.backText}>Встречи</Text></Pressable>
+            ) : null}
+            <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
+          </View>
         </View>
+        {meetingPanelOpen && selectedConversation.type === 'group' ? (
+          <View style={styles.meetingPanel}>
+            <Text style={styles.eyebrow}>ЗАЩИЩЁННЫЕ ВСТРЕЧИ</Text>
+            <TextInput value={meetingTitle} onChangeText={setMeetingTitle} placeholder="Название встречи" placeholderTextColor={colors.muted} style={styles.input} />
+            <TextInput value={meetingStartsAt} onChangeText={setMeetingStartsAt} placeholder="ГГГГ-ММ-ДДTЧЧ:ММ" placeholderTextColor={colors.muted} style={styles.input} />
+            <TextInput value={meetingDuration} onChangeText={setMeetingDuration} placeholder="Длительность, минут" placeholderTextColor={colors.muted} keyboardType="number-pad" style={styles.input} />
+            <Pressable style={styles.primaryButton} onPress={handleCreateMeeting} disabled={busy || !meetingTitle.trim()}>
+              <Text style={styles.primaryButtonText}>{busy ? 'Создаём…' : 'Создать встречу'}</Text>
+            </Pressable>
+            {meetings.map(meeting => {
+              const starts = new Date(meeting.starts_at).getTime();
+              const ends = starts + meeting.duration_minutes * 60_000;
+              const canJoin = meeting.status === 'scheduled' && meeting.response === 'accepted' && starts <= Date.now() + 10 * 60_000 && ends > Date.now();
+              return (
+                <View key={meeting.id} style={styles.meetingRow}>
+                  <Text style={styles.conversationName}>{meeting.title}</Text>
+                  <Text style={styles.muted}>{new Date(meeting.starts_at).toLocaleString()} · {meeting.duration_minutes} мин.</Text>
+                  <Text style={styles.muted}>Ваш ответ: {meeting.response} · Приняли: {meeting.response_counts.accepted}</Text>
+                  {meeting.response === 'pending' ? (
+                    <View style={styles.meetingActions}>
+                      <Pressable onPress={() => handleMeetingResponse(meeting, 'accepted')}><Text style={styles.backText}>Принять</Text></Pressable>
+                      <Pressable onPress={() => handleMeetingResponse(meeting, 'maybe')}><Text style={styles.backText}>Возможно</Text></Pressable>
+                      <Pressable onPress={() => handleMeetingResponse(meeting, 'declined')}><Text style={styles.dangerButtonText}>Отказаться</Text></Pressable>
+                    </View>
+                  ) : null}
+                  {canJoin ? (
+                    <Pressable style={styles.primaryButton} onPress={() => handleJoinMeeting(meeting.id)} disabled={busy}>
+                      <Text style={styles.primaryButtonText}>Войти в защищённый звонок</Text>
+                    </Pressable>
+                  ) : null}
+                  {meeting.organizer_id === user?.id && meeting.status === 'scheduled' ? (
+                    <Pressable onPress={() => handleDeleteMeeting(meeting.id)}><Text style={styles.dangerButtonText}>Отменить встречу</Text></Pressable>
+                  ) : null}
+                </View>
+              );
+            })}
+            {!meetings.length ? <Text style={styles.muted}>Встреч пока нет.</Text> : null}
+          </View>
+        ) : null}
         {rotationRequired ? (
           <View style={styles.rotationBanner}>
             <Text style={styles.rotationText}>После изменения списка устройств требуется обновить ключ этого чата. История остаётся зашифрованной и доступной.</Text>
@@ -2085,6 +2133,9 @@ const styles = StyleSheet.create({
   messages: { flex: 1, marginTop: 12 },
   messagesContent: { paddingVertical: 12, gap: 10 },
   loadOlderButton: { alignSelf: 'center', padding: 10, marginBottom: 8 },
+  meetingPanel: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12, marginTop: 10, maxHeight: 300 },
+  meetingRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 10, gap: 5 },
+  meetingActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   rotationBanner: { backgroundColor: colors.surfaceRaised, borderColor: '#B58B43', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 },
   rotationText: { color: '#FFD18A', fontSize: 12, lineHeight: 18 },
   messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12 },
