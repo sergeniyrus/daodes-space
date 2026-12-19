@@ -3,60 +3,68 @@
 ## Incident: QR login followed by missing encrypted chat keys
 
 ### Confirmed implementation facts
-- Web QR login is implemented by `App\\Http\\Controllers\\Auth\\QrLoginController`.
-- The browser creates a one-time challenge and retains a browser secret; the mobile approver marks the challenge approved; the browser's `complete` endpoint consumes it, logs the user into the web guard, and regenerates the session.
-- The QR completion path does not itself transfer chat encryption keys or register a chat device.
-- Chat device identity is stored in browser localStorage (`messengerDeviceId_{userId}`); the device private key is loaded from IndexedDB (`daodes-device-key-storage`).
+- Web QR login is implemented by `App\\Http\\Controllers\\Auth\\QrLoginController`. QR approval authenticates the browser session; it does not itself transfer chat encryption keys or register a chat device.
+- Browser device identity is stored in localStorage (`messengerDeviceId_{userId}`); the device private key is stored in IndexedDB (`daodes-device-key-storage`).
 - `ChatController::myKey` first looks for the current device's envelope for the current key epoch, then falls back to the legacy account-scoped `chat_member_keys` record. If neither exists, it returns HTTP 404 with `Encrypted key for this device was not found`.
-- The device-management flow can transfer chat-key envelopes only from a source device that still has the corresponding decryptable keys. It does not reconstruct missing ciphertext keys.
-- Device revocation deletes that device's server-side chat-key envelopes and marks chat epochs as requiring rotation. This is destructive and must never be used as a recovery step.
+- Device key transfer requires a source device that still has the corresponding decryptable keys. It cannot reconstruct missing ciphertext keys.
+- Device revocation deletes that device's chat-key envelopes and marks chat epochs as requiring rotation. It is not a recovery action.
 
-### Confirmed recovery defect found during code audit
-- `seed-setup.js` already stores a client-side Seed v2-encrypted copy of each device private key in `chat_devices.encrypted_private_key` and `nonce`.
-- When the browser's IndexedDB copy is missing or corrupt but its prior device UUID is still in localStorage, the old flow skipped the server backup and silently generated a brand-new device UUID/keypair. Existing chat-key envelopes remained encrypted for the old public key, so the new device could not decrypt them.
-- The fix on this branch adds a read-only, Seed v2 proof-gated endpoint for the encrypted backup and restores the original private key only after checking that its derived public key exactly matches the registered device public key. If verification fails, setup stops without silently replacing the device.
-- A separate read-only recovery inventory reports only presence/count metadata for current-epoch envelopes and legacy recovery records. It never returns key ciphertext, private-key backup, or message content.
+### Recovery defects and fixes on this branch
+- The browser stores a Seed v2-encrypted copy of each device private key in `chat_devices.encrypted_private_key` and `nonce`.
+- Previously, if IndexedDB or localStorage was cleared, setup could create a new device UUID/keypair instead of restoring the registered device. Existing chat-key envelopes remained encrypted for the old public key.
+- Browser setup now lists active registered devices when the local device UUID is missing or stale. The user must explicitly select the old device or explicitly choose a new identity. It restores the encrypted backup only after Seed v2 proof and verifies that the restored private key derives the exact registered public key.
+- The previous device's local key is no longer deleted merely because a new device identity was created.
+- A separate read-only recovery inventory reports only presence/count metadata for key envelopes and legacy recovery records. It never returns key ciphertext, private-key backup, or message content.
+- The native app uses the same Seed v2 derivation and encrypted backup format. It can recover an existing device identity and therefore decrypt envelopes already addressed to that device.
 
 ### Incident interpretation
-The observed error means the authenticated browser reached the chat-key endpoint but the server could not find a usable envelope for that device/current epoch or legacy account fallback. It does not, by itself, prove that message ciphertext or every historical key copy has been deleted.
+The observed error means the authenticated client reached the chat-key endpoint but the server could not find a usable envelope for that device/current epoch or legacy account fallback. It does not, by itself, prove that message ciphertext or every historical key copy has been deleted.
 
-The user reports that all sessions were logged out and every re-login now shows the same error. No known live browser remains from which the current transfer flow can recover keys. Do not clear browser storage, revoke devices, rotate epochs, recreate chats, or overwrite encrypted key records while investigating.
+Do not clear browser storage, revoke devices, rotate epochs, recreate chats, or overwrite encrypted key records as a recovery attempt. First restore the correct registered device identity or use the existing trusted-device transfer flow.
 
-### Workstreams
-1. **Preservation and diagnostics**
-   - Read-only inventory of chat membership, device registrations, key-envelope counts by chat/device/epoch, legacy member-key presence, current epochs, and rotation flags.
-   - Never output plaintext keys, encrypted blobs, message content, tokens, cookies, seed phrases, or private-key material.
-   - Add regression tests for missing current-device envelopes, legacy fallback, stale/missing epochs, revoked devices, and empty key sources.
-2. **QR/session reliability**
-   - Trace QR create -> approve -> status -> complete, session regeneration, remember-cookie behavior, rate limits, and browser polling.
-   - Keep QR login separate from key enrollment. A successful login must not silently overwrite device identity, erase IndexedDB, revoke another device, or rotate chat keys.
-   - Add idempotency, explicit terminal challenge states, and tests for repeated polling/approval/completion and expiry.
-3. **Device/key recovery**
-   - Provide an explicit, authenticated recovery workflow that distinguishes: local device key missing; server envelope missing; current epoch missing; account recovery material available; no cryptographic recovery source.
-   - Never claim recovery is possible without an available private key, seed-derived account key, encrypted backup, or trusted source device.
-   - Design a durable client-side encrypted backup/recovery mechanism with versioning and restore verification before writing any production data.
-4. **Web messenger**
-   - Preserve existing chat capabilities and routes while improving loading/error states, responsive layout, accessibility, offline/reconnect handling, realtime and call flows.
-### Mobile API audit
-- The existing `/api/mobile/v1` belongs to customer ordering, and `/api/employee/v1` belongs to the employee app. Neither is the primary-account DESChat API.
-- Primary-account chat operations currently live behind web-session routes; `routes/api.php` has no dedicated primary-account messenger API.
-- The primary `User` model did not use Sanctum's `HasApiTokens` trait, so a native app could not safely obtain a scoped bearer token for the main account.
-- This branch adds the separate `/api/messenger/v1` authentication foundation with a `messenger:access` token ability, login, current-user, and token revocation endpoints. It does not modify customer or employee API contracts.
+## Versioned primary-account API
 
-5. **Standalone DESChat mobile app**
-   - Build a separate React Native/Expo app (not the employee app), reusing the existing API and protocol where supported.
-   - Audit auth, contacts, conversations, encrypted messages/attachments, IPFS, Reverb, voice/video calls, group calls, stories, scheduled messages, polls, meetings, notifications, and device management before implementation.
-   - Never create a parallel plaintext chat protocol.
+- The customer ordering API (`/api/mobile/v1`) and employee API (`/api/employee/v1`) remain separate.
+- Primary-account DESChat now has a dedicated `/api/messenger/v1` API protected by Sanctum bearer tokens with the `messenger:access` ability.
+- Authentication includes login, current user, logout/token revocation, and QR challenge details/approval.
+- Seed v2 device endpoints support first-time migration, proof-of-possession, device enrollment, encrypted backup recovery, device inventory, and Seed v2-protected revocation.
+- Existing messenger controllers are exposed through versioned routes for conversations, encrypted messages, contacts, attachments, polls, reactions, pinned messages, stories, scheduled messages, calls, meetings, moderation, channel settings, key rotation, notifications, and device-key sharing.
+- API routes preserve the existing ciphertext/IPFS message format. JSON responses were added where native clients cannot consume browser redirects.
 
-### Standalone mobile app scaffold
-- A new independent `deschat-mobile/` Expo application has been added; it does not reuse or rename `employee-mobile/`.
-- The first screen supports primary-account sign-in, stores the bearer token in Expo SecureStore, restores the session, and revokes the token on logout.
-- The app can scan the desktop QR login URL. It fetches the browser name and expiry first, then requires an explicit user confirmation before approving the login.
-- The app currently establishes authentication only. Chat list, E2EE device enrollment, messages, IPFS, realtime, push, stories and calls remain upcoming work and must use the existing DESChat protocol.
+## Standalone mobile app
+
+A separate `deschat-mobile/` Expo app has been created. It does not reuse or rename `employee-mobile/`.
+
+### Implemented
+- Primary-account login and SecureStore token persistence/session restore.
+- Desktop QR scanning with browser details and explicit confirmation before approval.
+- Seed v2-compatible BIP-39/PBKDF2/HKDF derivation and first-time migration with password re-authentication.
+- Native device enrollment, encrypted private-key backup, existing-device recovery, and public-key verification.
+- Secure device inventory, Seed v2-protected device revocation, and key sharing from the current device to another registered device.
+- Conversation list, contact search/requests, personal chat and group creation.
+- Existing DESChat chat-key envelope decryption (TweetNaCl box) and message encryption/decryption (TweetNaCl secretbox).
+- Message sending, refresh polling, read receipts, history pagination, reactions, polls/voting, encrypted IPFS attachment upload/download, and key rotation after device revocation.
+- Legacy account-scoped key envelopes can be unlocked locally with Seed v2 when needed.
+
+### Security model
+- Mnemonic and recovery passphrase never leave the client.
+- The account private key is held in memory only and cleared on logout.
+- Device private keys are stored in iOS Keychain / Android Keystore through Expo SecureStore.
+- Server receives public keys, ciphertext, nonces and proof responses only.
+- Missing keys never trigger automatic regeneration or deletion. The client stops and explains the recovery path.
+- New devices must either recover the intended existing device identity or receive explicit key envelopes from a trusted source device.
+
+### Remaining before production release
+1. Add complete native UX for pinned messages, replies, topics, folders, scheduled messages, channel administration and moderation.
+2. Finish stories and channel stories.
+3. Integrate push notifications and background delivery with the existing notification infrastructure.
+4. Integrate personal voice/video and group calls using existing TURN/LiveKit services.
+5. Add robust offline outbox, background reconnect/realtime, attachment previews, view-once semantics and accessibility.
+6. Build signed Android/iOS artifacts and test on real devices, including QR login, fresh install, local-storage loss, device restore, key rotation, multi-device sharing, IPFS attachments and cross-client message compatibility.
 
 ## Safety and delivery rules
 - Work on this feature branch; do not deploy or merge to `main` until tests and review pass.
 - Keep existing route names and public API contracts unless a compatibility-preserving migration is explicitly tested.
 - No production database mutations during diagnosis.
-- Test output must be sanitized and saved as a small CI artifact or committed deterministic report; never commit production logs or user content.
+- Test output must be sanitized and saved as a small CI artifact; never commit production logs or user content.
 - Preserve unrelated working-tree files and user data, including `public/images/not-img.jpeg`.
