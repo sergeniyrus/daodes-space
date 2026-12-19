@@ -194,7 +194,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
     Route::post('/auth/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
 
-    Route::middleware(['auth:sanctum', \\App\\Http\\Middleware\\EnsureMessengerApiAbility::class])->group(function () {
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMessengerApiAbility::class])->group(function () {
         Route::get('/auth/qr/{challenge}', [\App\Http\Controllers\Auth\QrLoginController::class, 'details'])
             ->whereUuid('challenge')->middleware('throttle:30,1')->name('auth.qr.details');
         Route::post('/auth/qr/{challenge}/approve', [\App\Http\Controllers\Auth\QrLoginController::class, 'approve'])
