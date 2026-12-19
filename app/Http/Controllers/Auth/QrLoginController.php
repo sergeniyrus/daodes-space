@@ -61,6 +61,27 @@ class QrLoginController extends Controller
         ]);
     }
 
+    public function details(Request $request, string $challenge): JsonResponse
+    {
+        $record = DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->first();
+
+        abort_unless(
+            $record
+            && $record->status === 'pending'
+            && now()->lessThan($record->expires_at),
+            410,
+            'QR-запрос уже подтверждён, использован или истёк.'
+        );
+
+        return response()->json([
+            'status' => 'pending',
+            'browser_name' => $record->browser_name ?: 'Неизвестный браузер',
+            'expires_at' => $record->expires_at,
+        ]);
+    }
+
     public function approve(Request $request, string $challenge): RedirectResponse
     {
         $user = $request->user();
