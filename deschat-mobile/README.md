@@ -1,35 +1,62 @@
 # DAODES DESChat Mobile
 
-Standalone Expo application for the primary DAODES account. This is separate from `employee-mobile` and the customer ordering app.
+Standalone Expo application for primary DAODES accounts. It is intentionally separate from `employee-mobile/` and the customer ordering app.
 
-## Current foundation
-- Primary account login through `/api/messenger/v1/auth/login`.
-- Bearer token stored only in Expo SecureStore.
-- Session restore through `/api/messenger/v1/me`.
-- Remote token revocation through `/api/messenger/v1/auth/logout`.
-- QR scanning and approval for desktop login through `/api/messenger/v1/auth/qr/{challenge}/approve`.
-- TweetNaCl is included as the cryptographic foundation; chat-key enrollment and E2EE messaging are not enabled in this scaffold yet.
+## Implemented foundation
 
-## Run
+- Primary-account sign-in through the versioned `/api/messenger/v1` API.
+- Bearer token stored in Expo SecureStore; server token revocation on logout.
+- QR desktop-login approval with browser details and explicit confirmation.
+- Native-compatible DAODES Seed v2 derivation (BIP-39 PBKDF2-HMAC-SHA512 + HKDF-SHA256).
+- First-time Seed v2 migration with password re-authentication and client-side proof-of-possession.
+- Device enrollment with a Seed v2 encrypted private-key backup; private keys never leave the device unencrypted.
+- Recovery of an existing device identity from its server-side encrypted backup, including verification against its registered public key.
+- Device identity stored in platform SecureStore.
+- Conversation list and conversation metadata through the primary-account API.
+- Existing DESChat chat-key envelope decryption (TweetNaCl box) and message decryption/encryption (TweetNaCl secretbox).
+- Message sending, four-second refresh polling, and read receipts.
+- Legacy account-scoped chat-key envelopes are supported when the account Seed v2 secret is unlocked in memory.
+
+## Security model
+
+- The server receives only public keys, ciphertext, nonces, and proof responses.
+- The 24-word mnemonic and recovery passphrase are derived locally and are never sent to the server.
+- The account private key is memory-only and is cleared on logout.
+- Device private keys are stored in iOS Keychain / Android Keystore through Expo SecureStore.
+- A restored device must match the public key already registered on the server before it is accepted.
+- Missing chat keys do not trigger automatic key regeneration or message deletion. The UI stops and explains the recovery path.
+- New devices should restore the correct existing device identity when recovering old history. Creating a fresh device identity does not magically decrypt envelopes addressed to a different device.
+
+## Run locally
+
 ```bash
 npm install
+npm run typecheck
+npm run test:crypto
 npm run start
 ```
 
-For a local API, set `EXPO_PUBLIC_API_URL` to the versioned API base URL before starting Expo.
+For production API calls, the default endpoint is `https://daodes.space/api/messenger/v1`.
 
 ## Package
+
 - Android: `space.daodes.chat`
 - App scheme: `daodeschat`
-- Expo SDK / React Native versions align with the existing DAODES employee application.
+- Expo SDK 57 / React Native 0.86.3, aligned with the existing DAODES mobile toolchain.
 
-## Next implementation stages
-1. Seed v2 challenge verification and device enrollment/recovery using the same protocol as the web messenger.
-2. Versioned native API for conversations, messages, contacts, reactions, attachments and chat-key envelopes.
-3. Encrypted local message cache and secure key lifecycle.
-4. IPFS attachment transfer, Reverb realtime events and push notifications.
-5. Voice/video and group calls through the existing LiveKit infrastructure.
-6. Stories, polls, scheduled messages, meetings, pinned messages, folders and moderation.
-7. Offline queue, reconnect/resume, accessibility, localization and automated device tests.
+## API surface already exposed for native development
 
-The app must use the existing DESChat ciphertext and key protocol. It must not create a parallel plaintext messaging system.
+The versioned API maps the existing web messenger controllers for contacts, conversations, encrypted messages, attachments, polls, reactions, pinned messages, stories, scheduled messages, calls, meetings, moderation, channel settings, key rotation, device management and public-key discovery. The native UI for the remaining feature groups is still being built; API exposure does not mean those screens are complete.
+
+## Remaining implementation before production release
+
+1. Complete contact search/requests and chat creation UI.
+2. Add attachment upload/download and IPFS previews.
+3. Add reactions, replies, pins, polls, topics, folders and scheduled-message UI.
+4. Add stories and channel stories.
+5. Integrate push notifications and background delivery.
+6. Integrate voice/video and group calls using the existing DAODES TURN/LiveKit services.
+7. Add offline outbox, pagination, reconnect/resume, device management and accessibility.
+8. Run Android/iOS device tests, backend feature tests, and a production-like E2EE recovery test before release.
+
+The app must continue using the existing DESChat ciphertext, chat key epochs and key-envelope protocol. It must not create a parallel plaintext messaging system.
