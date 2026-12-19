@@ -38,6 +38,7 @@ import {
   recoverDeviceBackup,
   sendContactRequest,
   sendEncryptedMessage,
+  toggleMessageReaction,
   uploadEncryptedAttachment,
   rotateChatKey,
   type ContactsResponse,
@@ -475,6 +476,18 @@ export default function App() {
     }
   };
 
+  const handleToggleReaction = async (messageId: number, reaction: string) => {
+    if (!token) return;
+    try {
+      const result = await toggleMessageReaction(token, messageId, reaction);
+      setMessages(previous => previous.map(message =>
+        message.id === messageId ? { ...message, reactions: result.reactions } : message,
+      ));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+    }
+  };
+
   const handlePickAttachment = async () => {
     if (!token || !selectedConversation) return;
     const chatKey = chatKeys.get(currentEpoch);
@@ -878,6 +891,18 @@ export default function App() {
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
               <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+              <View style={styles.reactionsRow}>
+                {message.reactions?.map(item => (
+                  <Pressable key={item.reaction} style={[styles.reactionChip, item.mine ? styles.reactionMine : null]} onPress={() => handleToggleReaction(message.id, item.reaction)}>
+                    <Text style={styles.reactionText}>{item.reaction} {item.count}</Text>
+                  </Pressable>
+                ))}
+                {['👍', '❤️', '😂', '🔥'].filter(emoji => !message.reactions?.some(item => item.reaction === emoji)).map(emoji => (
+                  <Pressable key={emoji} style={styles.reactionQuick} onPress={() => handleToggleReaction(message.id, emoji)}>
+                    <Text style={styles.reactionText}>{emoji}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ))}
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
@@ -1010,6 +1035,11 @@ const styles = StyleSheet.create({
   messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
   messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
+  reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 8 },
+  reactionChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
+  reactionMine: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  reactionQuick: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, opacity: 0.8 },
+  reactionText: { color: colors.text, fontSize: 10 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, borderTopColor: colors.border, borderTopWidth: 1 },
   attachButton: { width: 42, height: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   attachButtonText: { color: colors.accent, fontSize: 24, fontWeight: '700' },
