@@ -1077,3 +1077,31 @@ export async function getRealtimeConfig(token: string): Promise<MessengerRealtim
   const config = await request<MessengerRealtimeConfig>('/realtime/config', { token });
   return { ...config, auth_endpoint: `${API_BASE}/broadcasting/auth` };
 }
+
+export type DeviceRecoveryChatStatus = {
+  chat_id: number;
+  chat_name: string | null;
+  current_epoch: number;
+  rotation_required: boolean;
+  current_device_has_key: boolean;
+  active_devices_with_current_key: number;
+  legacy_account_key_available: boolean;
+  recoverable_from_registered_device: boolean;
+  recoverable_from_legacy_key: boolean;
+};
+
+export type DeviceRecoveryStatus = {
+  status: string;
+  current_device_registered: boolean;
+  active_device_count: number;
+  chat_count: number;
+  recoverable_chat_count: number;
+  chats: DeviceRecoveryChatStatus[];
+};
+
+export async function getDeviceRecoveryStatus(token: string, deviceId: string): Promise<DeviceRecoveryStatus> {
+  return request<DeviceRecoveryStatus>('/devices/recovery-status', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
