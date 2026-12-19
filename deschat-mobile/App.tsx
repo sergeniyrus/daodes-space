@@ -426,7 +426,17 @@ export default function App() {
     if (!token || !selectedConversation) return;
     try {
       const encryptedMessages = await getMessages(token, selectedConversation.id);
-      setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys)));
+      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys));
+      setMessages(decoded);
+      const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
+        try { return [message.id, await getPollResults(token, message.id)] as const; }
+        catch { return null; }
+      }));
+      setPollResults(previous => {
+        const updated = new Map(previous);
+        pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
+        return updated;
+      });
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
@@ -495,7 +505,7 @@ export default function App() {
   const handleCreatePoll = async () => {
     if (!token || !selectedConversation) return;
     const chatKey = chatKeys.get(currentEpoch);
-    const options = pollOptionsText.split(/\\r?\\n/u).map(value => value.trim()).filter(Boolean);
+    const options = pollOptionsText.split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
     if (!chatKey) { setError('Ключ чата недоступен.'); return; }
     if (!pollQuestion.trim() || options.length < 2 || options.length > 10) {
       setError('Укажите вопрос и от 2 до 10 вариантов ответа (каждый с новой строки).');
@@ -1016,7 +1026,7 @@ export default function App() {
           <View style={styles.pollComposer}>
             <Text style={styles.eyebrow}>НОВЫЙ ОПРОС</Text>
             <TextInput value={pollQuestion} onChangeText={setPollQuestion} placeholder="Вопрос" placeholderTextColor={colors.muted} style={styles.input} />
-            <TextInput value={pollOptionsText} onChangeText={setPollOptionsText} placeholder={'Вариант 1\\nВариант 2\\nВариант 3'} placeholderTextColor={colors.muted} style={[styles.input, styles.multiline]} multiline />
+            <TextInput value={pollOptionsText} onChangeText={setPollOptionsText} placeholder={'Вариант 1\nВариант 2\nВариант 3'} placeholderTextColor={colors.muted} style={[styles.input, styles.multiline]} multiline />
             <View style={styles.pollSettings}>
               <Pressable onPress={() => setPollAnonymous(!pollAnonymous)}><Text style={styles.backText}>{pollAnonymous ? '☑ Анонимный' : '□ Открытый'}</Text></Pressable>
               <Pressable onPress={() => setPollMultiple(!pollMultiple)}><Text style={styles.backText}>{pollMultiple ? '☑ Несколько ответов' : '□ Один ответ'}</Text></Pressable>
