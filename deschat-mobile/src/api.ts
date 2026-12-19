@@ -1064,3 +1064,15 @@ export async function createChatTopic(token: string, chatId: number, name: strin
   });
   return data.topic;
 }
+
+export type MessengerRealtimeConfig = {
+  key: string | null;
+  host: string;
+  port: number;
+  scheme: 'http' | 'https';
+  auth_endpoint: string;
+};
+
+export async function getRealtimeConfig(token: string): Promise<MessengerRealtimeConfig> {
+  return request<MessengerRealtimeConfig>('/realtime/config', { token });
+}
