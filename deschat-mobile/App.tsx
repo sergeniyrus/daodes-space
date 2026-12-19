@@ -363,6 +363,7 @@ export default function App() {
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
+  const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
   const [pollComposer, setPollComposer] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
@@ -506,6 +507,7 @@ export default function App() {
       setMeetings([]);
       setPollResults(new Map());
       setPinnedMessageIds(new Set());
+      setCanUnpinMessageIds(new Set());
       setDraft('');
       setPassword('');
       setMnemonic('');
@@ -714,7 +716,7 @@ export default function App() {
       setChatKeys(keys);
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
-      setSelectedConversation(conversation);
+      setSelectedConversation({ ...conversation, current_role: details.conversation.current_role });
       setMessages(decoded);
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
@@ -725,6 +727,7 @@ export default function App() {
       await refreshMeetings(conversation.id, token, keys, epoch);
       const pinned = await getPinnedMessages(token, conversation.id);
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
+      setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
@@ -1070,6 +1073,12 @@ export default function App() {
       if (currentlyPinned) await unpinMessage(token, messageId);
       else await pinMessage(token, messageId);
       setPinnedMessageIds(previous => {
+        const updated = new Set(previous);
+        if (currentlyPinned) updated.delete(messageId);
+        else updated.add(messageId);
+        return updated;
+      });
+      setCanUnpinMessageIds(previous => {
         const updated = new Set(previous);
         if (currentlyPinned) updated.delete(messageId);
         else updated.add(messageId);
@@ -2072,9 +2081,11 @@ export default function App() {
               )}
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
-                <Pressable style={styles.reactionQuick} onPress={() => handleTogglePin(message.id)}>
-                  <Text style={styles.reactionText}>{pinnedMessageIds.has(message.id) ? '📌' : '＋📌'}</Text>
-                </Pressable>
+                {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(message.id)) ? (
+                  <Pressable style={styles.reactionQuick} onPress={() => handleTogglePin(message.id)}>
+                    <Text style={styles.reactionText}>{pinnedMessageIds.has(message.id) ? '📌' : '＋📌'}</Text>
+                  </Pressable>
+                ) : null}
                 {message.reactions?.map(item => (
                   <Pressable key={item.reaction} style={[styles.reactionChip, item.mine ? styles.reactionMine : null]} onPress={() => handleToggleReaction(message.id, item.reaction)}>
                     <Text style={styles.reactionText}>{item.reaction} {item.count}</Text>
