@@ -1017,3 +1017,34 @@ export async function reportMessage(
     body: { message_text: messageText, reason },
   });
 }
+
+export type ModerationReport = {
+  id: number;
+  message_id: number;
+  message_author_name: string;
+  message_text: string;
+  reason: string;
+  status: 'new' | 'reviewing' | 'resolved' | 'rejected';
+  created_at: string;
+  handled_at: string | null;
+  reporter_name: string;
+  handler_name: string | null;
+};
+
+export async function getModerationReports(token: string, chatId: number): Promise<ModerationReport[]> {
+  const data = await request<{ status: string; reports: ModerationReport[] }>(`/chats/${chatId}/moderation`, { token });
+  return data.reports;
+}
+
+export async function updateModerationReport(
+  token: string,
+  chatId: number,
+  reportId: number,
+  status: 'reviewing' | 'resolved' | 'rejected',
+): Promise<void> {
+  await request(`/chats/${chatId}/moderation/reports/${reportId}`, {
+    method: 'PATCH',
+    token,
+    body: { status },
+  });
+}
