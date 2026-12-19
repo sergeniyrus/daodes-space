@@ -67,3 +67,5 @@ The app must continue using the existing DESChat ciphertext, chat key epochs and
 
 
 Android CI uses the standalone Expo prebuild and assembles both debug and release-variant APKs. The Expo SDK 57 native target is Android API 36 / iOS 16.4; CI installs Android platform-tools, API 36 and build-tools 36.0.0. Store distribution still requires the production signing credentials.
+
+CI quality steps use pipefail so a failed TypeScript check, crypto test, Expo prebuild or Gradle build cannot be hidden by log piping.
