@@ -82,7 +82,7 @@ class QrLoginController extends Controller
         ]);
     }
 
-    public function approve(Request $request, string $challenge): RedirectResponse
+    public function approve(Request $request, string $challenge): RedirectResponse|JsonResponse
     {
         $user = $request->user();
 
