@@ -46,6 +46,7 @@ import {
   getModerationReports,
   getLiveKitMeetingToken,
   getNotifications,
+  getRealtimeConfig,
   getPinnedMessages,
   getPollResults,
   getQrLoginDetails,
@@ -426,6 +427,7 @@ export default function App() {
   const [pendingBrowserName, setPendingBrowserName] = useState('');
   const [pendingExpiresAt, setPendingExpiresAt] = useState('');
   const [busy, setBusy] = useState(true);
+  const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
 
@@ -787,9 +789,65 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
-    const interval = setInterval(() => { void refreshMessages(); }, 4000);
+    const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
     return () => clearInterval(interval);
-  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch]);
+  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId]);
+
+  useEffect(() => {
+    if (screen !== 'conversation' || !selectedConversation || !token) return;
+    let pusher: Pusher | null = null;
+    let channel: ReturnType<Pusher['subscribe']> | null = null;
+    let cancelled = false;
+    const channelName = `presence-chat.${selectedConversation.id}`;
+
+    const connect = async () => {
+      try {
+        const config = await getRealtimeConfig(token);
+        if (cancelled) return;
+        if (!config.key || !config.host) {
+          setPollingInterval(4000);
+          return;
+        }
+        pusher = new Pusher(config.key, {
+          wsHost: config.host,
+          wsPort: config.port,
+          wssPort: config.port,
+          forceTLS: config.scheme === 'https',
+          enabledTransports: ['ws', 'wss'],
+          channelAuthorization: {
+            endpoint: config.auth_endpoint,
+            transport: 'ajax',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/json',
+            },
+          },
+        });
+        channel = pusher.subscribe(channelName);
+        channel.bind('chat.message.created', event => {
+          if (cancelled || Number(event.chat_id) !== Number(selectedConversation.id)) return;
+          if (activeTopicId && Number(event.topic_id || 0) !== Number(activeTopicId)) return;
+          void refreshMessages();
+        });
+        pusher.connection.bind('state_change', states => {
+          if (cancelled) return;
+          setPollingInterval(states.current === 'connected' ? 60000 : 5000);
+        });
+      } catch {
+        if (!cancelled) setPollingInterval(4000);
+      }
+    };
+
+    void connect();
+    return () => {
+      cancelled = true;
+      channel?.unbind('chat.message.created');
+      pusher?.connection.unbind('state_change');
+      pusher?.unsubscribe(channelName);
+      pusher?.disconnect();
+      setPollingInterval(4000);
+    };
+  }, [screen, selectedConversation?.id, token, activeTopicId, chatKeys, currentEpoch]);
 
   const loadOlderMessages = async () => {
     if (!token || !selectedConversation || !messages.length || loadingOlder) return;
