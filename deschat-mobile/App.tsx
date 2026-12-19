@@ -49,6 +49,13 @@ import {
   getShareableChats,
   getScheduledMessages,
   getStories,
+  getChannelStories,
+  getChannelStoryRecipientDevices,
+  getChannelStoryKey,
+  downloadEncryptedChannelStoryMedia,
+  markChannelStoryViewed,
+  reactToChannelStory,
+  uploadEncryptedChannelStory,
   getStoryRecipientDevices,
   getStoryKey,
   downloadEncryptedStoryMedia,
@@ -120,7 +127,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories';
+type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -357,6 +364,7 @@ export default function App() {
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
+  const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
   const [contactQuery, setContactQuery] = useState('');
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -1241,6 +1249,122 @@ export default function App() {
     }
   };
 
+  const openChannelStories = async () => {
+    if (!token || !deviceId || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    try {
+      setChannelStories(await getChannelStories(token, deviceId, selectedConversation.id));
+      setScreen('channelStories');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить истории канала.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenChannelStory = async (story: MessengerStory) => {
+    if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    let storyKey: Uint8Array | null = null;
+    let plaintext: Uint8Array | null = null;
+    try {
+      const envelope = await getChannelStoryKey(token, deviceId, selectedConversation.id, story.id);
+      const openedKey = nacl.box.open(
+        decodeBase64(envelope.encrypted_key),
+        decodeBase64(envelope.nonce),
+        decodeBase64(envelope.sender_public_key),
+        devicePrivateKey,
+      );
+      if (!openedKey) throw new Error('Не удалось расшифровать ключ истории канала.');
+      storyKey = openedKey;
+      const encryptedMedia = await downloadEncryptedChannelStoryMedia(token, deviceId, selectedConversation.id, story.id);
+      plaintext = decryptAttachmentBytes(encryptedMedia, envelope.file_nonce, storyKey);
+      encryptedMedia.fill(0);
+      if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
+      const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
+      const fileUri = `${FileSystem.cacheDirectory}channel-story-${story.id}-${Date.now()}.${extension}`;
+      await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), { encoding: FileSystem.EncodingType.Base64 });
+      plaintext.fill(0);
+      plaintext = null;
+      await markChannelStoryViewed(token, deviceId, selectedConversation.id, story.id);
+      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
+      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
+      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История канала · ${story.publisher_name || story.author_name}` });
+    } catch (exception) {
+      plaintext?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть историю канала.');
+    } finally {
+      storyKey?.fill(0);
+      setBusy(false);
+    }
+  };
+
+  const handleCreateChannelStory = async () => {
+    if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    let storyKey: Uint8Array | null = null;
+    let originalBytes: Uint8Array | null = null;
+    let encryptedStoryBytes: Uint8Array | null = null;
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'video/*'], copyToCacheDirectory: true, multiple: false });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
+      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
+      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
+      setBusy(true);
+      setError('');
+      const recipients = await getChannelStoryRecipientDevices(token, deviceId, selectedConversation.id);
+      if (!recipients.length) throw new Error('Нет активных Seed v2 устройств участников канала.');
+      const response = await fetch(asset.uri);
+      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
+      originalBytes = new Uint8Array(await response.arrayBuffer());
+      storyKey = createChatKey();
+      const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
+      encryptedStoryBytes = encryptedMedia.encryptedBytes;
+      originalBytes.fill(0);
+      originalBytes = null;
+      const keys = recipients.map(device => ({
+        device_id: device.device_id,
+        ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
+      }));
+      await uploadEncryptedChannelStory(token, deviceId, selectedConversation.id, {
+        encryptedBytes: encryptedMedia.encryptedBytes,
+        fileName: asset.name || 'channel-story',
+        mediaType,
+        mimeType,
+        fileNonce: encryptedMedia.fileNonce,
+        expiresHours: 24,
+        keys,
+      });
+      encryptedStoryBytes.fill(0);
+      encryptedStoryBytes = null;
+      storyKey.fill(0);
+      storyKey = null;
+      setNotice('История канала опубликована и зашифрована для всех активных устройств участников.');
+      await openChannelStories();
+    } catch (exception) {
+      originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
+      storyKey?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось опубликовать историю канала.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleChannelStoryReaction = async (story: MessengerStory, reaction: string) => {
+    if (!token || !deviceId || !selectedConversation) return;
+    try {
+      await reactToChannelStory(token, deviceId, selectedConversation.id, story.id, reaction);
+      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+    }
+  };
+
   const handleCreateStory = async () => {
     if (!token || !deviceId || !devicePrivateKey) return;
     let storyKey: Uint8Array | null = null;
@@ -1842,6 +1966,36 @@ export default function App() {
     );
   }
 
+  if (screen === 'channelStories' && selectedConversation) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('conversation')}><Text style={styles.backText}>‹ {selectedConversation.name}</Text></Pressable>
+          <Text style={styles.chatTitle}>Истории канала</Text>
+          <View style={styles.headerActions}>
+            <Pressable onPress={handleCreateChannelStory}><Text style={styles.backText}>＋ История</Text></Pressable>
+            <Pressable onPress={openChannelStories}><Text style={styles.backText}>Обновить</Text></Pressable>
+          </View>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {channelStories.map(story => (
+            <View key={story.id} style={styles.storyRow}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{(story.publisher_name || story.author_name).slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{story.publisher_name || story.author_name}</Text>
+                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString()}</Text>
+              </View>
+              <Pressable style={styles.smallAction} onPress={() => handleOpenChannelStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
+              <Pressable style={styles.smallActionMuted} onPress={() => handleChannelStoryReaction(story, '❤️')}><Text style={styles.smallActionText}>{story.my_reaction === '❤️' ? '♥' : '♡'}</Text></Pressable>
+            </View>
+          ))}
+          {!channelStories.length ? <Text style={styles.muted}>Историй канала пока нет.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'stories') {
     return (
       <View style={styles.container}>
@@ -2025,6 +2179,9 @@ export default function App() {
           <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
           <View style={styles.headerActions}>
+            {selectedConversation.type === 'channel' ? (
+              <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
+            ) : null}
             <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
             <Pressable onPress={async () => {
               const next = !meetingPanelOpen;
