@@ -96,6 +96,7 @@ export default function App() {
   const [contactQuery, setContactQuery] = useState('');
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Array<EncryptedMessage & { plaintext: string }>>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
@@ -395,6 +396,32 @@ export default function App() {
     const interval = setInterval(() => { void refreshMessages(); }, 4000);
     return () => clearInterval(interval);
   }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch]);
+
+  const loadOlderMessages = async () => {
+    if (!token || !selectedConversation || !messages.length || loadingOlder) return;
+    setLoadingOlder(true);
+    setError('');
+    try {
+      const older = await getMessages(token, selectedConversation.id, messages[0].id);
+      const decoded = older.map(message => {
+        let plaintext = '';
+        if (!message.activity_only && message.message) {
+          const key = chatKeys.get(Number(message.key_epoch) || 1);
+          if (!key) plaintext = 'Ключ этой версии истории недоступен.';
+          else {
+            try { plaintext = decryptMessagePayload(message.message, key); }
+            catch { plaintext = 'Не удалось расшифровать сообщение.'; }
+          }
+        }
+        return { ...message, plaintext };
+      });
+      setMessages(previous => [...decoded, ...previous]);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить историю.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const handleRotateChatKey = async () => {
     if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
@@ -762,6 +789,11 @@ export default function App() {
           </View>
         ) : null}
         <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
+          {messages.length >= 50 ? (
+            <Pressable style={styles.loadOlderButton} onPress={loadOlderMessages} disabled={loadingOlder}>
+              <Text style={styles.backText}>{loadingOlder ? 'Загружаем…' : 'Загрузить предыдущие сообщения'}</Text>
+            </Pressable>
+          ) : null}
           {messages.map(message => (
             <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
@@ -890,6 +922,7 @@ const styles = StyleSheet.create({
   chatTitle: { color: colors.text, fontSize: 17, fontWeight: '800', flex: 1, textAlign: 'center' },
   messages: { flex: 1, marginTop: 12 },
   messagesContent: { paddingVertical: 12, gap: 10 },
+  loadOlderButton: { alignSelf: 'center', padding: 10, marginBottom: 8 },
   rotationBanner: { backgroundColor: colors.surfaceRaised, borderColor: '#B58B43', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 },
   rotationText: { color: '#FFD18A', fontSize: 12, lineHeight: 18 },
   messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12 },
