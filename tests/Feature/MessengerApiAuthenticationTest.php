@@ -102,6 +102,27 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertJsonPath('data.0.name', 'DESChat API test room')
             ->assertJsonMissingPath('data.0.latest_message.content');
 
+        $folder = $this->withToken($token)
+            ->postJson('/api/messenger/v1/chat-folders', ['name' => 'Important'])
+            ->assertOk()
+            ->json('folder');
+
+        $this->withToken($token)
+            ->patchJson("/api/messenger/v1/chats/{$chat->id}/favorite", ['is_favorite' => true])
+            ->assertOk()
+            ->assertJsonPath('is_favorite', true);
+
+        $this->withToken($token)
+            ->patchJson("/api/messenger/v1/chats/{$chat->id}/folder", ['folder_id' => $folder['id']])
+            ->assertOk()
+            ->assertJsonPath('folder_id', $folder['id']);
+
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/chat-folders')
+            ->assertOk()
+            ->assertJsonPath('0.name', 'Important')
+            ->assertJsonPath('0.chats_count', 1);
+
         $this->withToken($token)
             ->getJson("/api/messenger/v1/conversations/{$chat->id}")
             ->assertOk()
