@@ -2325,6 +2325,7 @@ export default function App() {
         </View>
         <View style={styles.recoveryCard}>
           <Text style={styles.eyebrow}>ЗАЩИТА ПЕРЕПИСКИ</Text>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
           <Text style={styles.welcome}>Ключ чата не найден на этом устройстве</Text>
           <Text style={styles.bodyText}>Это не означает, что сообщения удалены. Сервер не может создать новый ключ вместо старого: сначала нужно найти сохранённый ключ или исходное доверенное устройство.</Text>
           <View style={styles.metaRow}>
