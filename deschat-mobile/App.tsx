@@ -30,6 +30,7 @@ import {
   getDevices,
   getMe,
   getMessages,
+  getPollResults,
   getQrLoginDetails,
   login,
   logout,
@@ -38,6 +39,9 @@ import {
   recoverDeviceBackup,
   sendContactRequest,
   sendEncryptedMessage,
+  sendEncryptedPoll,
+  votePoll,
+  closePoll,
   toggleMessageReaction,
   uploadEncryptedAttachment,
   rotateChatKey,
@@ -47,6 +51,7 @@ import {
   type EncryptedMessage,
   type MessengerDevice,
   type MessengerUser,
+  type PollResults,
 } from './src/api';
 import {
   createChatKey,
@@ -74,6 +79,7 @@ import {
 } from './src/storage';
 
 type Screen = 'login' | 'setup' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr';
+type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> } };
 
 const colors = {
   background: '#090D14',
@@ -98,6 +104,42 @@ function displayMessageText(plaintext: string, messageType: string): string {
   return plaintext;
 }
 
+function decodeMessageForDisplay(
+  message: EncryptedMessage,
+  keys: Map<number, Uint8Array>,
+): UiMessage {
+  let plaintext = '';
+  let pollData: UiMessage['pollData'];
+  if (!message.activity_only && message.message) {
+    const key = keys.get(Number(message.key_epoch) || 1);
+    if (!key) {
+      plaintext = 'Ключ этой версии истории недоступен на устройстве.';
+    } else {
+      try {
+        plaintext = decryptMessagePayload(message.message, key);
+        if (message.message_type === 'poll') {
+          const payload = JSON.parse(plaintext);
+          if (payload?.type === 'poll' && Array.isArray(payload.options)) {
+            pollData = {
+              question: String(payload.question || ''),
+              options: payload.options.map((option: any, index: number) => ({
+                id: Number(option?.id ?? index),
+                text: String(option?.text ?? option),
+              })).filter((option: { id: number; text: string }) => option.text.trim()),
+            };
+            plaintext = pollData.question;
+          }
+        } else {
+          plaintext = displayMessageText(plaintext, message.message_type);
+        }
+      } catch {
+        plaintext = 'Не удалось расшифровать сообщение.';
+      }
+    }
+  }
+  return { ...message, plaintext, pollData };
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
@@ -111,7 +153,13 @@ export default function App() {
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [contactQuery, setContactQuery] = useState('');
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Array<EncryptedMessage & { plaintext: string }>>([]);
+  const [messages, setMessages] = useState<UiMessage[]>([]);
+  const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
+  const [pollComposer, setPollComposer] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptionsText, setPollOptionsText] = useState('');
+  const [pollAnonymous, setPollAnonymous] = useState(true);
+  const [pollMultiple, setPollMultiple] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
