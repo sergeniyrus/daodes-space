@@ -189,7 +189,7 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::post('/chats/create-or-open/{userId}', [\App\Http\Controllers\ChatController::class, 'createOrOpen'])->whereNumber('userId')->middleware('throttle:20,1')->name('chats.create-or-open');
         Route::patch('/chats/{chat}/favorite', [\App\Http\Controllers\ChatController::class, 'updateFavorite'])->whereNumber('chat')->name('chats.favorite');
         Route::patch('/chats/{chat}/folder', [\App\Http\Controllers\ChatController::class, 'updateChatFolder'])->whereNumber('chat')->name('chats.folder');
-        Route::get('/chat-folders', [\\App\\Http\\Controllers\\ChatController::class, 'folders'])->name('folders.index');
+        Route::get('/chat-folders', [\App\Http\Controllers\ChatController::class, 'folders'])->name('folders.index');
         Route::post('/chat-folders', [\App\Http\Controllers\ChatController::class, 'createFolder'])->name('folders.create');
         Route::patch('/chat-folders/{folderId}', [\App\Http\Controllers\ChatController::class, 'renameFolder'])->whereNumber('folderId')->name('folders.rename');
         Route::delete('/chat-folders/{folderId}', [\App\Http\Controllers\ChatController::class, 'deleteFolder'])->whereNumber('folderId')->name('folders.delete');
