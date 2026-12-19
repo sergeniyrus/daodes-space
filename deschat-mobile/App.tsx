@@ -507,6 +507,15 @@ export default function App() {
       setPollResults(new Map());
       setPinnedMessageIds(new Set());
       setDraft('');
+      setPassword('');
+      setMnemonic('');
+      setPassphrase('');
+      setUnlockMnemonic('');
+      setUnlockPassphrase('');
+      setDeviceSeedMnemonic('');
+      setDeviceSeedPassphrase('');
+      setError('');
+      setNotice('');
       setToken(null);
       setUser(null);
       setSelectedConversation(null);
