@@ -74,6 +74,8 @@ import {
   unpinMessage,
   scheduleEncryptedMessage,
   deleteScheduledMessage,
+  updateEncryptedMessage,
+  deleteMessage,
   votePoll,
   closePoll,
   toggleMessageReaction,
@@ -388,6 +390,7 @@ export default function App() {
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
+  const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
@@ -1066,6 +1069,36 @@ export default function App() {
     }
   };
 
+  const handleEditMessage = (message: UiMessage) => {
+    if (message.key_epoch !== currentEpoch || rotationRequired || !message.message) {
+      setError('Редактирование недоступно для этого сообщения или версии ключа.');
+      return;
+    }
+    setReplyingTo(null);
+    setEditingMessage(message);
+    setDraft(message.plaintext);
+  };
+
+  const handleDeleteMessage = async (message: UiMessage) => {
+    if (!token) return;
+    try {
+      await deleteMessage(token, message.id);
+      setMessages(previous => previous.filter(item => item.id !== message.id));
+      setPinnedMessageIds(previous => {
+        const updated = new Set(previous);
+        updated.delete(message.id);
+        return updated;
+      });
+      setCanUnpinMessageIds(previous => {
+        const updated = new Set(previous);
+        updated.delete(message.id);
+        return updated;
+      });
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось удалить сообщение.');
+    }
+  };
+
   const handleTogglePin = async (messageId: number) => {
     if (!token || !selectedConversation) return;
     const currentlyPinned = pinnedMessageIds.has(messageId);
@@ -1176,9 +1209,15 @@ export default function App() {
     setError('');
     try {
       const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
-      await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id);
+      if (editingMessage) {
+        if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
+        await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
+      } else {
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id);
+      }
       setDraft('');
       setReplyingTo(null);
+      setEditingMessage(null);
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
@@ -2049,7 +2088,17 @@ export default function App() {
             </Pressable>
           ) : null}
           {messages.map(message => (
-            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} onLongPress={() => setReplyingTo(message)}>
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} onLongPress={() => {
+              const ownMessage = message.sender.id === user?.id;
+              const canModerate = ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '');
+              const actions: Array<{ text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }> = [
+                { text: 'Ответить', onPress: () => { setEditingMessage(null); setReplyingTo(message); } },
+              ];
+              if (ownMessage && message.message) actions.push({ text: 'Редактировать', onPress: () => handleEditMessage(message) });
+              if (ownMessage || canModerate) actions.push({ text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(message); } });
+              actions.push({ text: 'Отмена', style: 'cancel' });
+              Alert.alert('Сообщение', 'Выберите действие', actions);
+            }}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
               {message.attachmentData ? (
                 <View style={styles.attachmentCard}>
@@ -2135,13 +2184,13 @@ export default function App() {
             </View>
           </View>
         ) : null}
-        {replyingTo ? (
+        {replyingTo || editingMessage ? (
           <View style={styles.replyBar}>
             <View style={styles.conversationCopy}>
-              <Text style={styles.eyebrow}>ОТВЕТ ДЛЯ {replyingTo.sender.name.toUpperCase()}</Text>
-              <Text style={styles.muted} numberOfLines={1}>{replyingTo.plaintext}</Text>
+              <Text style={styles.eyebrow}>{editingMessage ? 'РЕДАКТИРОВАНИЕ СООБЩЕНИЯ' : `ОТВЕТ ДЛЯ ${replyingTo?.sender.name.toUpperCase()}`}</Text>
+              <Text style={styles.muted} numberOfLines={1}>{editingMessage?.plaintext || replyingTo?.plaintext}</Text>
             </View>
-            <Pressable onPress={() => setReplyingTo(null)}><Text style={styles.backText}>×</Text></Pressable>
+            <Pressable onPress={() => { setReplyingTo(null); setEditingMessage(null); setDraft(''); }}><Text style={styles.backText}>×</Text></Pressable>
           </View>
         ) : null}
         <View style={styles.composer}>
