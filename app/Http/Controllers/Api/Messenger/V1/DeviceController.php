@@ -77,6 +77,93 @@ class DeviceController extends Controller
     }
 
     /**
+     * First-time Seed v2 migration for accounts that do not yet have a v2 public key.
+     * The submitted public key is accepted only after password re-authentication and
+     * proof that the client owns the corresponding private key.
+     */
+    public function migrationChallenge(Request $request): JsonResponse
+    {
+        $profile = $request->user()->profile;
+        abort_if(
+            $profile?->public_key && (int) ($profile->seed_version ?? 1) === 2,
+            409,
+            'Seed v2 уже настроен для этого аккаунта.'
+        );
+
+        $validated = $request->validate([
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+        $publicKey = base64_decode($validated['public_key'], true);
+        abort_unless($publicKey !== false && strlen($publicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        return $this->issueChallenge((int) $request->user()->id, $validated['public_key']);
+    }
+
+    public function migrateSeed(Request $request): JsonResponse
+    {
+        $profile = $request->user()->profile;
+        abort_if(
+            $profile?->public_key && (int) ($profile->seed_version ?? 1) === 2,
+            409,
+            'Seed v2 уже настроен для этого аккаунта.'
+        );
+
+        $validated = $request->validate([
+            'challenge_id' => ['required', 'uuid'],
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'challenge_response' => ['required', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'current_password' => ['required', 'string', 'max:255'],
+        ]);
+
+        abort_unless(
+            $this->consumeChallenge((int) $request->user()->id, $validated['challenge_id'], $validated['public_key'], $validated['challenge_response']),
+            403,
+            'Подтверждение Seed v2 недействительно или истекло.'
+        );
+        abort_unless(
+            \\Illuminate\\Support\\Facades\\Hash::check($validated['current_password'], $request->user()->password),
+            422,
+            'Неверный пароль аккаунта.'
+        );
+
+        $request->user()->profile()->updateOrCreate([], [
+            'public_key' => $validated['public_key'],
+            'seed_version' => 2,
+        ]);
+
+        return response()->json(['status' => 'success', 'seed_version' => 2]);
+    }
+
+    private function issueChallenge(int $userId, string $publicKey): JsonResponse
+    {
+        $decodedPublicKey = base64_decode($publicKey, true);
+        abort_unless($decodedPublicKey !== false && strlen($decodedPublicKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422);
+
+        $challengeId = (string) Str::uuid();
+        $challenge = random_bytes(32);
+        $nonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $serverKeypair = sodium_crypto_box_keypair();
+        $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
+        $serverSecretKey = sodium_crypto_box_secretkey($serverKeypair);
+        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($serverSecretKey, $decodedPublicKey);
+        $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $recipientKeypair);
+
+        Cache::put($this->challengeCacheKey($userId, $challengeId), [
+            'challenge' => base64_encode($challenge),
+            'public_key' => $publicKey,
+        ], now()->addMinutes(5));
+
+        return response()->json([
+            'status' => 'success',
+            'challenge_id' => $challengeId,
+            'encrypted_challenge' => base64_encode($encryptedChallenge),
+            'nonce' => base64_encode($nonce),
+            'server_public_key' => base64_encode($serverPublicKey),
+            'expires_in' => 300,
+        ]);
+    }
+
+    /**
      * Register or recover an existing device identity after a fresh Seed v2 proof.
      */
     public function enroll(Request $request): JsonResponse
