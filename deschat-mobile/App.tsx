@@ -909,7 +909,7 @@ export default function App() {
         ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
       await uploadEncryptedStory(token, deviceId, {
-        encryptedBytes: encryptedStoryBytes,
+        encryptedBytes: encryptedMedia.encryptedBytes,
         fileName: asset.name || 'story',
         mediaType,
         mimeType,
