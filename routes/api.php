@@ -143,7 +143,7 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         ->whereNumber('organization')
         ->name('organizations.show');
 
-    Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMessengerApiAbility::class])->group(function () {
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiAbility::class])->group(function () {
         Route::get('/me', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'me'])->name('me');
         Route::post('/auth/logout', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/qr/{challenge}', [\App\Http\Controllers\Auth\QrLoginController::class, 'details'])->whereUuid('challenge')->middleware('throttle:30,1')->name('auth.qr.details');
