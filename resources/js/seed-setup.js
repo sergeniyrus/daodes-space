@@ -157,22 +157,64 @@ button?.addEventListener('click', async () => {
         );
 
         if (!config.needsSeedMigration && previousDevice) {
+            let existingPrivateKey = null;
             try {
-                const existingPrivateKey = await loadDevicePrivateKey(config.userId, previousDeviceId);
-                const existingPublicKey = existingPrivateKey
-                    ? u8ToB64(nacl.scalarMult.base(existingPrivateKey))
-                    : null;
-                if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
-                    existingPrivateKey.fill(0);
-                    await clearLegacyAccountKeyStorage(config.userId);
-                    accountKeys.secret_key.fill(0);
-                    window.location.href = config.intendedUrl || '/chats';
-                    return;
-                }
-                existingPrivateKey?.fill(0);
+                existingPrivateKey = await loadDevicePrivateKey(config.userId, previousDeviceId);
             } catch {
-                // Missing/corrupt local device storage requires a fresh device enrollment.
+                // The server-side encrypted backup below is the recovery source.
             }
+
+            const existingPublicKey = existingPrivateKey
+                ? u8ToB64(nacl.scalarMult.base(existingPrivateKey))
+                : null;
+
+            if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
+                existingPrivateKey.fill(0);
+                await clearLegacyAccountKeyStorage(config.userId);
+                accountKeys.secret_key.fill(0);
+                window.location.href = config.intendedUrl || '/chats';
+                return;
+            }
+            existingPrivateKey?.fill(0);
+
+            // Restore the exact previous device identity before considering enrollment.
+            // This preserves the public key to which existing chat-key envelopes are encrypted.
+            const backup = await requestJson(
+                `/messenger/devices/${encodeURIComponent(previousDeviceId)}/recovery-backup`
+            );
+            if (backup.device_uuid !== previousDeviceId || backup.public_key !== previousDevice.public_key) {
+                throw new Error('Резервная копия не соответствует зарегистрированному устройству. Старые ключи не изменены.');
+            }
+
+            const restoredPrivateKey = nacl.secretbox.open(
+                b64ToU8(backup.encrypted_private_key),
+                b64ToU8(backup.nonce),
+                accountKeys.secret_key
+            );
+            if (
+                !restoredPrivateKey
+                || restoredPrivateKey.length !== nacl.box.secretKeyLength
+                || u8ToB64(nacl.scalarMult.base(restoredPrivateKey)) !== previousDevice.public_key
+            ) {
+                restoredPrivateKey?.fill(0);
+                throw new Error('Не удалось восстановить прежний ключ устройства. Проверьте Seed v2 и passphrase. Старые ключи чатов сохранены.');
+            }
+
+            try {
+                await storeDevicePrivateKey(
+                    config.userId,
+                    previousDeviceId,
+                    restoredPrivateKey,
+                    previousDevice.public_key
+                );
+            } finally {
+                restoredPrivateKey.fill(0);
+            }
+
+            await clearLegacyAccountKeyStorage(config.userId);
+            accountKeys.secret_key.fill(0);
+            window.location.href = config.intendedUrl || '/chats';
+            return;
         }
 
         // A new device key is generated independently of the account recovery key.
