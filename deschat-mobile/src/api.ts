@@ -850,11 +850,12 @@ export async function moveChatToFolder(token: string, chatId: number, folderId: 
 }
 
 export async function createChatFolder(token: string, name: string): Promise<ChatFolder> {
-  return request<ChatFolder>('/chat-folders', {
+  const data = await request<{ status: string; folder: ChatFolder }>('/chat-folders', {
     method: 'POST',
     token,
     body: { name },
   });
+  return data.folder;
 }
 
 export async function renameChatFolder(token: string, folderId: number, name: string): Promise<void> {
