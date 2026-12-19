@@ -798,7 +798,7 @@ export default function App() {
     setError('');
     try {
       const chats = await getShareableChats(token, deviceId);
-      let transferred = 0;
+      const prepared: Array<{ chatId: number; encryptedDeviceKeys: Array<{ key_epoch: number; encrypted_key: string; nonce: string }> }> = [];
       for (const chat of chats) {
         const keyData = await getChatKey(token, chat.id, deviceId);
         const envelopes = keyData.key_epochs?.length ? keyData.key_epochs : [{
@@ -810,7 +810,7 @@ export default function App() {
         }];
         const keys = decryptChatKeyEnvelopes(envelopes, devicePrivateKey, accountSecret ?? undefined);
         if (keys.size !== envelopes.length) {
-          throw new Error(`Не все версии ключей чата «${chat.name}» доступны на этом устройстве. Передача остановлена без частичного изменения.`);
+          throw new Error(`Не все версии ключей чата «${chat.name}» доступны на этом устройстве. Передача отменена до отправки.`);
         }
         const encryptedDeviceKeys = envelopes.map(envelope => {
           const key = keys.get(Number(envelope.key_epoch) || 1);
@@ -820,10 +820,15 @@ export default function App() {
             ...encryptChatKeyForDevice(key, target.public_key, devicePrivateKey),
           };
         });
-        await shareDeviceChatKeys(token, deviceId, target.id, chat.id, encryptedDeviceKeys);
+        prepared.push({ chatId: chat.id, encryptedDeviceKeys });
+      }
+
+      let transferred = 0;
+      for (const item of prepared) {
+        await shareDeviceChatKeys(token, deviceId, target.id, item.chatId, item.encryptedDeviceKeys);
         transferred += 1;
       }
-      setNotice(`Ключи переданы для ${transferred} чатов. На целевом устройстве обновите список диалогов.`);
+      setNotice(`Ключи переданы для ${transferred} из ${prepared.length} чатов. На целевом устройстве обновите список диалогов.`);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось передать ключи устройству.');
     } finally {
