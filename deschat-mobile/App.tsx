@@ -37,6 +37,7 @@ import {
   getMessages,
   getPollResults,
   getQrLoginDetails,
+  getShareableChats,
   login,
   logout,
   markConversationRead,
@@ -44,6 +45,7 @@ import {
   recoverDeviceBackup,
   revokeDevice,
   sendContactRequest,
+  shareDeviceChatKeys,
   sendEncryptedMessage,
   sendEncryptedPoll,
   votePoll,
@@ -790,6 +792,45 @@ export default function App() {
     }
   };
 
+  const handleShareKeysToDevice = async (target: MessengerDevice) => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    setBusy(true);
+    setError('');
+    try {
+      const chats = await getShareableChats(token, deviceId);
+      let transferred = 0;
+      for (const chat of chats) {
+        const keyData = await getChatKey(token, chat.id, deviceId);
+        const envelopes = keyData.key_epochs?.length ? keyData.key_epochs : [{
+          key_epoch: keyData.key_epoch,
+          encrypted_key: keyData.encrypted_key,
+          nonce: keyData.nonce,
+          initiator_public_key: keyData.initiator_public_key,
+          key_scope: keyData.key_scope,
+        }];
+        const keys = decryptChatKeyEnvelopes(envelopes, devicePrivateKey, accountSecret ?? undefined);
+        if (keys.size !== envelopes.length) {
+          throw new Error(`Не все версии ключей чата «${chat.name}» доступны на этом устройстве. Передача остановлена без частичного изменения.`);
+        }
+        const encryptedDeviceKeys = envelopes.map(envelope => {
+          const key = keys.get(Number(envelope.key_epoch) || 1);
+          if (!key) throw new Error(`Не найден ключ версии ${envelope.key_epoch} чата «${chat.name}».`);
+          return {
+            key_epoch: Number(envelope.key_epoch) || 1,
+            ...encryptChatKeyForDevice(key, target.public_key, devicePrivateKey),
+          };
+        });
+        await shareDeviceChatKeys(token, deviceId, target.id, chat.id, encryptedDeviceKeys);
+        transferred += 1;
+      }
+      setNotice(`Ключи переданы для ${transferred} чатов. На целевом устройстве обновите список диалогов.`);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось передать ключи устройству.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRevokeDevice = async (device: MessengerDevice) => {
     if (!token || !accountSecret || !user?.public_key) {
       setError('Сначала подтвердите Seed v2 для управления устройствами.');
@@ -1154,12 +1195,20 @@ export default function App() {
               <Text style={styles.muted}>Последняя активность: {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'Неизвестно'}</Text>
               <Text style={styles.muted}>{device.revoked_at ? 'Отозвано' : device.device_uuid === deviceId ? 'Текущее устройство' : 'Активно'}</Text>
               {!device.revoked_at && device.device_uuid !== deviceId ? (
-                <Pressable style={styles.dangerButton} disabled={busy || !accountSecret} onPress={() => Alert.alert('Отозвать устройство?', 'Его ключи будут удалены из чатов, после чего потребуется ротация ключей.', [
-                  { text: 'Отмена', style: 'cancel' },
-                  { text: 'Отозвать', style: 'destructive', onPress: () => { void handleRevokeDevice(device); } },
-                ])}>
-                  <Text style={styles.dangerButtonText}>Отозвать устройство</Text>
-                </Pressable>
+                <>
+                  <Pressable style={styles.secondaryButton} disabled={busy} onPress={() => Alert.alert('Передать ключи?', 'Все доступные версии ключей чатов на этом телефоне будут зашифрованы для выбранного устройства.', [
+                    { text: 'Отмена', style: 'cancel' },
+                    { text: 'Передать', onPress: () => { void handleShareKeysToDevice(device); } },
+                  ])}>
+                    <Text style={styles.secondaryButtonText}>Передать ключи чатов на это устройство</Text>
+                  </Pressable>
+                  <Pressable style={styles.dangerButton} disabled={busy || !accountSecret} onPress={() => Alert.alert('Отозвать устройство?', 'Его ключи будут удалены из чатов, после чего потребуется ротация ключей.', [
+                    { text: 'Отмена', style: 'cancel' },
+                    { text: 'Отозвать', style: 'destructive', onPress: () => { void handleRevokeDevice(device); } },
+                  ])}>
+                    <Text style={styles.dangerButtonText}>Отозвать устройство</Text>
+                  </Pressable>
+                </>
               ) : null}
             </View>
           ))}
