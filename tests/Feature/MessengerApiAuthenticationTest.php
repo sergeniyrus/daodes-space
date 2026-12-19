@@ -239,6 +239,77 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertJsonPath('encrypted_private_key', base64_encode($encryptedPrivateKey));
     }
 
+    public function test_native_client_can_create_a_personal_chat_with_per_device_envelopes(): void
+    {
+        $sender = $this->createUser();
+        $recipient = $this->createUser();
+        $senderPair = sodium_crypto_box_keypair();
+        $recipientPair = sodium_crypto_box_keypair();
+        $senderDeviceId = (string) Str::uuid();
+        $recipientDeviceId = (string) Str::uuid();
+
+        $senderDevice = DB::table('chat_devices')->insertGetId([
+            'user_id' => $sender->id,
+            'device_uuid' => $senderDeviceId,
+            'device_name' => 'Sender test device',
+            'public_key' => base64_encode(sodium_crypto_box_publickey($senderPair)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $recipientDevice = DB::table('chat_devices')->insertGetId([
+            'user_id' => $recipient->id,
+            'device_uuid' => $recipientDeviceId,
+            'device_name' => 'Recipient test device',
+            'public_key' => base64_encode(sodium_crypto_box_publickey($recipientPair)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $chatKey = random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $senderNonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $senderRecipientPair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            sodium_crypto_box_secretkey($senderPair),
+            sodium_crypto_box_publickey($senderPair)
+        );
+        $senderEncrypted = sodium_crypto_box($chatKey, $senderNonce, $senderRecipientPair);
+
+        $recipientNonce = random_bytes(SODIUM_CRYPTO_BOX_NONCEBYTES);
+        $recipientPairForSender = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            sodium_crypto_box_secretkey($senderPair),
+            sodium_crypto_box_publickey($recipientPair)
+        );
+        $recipientEncrypted = sodium_crypto_box($chatKey, $recipientNonce, $recipientPairForSender);
+
+        $token = $sender->createToken('DESChat create chat', ['messenger:access'])->plainTextToken;
+        $response = $this->withToken($token)->postJson('/api/messenger/v1/chats', [
+            'chat_type' => 'personal',
+            'name' => '',
+            'users' => json_encode([$recipient->id]),
+            'sender_device_id' => $senderDeviceId,
+            'encrypted_device_keys' => [
+                [
+                    'device_id' => $senderDevice,
+                    'encrypted_key' => base64_encode($senderEncrypted),
+                    'nonce' => base64_encode($senderNonce),
+                ],
+                [
+                    'device_id' => $recipientDevice,
+                    'encrypted_key' => base64_encode($recipientEncrypted),
+                    'nonce' => base64_encode($recipientNonce),
+                ],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('status', 'success');
+
+        $chatId = $response->json('chat_id');
+        $this->assertDatabaseHas('chats', ['id' => $chatId, 'type' => 'personal']);
+        $this->assertDatabaseCount('chat_device_keys', 2);
+    }
+
     public function test_messenger_login_rejects_invalid_password_without_issuing_token(): void
     {
         $user = $this->createUser();
