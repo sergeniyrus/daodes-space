@@ -113,6 +113,48 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_native_client_can_migrate_a_legacy_account_to_seed_v2(): void
+    {
+        $user = $this->createUser();
+        $accountSecret = random_bytes(SODIUM_CRYPTO_BOX_SECRETKEYBYTES);
+        $accountPublic = sodium_crypto_scalarmult_base($accountSecret);
+        $token = $user->createToken('DESChat Seed migration', ['messenger:access'])->plainTextToken;
+
+        $challenge = $this->withToken($token)
+            ->postJson('/api/messenger/v1/devices/seed-migration-challenge', [
+                'public_key' => base64_encode($accountPublic),
+            ])
+            ->assertOk()
+            ->json();
+
+        $keypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $accountSecret,
+            base64_decode($challenge['server_public_key'])
+        );
+        $proof = sodium_crypto_box_open(
+            base64_decode($challenge['encrypted_challenge']),
+            base64_decode($challenge['nonce']),
+            $keypair
+        );
+        $this->assertNotFalse($proof);
+
+        $this->withToken($token)
+            ->postJson('/api/messenger/v1/devices/seed-migrate', [
+                'challenge_id' => $challenge['challenge_id'],
+                'public_key' => base64_encode($accountPublic),
+                'challenge_response' => base64_encode($proof),
+                'current_password' => 'correct-test-password',
+            ])
+            ->assertOk()
+            ->assertJsonPath('seed_version', 2);
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id' => $user->id,
+            'public_key' => base64_encode($accountPublic),
+            'seed_version' => 2,
+        ]);
+    }
+
     public function test_native_device_can_enroll_and_recover_its_encrypted_backup_with_seed_proof(): void
     {
         $user = $this->createUser();
