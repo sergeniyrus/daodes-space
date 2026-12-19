@@ -521,3 +521,26 @@ export async function revokeDevice(
     body: payload,
   });
 }
+
+export async function getShareableChats(token: string, deviceId: string): Promise<Array<{ id: number; name: string; current_epoch: number }>> {
+  const data = await request<{ chats: Array<{ id: number; name: string; current_epoch: number }> }>('/devices/shareable-chats', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+  return data.chats;
+}
+
+export async function shareDeviceChatKeys(
+  token: string,
+  sourceDeviceId: string,
+  targetDeviceDbId: number,
+  chatId: number,
+  encryptedDeviceKeys: Array<{ key_epoch: number; encrypted_key: string; nonce: string }>,
+): Promise<void> {
+  await request(`/devices/${targetDeviceDbId}/chat-keys`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { chat_id: chatId, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
