@@ -77,6 +77,40 @@ class MessengerApiAuthenticationTest extends TestCase
         ]);
     }
 
+    public function test_messenger_conversation_api_returns_only_member_chats(): void
+    {
+        $user = $this->createUser();
+        $otherUser = $this->createUser();
+        $chat = Chat::create([
+            'name' => 'DESChat API test room',
+            'type' => 'group',
+            'initiator_id' => $user->id,
+        ]);
+        $chat->users()->attach($user->id, ['role' => 'member', 'joined_at' => now()]);
+        $chat->users()->attach($otherUser->id, ['role' => 'member', 'joined_at' => now()]);
+
+        $token = $user->createToken('DESChat conversations', ['messenger:access'])->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/conversations')
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.0.id', $chat->id)
+            ->assertJsonPath('data.0.name', 'DESChat API test room')
+            ->assertJsonMissingPath('data.0.latest_message.content');
+
+        $this->withToken($token)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}")
+            ->assertOk()
+            ->assertJsonPath('conversation.id', $chat->id);
+
+        $outsider = $this->createUser();
+        $outsiderToken = $outsider->createToken('DESChat outsider', ['messenger:access'])->plainTextToken;
+        $this->withToken($outsiderToken)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}")
+            ->assertForbidden();
+    }
+
     public function test_messenger_login_rejects_invalid_password_without_issuing_token(): void
     {
         $user = $this->createUser();
