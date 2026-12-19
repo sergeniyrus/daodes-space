@@ -4,6 +4,7 @@ import { b64ToU8, u8ToB64 } from './chat/utils.js';
 import { decryptDevicePrivateKeyBackup } from './chat/device-key-recovery.js';
 import {
     loadDevicePrivateKey,
+    deleteDevicePrivateKey,
     storeDevicePrivateKey,
     clearLegacyAccountKeyStorage,
 } from './chat/device-key-storage.js';
