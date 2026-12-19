@@ -202,6 +202,7 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
@@ -835,8 +836,9 @@ export default function App() {
     setError('');
     try {
       const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
-      await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch);
+      await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id);
       setDraft('');
+      setReplyingTo(null);
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
@@ -1398,7 +1400,7 @@ export default function App() {
             </Pressable>
           ) : null}
           {messages.map(message => (
-            <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} onLongPress={() => setReplyingTo(message)}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
               {message.attachmentData ? (
                 <View style={styles.attachmentCard}>
@@ -1444,7 +1446,7 @@ export default function App() {
                   </Pressable>
                 ))}
               </View>
-            </View>
+            </Pressable>
           ))}
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
         </ScrollView>
@@ -1480,6 +1482,15 @@ export default function App() {
               <Pressable onPress={() => setPollComposer(false)}><Text style={styles.muted}>Отмена</Text></Pressable>
               <Pressable onPress={handleCreatePoll} disabled={busy}><Text style={styles.backText}>{busy ? 'Создаём…' : 'Создать опрос'}</Text></Pressable>
             </View>
+          </View>
+        ) : null}
+        {replyingTo ? (
+          <View style={styles.replyBar}>
+            <View style={styles.conversationCopy}>
+              <Text style={styles.eyebrow}>ОТВЕТ ДЛЯ {replyingTo.sender.name.toUpperCase()}</Text>
+              <Text style={styles.muted} numberOfLines={1}>{replyingTo.plaintext}</Text>
+            </View>
+            <Pressable onPress={() => setReplyingTo(null)}><Text style={styles.backText}>×</Text></Pressable>
           </View>
         ) : null}
         <View style={styles.composer}>
@@ -1629,6 +1640,7 @@ const styles = StyleSheet.create({
   reactionMine: { borderColor: colors.accent, backgroundColor: '#26352B' },
   reactionQuick: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, opacity: 0.8 },
   reactionText: { color: colors.text, fontSize: 10 },
+  replyBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, marginBottom: 8, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, borderTopColor: colors.border, borderTopWidth: 1 },
   attachButton: { width: 42, height: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   attachButtonText: { color: colors.accent, fontSize: 24, fontWeight: '700' },
