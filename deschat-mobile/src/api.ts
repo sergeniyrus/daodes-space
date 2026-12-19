@@ -267,3 +267,70 @@ export async function markConversationRead(
     body: { message_id: messageId },
   });
 }
+
+export type MessengerContact = {
+  id: number;
+  name: string;
+  nickname: string | null;
+  avatar_url: string | null;
+};
+
+export type ContactsResponse = {
+  contacts: MessengerContact[];
+  incoming_requests: Array<{ id: number; user_id: number; name: string; nickname: string | null; avatar_url: string | null; created_at: string }>;
+  outgoing_requests: Array<{ id: number; user_id: number; name: string; nickname: string | null; avatar_url: string | null; created_at: string }>;
+  search_results: MessengerContact[];
+};
+
+export async function getContacts(token: string, query = ''): Promise<ContactsResponse> {
+  const suffix = query ? `?q=${encodeURIComponent(query)}` : '';
+  return request<ContactsResponse>(`/contacts${suffix}`, { token });
+}
+
+export async function sendContactRequest(token: string, userId: number): Promise<void> {
+  await request(`/contacts/${userId}/requests`, { method: 'POST', token, body: {} });
+}
+
+export async function acceptContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}/accept`, { method: 'POST', token, body: {} });
+}
+
+export async function declineContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}/decline`, { method: 'POST', token, body: {} });
+}
+
+export type DevicePublicKey = {
+  id: number;
+  user_id: number;
+  device_uuid: string;
+  device_name: string;
+  public_key: string;
+};
+
+export async function getDevicePublicKeys(token: string, userIds: number[]): Promise<Record<string, DevicePublicKey[]>> {
+  return request<Record<string, DevicePublicKey[]>>('/users/device-public-keys', {
+    method: 'POST',
+    token,
+    body: { user_ids: userIds },
+  });
+}
+
+export async function createPersonalConversation(
+  token: string,
+  otherUserId: number,
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'personal',
+      name: '',
+      users: JSON.stringify([otherUserId]),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
