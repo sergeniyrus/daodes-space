@@ -488,3 +488,24 @@ export async function downloadEncryptedAttachment(
   }
   return new Uint8Array(await response.arrayBuffer());
 }
+
+export async function createGroupConversation(
+  token: string,
+  name: string,
+  userIds: number[],
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'group',
+      name,
+      users: JSON.stringify(userIds),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
