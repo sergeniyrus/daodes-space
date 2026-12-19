@@ -870,3 +870,21 @@ export async function renameChatFolder(token: string, folderId: number, name: st
 export async function deleteChatFolder(token: string, folderId: number): Promise<void> {
   await request(`/chat-folders/${folderId}`, { method: 'DELETE', token });
 }
+
+export async function updateEncryptedMessage(
+  token: string,
+  messageId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+): Promise<void> {
+  await request(`/messages/${messageId}`, {
+    method: 'PATCH',
+    token,
+    body: { message, nonce, key_epoch: keyEpoch },
+  });
+}
+
+export async function deleteMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}`, { method: 'DELETE', token });
+}
