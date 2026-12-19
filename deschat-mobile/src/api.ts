@@ -67,6 +67,19 @@ export async function logout(token: string): Promise<void> {
   });
 }
 
+export type QrLoginDetails = {
+  status: 'pending';
+  browser_name: string;
+  expires_at: string;
+};
+
+export async function getQrLoginDetails(
+  challenge: string,
+  token: string,
+): Promise<QrLoginDetails> {
+  return request<QrLoginDetails>(`/auth/qr/${challenge}`, { token });
+}
+
 export async function approveQrLogin(
   challenge: string,
   token: string,
