@@ -279,6 +279,7 @@ class ChatController extends Controller
         $devices = DB::table('chat_devices')
             ->where('user_id', $user->id)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'public_key']);
         $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         $submitted = collect($validated['encrypted_device_keys'])
@@ -457,6 +458,7 @@ class ChatController extends Controller
         $activeDevices = DB::table('chat_devices')
             ->whereIn('user_id', $participantIds)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'user_id', 'public_key']);
         $activeDeviceIds = $activeDevices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
 
@@ -910,6 +912,7 @@ class ChatController extends Controller
         $devices = DB::table('chat_devices')
             ->where('user_id', $userId)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'public_key']);
         $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         $submitted = collect($validated['encrypted_device_keys'])
