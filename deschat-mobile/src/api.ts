@@ -819,3 +819,50 @@ export async function getLiveKitMeetingToken(
     body: {},
   });
 }
+
+export type ChatFolder = {
+  id: number;
+  name: string;
+  position: number;
+  chats_count: number;
+};
+
+export async function getChatFolders(token: string): Promise<ChatFolder[]> {
+  return request<ChatFolder[]>('/chat-folders', { token });
+}
+
+export async function setChatFavorite(token: string, chatId: number, isFavorite: boolean): Promise<void> {
+  await request(`/chats/${chatId}/favorite`, {
+    method: 'PATCH',
+    token,
+    body: { is_favorite: isFavorite },
+  });
+}
+
+export async function moveChatToFolder(token: string, chatId: number, folderId: number | null): Promise<void> {
+  await request(`/chats/${chatId}/folder`, {
+    method: 'PATCH',
+    token,
+    body: { folder_id: folderId },
+  });
+}
+
+export async function createChatFolder(token: string, name: string): Promise<ChatFolder> {
+  return request<ChatFolder>('/chat-folders', {
+    method: 'POST',
+    token,
+    body: { name },
+  });
+}
+
+export async function renameChatFolder(token: string, folderId: number, name: string): Promise<void> {
+  await request(`/chat-folders/${folderId}`, {
+    method: 'PATCH',
+    token,
+    body: { name },
+  });
+}
+
+export async function deleteChatFolder(token: string, folderId: number): Promise<void> {
+  await request(`/chat-folders/${folderId}`, { method: 'DELETE', token });
+}
