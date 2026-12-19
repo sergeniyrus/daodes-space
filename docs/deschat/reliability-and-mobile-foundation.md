@@ -48,6 +48,12 @@ The user reports that all sessions were logged out and every re-login now shows 
    - Audit auth, contacts, conversations, encrypted messages/attachments, IPFS, Reverb, voice/video calls, group calls, stories, scheduled messages, polls, meetings, notifications, and device management before implementation.
    - Never create a parallel plaintext chat protocol.
 
+### Standalone mobile app scaffold
+- A new independent `deschat-mobile/` Expo application has been added; it does not reuse or rename `employee-mobile/`.
+- The first screen supports primary-account sign-in, stores the bearer token in Expo SecureStore, restores the session, and revokes the token on logout.
+- The app can scan the desktop QR login URL. It fetches the browser name and expiry first, then requires an explicit user confirmation before approving the login.
+- The app currently establishes authentication only. Chat list, E2EE device enrollment, messages, IPFS, realtime, push, stories and calls remain upcoming work and must use the existing DESChat protocol.
+
 ## Safety and delivery rules
 - Work on this feature branch; do not deploy or merge to `main` until tests and review pass.
 - Keep existing route names and public API contracts unless a compatibility-preserving migration is explicitly tested.
