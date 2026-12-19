@@ -12,11 +12,14 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import nacl from 'tweetnacl';
 import {
   acceptContactRequest,
   approveQrLogin,
   createPersonalConversation,
+  downloadEncryptedAttachment,
   declineContactRequest,
   getContacts,
   getDevicePublicKeys,
@@ -59,6 +62,7 @@ import {
   createDeviceUuid,
   encryptChatKeyForDevice,
   encryptAttachmentBytes,
+  decryptAttachmentBytes,
   decryptChatKeyEnvelopes,
   decryptDeviceBackup,
   decryptMessagePayload,
@@ -79,7 +83,7 @@ import {
 } from './src/storage';
 
 type Screen = 'login' | 'setup' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr';
-type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> } };
+type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 const colors = {
   background: '#090D14',
@@ -110,6 +114,7 @@ function decodeMessageForDisplay(
 ): UiMessage {
   let plaintext = '';
   let pollData: UiMessage['pollData'];
+  let attachmentData: UiMessage['attachmentData'];
   if (!message.activity_only && message.message) {
     const key = keys.get(Number(message.key_epoch) || 1);
     if (!key) {
@@ -129,6 +134,17 @@ function decodeMessageForDisplay(
             };
             plaintext = pollData.question;
           }
+        } else if (message.message_type === 'media' || message.message_type === 'file') {
+          const payload = JSON.parse(plaintext);
+          if (payload?.type === 'attachment' && payload.file_nonce) {
+            attachmentData = {
+              file_nonce: String(payload.file_nonce),
+              file_name: String(payload.file_name || 'Вложение'),
+              media_type: String(payload.media_type || 'file'),
+              mime_type: String(payload.mime_type || 'application/octet-stream'),
+            };
+            plaintext = `📎 ${attachmentData.file_name}`;
+          }
         } else {
           plaintext = displayMessageText(plaintext, message.message_type);
         }
@@ -137,7 +153,7 @@ function decodeMessageForDisplay(
       }
     }
   }
-  return { ...message, plaintext, pollData };
+  return { ...message, plaintext, pollData, attachmentData };
 }
 
 export default function App() {
@@ -497,6 +513,39 @@ export default function App() {
       setNotice('Ключ чата обновлён для всех активных устройств.');
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось обновить ключ чата.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownloadAttachment = async (message: UiMessage) => {
+    if (!token || !selectedConversation || !message.attachmentData || !message.attachments?.length) return;
+    const chatKey = chatKeys.get(Number(message.key_epoch) || 1);
+    if (!chatKey) { setError('Ключ версии этого вложения недоступен.'); return; }
+    setBusy(true);
+    setError('');
+    let decrypted: Uint8Array | null = null;
+    try {
+      const attachment = message.attachments[0];
+      const encrypted = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, attachment.id);
+      decrypted = decryptAttachmentBytes(encrypted, message.attachmentData.file_nonce, chatKey);
+      encrypted.fill(0);
+      if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
+      const safeName = message.attachmentData.file_name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
+      const fileUri = `${FileSystem.cacheDirectory}${Date.now()}-${safeName}`;
+      await FileSystem.writeAsStringAsync(fileUri, encodeBase64(decrypted), {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      decrypted.fill(0);
+      decrypted = null;
+      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
+      await Sharing.shareAsync(fileUri, {
+        mimeType: message.attachmentData.mime_type,
+        dialogTitle: message.attachmentData.file_name,
+      });
+    } catch (exception) {
+      decrypted?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть вложение.');
     } finally {
       setBusy(false);
     }
@@ -982,7 +1031,13 @@ export default function App() {
           {messages.map(message => (
             <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
-              {message.pollData ? (
+              {message.attachmentData ? (
+                <View style={styles.attachmentCard}>
+                  <Text style={styles.messageText}>{message.plaintext}</Text>
+                  <Text style={styles.muted}>{message.attachmentData.media_type.toUpperCase()} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
+                  <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy}><Text style={styles.backText}>Скачать и открыть</Text></Pressable>
+                </View>
+              ) : message.pollData ? (
                 <View style={styles.pollCard}>
                   <Text style={styles.pollQuestion}>{message.pollData.question}</Text>
                   {message.pollData.options.map(option => {
@@ -1165,6 +1220,7 @@ const styles = StyleSheet.create({
   messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
   messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
+  attachmentCard: { backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, gap: 5 },
   pollComposer: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
   pollSettings: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   pollCard: { marginTop: 4, gap: 7 },
