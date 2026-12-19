@@ -18,7 +18,7 @@ async function request<T>(
   path: string,
   options: {
     token?: string;
-    method?: 'GET' | 'POST' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;
     headers?: Record<string, string>;
   } = {},
