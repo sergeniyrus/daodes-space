@@ -1,0 +1,40 @@
+name: DESChat mobile quality checks
+
+on:
+  push:
+    branches:
+      - feature/deschat-reliability-foundation
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-mobile-quality.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-mobile-quality.yml'
+  workflow_dispatch:
+
+jobs:
+  deschat-mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deschat-mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript checks
+        run: npx tsc --noEmit
+
+      - name: Validate Expo configuration
+        run: npx expo config --type public
