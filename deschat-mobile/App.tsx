@@ -2080,6 +2080,19 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  callScreen: { flex: 1, backgroundColor: colors.background, paddingTop: 54, paddingHorizontal: 18 },
+  callTitle: { color: colors.text, fontSize: 23, fontWeight: '800', textAlign: 'center' },
+  callSubtitle: { color: colors.accent, fontSize: 12, textAlign: 'center', marginTop: 6, marginBottom: 16 },
+  callWaiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
+  callContent: { flex: 1 },
+  callTracks: { flexGrow: 1, gap: 10, paddingVertical: 10 },
+  callVideo: { width: '100%', height: 260, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
+  callPlaceholder: { minHeight: 180, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  callControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingVertical: 18 },
+  callControl: { backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 12 },
+  callControlText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  callHangup: { backgroundColor: colors.danger, borderRadius: 12, padding: 12 },
+  callHangupText: { color: colors.background, fontSize: 12, fontWeight: '900' },
   container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 54 },
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loginContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 30 },
