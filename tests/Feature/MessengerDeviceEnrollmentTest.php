@@ -46,6 +46,69 @@ class MessengerDeviceEnrollmentTest extends TestCase
         ]);
     }
 
+    public function test_seed_verified_owner_can_fetch_only_their_active_device_recovery_backup(): void
+    {
+        $owner = $this->createUser();
+        $other = $this->createUser();
+        $payload = $this->devicePayload();
+
+        $this->actingAs($owner)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        $url = '/messenger/devices/' . $payload['device_id'] . '/recovery-backup';
+
+        $this->actingAs($owner)
+            ->getJson($url)
+            ->assertForbidden();
+
+        $response = $this->actingAs($owner)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('device_uuid', $payload['device_id'])
+            ->assertJsonPath('public_key', $payload['public_key'])
+            ->assertJsonPath('encrypted_private_key', $payload['encrypted_private_key'])
+            ->assertJsonPath('nonce', $payload['nonce']);
+
+        $this->assertStringNotContainsString('private_key', json_encode([
+            'public_key' => $payload['public_key'],
+        ]));
+
+        $this->actingAs($other)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->getJson($url)
+            ->assertNotFound();
+
+        DB::table('chat_devices')
+            ->where('user_id', $owner->id)
+            ->where('device_uuid', $payload['device_id'])
+            ->update(['revoked_at' => now()]);
+
+        $this->actingAs($owner)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->getJson($url)
+            ->assertNotFound();
+    }
+
+    public function test_recovery_backup_requires_recent_seed_verification(): void
+    {
+        $user = $this->createUser();
+        $payload = $this->devicePayload();
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->timestamp])
+            ->postJson('/messenger/devices', $payload)
+            ->assertCreated();
+
+        $this->actingAs($user)
+            ->withSession(['messenger_device_seed_verified_at' => now()->subMinutes(6)->timestamp])
+            ->getJson('/messenger/devices/' . $payload['device_id'] . '/recovery-backup')
+            ->assertForbidden();
+    }
+
     public function test_device_listing_is_account_scoped_and_never_returns_private_key_backup(): void
     {
         $owner = $this->createUser();
