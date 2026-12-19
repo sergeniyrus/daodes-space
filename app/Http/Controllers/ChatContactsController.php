@@ -9,6 +9,86 @@ use Illuminate\Support\Facades\DB;
 
 class ChatContactsController extends Controller
 {
+    /**
+     * JSON contact directory for versioned native clients.
+     */
+    public function indexApi(Request $request)
+    {
+        $userId = (int) Auth::id();
+        $search = trim((string) $request->query('q', ''));
+
+        $blockedIds = DB::table('chat_contact_blocks')
+            ->where('user_id', $userId)
+            ->pluck('blocked_user_id')
+            ->merge(DB::table('chat_contact_blocks')->where('blocked_user_id', $userId)->pluck('user_id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $acceptedRows = DB::table('chat_contact_requests')
+            ->where('status', 'accepted')
+            ->where(fn ($query) => $query->where('sender_id', $userId)->orWhere('recipient_id', $userId))
+            ->get(['sender_id', 'recipient_id']);
+
+        $contactIds = $acceptedRows
+            ->map(fn ($row) => (int) ((int) $row->sender_id === $userId ? $row->recipient_id : $row->sender_id))
+            ->diff($blockedIds)
+            ->unique()
+            ->values();
+
+        $serializeUser = fn ($user) => [
+            'id' => (int) $user->id,
+            'name' => $user->name,
+            'nickname' => $user->profile?->nickname,
+            'avatar_url' => $user->profile?->avatar_url,
+        ];
+
+        $contacts = User::with('profile')->whereIn('id', $contactIds)->orderBy('name')->get()->map($serializeUser)->values();
+
+        $incoming = DB::table('chat_contact_requests as requests')
+            ->join('users', 'users.id', '=', 'requests.sender_id')
+            ->leftJoin('user_profiles as profiles', 'profiles.user_id', '=', 'users.id')
+            ->where('requests.recipient_id', $userId)
+            ->where('requests.status', 'pending')
+            ->whereNotIn('requests.sender_id', $blockedIds->all() ?: [0])
+            ->orderByDesc('requests.created_at')
+            ->get(['requests.id', 'requests.sender_id as user_id', 'users.name', 'profiles.nickname', 'profiles.avatar_url', 'requests.created_at']);
+
+        $outgoing = DB::table('chat_contact_requests as requests')
+            ->join('users', 'users.id', '=', 'requests.recipient_id')
+            ->leftJoin('user_profiles as profiles', 'profiles.user_id', '=', 'users.id')
+            ->where('requests.sender_id', $userId)
+            ->where('requests.status', 'pending')
+            ->whereNotIn('requests.recipient_id', $blockedIds->all() ?: [0])
+            ->orderByDesc('requests.created_at')
+            ->get(['requests.id', 'requests.recipient_id as user_id', 'users.name', 'profiles.nickname', 'profiles.avatar_url', 'requests.created_at']);
+
+        $excludedIds = collect([$userId])->merge($blockedIds)->merge($contactIds)
+            ->merge($incoming->pluck('user_id'))->merge($outgoing->pluck('user_id'))->unique()->values()->all();
+
+        $searchResults = $search === ''
+            ? collect()
+            : User::with('profile')
+                ->where('id', '!=', $userId)
+                ->whereNotIn('id', $excludedIds)
+                ->where(fn ($query) => $query
+                    ->where('name', 'like', '%' . $search . '%')
+                    ->orWhereHas('profile', fn ($profile) => $profile->where('nickname', 'like', '%' . $search . '%')))
+                ->orderBy('name')
+                ->limit(25)
+                ->get()
+                ->map($serializeUser)
+                ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'contacts' => $contacts,
+            'incoming_requests' => $incoming,
+            'outgoing_requests' => $outgoing,
+            'search_results' => $searchResults,
+        ]);
+    }
+
     public function index(Request $request)
     {
         $userId = (int) Auth::id();
@@ -125,7 +205,7 @@ class ChatContactsController extends Controller
         abort_if($user->id === $userId, 422, 'Нельзя добавить самого себя.');
 
         if ($this->isBlockedBetween($userId, (int) $user->id)) {
-            return back()->with('error', 'Нельзя отправить заявку этому пользователю.');
+            return $this->contactResponse('Нельзя отправить заявку этому пользователю.', 'error', 403);
         }
 
         $reverse = DB::table('chat_contact_requests')
@@ -134,7 +214,7 @@ class ChatContactsController extends Controller
             ->first();
 
         if ($reverse && $reverse->status === 'accepted') {
-            return back()->with('status', 'Этот пользователь уже находится в контактах.');
+            return $this->contactResponse('Этот пользователь уже находится в контактах.');
         }
 
         if ($reverse && $reverse->status === 'pending') {
@@ -146,7 +226,7 @@ class ChatContactsController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            return back()->with('status', 'Встречная заявка принята. Пользователь добавлен в контакты.');
+            return $this->contactResponse('Встречная заявка принята. Пользователь добавлен в контакты.');
         }
 
         $existing = DB::table('chat_contact_requests')
@@ -155,11 +235,11 @@ class ChatContactsController extends Controller
             ->first();
 
         if ($existing && $existing->status === 'accepted') {
-            return back()->with('status', 'Этот пользователь уже находится в контактах.');
+            return $this->contactResponse('Этот пользователь уже находится в контактах.');
         }
 
         if ($existing && $existing->status === 'pending') {
-            return back()->with('status', 'Заявка этому пользователю уже отправлена.');
+            return $this->contactResponse('Заявка этому пользователю уже отправлена.');
         }
 
         if ($existing) {
@@ -180,7 +260,7 @@ class ChatContactsController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Заявка в контакты отправлена.');
+        return $this->contactResponse('Заявка в контакты отправлена.', 'success', 201);
     }
 
     public function acceptRequest(int $contactRequest)
@@ -202,7 +282,7 @@ class ChatContactsController extends Controller
                 'updated_at' => now(),
             ]);
 
-        return back()->with('status', 'Пользователь добавлен в контакты.');
+        return $this->contactResponse('Пользователь добавлен в контакты.');
     }
 
     public function declineRequest(int $contactRequest)
@@ -222,7 +302,7 @@ class ChatContactsController extends Controller
                 'updated_at' => now(),
             ]);
 
-        return back()->with('status', 'Заявка отклонена.');
+        return $this->contactResponse('Заявка отклонена.');
     }
 
     public function destroy(User $user)
@@ -240,7 +320,7 @@ class ChatContactsController extends Controller
             })
             ->delete();
 
-        return back()->with('status', 'Пользователь удалён из контактов.');
+        return $this->contactResponse('Пользователь удалён из контактов.');
     }
 
     public function block(User $user)
@@ -266,7 +346,7 @@ class ChatContactsController extends Controller
                 ->delete();
         });
 
-        return back()->with('status', 'Пользователь заблокирован.');
+        return $this->contactResponse('Пользователь заблокирован.');
     }
 
     public function unblock(User $user)
@@ -276,7 +356,19 @@ class ChatContactsController extends Controller
             ->where('blocked_user_id', $user->id)
             ->delete();
 
-        return back()->with('status', 'Пользователь разблокирован.');
+        return $this->contactResponse('Пользователь разблокирован.');
+    }
+
+    private function contactResponse(string $message, string $flashType = 'status', int $statusCode = 200)
+    {
+        if (request()->expectsJson()) {
+            return response()->json([
+                'status' => $flashType === 'error' ? 'error' : 'success',
+                'message' => $message,
+            ], $statusCode);
+        }
+
+        return back()->with($flashType, $message);
     }
 
     private function isBlockedBetween(int $firstUserId, int $secondUserId): bool

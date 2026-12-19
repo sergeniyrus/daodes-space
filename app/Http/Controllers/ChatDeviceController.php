@@ -178,6 +178,133 @@ class ChatDeviceController extends Controller
     }
 
     /**
+     * Return one device's account-seed-encrypted private-key backup after a fresh
+     * client-side Seed v2 proof. The server never decrypts or receives the seed.
+     */
+    public function recoveryBackup(Request $request, string $deviceUuid)
+    {
+        $verifiedAt = (int) $request->session()->get('messenger_device_seed_verified_at', 0);
+        abort_if(
+            $verifiedAt < now()->subMinutes(5)->timestamp || $verifiedAt > now()->timestamp,
+            403,
+            'Повторно подтвердите владение ключом аккаунта.'
+        );
+
+        $device = DB::table('chat_devices')
+            ->where('user_id', auth()->id())
+            ->where('device_uuid', $deviceUuid)
+            ->whereNull('revoked_at')
+            ->first([
+                'device_uuid',
+                'public_key',
+                'encrypted_private_key',
+                'nonce',
+            ]);
+
+        abort_unless($device, 404, 'Активное устройство для восстановления не найдено.');
+        abort_unless(
+            $device->encrypted_private_key && $device->nonce && $device->public_key,
+            404,
+            'Для устройства нет резервной копии ключа.'
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'device_uuid' => $device->device_uuid,
+            'public_key' => $device->public_key,
+            'encrypted_private_key' => $device->encrypted_private_key,
+            'nonce' => $device->nonce,
+        ]);
+    }
+
+    /**
+     * Read-only recovery inventory. Never returns encrypted key material or message content.
+     * This endpoint helps distinguish a missing device envelope from a missing recovery source.
+     */
+    public function recoveryStatus(Request $request)
+    {
+        $userId = (int) auth()->id();
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+        $currentDevice = $deviceUuid !== ''
+            ? DB::table('chat_devices')
+                ->where('user_id', $userId)
+                ->where('device_uuid', $deviceUuid)
+                ->whereNull('revoked_at')
+                ->whereNotNull('public_key')
+                ->first(['id', 'device_uuid'])
+            : null;
+
+        $activeDeviceCount = DB::table('chat_devices')
+            ->where('user_id', $userId)
+            ->whereNull('revoked_at')
+            ->count();
+
+        $chats = DB::table('chat_user as cu')
+            ->join('chats', 'chats.id', '=', 'cu.chat_id')
+            ->leftJoin('chat_key_epochs as epochs', 'epochs.chat_id', '=', 'chats.id')
+            ->where('cu.user_id', $userId)
+            ->orderBy('chats.id')
+            ->select([
+                'chats.id',
+                'chats.name',
+                DB::raw('COALESCE(epochs.current_epoch, 1) as current_epoch'),
+                DB::raw('COALESCE(epochs.rotation_required, 0) as rotation_required'),
+            ])
+            ->get()
+            ->map(function ($chat) use ($userId, $currentDevice) {
+                $currentEpoch = (int) $chat->current_epoch;
+
+                $activeDeviceKeyCount = DB::table('chat_device_keys as keys')
+                    ->join('chat_devices as devices', 'devices.id', '=', 'keys.device_id')
+                    ->where('keys.chat_id', $chat->id)
+                    ->where('keys.user_id', $userId)
+                    ->where('keys.key_epoch', $currentEpoch)
+                    ->whereNull('devices.revoked_at')
+                    ->whereNotNull('devices.public_key')
+                    ->when($currentDevice, fn ($query) => $query->where('devices.id', '!=', $currentDevice->id))
+                    ->count();
+
+                $currentDeviceHasKey = $currentDevice
+                    ? DB::table('chat_device_keys')
+                        ->where('chat_id', $chat->id)
+                        ->where('user_id', $userId)
+                        ->where('device_id', $currentDevice->id)
+                        ->where('key_epoch', $currentEpoch)
+                        ->exists()
+                    : false;
+
+                $legacyKeyAvailable = DB::table('chat_member_keys')
+                    ->where('chat_id', $chat->id)
+                    ->where('user_id', $userId)
+                    ->exists();
+
+                return [
+                    'chat_id' => (int) $chat->id,
+                    'chat_name' => $chat->name,
+                    'current_epoch' => $currentEpoch,
+                    'rotation_required' => (bool) $chat->rotation_required,
+                    'current_device_has_key' => $currentDeviceHasKey,
+                    'active_devices_with_current_key' => $activeDeviceKeyCount,
+                    'legacy_account_key_available' => $legacyKeyAvailable,
+                    'recoverable_from_registered_device' => $activeDeviceKeyCount > 0,
+                    'recoverable_from_legacy_key' => $legacyKeyAvailable,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'current_device_registered' => (bool) $currentDevice,
+            'active_device_count' => $activeDeviceCount,
+            'chat_count' => $chats->count(),
+            'recoverable_chat_count' => $chats->filter(fn ($chat) =>
+                $chat['recoverable_from_registered_device'] || $chat['recoverable_from_legacy_key']
+            )->count(),
+            'chats' => $chats,
+        ]);
+    }
+
+    /**
      * Return chats for which the current device can securely share existing keys.
      */
     public function shareableChats(Request $request)
@@ -187,6 +314,7 @@ class ChatDeviceController extends Controller
             ->where('user_id', auth()->id())
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($device, 403, 'Текущее устройство не зарегистрировано.');
@@ -223,6 +351,7 @@ class ChatDeviceController extends Controller
             ->where('user_id', $userId)
             ->where('device_uuid', $sourceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($source, 403, 'Текущее устройство не зарегистрировано.');
@@ -231,6 +360,7 @@ class ChatDeviceController extends Controller
             ->where('id', $device)
             ->where('user_id', $userId)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($target, 404, 'Целевое устройство не найдено.');
