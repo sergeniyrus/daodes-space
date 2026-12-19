@@ -111,6 +111,8 @@ export default function App() {
     setUser(activeUser);
     const registeredDevices = await getDevices(activeToken);
     setDevices(registeredDevices);
+    const activeDevices = registeredDevices.filter(item => !item.revoked_at);
+    setSelectedDeviceId(activeDevices[0]?.device_uuid ?? null);
 
     const savedIdentity = await loadDeviceIdentity();
     if (savedIdentity) {
@@ -182,7 +184,10 @@ export default function App() {
       // Local logout still completes when the network is unavailable.
     } finally {
       accountSecret?.fill(0);
+      devicePrivateKey?.fill(0);
       setAccountSecret(null);
+      setDevicePrivateKey(null);
+      setDeviceId(null);
       setToken(null);
       setUser(null);
       setSelectedConversation(null);
@@ -257,10 +262,12 @@ export default function App() {
         privateKey = pair.privateKey;
         const newDeviceId = createDeviceUuid();
         const backup = encryptDeviceBackup(privateKey, secret);
+        const enrollmentChallenge = await createSeedChallenge(token, accountPublicKey);
+        const enrollmentProof = openSeedChallenge(enrollmentChallenge, secret);
         await enrollDevice(token, {
-          challenge_id: (await createSeedChallenge(token, accountPublicKey)).challenge_id,
+          challenge_id: enrollmentChallenge.challenge_id,
           public_key: accountPublicKey,
-          challenge_response: '',
+          challenge_response: encodeBase64(enrollmentProof),
           device_id: newDeviceId,
           device_name: 'DAODES DESChat · Mobile',
           device_public_key: encodeBase64(pair.publicKey),
