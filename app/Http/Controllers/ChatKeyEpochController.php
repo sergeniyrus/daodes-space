@@ -36,6 +36,7 @@ class ChatKeyEpochController extends Controller
         $devices = DB::table('chat_devices')
             ->whereIn('user_id', $participantIds)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->orderBy('id')
             ->get(['id', 'user_id', 'public_key']);
 
@@ -131,6 +132,7 @@ class ChatKeyEpochController extends Controller
             $activeDevices = DB::table('chat_devices')
                 ->whereIn('user_id', $participantIds)
                 ->whereNull('revoked_at')
+                ->whereNotNull('public_key')
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get(['id', 'user_id', 'public_key']);
