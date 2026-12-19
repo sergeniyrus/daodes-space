@@ -495,9 +495,18 @@ export default function App() {
     } finally {
       accountSecret?.fill(0);
       devicePrivateKey?.fill(0);
+      chatKeys.forEach(key => key.fill(0));
+      activeCall?.chatKey.fill(0);
       setAccountSecret(null);
       setDevicePrivateKey(null);
       setDeviceId(null);
+      setChatKeys(new Map());
+      setActiveCall(null);
+      setScheduledMessages([]);
+      setMeetings([]);
+      setPollResults(new Map());
+      setPinnedMessageIds(new Set());
+      setDraft('');
       setToken(null);
       setUser(null);
       setSelectedConversation(null);
