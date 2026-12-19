@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
+import { wordlist } from '@scure/bip39/wordlists/english';
 import { deriveAccountSecret, validateSeedPassphrase } from '../src/seed';
 import nacl from 'tweetnacl';
 
@@ -16,7 +17,7 @@ test('BIP-39 PBKDF2 matches the published TREZOR seed vector', () => {
 test('DAODES Seed v2 derives the same account key for the same recovery material', () => {
   const mnemonic = [...Array(23).fill('abandon'), 'art'].join(' ');
   const passphrase = 'ability orbit velvet maple canyon forest';
-  assert.equal(validateMnemonic(mnemonic), true);
+  assert.equal(validateMnemonic(mnemonic, wordlist), true);
 
   const first = deriveAccountSecret(mnemonic, passphrase);
   const second = deriveAccountSecret(mnemonic, passphrase);
