@@ -41,6 +41,11 @@ import {
   getQrLoginDetails,
   getShareableChats,
   getScheduledMessages,
+  getStories,
+  getStoryKey,
+  downloadEncryptedStoryMedia,
+  markStoryViewed,
+  reactToStory,
   login,
   logout,
   markConversationRead,
@@ -68,6 +73,7 @@ import {
   type MessengerDevice,
   type MessengerUser,
   type MessengerNotification,
+  type MessengerStory,
   type PollResults,
   type ScheduledMessage,
 } from './src/api';
@@ -97,7 +103,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications';
+type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 const colors = {
@@ -185,6 +191,7 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
+  const [stories, setStories] = useState<MessengerStory[]>([]);
   const [contactQuery, setContactQuery] = useState('');
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -852,6 +859,70 @@ export default function App() {
     }
   };
 
+  const openStories = async () => {
+    if (!token || !deviceId) return;
+    setBusy(true);
+    setError('');
+    try {
+      setStories(await getStories(token, deviceId));
+      setScreen('stories');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить истории.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenStory = async (story: MessengerStory) => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    setBusy(true);
+    setError('');
+    let storyKey: Uint8Array | null = null;
+    let plaintext: Uint8Array | null = null;
+    try {
+      const envelope = await getStoryKey(token, deviceId, story.id);
+      const openedKey = nacl.box.open(
+        decodeBase64(envelope.encrypted_key),
+        decodeBase64(envelope.nonce),
+        decodeBase64(envelope.sender_public_key),
+        devicePrivateKey,
+      );
+      if (!openedKey) throw new Error('Не удалось расшифровать ключ истории для этого устройства.');
+      storyKey = openedKey;
+      const encryptedMedia = await downloadEncryptedStoryMedia(token, deviceId, story.id);
+      plaintext = decryptAttachmentBytes(encryptedMedia, envelope.file_nonce, storyKey);
+      encryptedMedia.fill(0);
+      if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
+      const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
+      const fileUri = `${FileSystem.cacheDirectory}story-${story.id}-${Date.now()}.${extension}`;
+      await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      plaintext.fill(0);
+      plaintext = null;
+      await markStoryViewed(token, deviceId, story.id);
+      setStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
+      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
+      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История · ${story.author_name}` });
+    } catch (exception) {
+      plaintext?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть историю.');
+    } finally {
+      storyKey?.fill(0);
+      setBusy(false);
+    }
+  };
+
+  const handleStoryReaction = async (story: MessengerStory, reaction: string) => {
+    if (!token || !deviceId) return;
+    try {
+      await reactToStory(token, deviceId, story.id, reaction);
+      setStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+    }
+  };
+
   const openNotifications = async () => {
     if (!token) return;
     setBusy(true);
@@ -1294,6 +1365,35 @@ export default function App() {
     );
   }
 
+  if (screen === 'stories') {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Истории</Text>
+          <Pressable onPress={openStories}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ScrollView style={styles.chatList}>
+          {stories.map(story => (
+            <View key={story.id} style={styles.storyRow}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{story.author_name}{story.is_own ? ' · Вы' : ''}</Text>
+                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString()}</Text>
+              </View>
+              <Pressable style={styles.smallAction} onPress={() => handleOpenStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
+              {!story.is_own ? (
+                <Pressable style={styles.smallActionMuted} onPress={() => handleStoryReaction(story, '❤️')}><Text style={styles.smallActionText}>{story.my_reaction === '❤️' ? '♥' : '♡'}</Text></Pressable>
+              ) : null}
+            </View>
+          ))}
+          {!stories.length ? <Text style={styles.muted}>Активных историй пока нет.</Text> : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (screen === 'notifications') {
     return (
       <View style={styles.container}>
@@ -1577,6 +1677,7 @@ export default function App() {
           <Text style={styles.heading}>Сообщения</Text>
           <View style={styles.headerActions}>
             <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
+            <Pressable onPress={openStories}><Text style={styles.backText}>Истории</Text></Pressable>
             <Pressable onPress={openNotifications}><Text style={styles.backText}>Уведомления</Text></Pressable>
             <Pressable onPress={openDevices}><Text style={styles.backText}>Устройства</Text></Pressable>
             <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
@@ -1662,6 +1763,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   searchButton: { width: 46, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   sectionLabel: { color: colors.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1.4, marginTop: 18, marginBottom: 7 },
+  storyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 8 },
   contactRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 10 },
   smallAction: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   smallActionMuted: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
