@@ -22,6 +22,7 @@ import {
   acceptContactRequest,
   approveQrLogin,
   createPersonalConversation,
+  createMeeting,
   createGroupConversation,
   downloadEncryptedAttachment,
   declineContactRequest,
@@ -37,6 +38,8 @@ import {
   getDevices,
   getMe,
   getMessages,
+  getMeetings,
+  getLiveKitMeetingToken,
   getNotifications,
   getPinnedMessages,
   getPollResults,
@@ -54,6 +57,8 @@ import {
   logout,
   markConversationRead,
   markNotificationRead,
+  respondToMeeting,
+  deleteMeeting,
   migrateSeed,
   recoverDeviceBackup,
   revokeDevice,
@@ -78,6 +83,7 @@ import {
   type MessengerUser,
   type MessengerNotification,
   type MessengerStory,
+  type MessengerMeeting,
   type PollResults,
   type ScheduledMessage,
 } from './src/api';
@@ -327,6 +333,16 @@ export default function App() {
   const [schedulePanelOpen, setSchedulePanelOpen] = useState(false);
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduledMessages, setScheduledMessages] = useState<Array<ScheduledMessage & { plaintext: string }>>([]);
+  const [meetings, setMeetings] = useState<Array<MessengerMeeting & { title: string }>>([]);
+  const [meetingPanelOpen, setMeetingPanelOpen] = useState(false);
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const [meetingStartsAt, setMeetingStartsAt] = useState(() => {
+    const date = new Date(Date.now() + 60 * 60 * 1000);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  });
+  const [meetingDuration, setMeetingDuration] = useState('60');
+  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
@@ -570,6 +586,24 @@ export default function App() {
     }
   };
 
+  const refreshMeetings = async (
+    chatId: number,
+    activeToken: string,
+    keys: Map<number, Uint8Array>,
+    epoch: number,
+  ) => {
+    const records = await getMeetings(activeToken, chatId);
+    const key = keys.get(epoch);
+    setMeetings(records.map(record => {
+      let title = 'Зашифрованная встреча';
+      if (key) {
+        try { title = decryptMessagePayload(`${record.title_nonce}|${record.encrypted_title}`, key); }
+        catch { title = 'Не удалось расшифровать название встречи'; }
+      }
+      return { ...record, title };
+    }));
+  };
+
   const refreshScheduledMessages = async (chatId: number, activeToken: string, keys: Map<number, Uint8Array>) => {
     const scheduled = await getScheduledMessages(activeToken, chatId);
     setScheduledMessages(scheduled.map(item => {
@@ -628,6 +662,8 @@ export default function App() {
       }));
       setPollResults(new Map(pollEntries.filter((entry): entry is NonNullable<typeof entry> => entry !== null)));
       await refreshScheduledMessages(conversation.id, token, keys);
+      if (conversation.type === 'group') await refreshMeetings(conversation.id, token, keys, epoch);
+      else setMeetings([]);
       const pinned = await getPinnedMessages(token, conversation.id);
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
@@ -748,6 +784,78 @@ export default function App() {
     } catch (exception) {
       decrypted?.fill(0);
       setError(exception instanceof Error ? exception.message : 'Не удалось открыть вложение.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateMeeting = async () => {
+    if (!token || !selectedConversation) return;
+    const key = chatKeys.get(currentEpoch);
+    if (!key) { setError('Ключ чата недоступен.'); return; }
+    const start = new Date(meetingStartsAt);
+    const duration = Number(meetingDuration);
+    if (!meetingTitle.trim() || !Number.isFinite(start.getTime()) || start.getTime() < Date.now() + 60_000 || start.getTime() > Date.now() + 365 * 24 * 60 * 60 * 1000 || !Number.isInteger(duration) || duration < 5 || duration > 480) {
+      setError('Проверьте название, время и длительность встречи (5–480 минут).');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const encrypted = encryptMessagePayload(meetingTitle.trim(), key, currentEpoch);
+      await createMeeting(token, selectedConversation.id, {
+        encrypted_title: encrypted.message,
+        title_nonce: encrypted.nonce,
+        starts_at: start.toISOString(),
+        duration_minutes: duration,
+      });
+      setMeetingTitle('');
+      await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+      setNotice('Встреча создана. Участники могут принять приглашение.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать встречу.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMeetingResponse = async (meeting: MessengerMeeting, response: 'accepted' | 'maybe' | 'declined') => {
+    if (!token || !selectedConversation) return;
+    try {
+      await respondToMeeting(token, meeting.id, response);
+      await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось обновить ответ на приглашение.');
+    }
+  };
+
+  const handleDeleteMeeting = async (meetingId: number) => {
+    if (!token || !selectedConversation) return;
+    try {
+      await deleteMeeting(token, meetingId);
+      await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отменить встречу.');
+    }
+  };
+
+  const handleJoinMeeting = async (meetingId: number) => {
+    if (!token || !selectedConversation) return;
+    const key = chatKeys.get(currentEpoch);
+    if (!key) { setError('Ключ чата недоступен. Звонок не запущен.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const access = await getLiveKitMeetingToken(token, meetingId);
+      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное E2EE. Звонок отменён.');
+      setActiveCall({
+        meetingId,
+        serverUrl: access.server_url,
+        token: access.token,
+        chatKey: key.slice(),
+      });
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось подключиться к встрече.');
     } finally {
       setBusy(false);
     }
@@ -1416,6 +1524,21 @@ export default function App() {
       setBusy(false);
     }
   };
+
+  if (activeCall) {
+    return (
+      <NativeGroupCallScreen
+        serverUrl={activeCall.serverUrl}
+        token={activeCall.token}
+        chatKey={activeCall.chatKey}
+        onLeave={() => {
+          activeCall.chatKey.fill(0);
+          setActiveCall(null);
+        }}
+        onError={message => setError(message)}
+      />
+    );
+  }
 
   if (busy && !user && screen === 'login') {
     return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подключаем защищённую сессию…</Text></View>;
