@@ -38,6 +38,7 @@ import {
   getPollResults,
   getQrLoginDetails,
   getShareableChats,
+  getScheduledMessages,
   login,
   logout,
   markConversationRead,
@@ -48,6 +49,8 @@ import {
   shareDeviceChatKeys,
   sendEncryptedMessage,
   sendEncryptedPoll,
+  scheduleEncryptedMessage,
+  deleteScheduledMessage,
   votePoll,
   closePoll,
   toggleMessageReaction,
@@ -60,6 +63,7 @@ import {
   type MessengerDevice,
   type MessengerUser,
   type PollResults,
+  type ScheduledMessage,
 } from './src/api';
 import {
   createChatKey,
@@ -186,6 +190,9 @@ export default function App() {
   const [pollOptionsText, setPollOptionsText] = useState('');
   const [pollAnonymous, setPollAnonymous] = useState(true);
   const [pollMultiple, setPollMultiple] = useState(false);
+  const [schedulePanelOpen, setSchedulePanelOpen] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduledMessages, setScheduledMessages] = useState<Array<ScheduledMessage & { plaintext: string }>>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
@@ -428,6 +435,19 @@ export default function App() {
     }
   };
 
+  const refreshScheduledMessages = async (chatId: number, activeToken: string, keys: Map<number, Uint8Array>) => {
+    const scheduled = await getScheduledMessages(activeToken, chatId);
+    setScheduledMessages(scheduled.map(item => {
+      let plaintext = 'Зашифрованное отложенное сообщение';
+      const key = keys.get(Number(item.key_epoch) || 1);
+      if (key) {
+        try { plaintext = decryptMessagePayload(item.encrypted_message, key); }
+        catch { plaintext = 'Не удалось расшифровать отложенное сообщение.'; }
+      }
+      return { ...item, plaintext };
+    }));
+  };
+
   const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     setBusy(true);
@@ -472,6 +492,7 @@ export default function App() {
         catch { return null; }
       }));
       setPollResults(new Map(pollEntries.filter((entry): entry is NonNullable<typeof entry> => entry !== null)));
+      await refreshScheduledMessages(conversation.id, token, keys);
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
@@ -592,6 +613,48 @@ export default function App() {
       setError(exception instanceof Error ? exception.message : 'Не удалось открыть вложение.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleScheduleMessage = async () => {
+    if (!token || !selectedConversation || !draft.trim()) return;
+    const key = chatKeys.get(currentEpoch);
+    if (!key) { setError('Ключ чата недоступен.'); return; }
+    const scheduledDate = new Date(scheduleDate);
+    if (!Number.isFinite(scheduledDate.getTime()) || scheduledDate.getTime() < Date.now() + 60_000 || scheduledDate.getTime() > Date.now() + 365 * 24 * 60 * 60 * 1000) {
+      setError('Укажите дату и время не менее чем через минуту и не более чем через год.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
+      await scheduleEncryptedMessage(
+        token,
+        selectedConversation.id,
+        encrypted.message,
+        encrypted.nonce,
+        currentEpoch,
+        scheduledDate.toISOString(),
+      );
+      setDraft('');
+      setScheduleDate('');
+      await refreshScheduledMessages(selectedConversation.id, token, chatKeys);
+      setNotice('Сообщение добавлено в очередь отправки.');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось запланировать сообщение.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteScheduled = async (id: number) => {
+    if (!token || !selectedConversation) return;
+    try {
+      await deleteScheduledMessage(token, selectedConversation.id, id);
+      await refreshScheduledMessages(selectedConversation.id, token, chatKeys);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось удалить отложенное сообщение.');
     }
   };
 
@@ -1360,6 +1423,24 @@ export default function App() {
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
         </ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {schedulePanelOpen ? (
+          <View style={styles.pollComposer}>
+            <Text style={styles.eyebrow}>ОТЛОЖЕННЫЕ СООБЩЕНИЯ</Text>
+            <Text style={styles.muted}>Введите локальные дату и время, например 2026-12-20 18:30.</Text>
+            <TextInput value={scheduleDate} onChangeText={setScheduleDate} placeholder="ГГГГ-ММ-ДД ЧЧ:ММ" placeholderTextColor={colors.muted} style={styles.input} />
+            <Pressable onPress={handleScheduleMessage} disabled={busy || !draft.trim()}><Text style={styles.backText}>Запланировать текущее сообщение</Text></Pressable>
+            {scheduledMessages.map(item => (
+              <View key={item.id} style={styles.scheduledRow}>
+                <View style={styles.conversationCopy}>
+                  <Text style={styles.messageText}>{item.plaintext}</Text>
+                  <Text style={styles.muted}>{new Date(item.scheduled_for).toLocaleString()} · {item.status}</Text>
+                </View>
+                <Pressable onPress={() => handleDeleteScheduled(item.id)}><Text style={styles.dangerButtonText}>Удалить</Text></Pressable>
+              </View>
+            ))}
+            {!scheduledMessages.length ? <Text style={styles.muted}>Отложенных сообщений нет.</Text> : null}
+          </View>
+        ) : null}
         {pollComposer ? (
           <View style={styles.pollComposer}>
             <Text style={styles.eyebrow}>НОВЫЙ ОПРОС</Text>
@@ -1377,6 +1458,7 @@ export default function App() {
         ) : null}
         <View style={styles.composer}>
           <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy}><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy}><Text style={styles.attachButtonText}>◷</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy}><Text style={styles.attachButtonText}>▤</Text></Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired}><Text style={styles.sendButtonText}>➤</Text></Pressable>
@@ -1507,6 +1589,7 @@ const styles = StyleSheet.create({
   messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
   attachmentCard: { backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, gap: 5 },
+  scheduledRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 8, gap: 8 },
   pollComposer: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
   pollSettings: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   pollCard: { marginTop: 4, gap: 7 },
