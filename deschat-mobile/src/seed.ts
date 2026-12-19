@@ -1,8 +1,7 @@
-import { mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
+import { entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha256';
-import { generateMnemonic as bip39GenerateMnemonic } from '@scure/bip39';
 import { getRandomBytes } from 'expo-crypto';
 
 const encoder = new TextEncoder();
@@ -39,7 +38,7 @@ export function deriveAccountSecret(mnemonic: string, passphrase: string): Uint8
 }
 
 export function generateNewSeed(): { mnemonic: string; passphrase: string } {
-  const mnemonic = bip39GenerateMnemonic(wordlist, 256, size => getRandomBytes(size));
+  const mnemonic = entropyToMnemonic(getRandomBytes(32), wordlist);
   const selected = new Set<string>();
   while (selected.size < 6) {
     const bytes = getRandomBytes(4);
