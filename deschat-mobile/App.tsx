@@ -26,6 +26,7 @@ import {
   getQrLoginDetails,
   login,
   logout,
+  markConversationRead,
   migrateSeed,
   recoverDeviceBackup,
   sendEncryptedMessage,
@@ -339,6 +340,8 @@ export default function App() {
       setCurrentEpoch(epoch);
       setSelectedConversation(conversation);
       setMessages(decoded);
+      const lastMessageId = encryptedMessages.at(-1)?.id;
+      if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось открыть переписку.');
@@ -363,10 +366,18 @@ export default function App() {
         }
         return { ...message, plaintext };
       }));
+      const lastMessageId = encryptedMessages.at(-1)?.id;
+      if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось обновить сообщения.');
     }
   };
+
+  useEffect(() => {
+    if (screen !== 'conversation' || !selectedConversation || !token) return;
+    const interval = setInterval(() => { void refreshMessages(); }, 4000);
+    return () => clearInterval(interval);
+  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch]);
 
   const handleSend = async () => {
     if (!token || !selectedConversation || !draft.trim()) return;
