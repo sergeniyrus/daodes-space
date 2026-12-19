@@ -144,6 +144,14 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         ->name('organizations.show');
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiAbility::class])->group(function () {
+        Route::get('/devices', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'index'])
+            ->middleware('throttle:30,1')->name('devices.index');
+        Route::post('/devices/seed-challenge', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'challenge'])
+            ->middleware('throttle:10,1')->name('devices.seed-challenge');
+        Route::post('/devices/enroll', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'enroll'])
+            ->middleware('throttle:10,1')->name('devices.enroll');
+        Route::post('/devices/{deviceUuid}/recovery-backup', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\DeviceController::class, 'recoveryBackup'])
+            ->whereUuid('deviceUuid')->middleware('throttle:5,1')->name('devices.recovery-backup');
         Route::get('/conversations', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\ConversationController::class, 'index'])
             ->middleware('throttle:60,1')->name('conversations.index');
         Route::get('/conversations/{chat}', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\ConversationController::class, 'show'])
