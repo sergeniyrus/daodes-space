@@ -879,6 +879,7 @@ export default function App() {
     if (!token || !deviceId || !devicePrivateKey) return;
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
+    let encryptedStoryBytes: Uint8Array | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: ['image/*', 'video/*'],
@@ -900,6 +901,7 @@ export default function App() {
       originalBytes = new Uint8Array(await response.arrayBuffer());
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
+      encryptedStoryBytes = encryptedMedia.encryptedBytes;
       originalBytes.fill(0);
       originalBytes = null;
       const keys = recipientDevices.map(device => ({
@@ -907,7 +909,7 @@ export default function App() {
         ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
       await uploadEncryptedStory(token, deviceId, {
-        encryptedBytes: encryptedMedia.encryptedBytes,
+        encryptedBytes: encryptedStoryBytes,
         fileName: asset.name || 'story',
         mediaType,
         mimeType,
@@ -915,12 +917,15 @@ export default function App() {
         expiresHours: 24,
         keys,
       });
+      encryptedStoryBytes.fill(0);
+      encryptedStoryBytes = null;
       storyKey.fill(0);
       storyKey = null;
       setNotice('История опубликована и зашифрована для всех активных устройств контактов.');
       await openStories();
     } catch (exception) {
       originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
       storyKey?.fill(0);
       setError(exception instanceof Error ? exception.message : 'Не удалось создать историю.');
     } finally {
