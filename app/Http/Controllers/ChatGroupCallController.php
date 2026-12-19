@@ -29,7 +29,7 @@ class ChatGroupCallController extends Controller
 
         abort_unless($record, 403, 'Для участия необходимо принять приглашение.');
 
-        abort_unless(in_array($record->chat_type, ['group', 'personal'], true), 422, 'Звонки доступны только в личных и групповых чатах.');
+        abort_unless($record->chat_type === 'group', 422, 'Токен групповой встречи доступен только для групповых чатов.');
 
         abort_unless($record->status === 'scheduled', 409, 'Встреча отменена или завершена.');
 
