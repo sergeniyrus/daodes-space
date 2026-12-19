@@ -401,27 +401,17 @@ export default function App() {
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
       }
       const encryptedMessages = await getMessages(token, conversation.id);
-      const decoded = encryptedMessages.map(message => {
-        let plaintext = '';
-        if (!message.activity_only && message.message) {
-          const messageKey = keys.get(Number(message.key_epoch) || 1);
-          if (!messageKey) {
-            plaintext = 'Ключ этой версии истории недоступен на устройстве.';
-          } else {
-            try {
-              plaintext = decryptMessagePayload(message.message, messageKey);
-            } catch {
-              plaintext = 'Не удалось расшифровать сообщение.';
-            }
-          }
-        }
-        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
-      });
+      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, keys));
       setChatKeys(keys);
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
       setSelectedConversation(conversation);
       setMessages(decoded);
+      const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
+        try { return [message.id, await getPollResults(token, message.id)] as const; }
+        catch { return null; }
+      }));
+      setPollResults(new Map(pollEntries.filter((entry): entry is NonNullable<typeof entry> => entry !== null)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
@@ -436,18 +426,7 @@ export default function App() {
     if (!token || !selectedConversation) return;
     try {
       const encryptedMessages = await getMessages(token, selectedConversation.id);
-      setMessages(encryptedMessages.map(message => {
-        let plaintext = '';
-        if (!message.activity_only && message.message) {
-          const messageKey = chatKeys.get(Number(message.key_epoch) || 1);
-          if (!messageKey) plaintext = 'Ключ этой версии истории недоступен.';
-          else {
-            try { plaintext = decryptMessagePayload(message.message, messageKey); }
-            catch { plaintext = 'Не удалось расшифровать сообщение.'; }
-          }
-        }
-        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
-      }));
+      setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
@@ -467,18 +446,7 @@ export default function App() {
     setError('');
     try {
       const older = await getMessages(token, selectedConversation.id, messages[0].id);
-      const decoded = older.map(message => {
-        let plaintext = '';
-        if (!message.activity_only && message.message) {
-          const key = chatKeys.get(Number(message.key_epoch) || 1);
-          if (!key) plaintext = 'Ключ этой версии истории недоступен.';
-          else {
-            try { plaintext = decryptMessagePayload(message.message, key); }
-            catch { plaintext = 'Не удалось расшифровать сообщение.'; }
-          }
-        }
-        return { ...message, plaintext: displayMessageText(plaintext, message.message_type) };
-      });
+      const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys));
       setMessages(previous => [...decoded, ...previous]);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось загрузить историю.');
