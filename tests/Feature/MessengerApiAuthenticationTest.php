@@ -140,6 +140,7 @@ class MessengerApiAuthenticationTest extends TestCase
 
         $outsider = $this->createUser();
         $outsiderToken = $outsider->createToken('DESChat outsider', ['messenger:access'])->plainTextToken;
+        Auth::forgetGuards();
         $this->withToken($outsiderToken)
             ->getJson("/api/messenger/v1/conversations/{$chat->id}")
             ->assertForbidden();
