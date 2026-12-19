@@ -111,6 +111,90 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_native_device_can_enroll_and_recover_its_encrypted_backup_with_seed_proof(): void
+    {
+        $user = $this->createUser();
+        $accountSecret = random_bytes(SODIUM_CRYPTO_BOX_SECRETKEYBYTES);
+        $accountPublic = sodium_crypto_scalarmult_base($accountSecret);
+        $user->profile()->create([
+            'public_key' => base64_encode($accountPublic),
+            'seed_version' => 2,
+        ]);
+
+        $token = $user->createToken('DESChat device enrollment', ['messenger:access'])->plainTextToken;
+        $challenge = $this->withToken($token)
+            ->postJson('/api/messenger/v1/devices/seed-challenge', [
+                'public_key' => base64_encode($accountPublic),
+            ])
+            ->assertOk()
+            ->json();
+
+        $clientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $accountSecret,
+            base64_decode($challenge['server_public_key'])
+        );
+        $challengePlaintext = sodium_crypto_box_open(
+            base64_decode($challenge['encrypted_challenge']),
+            base64_decode($challenge['nonce']),
+            $clientKeypair
+        );
+        $this->assertNotFalse($challengePlaintext);
+
+        $deviceKeypair = sodium_crypto_box_keypair();
+        $deviceSecret = sodium_crypto_box_secretkey($deviceKeypair);
+        $devicePublic = sodium_crypto_box_publickey($deviceKeypair);
+        $backupNonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $encryptedPrivateKey = sodium_crypto_secretbox($deviceSecret, $backupNonce, $accountSecret);
+        $deviceId = (string) Str::uuid();
+
+        $this->withToken($token)
+            ->postJson('/api/messenger/v1/devices/enroll', [
+                'challenge_id' => $challenge['challenge_id'],
+                'public_key' => base64_encode($accountPublic),
+                'challenge_response' => base64_encode($challengePlaintext),
+                'device_id' => $deviceId,
+                'device_name' => 'DESChat native test',
+                'device_public_key' => base64_encode($devicePublic),
+                'encrypted_private_key' => base64_encode($encryptedPrivateKey),
+                'nonce' => base64_encode($backupNonce),
+            ])
+            ->assertCreated()
+            ->assertJsonPath('device_id', $deviceId);
+
+        $this->assertDatabaseHas('chat_devices', [
+            'user_id' => $user->id,
+            'device_uuid' => $deviceId,
+            'public_key' => base64_encode($devicePublic),
+        ]);
+
+        $recoveryChallenge = $this->withToken($token)
+            ->postJson('/api/messenger/v1/devices/seed-challenge', [
+                'public_key' => base64_encode($accountPublic),
+            ])
+            ->assertOk()
+            ->json();
+
+        $recoveryKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $accountSecret,
+            base64_decode($recoveryChallenge['server_public_key'])
+        );
+        $recoveryPlaintext = sodium_crypto_box_open(
+            base64_decode($recoveryChallenge['encrypted_challenge']),
+            base64_decode($recoveryChallenge['nonce']),
+            $recoveryKeypair
+        );
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/devices/{$deviceId}/recovery-backup", [
+                'challenge_id' => $recoveryChallenge['challenge_id'],
+                'public_key' => base64_encode($accountPublic),
+                'challenge_response' => base64_encode($recoveryPlaintext),
+            ])
+            ->assertOk()
+            ->assertJsonPath('device_uuid', $deviceId)
+            ->assertJsonPath('encrypted_private_key', base64_encode($encryptedPrivateKey));
+    }
+
     public function test_messenger_login_rejects_invalid_password_without_issuing_token(): void
     {
         $user = $this->createUser();
