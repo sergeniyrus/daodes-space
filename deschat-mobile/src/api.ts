@@ -18,7 +18,7 @@ async function request<T>(
   path: string,
   options: {
     token?: string;
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'DELETE';
     body?: Record<string, unknown>;
     headers?: Record<string, string>;
   } = {},
@@ -508,4 +508,16 @@ export async function createGroupConversation(
     },
   });
   return data.chat_id;
+}
+
+export async function revokeDevice(
+  token: string,
+  deviceDbId: number,
+  payload: { challenge_id: string; public_key: string; challenge_response: string },
+): Promise<{ status: string; deleted_envelopes: number; affected_chat_count: number; message: string }> {
+  return request(`/devices/${deviceDbId}`, {
+    method: 'DELETE',
+    token,
+    body: payload,
+  });
 }
