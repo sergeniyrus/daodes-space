@@ -2146,13 +2146,50 @@ export default function App() {
         </View>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={styles.folderFilters}>
+          <Pressable style={styles.folderChip} onPress={() => { setActiveFolderId(null); setFavoritesOnly(false); }}>
+            <Text style={styles.folderChipText}>Все</Text>
+          </Pressable>
+          <Pressable style={[styles.folderChip, favoritesOnly ? styles.folderChipActive : null]} onPress={() => { setActiveFolderId(null); setFavoritesOnly(true); }}>
+            <Text style={styles.folderChipText}>★ Избранное</Text>
+          </Pressable>
+          {folders.map(folder => (
+            <Pressable key={folder.id} style={[styles.folderChip, activeFolderId === folder.id ? styles.folderChipActive : null]} onPress={() => { setActiveFolderId(folder.id); setFavoritesOnly(false); }}>
+              <Text style={styles.folderChipText}>{folder.name}</Text>
+            </Pressable>
+          ))}
+          <Pressable style={styles.folderChip} onPress={() => setFolderComposerOpen(!folderComposerOpen)}>
+            <Text style={styles.folderChipText}>＋</Text>
+          </Pressable>
+        </View>
+        {folderComposerOpen ? (
+          <View style={styles.groupComposer}>
+            <TextInput value={folderName} onChangeText={setFolderName} placeholder="Название папки" placeholderTextColor={colors.muted} style={styles.searchInput} />
+            <Pressable onPress={handleCreateFolder} disabled={!folderName.trim()}><Text style={styles.backText}>Создать папку</Text></Pressable>
+          </View>
+        ) : null}
         <ScrollView style={styles.chatList}>
-          {conversations.map(conversation => (
+          {conversations.filter(conversation => {
+            if (favoritesOnly && !conversation.is_favorite) return false;
+            if (activeFolderId !== null && conversation.folder_id !== activeFolderId) return false;
+            return true;
+          }).map(conversation => (
             <Pressable key={conversation.id} style={styles.conversationRow} onPress={() => openConversation(conversation)}>
               <View style={styles.avatar}><Text style={styles.avatarText}>{conversation.name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{conversation.name}</Text>
                 <Text style={styles.muted}>{conversation.latest_message ? `${conversation.latest_message.sender_name || 'Сообщение'} · ${new Date(conversation.latest_message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Начните общение'}</Text>
+              </View>
+              <View style={styles.conversationActions}>
+                <Pressable onPress={event => { event.stopPropagation(); void handleToggleFavorite(conversation); }}><Text style={styles.backText}>{conversation.is_favorite ? '★' : '☆'}</Text></Pressable>
+                <Pressable onPress={event => {
+                  event.stopPropagation();
+                  Alert.alert('Папка чата', 'Выберите папку для этого диалога.', [
+                    { text: 'Без папки', onPress: () => { void handleMoveChatToFolder(conversation, null); } },
+                    ...folders.map(folder => ({ text: folder.name, onPress: () => { void handleMoveChatToFolder(conversation, folder.id); } })),
+                    { text: 'Отмена', style: 'cancel' },
+                  ]);
+                }}><Text style={styles.backText}>▾</Text></Pressable>
               </View>
               {conversation.unread_count > 0 ? <View style={styles.unread}><Text style={styles.unreadText}>{conversation.unread_count}</Text></View> : null}
             </Pressable>
