@@ -630,3 +630,70 @@ export async function markNotificationRead(token: string, notificationId: number
     body: {},
   });
 }
+
+export type MessengerStory = {
+  id: number;
+  user_id: number;
+  direct_chat_id: number | null;
+  author_name: string;
+  avatar_url: string | null;
+  media_type: 'image' | 'video';
+  mime_type: string;
+  file_nonce: string;
+  created_at: string;
+  expires_at: string;
+  viewed: boolean;
+  my_reaction: string | null;
+  is_own: boolean;
+};
+
+export async function getStories(token: string, deviceId: string): Promise<MessengerStory[]> {
+  return request<MessengerStory[]>('/stories', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getStoryKey(token: string, deviceId: string, storyId: number) {
+  return request<{
+    encrypted_key: string;
+    nonce: string;
+    sender_public_key: string;
+    file_nonce: string;
+    mime_type: string;
+    media_type: string;
+  }>(`/stories/${storyId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function downloadEncryptedStoryMedia(token: string, deviceId: string, storyId: number): Promise<Uint8Array> {
+  const response = await fetch(`${API_BASE}/stories/${storyId}/media`, {
+    headers: {
+      Accept: 'application/octet-stream',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+  });
+  if (!response.ok) throw new Error(`История недоступна: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function markStoryViewed(token: string, deviceId: string, storyId: number): Promise<void> {
+  await request(`/stories/${storyId}/view`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: {},
+  });
+}
+
+export async function reactToStory(token: string, deviceId: string, storyId: number, reaction: string): Promise<void> {
+  await request(`/stories/${storyId}/reactions`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { reaction },
+  });
+}
