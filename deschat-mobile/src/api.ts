@@ -138,6 +138,7 @@ export type EncryptedMessage = {
   key_epoch: number;
   created_at: string;
   reply_to_message_id: number | null;
+  reactions?: Array<{ reaction: string; count: number; mine: boolean }>;
 };
 
 export async function getDevices(token: string): Promise<MessengerDevice[]> {
@@ -396,4 +397,16 @@ export async function uploadEncryptedAttachment(
     throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки: ${response.status}`);
   }
   return data as { status: string; upload_id: number; media_type: string; byte_size: number };
+}
+
+export async function toggleMessageReaction(
+  token: string,
+  messageId: number,
+  reaction: string,
+): Promise<{ status: string; active: boolean; reactions: Array<{ reaction: string; count: number; mine: boolean }> }> {
+  return request(`/messages/${messageId}/reactions`, {
+    method: 'POST',
+    token,
+    body: { reaction },
+  });
 }
