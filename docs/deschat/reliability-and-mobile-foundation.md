@@ -11,6 +11,12 @@
 - The device-management flow can transfer chat-key envelopes only from a source device that still has the corresponding decryptable keys. It does not reconstruct missing ciphertext keys.
 - Device revocation deletes that device's server-side chat-key envelopes and marks chat epochs as requiring rotation. This is destructive and must never be used as a recovery step.
 
+### Confirmed recovery defect found during code audit
+- `seed-setup.js` already stores a client-side Seed v2-encrypted copy of each device private key in `chat_devices.encrypted_private_key` and `nonce`.
+- When the browser's IndexedDB copy is missing or corrupt but its prior device UUID is still in localStorage, the old flow skipped the server backup and silently generated a brand-new device UUID/keypair. Existing chat-key envelopes remained encrypted for the old public key, so the new device could not decrypt them.
+- The fix on this branch adds a read-only, Seed v2 proof-gated endpoint for the encrypted backup and restores the original private key only after checking that its derived public key exactly matches the registered device public key. If verification fails, setup stops without silently replacing the device.
+- A separate read-only recovery inventory reports only presence/count metadata for current-epoch envelopes and legacy recovery records. It never returns key ciphertext, private-key backup, or message content.
+
 ### Incident interpretation
 The observed error means the authenticated browser reached the chat-key endpoint but the server could not find a usable envelope for that device/current epoch or legacy account fallback. It does not, by itself, prove that message ciphertext or every historical key copy has been deleted.
 
