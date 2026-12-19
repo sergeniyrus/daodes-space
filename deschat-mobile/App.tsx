@@ -11,10 +11,51 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { approveQrLogin, getMe, getQrLoginDetails, login, logout, type MessengerUser } from './src/api';
-import { clearAccessToken, loadAccessToken, saveAccessToken } from './src/storage';
+import nacl from 'tweetnacl';
+import {
+  approveQrLogin,
+  createSeedChallenge,
+  createSeedMigrationChallenge,
+  enrollDevice,
+  getChatKey,
+  getConversation,
+  getConversations,
+  getDevices,
+  getMe,
+  getMessages,
+  getQrLoginDetails,
+  login,
+  logout,
+  migrateSeed,
+  recoverDeviceBackup,
+  sendEncryptedMessage,
+  type Conversation,
+  type EncryptedMessage,
+  type MessengerDevice,
+  type MessengerUser,
+} from './src/api';
+import {
+  createDeviceKeyPair,
+  createDeviceUuid,
+  decryptChatKeyEnvelopes,
+  decryptDeviceBackup,
+  decryptMessagePayload,
+  encryptDeviceBackup,
+  encryptMessagePayload,
+  encodeBase64,
+  decodeBase64,
+  openSeedChallenge,
+} from './src/crypto';
+import { deriveAccountSecret, generateNewSeed } from './src/seed';
+import {
+  clearAccessToken,
+  loadAccessToken,
+  loadDeviceIdentity,
+  saveAccessToken,
+  saveDeviceIdentity,
+} from './src/storage';
 
-type Screen = 'login' | 'home' | 'scan' | 'confirmQr';
+type Screen = 'login' | 'setup' | 'chats' | 'conversation' | 'scan' | 'confirmQr';
 
 const colors = {
   background: '#090D14',
@@ -31,8 +72,24 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [devicePrivateKey, setDevicePrivateKey] = useState<Uint8Array | null>(null);
+  const [accountSecret, setAccountSecret] = useState<Uint8Array | null>(null);
+  const [devices, setDevices] = useState<MessengerDevice[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<Array<EncryptedMessage & { plaintext: string }>>([]);
+  const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
+  const [currentEpoch, setCurrentEpoch] = useState(1);
+  const [draft, setDraft] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [mnemonic, setMnemonic] = useState('');
+  const [passphrase, setPassphrase] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [generatedSeed, setGeneratedSeed] = useState(false);
+  const [backupConfirmed, setBackupConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingChallenge, setPendingChallenge] = useState<string | null>(null);
@@ -42,6 +99,43 @@ export default function App() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
 
+  const isSeedMigration = !user?.public_key || user.seed_version !== 2;
+
+  const loadChatList = async (activeToken: string) => {
+    const list = await getConversations(activeToken);
+    setConversations(list);
+  };
+
+  const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
+    setToken(activeToken);
+    setUser(activeUser);
+    const registeredDevices = await getDevices(activeToken);
+    setDevices(registeredDevices);
+
+    const savedIdentity = await loadDeviceIdentity();
+    if (savedIdentity) {
+      const registered = registeredDevices.find(item =>
+        item.device_uuid === savedIdentity.deviceId && !item.revoked_at,
+      );
+      if (registered) {
+        const privateKey = decodeBase64(savedIdentity.privateKey);
+        const derivedPublicKey = encodeBase64(nacl.scalarMult.base(privateKey));
+        if (derivedPublicKey === registered.public_key) {
+          setDeviceId(savedIdentity.deviceId);
+          setDevicePrivateKey(privateKey);
+          await loadChatList(activeToken);
+          setScreen('chats');
+          return;
+        }
+        privateKey.fill(0);
+      }
+    }
+
+    setDeviceId(null);
+    setDevicePrivateKey(null);
+    setScreen('setup');
+  };
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -50,11 +144,10 @@ export default function App() {
         if (!savedToken) return;
         const currentUser = await getMe(savedToken);
         if (!active) return;
-        setToken(savedToken);
-        setUser(currentUser);
-        setScreen('home');
+        await activateSession(savedToken, currentUser);
       } catch {
         await clearAccessToken();
+        if (active) setScreen('login');
       } finally {
         if (active) setBusy(false);
       }
@@ -71,10 +164,8 @@ export default function App() {
     try {
       const result = await login(username.trim(), password, 'DAODES DESChat');
       await saveAccessToken(result.access_token);
-      setToken(result.access_token);
-      setUser(result.user);
       setPassword('');
-      setScreen('home');
+      await activateSession(result.access_token, result.user);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось войти.');
     } finally {
@@ -88,12 +179,206 @@ export default function App() {
     try {
       await logout(token);
     } catch {
-      // Local logout must still complete if the network is unavailable.
+      // Local logout still completes when the network is unavailable.
     } finally {
-      await clearAccessToken();
+      accountSecret?.fill(0);
+      setAccountSecret(null);
       setToken(null);
       setUser(null);
+      setSelectedConversation(null);
+      setMessages([]);
+      await clearAccessToken();
       setScreen('login');
+      setBusy(false);
+    }
+  };
+
+  const handleGenerateSeed = () => {
+    try {
+      const generated = generateNewSeed();
+      setMnemonic(generated.mnemonic);
+      setPassphrase(generated.passphrase);
+      setGeneratedSeed(true);
+      setBackupConfirmed(false);
+      setError('');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать Seed v2.');
+    }
+  };
+
+  const handleDeviceSetup = async () => {
+    if (!token || !user) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    let secret: Uint8Array | null = null;
+    let privateKey: Uint8Array | null = null;
+    try {
+      secret = deriveAccountSecret(mnemonic, passphrase);
+      const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
+
+      if (isSeedMigration) {
+        if (!generatedSeed || !backupConfirmed) {
+          throw new Error('Сначала создайте Seed v2 и подтвердите, что сохранили 24 слова и passphrase.');
+        }
+        if (!currentPassword) throw new Error('Введите текущий пароль аккаунта для первичной настройки Seed v2.');
+        const challenge = await createSeedMigrationChallenge(token, accountPublicKey);
+        const proof = openSeedChallenge(challenge, secret);
+        await migrateSeed(token, {
+          challenge_id: challenge.challenge_id,
+          public_key: accountPublicKey,
+          challenge_response: encodeBase64(proof),
+          current_password: currentPassword,
+        });
+        setUser({ ...user, public_key: accountPublicKey, seed_version: 2 });
+      } else if (accountPublicKey !== user.public_key) {
+        throw new Error('Seed v2 не совпадает с публичным ключом аккаунта. Проверьте 24 слова и passphrase.');
+      }
+
+      if (selectedDeviceId) {
+        const challenge = await createSeedChallenge(token, accountPublicKey);
+        const proof = openSeedChallenge(challenge, secret);
+        const backup = await recoverDeviceBackup(token, selectedDeviceId, {
+          challenge_id: challenge.challenge_id,
+          public_key: accountPublicKey,
+          challenge_response: encodeBase64(proof),
+        });
+        privateKey = decryptDeviceBackup(
+          backup.encrypted_private_key,
+          backup.nonce,
+          secret,
+          backup.device_public_key,
+        );
+        await saveDeviceIdentity(selectedDeviceId, encodeBase64(privateKey));
+        setDeviceId(selectedDeviceId);
+        setNotice('Прежняя идентичность устройства восстановлена. Ключи чатов будут проверены при открытии.');
+      } else {
+        const pair = createDeviceKeyPair();
+        privateKey = pair.privateKey;
+        const newDeviceId = createDeviceUuid();
+        const backup = encryptDeviceBackup(privateKey, secret);
+        await enrollDevice(token, {
+          challenge_id: (await createSeedChallenge(token, accountPublicKey)).challenge_id,
+          public_key: accountPublicKey,
+          challenge_response: '',
+          device_id: newDeviceId,
+          device_name: 'DAODES DESChat · Mobile',
+          device_public_key: encodeBase64(pair.publicKey),
+          encrypted_private_key: backup.encrypted,
+          nonce: backup.nonce,
+        });
+        setDeviceId(newDeviceId);
+        await saveDeviceIdentity(newDeviceId, encodeBase64(privateKey));
+      }
+
+      setDevicePrivateKey(privateKey.slice());
+      setAccountSecret(secret.slice());
+      await loadChatList(token);
+      setMnemonic('');
+      setPassphrase('');
+      setCurrentPassword('');
+      setScreen('chats');
+    } catch (exception) {
+      privateKey?.fill(0);
+      secret?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось настроить защищённое устройство.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openConversation = async (conversation: Conversation) => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    setBusy(true);
+    setError('');
+    try {
+      const [details, keyData] = await Promise.all([
+        getConversation(token, conversation.id),
+        getChatKey(token, conversation.id, deviceId),
+      ]);
+      const epochs = Array.isArray(keyData.key_epochs) && keyData.key_epochs.length
+        ? keyData.key_epochs
+        : [{
+            key_epoch: keyData.key_epoch,
+            encrypted_key: keyData.encrypted_key,
+            nonce: keyData.nonce,
+            initiator_public_key: keyData.initiator_public_key,
+            key_scope: keyData.key_scope,
+          }];
+      const keys = decryptChatKeyEnvelopes(epochs, devicePrivateKey, accountSecret ?? undefined);
+      const epoch = Number(details.conversation.current_epoch || keyData.key_epoch || 1);
+      const activeKey = keys.get(epoch);
+      if (!activeKey) {
+        throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
+      }
+      const encryptedMessages = await getMessages(token, conversation.id);
+      const decoded = encryptedMessages.map(message => {
+        let plaintext = '';
+        if (!message.activity_only && message.message) {
+          const messageKey = keys.get(Number(message.key_epoch) || 1);
+          if (!messageKey) {
+            plaintext = 'Ключ этой версии истории недоступен на устройстве.';
+          } else {
+            try {
+              plaintext = decryptMessagePayload(message.message, messageKey);
+            } catch {
+              plaintext = 'Не удалось расшифровать сообщение.';
+            }
+          }
+        }
+        return { ...message, plaintext };
+      });
+      setChatKeys(keys);
+      setCurrentEpoch(epoch);
+      setSelectedConversation(conversation);
+      setMessages(decoded);
+      setScreen('conversation');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть переписку.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refreshMessages = async () => {
+    if (!token || !selectedConversation) return;
+    try {
+      const encryptedMessages = await getMessages(token, selectedConversation.id);
+      setMessages(encryptedMessages.map(message => {
+        let plaintext = '';
+        if (!message.activity_only && message.message) {
+          const messageKey = chatKeys.get(Number(message.key_epoch) || 1);
+          if (!messageKey) plaintext = 'Ключ этой версии истории недоступен.';
+          else {
+            try { plaintext = decryptMessagePayload(message.message, messageKey); }
+            catch { plaintext = 'Не удалось расшифровать сообщение.'; }
+          }
+        }
+        return { ...message, plaintext };
+      }));
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось обновить сообщения.');
+    }
+  };
+
+  const handleSend = async () => {
+    if (!token || !selectedConversation || !draft.trim()) return;
+    const key = chatKeys.get(currentEpoch);
+    if (!key) {
+      setError('Ключ чата недоступен. Отправка остановлена.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
+      await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch);
+      setDraft('');
+      await refreshMessages();
+      await loadChatList(token);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить сообщение.');
+    } finally {
       setBusy(false);
     }
   };
@@ -105,7 +390,6 @@ export default function App() {
       setError('Это не QR-код входа DAODES. Наведите камеру на код с экрана компьютера.');
       return;
     }
-
     scanLock.current = true;
     setBusy(true);
     setError('');
@@ -131,7 +415,7 @@ export default function App() {
       await approveQrLogin(pendingChallenge, token);
       setNotice('Вход на компьютере подтверждён.');
       setPendingChallenge(null);
-      setScreen('home');
+      setScreen('chats');
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось подтвердить вход.');
     } finally {
@@ -140,46 +424,22 @@ export default function App() {
   };
 
   if (busy && !user && screen === 'login') {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} size="large" />
-        <Text style={styles.muted}>Подключаем защищённую сессию…</Text>
-      </View>
-    );
+    return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подключаем защищённую сессию…</Text></View>;
   }
 
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable onPress={() => {
-          setPendingChallenge(null);
-          setScreen('home');
-        }} style={styles.backButton}>
-          <Text style={styles.backText}>‹ Отмена</Text>
-        </Pressable>
-        <View style={styles.confirmCard}>
+        <Pressable onPress={() => { setPendingChallenge(null); setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
+        <View style={styles.card}>
           <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
-          <Text style={styles.scanTitle}>Подтвердить вход?</Text>
+          <Text style={styles.heading}>Подтвердить вход?</Text>
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Устройство</Text>
-            <Text style={styles.metaValue}>{pendingBrowserName}</Text>
-          </View>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Срок действия</Text>
-            <Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString() : 'Ограничен'}</Text>
-          </View>
+          <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
+          <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString() : 'Ограничен'}</Text></View>
           <Text style={styles.muted}>Подтверждайте только если вы сами начали вход на этом компьютере.</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}>
-            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Подтвердить вход на компьютере</Text>}
-          </Pressable>
-          <Pressable style={styles.secondaryButton} onPress={() => {
-            setPendingChallenge(null);
-            setScreen('home');
-          }} disabled={busy}>
-            <Text style={styles.secondaryButtonText}>Не подтверждать</Text>
-          </Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Подтверждаем…' : 'Подтвердить вход на компьютере'}</Text></Pressable>
         </View>
       </View>
     );
@@ -188,29 +448,18 @@ export default function App() {
   if (screen === 'scan') {
     return (
       <View style={styles.scanScreen}>
-        <View style={styles.scanHeader}>
-          <Pressable onPress={() => setScreen('home')} style={styles.backButton}>
-            <Text style={styles.backText}>‹ Назад</Text>
-          </Pressable>
-          <Text style={styles.scanTitle}>Подтверждение входа</Text>
-          <Text style={styles.muted}>Наведите камеру на QR-код на компьютере.</Text>
-        </View>
+        <Pressable onPress={() => setScreen('chats')} style={styles.backButton}><Text style={styles.backText}>‹ Назад</Text></Pressable>
+        <Text style={styles.heading}>Подтверждение входа</Text>
+        <Text style={styles.muted}>Наведите камеру на QR-код на компьютере.</Text>
         {cameraPermission?.granted ? (
           <View style={styles.cameraFrame}>
-            <CameraView
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={handleBarcode}
-            />
+            <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={handleBarcode} />
             <View pointerEvents="none" style={styles.scanCorners} />
           </View>
         ) : (
-          <View style={styles.permissionCard}>
+          <View style={styles.card}>
             <Text style={styles.bodyText}>Для подтверждения входа нужен доступ к камере.</Text>
-            <Pressable style={styles.primaryButton} onPress={requestCameraPermission}>
-              <Text style={styles.primaryButtonText}>Разрешить камеру</Text>
-            </Pressable>
+            <Pressable style={styles.primaryButton} onPress={requestCameraPermission}><Text style={styles.primaryButtonText}>Разрешить камеру</Text></Pressable>
           </View>
         )}
         {busy ? <ActivityIndicator color={colors.accent} /> : null}
@@ -219,148 +468,219 @@ export default function App() {
     );
   }
 
-  if (user && screen === 'home') {
+  if (screen === 'setup' && user) {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.brand}>DESChat</Text>
+          <Text style={styles.heading}>Защищённое устройство</Text>
+          <Text style={styles.bodyText}>
+            {isSeedMigration
+              ? 'Для этого аккаунта ещё не настроен Seed v2. Создайте резервную фразу и сохраните её отдельно.'
+              : 'Введите существующие 24 слова Seed v2 и passphrase. Они нужны только для восстановления ключа устройства и не отправляются на сервер.'}
+          </Text>
+          {isSeedMigration ? (
+            <>
+              <Pressable style={styles.secondaryButton} onPress={handleGenerateSeed}><Text style={styles.secondaryButtonText}>{generatedSeed ? 'Создать другую фразу' : 'Создать Seed v2'}</Text></Pressable>
+              {generatedSeed ? (
+                <View style={styles.card}>
+                  <Text style={styles.eyebrow}>24 СЛОВА ДЛЯ ВОССТАНОВЛЕНИЯ</Text>
+                  <Text selectable style={styles.seedText}>{mnemonic}</Text>
+                  <Text style={styles.eyebrow}>СЕКРЕТНАЯ PASSPHRASE</Text>
+                  <Text selectable style={styles.seedText}>{passphrase}</Text>
+                  <Text style={styles.warning}>Сохраните оба секрета офлайн. Потеря любого из них лишит возможности восстановить ключи. Не отправляйте их никому.</Text>
+                  <Pressable style={styles.checkRow} onPress={() => setBackupConfirmed(!backupConfirmed)}>
+                    <Text style={styles.checkMark}>{backupConfirmed ? '☑' : '□'}</Text>
+                    <Text style={styles.bodyText}>Я сохранил 24 слова и passphrase отдельно.</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <TextInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Текущий пароль DAODES" placeholderTextColor={colors.muted} secureTextEntry style={styles.input} />
+            </>
+          ) : (
+            <>
+              <TextInput value={mnemonic} onChangeText={setMnemonic} placeholder="24 слова BIP-39" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
+              <TextInput value={passphrase} onChangeText={setPassphrase} placeholder="Секретная passphrase" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
+            </>
+          )}
+          {!isSeedMigration && devices.filter(item => !item.revoked_at).length > 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.eyebrow}>ВОССТАНОВИТЬ ПРЕЖНЮЮ ИДЕНТИЧНОСТЬ</Text>
+              <Text style={styles.muted}>Выберите устройство, ключи которого нужно восстановить. Для восстановления истории используйте запись именно этого браузера или устройства.</Text>
+              {devices.filter(item => !item.revoked_at).map(item => (
+                <Pressable key={item.device_uuid} style={[styles.deviceChoice, selectedDeviceId === item.device_uuid ? styles.deviceChoiceActive : null]} onPress={() => setSelectedDeviceId(item.device_uuid)}>
+                  <Text style={styles.deviceName}>{item.device_name || 'DAODES Web'}</Text>
+                  <Text style={styles.muted}>{item.last_seen_at ? new Date(item.last_seen_at).toLocaleString() : 'Дата активности неизвестна'}</Text>
+                  <Text style={styles.muted}>ID: {item.device_uuid.slice(0, 8)}…</Text>
+                </Pressable>
+              ))}
+              <Pressable style={[styles.deviceChoice, selectedDeviceId === null ? styles.deviceChoiceActive : null]} onPress={() => setSelectedDeviceId(null)}>
+                <Text style={styles.deviceName}>Зарегистрировать новое устройство</Text>
+                <Text style={styles.muted}>Используйте только если хотите начать с новой идентичности и можете передать ей ключи с другого устройства.</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Pressable style={styles.primaryButton} onPress={handleDeviceSetup} disabled={busy || (isSeedMigration && (!generatedSeed || !backupConfirmed || !currentPassword))}>
+            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>{selectedDeviceId ? 'Восстановить прежнее устройство' : 'Настроить защищённое устройство'}</Text>}
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={handleLogout}><Text style={styles.secondaryButtonText}>Выйти из аккаунта</Text></Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  if (screen === 'conversation' && selectedConversation) {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
+          <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
+          {messages.map(message => (
+            <View key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]}>
+              <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
+              <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
+              <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            </View>
+          ))}
+          {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
+        </ScrollView>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={styles.composer}>
+          <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline />
+          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim()}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  if (screen === 'chats' && user) {
     return (
       <View style={styles.container}>
         <View style={styles.topBar}>
           <View style={styles.brandMark}><Text style={styles.brandMarkText}>D</Text></View>
-          <View style={styles.brandCopy}>
-            <Text style={styles.brand}>DESChat</Text>
-            <Text style={styles.brandSub}>DAODES · защищённый мессенджер</Text>
-          </View>
-          <View style={styles.onlineDot} />
+          <View style={styles.brandCopy}><Text style={styles.brand}>DESChat</Text><Text style={styles.brandSub}>{user.name} · защищённый мессенджер</Text></View>
+          <Pressable onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }}><Text style={styles.backText}>QR</Text></Pressable>
         </View>
-
-        <View style={styles.welcomeCard}>
-          <Text style={styles.eyebrow}>АККАУНТ ПОДКЛЮЧЁН</Text>
-          <Text style={styles.welcome}>Здравствуйте, {user.name}</Text>
-          <Text style={styles.bodyText}>Защищённая авторизация активна. Следующий этап — подключение списка диалогов и синхронизации ключей.</Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>ID аккаунта</Text>
-            <Text style={styles.metaValue}>#{user.id}</Text>
-          </View>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Ключ аккаунта</Text>
-            <Text style={styles.metaValue}>{user.public_key ? 'Seed v2 настроен' : 'Требуется настройка'}</Text>
-          </View>
+        <View style={styles.listHeader}>
+          <Text style={styles.heading}>Сообщения</Text>
+          <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
         </View>
-
-        <Pressable style={styles.primaryButton} onPress={() => {
-          setError('');
-          setScreen('scan');
-          if (!cameraPermission?.granted) requestCameraPermission();
-        }}>
-          <Text style={styles.primaryButtonText}>Сканировать QR для входа на компьютере</Text>
-        </Pressable>
-
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <View style={styles.nextCard}>
-          <Text style={styles.nextTitle}>Подключаем мессенджер</Text>
-          <Text style={styles.muted}>Список чатов, E2EE, файлы/IPFS, звонки, истории и уведомления будут подключаться к существующим сервисам DAODES — без отдельной несовместимой системы сообщений.</Text>
+        <ScrollView style={styles.chatList}>
+          {conversations.map(conversation => (
+            <Pressable key={conversation.id} style={styles.conversationRow} onPress={() => openConversation(conversation)}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{conversation.name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{conversation.name}</Text>
+                <Text style={styles.muted}>{conversation.latest_message ? `${conversation.latest_message.sender_name || 'Сообщение'} · ${new Date(conversation.latest_message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Начните общение'}</Text>
+              </View>
+              {conversation.unread_count > 0 ? <View style={styles.unread}><Text style={styles.unreadText}>{conversation.unread_count}</Text></View> : null}
+            </Pressable>
+          ))}
+          {conversations.length === 0 ? <Text style={styles.muted}>Диалогов пока нет.</Text> : null}
+        </ScrollView>
+        <View style={styles.bottomActions}>
+          <Pressable style={styles.secondaryButton} onPress={handleLogout}><Text style={styles.secondaryButtonText}>Выйти</Text></Pressable>
         </View>
-
-        <Pressable style={styles.secondaryButton} onPress={handleLogout} disabled={busy}>
-          <Text style={styles.secondaryButtonText}>{busy ? 'Выходим…' : 'Выйти из аккаунта'}</Text>
-        </Pressable>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
         <View style={styles.brandMarkLarge}><Text style={styles.brandMarkLargeText}>D</Text></View>
         <Text style={styles.loginTitle}>DESChat</Text>
         <Text style={styles.loginSubtitle}>Ваши разговоры. Ваши ключи. Ваш контроль.</Text>
-
-        <View style={styles.loginCard}>
+        <View style={styles.card}>
           <Text style={styles.eyebrow}>ВХОД В DAODES</Text>
           <Text style={styles.fieldLabel}>Логин</Text>
-          <TextInput
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Введите логин DAODES"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={styles.input}
-            editable={!busy}
-          />
+          <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин DAODES" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
           <Text style={styles.fieldLabel}>Пароль</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Пароль"
-            placeholderTextColor={colors.muted}
-            secureTextEntry
-            autoCapitalize="none"
-            style={styles.input}
-            editable={!busy}
-            onSubmitEditing={handleLogin}
-          />
+          <TextInput value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} onSubmitEditing={handleLogin} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable
-            style={[styles.primaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]}
-            onPress={handleLogin}
-            disabled={busy || !username.trim() || !password}
-          >
+          <Pressable style={[styles.primaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
             {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Войти безопасно</Text>}
           </Pressable>
         </View>
-        <Text style={styles.footer}>Сессия хранится в защищённом хранилище устройства.</Text>
+        <Text style={styles.footer}>Токен и ключ устройства хранятся в защищённом хранилище.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 22, paddingTop: 58 },
+  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 54 },
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  loginContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 36 },
+  loginContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 30 },
+  content: { paddingBottom: 40 },
   brandMarkLarge: { width: 76, height: 76, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 },
   brandMarkLargeText: { color: colors.background, fontSize: 44, fontWeight: '900' },
   loginTitle: { color: colors.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
   loginSubtitle: { color: colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 34 },
-  loginCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 22 },
-  eyebrow: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.8, marginBottom: 20 },
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
+  eyebrow: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 14 },
+  heading: { color: colors.text, fontSize: 25, fontWeight: '800', marginBottom: 10 },
   fieldLabel: { color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 8, marginTop: 12 },
-  input: { color: colors.text, backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14, fontSize: 15 },
-  primaryButton: { backgroundColor: colors.accent, borderRadius: 13, paddingHorizontal: 18, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', marginTop: 18, minHeight: 50 },
+  input: { color: colors.text, backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 14, marginTop: 10 },
+  multiline: { minHeight: 110, textAlignVertical: 'top' },
+  primaryButton: { backgroundColor: colors.accent, borderRadius: 13, paddingHorizontal: 16, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', marginTop: 18, minHeight: 50 },
   primaryButtonText: { color: colors.background, fontWeight: '800', fontSize: 14, textAlign: 'center' },
   disabledButton: { opacity: 0.45 },
+  secondaryButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 13, padding: 14, alignItems: 'center', marginTop: 12 },
+  secondaryButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   footer: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 22 },
-  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 28 },
+  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
   brandMark: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   brandMarkText: { color: colors.background, fontSize: 25, fontWeight: '900' },
   brandCopy: { marginLeft: 12, flex: 1 },
   brand: { color: colors.text, fontSize: 19, fontWeight: '800' },
   brandSub: { color: colors.muted, fontSize: 10, marginTop: 2 },
-  onlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
-  welcomeCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 22 },
-  welcome: { color: colors.text, fontSize: 25, fontWeight: '800', marginBottom: 10 },
-  bodyText: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, marginTop: 14, borderTopColor: colors.border, borderTopWidth: 1 },
-  metaLabel: { color: colors.muted, fontSize: 12 },
-  metaValue: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  nextCard: { backgroundColor: colors.surfaceRaised, borderRadius: 16, padding: 18, marginTop: 22 },
-  nextTitle: { color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 8 },
-  muted: { color: colors.muted, fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  secondaryButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 13, padding: 15, alignItems: 'center', marginTop: 'auto', marginBottom: 28 },
-  secondaryButtonText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  error: { color: colors.danger, fontSize: 13, lineHeight: 19, marginTop: 12 },
-  notice: { color: colors.accent, fontSize: 13, marginTop: 14 },
+  listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  chatList: { flex: 1 },
+  conversationRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.accent, fontSize: 20, fontWeight: '800' },
+  conversationCopy: { flex: 1 },
+  conversationName: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 5 },
+  unread: { backgroundColor: colors.accent, borderRadius: 12, minWidth: 23, height: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  unreadText: { color: colors.background, fontSize: 11, fontWeight: '900' },
+  bottomActions: { paddingVertical: 10 },
+  chatHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomColor: colors.border, borderBottomWidth: 1 },
+  chatTitle: { color: colors.text, fontSize: 17, fontWeight: '800', flex: 1, textAlign: 'center' },
+  messages: { flex: 1, marginTop: 12 },
+  messagesContent: { paddingVertical: 12, gap: 10 },
+  messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12 },
+  myMessage: { alignSelf: 'flex-end', backgroundColor: colors.surfaceRaised },
+  messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
+  messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, borderTopColor: colors.border, borderTopWidth: 1 },
+  composerInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 12, maxHeight: 110 },
+  sendButton: { backgroundColor: colors.accent, width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  sendButtonText: { color: colors.background, fontSize: 21, fontWeight: '900' },
   scanScreen: { flex: 1, backgroundColor: colors.background, padding: 22, paddingTop: 58 },
-  scanHeader: { marginBottom: 26 },
-  backButton: { alignSelf: 'flex-start', marginBottom: 20 },
-  backText: { color: colors.accent, fontSize: 15, fontWeight: '700' },
-  scanTitle: { color: colors.text, fontSize: 24, fontWeight: '800', marginBottom: 8 },
+  backButton: { alignSelf: 'flex-start', marginBottom: 18 },
+  backText: { color: colors.accent, fontSize: 14, fontWeight: '700' },
   cameraFrame: { flex: 1, maxHeight: 430, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: 20 },
   scanCorners: { position: 'absolute', top: '18%', left: '12%', right: '12%', bottom: '18%', borderWidth: 3, borderColor: colors.accent, borderRadius: 18 },
-  permissionCard: { backgroundColor: colors.surface, padding: 20, borderRadius: 18, marginTop: 30 },
-  confirmCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 22, marginTop: 40 },
+  bodyText: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  muted: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 13, marginTop: 13, borderTopColor: colors.border, borderTopWidth: 1 },
+  metaLabel: { color: colors.muted, fontSize: 12 },
+  metaValue: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  deviceChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, marginTop: 10 },
+  deviceChoiceActive: { borderColor: colors.accent, backgroundColor: '#1C2A30' },
+  deviceName: { color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: 4 },
+  seedText: { color: colors.text, fontSize: 14, lineHeight: 24, marginBottom: 14 },
+  warning: { color: '#FFD18A', fontSize: 12, lineHeight: 18, marginVertical: 8 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  checkMark: { color: colors.accent, fontSize: 22 },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19, marginTop: 12 },
+  notice: { color: colors.accent, fontSize: 12, marginBottom: 10 },
 });
