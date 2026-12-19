@@ -9,7 +9,8 @@
     "ios": "expo run:ios",
     "prebuild:android": "expo prebuild --platform android",
     "doctor": "npx expo-doctor",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:crypto": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "expo": "~57.0.23",
@@ -25,6 +26,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.3",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "@types/node": "^22.15.30",
+    "tsx": "^4.19.2"
   }
 }
