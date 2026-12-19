@@ -90,8 +90,22 @@ class QrLoginController extends Controller
         });
 
         if (!$approved) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'expired',
+                    'message' => 'Запрос входа уже использован или срок его действия истёк. Создайте новый QR-код.',
+                ], 410);
+            }
+
             return redirect()->route('login')
                 ->withErrors(['qr' => 'Запрос входа уже использован или срок его действия истёк. Создайте новый QR-код.']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'approved',
+                'message' => 'Вход на компьютере подтверждён.',
+            ]);
         }
 
         return redirect()->route('home')
