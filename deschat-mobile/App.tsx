@@ -19,6 +19,7 @@ import {
   acceptContactRequest,
   approveQrLogin,
   createPersonalConversation,
+  createGroupConversation,
   downloadEncryptedAttachment,
   declineContactRequest,
   getContacts,
@@ -168,6 +169,9 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [contactQuery, setContactQuery] = useState('');
+  const [groupMode, setGroupMode] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
@@ -776,6 +780,63 @@ export default function App() {
     }
   };
 
+  const handleCreateGroup = async () => {
+    if (!token || !user || !deviceId || !devicePrivateKey) return;
+    if (!groupName.trim() || selectedGroupUserIds.length < 1) {
+      setError('Укажите название группы и выберите хотя бы одного участника.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    let chatKey: Uint8Array | null = null;
+    try {
+      const participantIds = [user.id, ...selectedGroupUserIds];
+      const devicesByUser = await getDevicePublicKeys(token, participantIds);
+      const allDevices = participantIds.flatMap(id => devicesByUser[String(id)] ?? []);
+      const ownDevice = (devicesByUser[String(user.id)] ?? []).find(item => item.device_uuid === deviceId);
+      if (!ownDevice) throw new Error('Текущее устройство не найдено в реестре ключей.');
+      for (const id of selectedGroupUserIds) {
+        if (!(devicesByUser[String(id)] ?? []).length) {
+          throw new Error('У одного из выбранных участников нет зарегистрированного устройства DESChat.');
+        }
+      }
+      chatKey = createChatKey();
+      const encryptedDeviceKeys = allDevices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(chatKey as Uint8Array, device.public_key, devicePrivateKey),
+      }));
+      const chatId = await createGroupConversation(
+        token,
+        groupName.trim(),
+        selectedGroupUserIds,
+        deviceId,
+        encryptedDeviceKeys,
+      );
+      chatKey.fill(0);
+      chatKey = null;
+      const updatedList = await getConversations(token);
+      setConversations(updatedList);
+      const created = updatedList.find(item => item.id === chatId);
+      if (!created) throw new Error('Группа создана, но не появилась в списке.');
+      setGroupMode(false);
+      setGroupName('');
+      setSelectedGroupUserIds([]);
+      setScreen('chats');
+      await openConversation(created);
+    } catch (exception) {
+      chatKey?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать группу.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleGroupUser = (userId: number) => {
+    setSelectedGroupUserIds(previous =>
+      previous.includes(userId) ? previous.filter(id => id !== userId) : [...previous, userId],
+    );
+  };
+
   const handleSendContactRequest = async (contact: MessengerContact) => {
     if (!token) return;
     setBusy(true);
@@ -960,6 +1021,18 @@ export default function App() {
           <Text style={styles.chatTitle}>Контакты</Text>
           <Pressable onPress={() => refreshContacts(contactQuery)}><Text style={styles.backText}>Обновить</Text></Pressable>
         </View>
+        <View style={styles.groupToolbar}>
+          <Pressable onPress={() => { setGroupMode(!groupMode); setSelectedGroupUserIds([]); setError(''); }}><Text style={styles.backText}>{groupMode ? 'Отмена группы' : '＋ Новая группа'}</Text></Pressable>
+          {groupMode ? <Text style={styles.muted}>Выбрано: {selectedGroupUserIds.length}</Text> : null}
+        </View>
+        {groupMode ? (
+          <View style={styles.groupComposer}>
+            <TextInput value={groupName} onChangeText={setGroupName} placeholder="Название группы" placeholderTextColor={colors.muted} style={styles.searchInput} />
+            <Pressable style={styles.primaryButton} onPress={handleCreateGroup} disabled={busy || selectedGroupUserIds.length < 1 || !groupName.trim()}>
+              <Text style={styles.primaryButtonText}>Создать защищённую группу</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.searchRow}>
           <TextInput value={contactQuery} onChangeText={setContactQuery} placeholder="Поиск пользователей" placeholderTextColor={colors.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} />
           <Pressable style={styles.searchButton} onPress={() => refreshContacts(contactQuery)}><Text style={styles.sendButtonText}>⌕</Text></Pressable>
@@ -980,13 +1053,13 @@ export default function App() {
           ))}
           {contacts?.contacts.length ? <Text style={styles.sectionLabel}>МОИ КОНТАКТЫ</Text> : null}
           {contacts?.contacts.map(contact => (
-            <Pressable key={contact.id} style={styles.contactRow} onPress={() => openContactConversation(contact)}>
+            <Pressable key={contact.id} style={styles.contactRow} onPress={() => groupMode ? toggleGroupUser(contact.id) : openContactConversation(contact)}>
               <View style={styles.avatar}><Text style={styles.avatarText}>{contact.name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{contact.name}</Text>
                 <Text style={styles.muted}>{contact.nickname ? '@' + contact.nickname : 'Открыть защищённый чат'}</Text>
               </View>
-              <Text style={styles.backText}>Чат ›</Text>
+              <Text style={styles.backText}>{groupMode ? (selectedGroupUserIds.includes(contact.id) ? '☑' : '□') : 'Чат ›'}</Text>
             </Pressable>
           ))}
           {contacts?.search_results.length ? <Text style={styles.sectionLabel}>НАЙДЕНЫ</Text> : null}
@@ -1191,6 +1264,8 @@ const styles = StyleSheet.create({
   brandSub: { color: colors.muted, fontSize: 10, marginTop: 2 },
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  groupToolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
+  groupComposer: { backgroundColor: colors.surface, borderRadius: 14, padding: 12, marginBottom: 8 },
   searchRow: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   searchInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   searchButton: { width: 46, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
