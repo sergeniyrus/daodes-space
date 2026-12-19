@@ -166,6 +166,8 @@ Route::prefix('mobile/v1')->name('api.mobile.v1.')->group(function () {
         Route::get('/conversations', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'index'])->middleware('throttle:60,1')->name('conversations.index');
         Route::get('/conversations/{chat}', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'show'])->whereNumber('chat')->middleware('throttle:60,1')->name('conversations.show');
         Route::get('/conversations/{chat}/key', [\App\Http\Controllers\ChatController::class, 'myKey'])->whereNumber('chat')->middleware('throttle:60,1')->name('conversations.key');
+        Route::get('/conversations', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'index'])->name('conversations.index');
+        Route::get('/conversations/{chat}', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'show'])->whereNumber('chat')->name('conversations.show');
         Route::get('/conversations/{chat}/messages', [\App\Http\Controllers\MessageController::class, 'index'])->whereNumber('chat')->middleware('throttle:120,1')->name('conversations.messages.index');
         Route::post('/conversations/{chat}/messages', [\App\Http\Controllers\MessageController::class, 'store'])->whereNumber('chat')->middleware('throttle:30,1')->name('conversations.messages.store');
         Route::post('/conversations/{chat}/read', [\App\Http\Controllers\MessageController::class, 'markRead'])->whereNumber('chat')->middleware('throttle:120,1')->name('conversations.read');
