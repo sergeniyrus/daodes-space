@@ -20,6 +20,7 @@ async function request<T>(
     token?: string;
     method?: 'GET' | 'POST';
     body?: Record<string, unknown>;
+    headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -28,6 +29,7 @@ async function request<T>(
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      ...(options.headers ?? {}),
     },
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
   });
@@ -86,5 +88,145 @@ export async function approveQrLogin(
   await request<{ status: string }>(`/auth/qr/${challenge}/approve`, {
     method: 'POST',
     token,
+  });
+}
+
+export type MessengerDevice = {
+  id: number;
+  device_uuid: string;
+  device_name: string;
+  public_key: string;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+};
+
+export type DeviceChallenge = {
+  status: 'success';
+  challenge_id: string;
+  encrypted_challenge: string;
+  nonce: string;
+  server_public_key: string;
+  expires_in: number;
+};
+
+export type DeviceBackup = {
+  status: 'success';
+  device_uuid: string;
+  device_public_key: string;
+  encrypted_private_key: string;
+  nonce: string;
+};
+
+export type Conversation = {
+  id: number;
+  type: 'personal' | 'group' | 'channel' | 'saved' | string;
+  name: string;
+  updated_at: string | null;
+  unread_count: number;
+  participants: Array<{ id: number; name: string; nickname: string | null; avatar_url: string | null; role: string | null }>;
+  latest_message: { id: number; sender_id: number; sender_name: string | null; message_type: string; key_epoch: number; created_at: string } | null;
+};
+
+export type EncryptedMessage = {
+  id: number;
+  activity_only: boolean;
+  sender: { id: number; name: string };
+  message: string | null;
+  ipfs_cid: string | null;
+  message_type: string;
+  key_epoch: number;
+  created_at: string;
+  reply_to_message_id: number | null;
+};
+
+export async function getDevices(token: string): Promise<MessengerDevice[]> {
+  const data = await request<{ devices: MessengerDevice[] }>('/devices', { token });
+  return data.devices;
+}
+
+export async function createSeedChallenge(token: string, publicKey: string): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/devices/seed-challenge', {
+    method: 'POST',
+    token,
+    body: { public_key: publicKey },
+  });
+}
+
+export async function enrollDevice(
+  token: string,
+  payload: {
+    challenge_id: string;
+    public_key: string;
+    challenge_response: string;
+    device_id: string;
+    device_name: string;
+    device_public_key: string;
+    encrypted_private_key: string;
+    nonce: string;
+  },
+): Promise<void> {
+  await request('/devices/enroll', { method: 'POST', token, body: payload });
+}
+
+export async function recoverDeviceBackup(
+  token: string,
+  deviceId: string,
+  payload: { challenge_id: string; public_key: string; challenge_response: string },
+): Promise<DeviceBackup> {
+  return request<DeviceBackup>(`/devices/${deviceId}/recovery-backup`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export async function getConversations(token: string): Promise<Conversation[]> {
+  const data = await request<{ data: Conversation[] }>('/conversations?per_page=100', { token });
+  return data.data;
+}
+
+export async function getConversation(token: string, chatId: number) {
+  return request<{ conversation: Conversation & { current_epoch: number; rotation_required: boolean; current_role: string } }>(
+    `/conversations/${chatId}`,
+    { token },
+  );
+}
+
+export async function getChatKey(token: string, chatId: number, deviceId: string) {
+  return request<{
+    encrypted_key: string;
+    nonce: string;
+    initiator_public_key: string;
+    key_scope: 'device' | 'account';
+    key_epoch: number;
+    key_epochs: Array<{
+      key_epoch: number;
+      encrypted_key: string;
+      nonce: string;
+      initiator_public_key: string;
+      key_scope?: 'device' | 'account';
+    }>;
+  }>(`/conversations/${chatId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getMessages(token: string, chatId: number): Promise<EncryptedMessage[]> {
+  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages`, { token });
+}
+
+export async function sendEncryptedMessage(
+  token: string,
+  chatId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
+  return request(`/conversations/${chatId}/messages`, {
+    method: 'POST',
+    token,
+    body: { message, nonce, key_epoch: keyEpoch, message_type: 'text' },
   });
 }
