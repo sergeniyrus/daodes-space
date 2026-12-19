@@ -121,7 +121,7 @@ class DeviceController extends Controller
             'Подтверждение Seed v2 недействительно или истекло.'
         );
         abort_unless(
-            \\Illuminate\\Support\\Facades\\Hash::check($validated['current_password'], $request->user()->password),
+            Hash::check($validated['current_password'], $request->user()->password),
             422,
             'Неверный пароль аккаунта.'
         );
