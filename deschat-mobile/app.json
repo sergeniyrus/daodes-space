@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "DAODES DESChat",
+    "slug": "daodes-chat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "daodeschat",
+    "android": {
+      "package": "space.daodes.chat",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
+          "barcodeScannerEnabled": true
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://daodes.space/api/messenger/v1"
+    }
+  }
+}
