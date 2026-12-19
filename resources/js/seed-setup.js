@@ -1,6 +1,7 @@
 import nacl from 'tweetnacl';
 import { deriveAccountKeyPair, generateMnemonic, generateRecoveryPassphrase, validateRecoveryPassphrase } from './crypto/seed-v2.js';
 import { b64ToU8, u8ToB64 } from './chat/utils.js';
+import { decryptDevicePrivateKeyBackup } from './chat/device-key-recovery.js';
 import {
     loadDevicePrivateKey,
     storeDevicePrivateKey,
@@ -182,23 +183,12 @@ button?.addEventListener('click', async () => {
             const backup = await requestJson(
                 `/messenger/devices/${encodeURIComponent(previousDeviceId)}/recovery-backup`
             );
-            if (backup.device_uuid !== previousDeviceId || backup.public_key !== previousDevice.public_key) {
-                throw new Error('Резервная копия не соответствует зарегистрированному устройству. Старые ключи не изменены.');
-            }
-
-            const restoredPrivateKey = nacl.secretbox.open(
-                b64ToU8(backup.encrypted_private_key),
-                b64ToU8(backup.nonce),
-                accountKeys.secret_key
+            const restoredPrivateKey = decryptDevicePrivateKeyBackup(
+                backup,
+                previousDevice,
+                accountKeys.secret_key,
+                nacl
             );
-            if (
-                !restoredPrivateKey
-                || restoredPrivateKey.length !== nacl.box.secretKeyLength
-                || u8ToB64(nacl.scalarMult.base(restoredPrivateKey)) !== previousDevice.public_key
-            ) {
-                restoredPrivateKey?.fill(0);
-                throw new Error('Не удалось восстановить прежний ключ устройства. Проверьте Seed v2 и passphrase. Старые ключи чатов сохранены.');
-            }
 
             try {
                 await storeDevicePrivateKey(
