@@ -498,6 +498,13 @@ class ChatController extends Controller
             return $chat;
         });
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'chat_id' => (int) $chat->id,
+            ], 201);
+        }
+
         return redirect()->route('chats.show', $chat->id);
     }
 
