@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as DocumentPicker from 'expo-document-picker';
 import nacl from 'tweetnacl';
 import {
   acceptContactRequest,
@@ -37,6 +38,7 @@ import {
   recoverDeviceBackup,
   sendContactRequest,
   sendEncryptedMessage,
+  uploadEncryptedAttachment,
   rotateChatKey,
   type ContactsResponse,
   type Conversation,
@@ -50,6 +52,7 @@ import {
   createDeviceKeyPair,
   createDeviceUuid,
   encryptChatKeyForDevice,
+  encryptAttachmentBytes,
   decryptChatKeyEnvelopes,
   decryptDeviceBackup,
   decryptMessagePayload,
@@ -460,6 +463,70 @@ export default function App() {
     }
   };
 
+  const handlePickAttachment = async () => {
+    if (!token || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) {
+      setError('Ключ чата недоступен. Загрузка остановлена.');
+      return;
+    }
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      if ((asset.size ?? 0) > 250 * 1024 * 1024) {
+        throw new Error('Файл превышает допустимый размер 250 МБ.');
+      }
+
+      setBusy(true);
+      setError('');
+      const response = await fetch(asset.uri);
+      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
+      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      originalBytes.fill(0);
+
+      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mediaType: 'image' | 'video' | 'audio' | 'file' =
+        mimeType.startsWith('image/') ? 'image'
+          : mimeType.startsWith('video/') ? 'video'
+            : mimeType.startsWith('audio/') ? 'audio' : 'file';
+
+      const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
+        encryptedBytes: encryptedFile.encryptedBytes,
+        name: asset.name || 'attachment',
+        mediaType,
+      });
+      const payload = JSON.stringify({
+        type: 'attachment',
+        file_nonce: encryptedFile.fileNonce,
+        file_name: asset.name || 'Вложение',
+        media_type: mediaType,
+        mime_type: mimeType,
+      });
+      const encryptedMessage = encryptMessagePayload(payload, chatKey, currentEpoch);
+      await sendEncryptedMessage(
+        token,
+        selectedConversation.id,
+        encryptedMessage.message,
+        encryptedMessage.nonce,
+        encryptedMessage.keyEpoch,
+        mediaType === 'file' ? 'file' : 'media',
+        [uploaded.upload_id],
+      );
+      await refreshMessages();
+      await loadChatList(token);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось отправить вложение.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSend = async () => {
     if (!token || !selectedConversation || !draft.trim() || rotationRequired) return;
     const key = chatKeys.get(currentEpoch);
@@ -805,8 +872,9 @@ export default function App() {
         </ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.composer}>
+          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy}><Text style={styles.attachButtonText}>＋</Text></Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline />
-          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim()}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
       </KeyboardAvoidingView>
     );
@@ -931,6 +999,8 @@ const styles = StyleSheet.create({
   messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, borderTopColor: colors.border, borderTopWidth: 1 },
+  attachButton: { width: 42, height: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  attachButtonText: { color: colors.accent, fontSize: 24, fontWeight: '700' },
   composerInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 12, maxHeight: 110 },
   sendButton: { backgroundColor: colors.accent, width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   sendButtonText: { color: colors.background, fontSize: 21, fontWeight: '900' },
