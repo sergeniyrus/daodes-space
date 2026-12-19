@@ -126,6 +126,27 @@ class ChatController extends Controller
      * Ключ чата шифруется браузером публичным ключом самого пользователя.
      */
 
+    public function folders()
+    {
+        $folders = DB::table('chat_folders')
+            ->where('user_id', Auth::id())
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($folder) => [
+                'id' => (int) $folder->id,
+                'name' => (string) $folder->name,
+                'position' => (int) $folder->position,
+                'chats_count' => DB::table('chat_user')
+                    ->where('user_id', Auth::id())
+                    ->where('folder_id', $folder->id)
+                    ->count(),
+            ])
+            ->values();
+
+        return response()->json($folders);
+    }
+
     public function createFolder(Request $request)
     {
         $validated = $request->validate([
