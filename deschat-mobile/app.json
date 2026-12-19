@@ -33,6 +33,19 @@
           "cameraPermission": "Разрешите DAODES DESChat использовать камеру во время защищённых видеозвонков.",
           "microphonePermission": "Разрешите DAODES DESChat использовать микрофон во время защищённых звонков."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          },
+          "ios": {
+            "deploymentTarget": "15.1"
+          }
+        }
       ]
     ],
     "extra": {
