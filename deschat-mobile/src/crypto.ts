@@ -131,3 +131,13 @@ export function encryptChatKeyForDevice(
   if (!encrypted) throw new Error('Не удалось подготовить ключ для устройства участника.');
   return { encrypted_key: encodeBase64(encrypted), nonce: encodeBase64(nonce) };
 }
+
+export function encryptAttachmentBytes(
+  fileBytes: Uint8Array,
+  chatKey: Uint8Array,
+): { encryptedBytes: Uint8Array; fileNonce: string } {
+  const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+  const encryptedBytes = nacl.secretbox(fileBytes, nonce, chatKey);
+  if (!encryptedBytes) throw new Error('Не удалось зашифровать файл.');
+  return { encryptedBytes, fileNonce: encodeBase64(nonce) };
+}
