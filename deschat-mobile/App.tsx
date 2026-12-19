@@ -857,6 +857,7 @@ export default function App() {
           return;
         }
         pusher = new Pusher(config.key, {
+          cluster: 'mt1',
           wsHost: config.host,
           wsPort: config.port,
           wssPort: config.port,
