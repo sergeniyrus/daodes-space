@@ -22,6 +22,7 @@ import {
   acceptContactRequest,
   approveQrLogin,
   createPersonalConversation,
+  createSavedMessages,
   createChatFolder,
   createMeeting,
   createGroupConversation,
@@ -1700,6 +1701,36 @@ export default function App() {
     }
   };
 
+  const handleOpenSavedMessages = async () => {
+    if (!token || !user || !deviceId || !devicePrivateKey) return;
+    setBusy(true);
+    setError('');
+    let savedKey: Uint8Array | null = null;
+    try {
+      const devicesByUser = await getDevicePublicKeys(token, [user.id]);
+      const ownDevices = devicesByUser[String(user.id)] ?? [];
+      if (!ownDevices.length) throw new Error('Нет активных устройств для создания «Сохранённых сообщений».');
+      savedKey = createChatKey();
+      const encryptedDeviceKeys = ownDevices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(savedKey as Uint8Array, device.public_key, devicePrivateKey),
+      }));
+      await createSavedMessages(token, deviceId, encryptedDeviceKeys);
+      savedKey.fill(0);
+      savedKey = null;
+      await loadChatList(token);
+      const list = await getConversations(token);
+      const saved = list.find(item => item.type === 'saved');
+      if (!saved) throw new Error('Сохранённые сообщения созданы, но не появились в списке.');
+      await openConversation(saved);
+    } catch (exception) {
+      savedKey?.fill(0);
+      setError(exception instanceof Error ? exception.message : 'Не удалось открыть сохранённые сообщения.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreateGroup = async () => {
     if (!token || !user || !deviceId || !devicePrivateKey) return;
     if (!groupName.trim() || selectedGroupUserIds.length < 1) {
@@ -2372,6 +2403,7 @@ export default function App() {
         <View style={styles.listHeader}>
           <Text style={styles.heading}>Сообщения</Text>
           <View style={styles.headerActions}>
+            <Pressable onPress={handleOpenSavedMessages} disabled={busy}><Text style={styles.backText}>Сохранённое</Text></Pressable>
             <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
             <Pressable onPress={openStories}><Text style={styles.backText}>Истории</Text></Pressable>
             <Pressable onPress={openNotifications}><Text style={styles.backText}>Уведомления</Text></Pressable>
