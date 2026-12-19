@@ -11,9 +11,10 @@ class RealtimeController extends Controller
 {
     public function config(): JsonResponse
     {
-        $scheme = (string) (env('VITE_REVERB_SCHEME') ?: 'https');
-        $host = (string) (env('VITE_REVERB_HOST') ?: parse_url((string) config('app.url'), PHP_URL_HOST));
-        $port = (int) (env('VITE_REVERB_PORT') ?: ($scheme === 'https' ? 443 : 80));
+        $public = (array) config('broadcasting.connections.reverb.public', []);
+        $scheme = (string) ($public['scheme'] ?? 'https');
+        $host = (string) (($public['host'] ?? null) ?: parse_url((string) config('app.url'), PHP_URL_HOST));
+        $port = (int) ($public['port'] ?? ($scheme === 'https' ? 443 : 80));
 
         return response()->json([
             'key' => config('broadcasting.connections.reverb.key'),
