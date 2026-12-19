@@ -690,8 +690,7 @@ export default function App() {
       }));
       setPollResults(new Map(pollEntries.filter((entry): entry is NonNullable<typeof entry> => entry !== null)));
       await refreshScheduledMessages(conversation.id, token, keys);
-      if (conversation.type === 'group') await refreshMeetings(conversation.id, token, keys, epoch);
-      else setMeetings([]);
+      await refreshMeetings(conversation.id, token, keys, epoch);
       const pinned = await getPinnedMessages(token, conversation.id);
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
@@ -864,6 +863,36 @@ export default function App() {
       await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось отменить встречу.');
+    }
+  };
+
+  const handleStartInstantCall = async () => {
+    if (!token || !selectedConversation) return;
+    const key = chatKeys.get(currentEpoch);
+    if (!key) { setError('Ключ чата недоступен. Звонок не запущен.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const encrypted = encryptMessagePayload('Звонок', key, currentEpoch);
+      const startsAt = new Date(Date.now() + 2 * 60_000);
+      const created = await createMeeting(token, selectedConversation.id, {
+        encrypted_title: encrypted.message,
+        title_nonce: encrypted.nonce,
+        starts_at: startsAt.toISOString(),
+        duration_minutes: 480,
+      });
+      const access = await getLiveKitMeetingToken(token, created.meeting_id);
+      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное E2EE. Звонок отменён.');
+      setActiveCall({
+        meetingId: created.meeting_id,
+        serverUrl: access.server_url,
+        token: access.token,
+        chatKey: key.slice(),
+      });
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось начать защищённый звонок.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -1876,17 +1905,16 @@ export default function App() {
           <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
           <View style={styles.headerActions}>
-            {selectedConversation.type === 'group' ? (
-              <Pressable onPress={async () => {
-                const next = !meetingPanelOpen;
-                setMeetingPanelOpen(next);
-                if (next && token) await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
-              }}><Text style={styles.backText}>Встречи</Text></Pressable>
-            ) : null}
+            <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
+            <Pressable onPress={async () => {
+              const next = !meetingPanelOpen;
+              setMeetingPanelOpen(next);
+              if (next && token) await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+            }}><Text style={styles.backText}>Встречи</Text></Pressable>
             <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
-        {meetingPanelOpen && selectedConversation.type === 'group' ? (
+        {meetingPanelOpen ? (
           <View style={styles.meetingPanel}>
             <Text style={styles.eyebrow}>ЗАЩИЩЁННЫЕ ВСТРЕЧИ</Text>
             <TextInput value={meetingTitle} onChangeText={setMeetingTitle} placeholder="Название встречи" placeholderTextColor={colors.muted} style={styles.input} />
