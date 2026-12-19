@@ -648,6 +648,9 @@ export type MessengerStory = {
   viewed: boolean;
   my_reaction: string | null;
   is_own: boolean;
+  publisher_name?: string;
+  is_channel?: boolean;
+  can_manage?: boolean;
 };
 
 export async function getStories(token: string, deviceId: string): Promise<MessengerStory[]> {
