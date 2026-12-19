@@ -1,3 +1,4 @@
+import 'fast-text-encoding';
 import { entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { hkdf } from '@noble/hashes/hkdf';
