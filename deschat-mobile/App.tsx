@@ -1760,8 +1760,8 @@ export default function App() {
     let chatKey: Uint8Array | null = null;
     try {
       const devicesByUser = await getDevicePublicKeys(token, [user.id, contact.id]);
-      const ownDevices = devicesByUser[String(user.id)] ?? [];
-      const targetDevices = devicesByUser[String(contact.id)] ?? [];
+      const ownDevices = (devicesByUser[String(user.id)] ?? []).filter(item => Boolean(item.public_key));
+      const targetDevices = (devicesByUser[String(contact.id)] ?? []).filter(item => Boolean(item.public_key));
       const allDevices = [...ownDevices, ...targetDevices];
       const currentDevice = ownDevices.find(item => item.device_uuid === deviceId);
       if (!currentDevice) throw new Error('Текущее устройство не найдено в реестре ключей. Восстановите регистрацию устройства.');
@@ -1796,7 +1796,7 @@ export default function App() {
     let savedKey: Uint8Array | null = null;
     try {
       const devicesByUser = await getDevicePublicKeys(token, [user.id]);
-      const ownDevices = devicesByUser[String(user.id)] ?? [];
+      const ownDevices = (devicesByUser[String(user.id)] ?? []).filter(item => Boolean(item.public_key));
       if (!ownDevices.length) throw new Error('Нет активных устройств для создания «Сохранённых сообщений».');
       savedKey = createChatKey();
       const encryptedDeviceKeys = ownDevices.map(device => ({
@@ -1831,11 +1831,11 @@ export default function App() {
     try {
       const participantIds = [user.id, ...selectedGroupUserIds];
       const devicesByUser = await getDevicePublicKeys(token, participantIds);
-      const allDevices = participantIds.flatMap(id => devicesByUser[String(id)] ?? []);
-      const ownDevice = (devicesByUser[String(user.id)] ?? []).find(item => item.device_uuid === deviceId);
+      const allDevices = participantIds.flatMap(id => (devicesByUser[String(id)] ?? []).filter(item => Boolean(item.public_key)));
+      const ownDevice = (devicesByUser[String(user.id)] ?? []).find(item => item.device_uuid === deviceId && Boolean(item.public_key));
       if (!ownDevice) throw new Error('Текущее устройство не найдено в реестре ключей.');
       for (const id of selectedGroupUserIds) {
-        if (!(devicesByUser[String(id)] ?? []).length) {
+        if (!(devicesByUser[String(id)] ?? []).some(item => Boolean(item.public_key))) {
           throw new Error('У одного из выбранных участников нет зарегистрированного устройства DESChat.');
         }
       }
