@@ -141,3 +141,13 @@ export function encryptAttachmentBytes(
   if (!encryptedBytes) throw new Error('Не удалось зашифровать файл.');
   return { encryptedBytes, fileNonce: encodeBase64(nonce) };
 }
+
+export function decryptAttachmentBytes(
+  encryptedBytes: Uint8Array,
+  fileNonce: string,
+  chatKey: Uint8Array,
+): Uint8Array {
+  const plaintext = nacl.secretbox.open(encryptedBytes, decodeBase64(fileNonce), chatKey);
+  if (!plaintext) throw new Error('Не удалось расшифровать вложение.');
+  return plaintext;
+}
