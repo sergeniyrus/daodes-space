@@ -243,8 +243,9 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
   };
 }
 
-export async function getMessages(token: string, chatId: number, beforeId?: number): Promise<EncryptedMessage[]> {
-  const suffix = beforeId ? `?before_id=${beforeId}` : '';
+export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null): Promise<EncryptedMessage[]> {
+  const params = [beforeId ? `before_id=${beforeId}` : '', topicId ? `topic_id=${topicId}` : ''].filter(Boolean).join('&');
+  const suffix = params ? `?${params}` : '';
   return request<EncryptedMessage[]>(`/conversations/${chatId}/messages${suffix}`, { token });
 }
 
@@ -257,6 +258,7 @@ export async function sendEncryptedMessage(
   messageType = 'text',
   attachmentUploadIds?: number[],
   replyToMessageId?: number,
+  topicId?: number | null,
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -268,6 +270,7 @@ export async function sendEncryptedMessage(
       message_type: messageType,
       ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
       ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      ...(topicId ? { topic_id: topicId } : {}),
     },
   });
 }
@@ -437,6 +440,7 @@ export async function sendEncryptedPoll(
   anonymous: boolean,
   allowsMultiple: boolean,
   optionCount: number,
+  topicId?: number | null,
 ): Promise<void> {
   await request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -449,7 +453,7 @@ export async function sendEncryptedPoll(
       poll_is_anonymous: anonymous,
       poll_allows_multiple: allowsMultiple,
       poll_option_count: optionCount,
-    },
+      ...(topicId ? { topic_id: topicId } : {}),    },
   });
 }
 
@@ -1047,4 +1051,15 @@ export async function updateModerationReport(
     token,
     body: { status },
   });
+}
+
+export type ChatTopic = { id: number; name: string; created_at: string };
+
+export async function createChatTopic(token: string, chatId: number, name: string): Promise<ChatTopic> {
+  const data = await request<{ status: string; topic: ChatTopic }>(`/chats/${chatId}/topics`, {
+    method: 'POST',
+    token,
+    body: { name },
+  });
+  return data.topic;
 }
