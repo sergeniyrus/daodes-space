@@ -15,6 +15,8 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { AudioSession, LiveKitRoom, VideoTrack, isTrackReference, registerGlobals, useRNE2EEManager, useRoomContext, useTracks } from '@livekit/react-native';
+import { Track } from 'livekit-client';
 import nacl from 'tweetnacl';
 import {
   acceptContactRequest,
@@ -108,6 +110,8 @@ import {
 type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
+registerGlobals();
+
 const colors = {
   background: '#090D14',
   surface: '#111A25',
@@ -177,6 +181,116 @@ function decodeMessageForDisplay(
     }
   }
   return { ...message, plaintext, pollData, attachmentData };
+}
+
+function NativeGroupCallScreen({
+  serverUrl,
+  token,
+  chatKey,
+  onLeave,
+  onError,
+}: {
+  serverUrl: string;
+  token: string;
+  chatKey: Uint8Array;
+  onLeave: () => void;
+  onError: (message: string) => void;
+}) {
+  const [audioReady, setAudioReady] = useState(false);
+  const sharedKey = encodeBase64(chatKey);
+  const { e2eeManager } = useRNE2EEManager({ sharedKey });
+
+  useEffect(() => {
+    let active = true;
+    AudioSession.startAudioSession()
+      .then(() => { if (active) setAudioReady(true); })
+      .catch(exception => {
+        onError(exception instanceof Error ? exception.message : 'Не удалось запустить аудиосессию.');
+      });
+    return () => {
+      active = false;
+      AudioSession.stopAudioSession();
+    };
+  }, [onError]);
+
+  return (
+    <View style={styles.callScreen}>
+      <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
+      <Text style={styles.callSubtitle}>E2EE · LiveKit · ключ текущего чата</Text>
+      {audioReady ? (
+        <LiveKitRoom
+          serverUrl={serverUrl}
+          token={token}
+          connect={true}
+          audio={true}
+          video={true}
+          options={{
+            adaptiveStream: { pixelDensity: 'screen' },
+            encryption: { e2eeManager },
+          }}
+          onDisconnected={onLeave}
+          onError={exception => onError(exception.message)}
+        >
+          <NativeCallRoomContent onLeave={onLeave} />
+        </LiveKitRoom>
+      ) : (
+        <View style={styles.callWaiting}>
+          <ActivityIndicator color={colors.accent} size="large" />
+          <Text style={styles.muted}>Подготавливаем защищённую аудиосессию…</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function NativeCallRoomContent({ onLeave }: { onLeave: () => void }) {
+  const room = useRoomContext();
+  const tracks = useTracks([Track.Source.Camera]);
+  const [micEnabled, setMicEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
+
+  const toggleMic = async () => {
+    const next = !micEnabled;
+    await room.localParticipant.setMicrophoneEnabled(next);
+    setMicEnabled(next);
+  };
+
+  const toggleCamera = async () => {
+    const next = !cameraEnabled;
+    await room.localParticipant.setCameraEnabled(next);
+    setCameraEnabled(next);
+  };
+
+  const leave = async () => {
+    await room.disconnect();
+    onLeave();
+  };
+
+  return (
+    <View style={styles.callContent}>
+      <ScrollView contentContainerStyle={styles.callTracks}>
+        {tracks.map((track, index) => isTrackReference(track) ? (
+          <VideoTrack key={track.participant.sid + '-' + index} trackRef={track} style={styles.callVideo} />
+        ) : (
+          <View key={'placeholder-' + index} style={styles.callPlaceholder}>
+            <Text style={styles.muted}>Ожидаем видео участников…</Text>
+          </View>
+        ))}
+        {!tracks.length ? <Text style={styles.muted}>Вы подключены. Ожидаем участников…</Text> : null}
+      </ScrollView>
+      <View style={styles.callControls}>
+        <Pressable style={styles.callControl} onPress={() => { void toggleMic(); }}>
+          <Text style={styles.callControlText}>{micEnabled ? 'Микрофон выкл.' : 'Микрофон вкл.'}</Text>
+        </Pressable>
+        <Pressable style={styles.callControl} onPress={() => { void toggleCamera(); }}>
+          <Text style={styles.callControlText}>{cameraEnabled ? 'Камера выкл.' : 'Камера вкл.'}</Text>
+        </Pressable>
+        <Pressable style={styles.callHangup} onPress={() => { void leave(); }}>
+          <Text style={styles.callHangupText}>Завершить</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 export default function App() {
