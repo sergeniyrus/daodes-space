@@ -99,8 +99,11 @@ export async function createMobileQrChallenge(): Promise<MobileQrChallenge> {
   return request<MobileQrChallenge>('/auth/qr/mobile', { method: 'POST' });
 }
 
-export async function completeMobileQrChallenge(challengeId: string, browserKey: string): Promise<LoginResponse | { status: 'pending' }> {
-  return request<LoginResponse | { status: 'pending' }>(`/auth/qr/mobile/${challengeId}/complete`, {
+export type MobileQrLoginResponse = Omit<LoginResponse, 'status'> & { status: 'authenticated' };
+
+export async function completeMobileQrChallenge(challengeId: string, browserKey: string): Promise<MobileQrLoginResponse | { status: 'pending' }> {
+  return request<MobileQrLoginResponse | { status: 'pending' }>(`/auth/qr/mobile/${challengeId}/complete`, {
+    method: 'POST',
     headers: { 'X-QR-Browser-Key': browserKey },
   });
 }
