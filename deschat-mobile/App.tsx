@@ -491,6 +491,8 @@ export default function App() {
           setDeviceId(savedIdentity.deviceId);
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
+          setMnemonic('');
+          setPassphrase('');
           setScreen('chats');
           return;
         }
@@ -576,8 +578,7 @@ export default function App() {
       challengeBytes = openSeedChallenge(challenge, accountSecret);
       const result = await completeSeedLogin(challenge.challenge_id, publicKey, encodeBase64(challengeBytes), 'DAODES DESChat Android');
       await saveAccessToken(result.access_token);
-      setMnemonic('');
-      setPassphrase('');
+      setAccountSecret(accountSecret.slice());
       await activateSession(result.access_token, result.user);
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось войти по Seed v2.');
