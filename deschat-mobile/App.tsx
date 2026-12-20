@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import QRCode from 'react-native-qrcode-svg';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -73,6 +74,8 @@ import {
   login,
   requestSeedLoginChallenge,
   completeSeedLogin,
+  createMobileQrChallenge,
+  completeMobileQrChallenge,
   logout,
   markConversationRead,
   markNotificationRead,
@@ -140,7 +143,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
+type Screen = 'login' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -436,6 +439,7 @@ export default function App() {
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [authMode, setAuthMode] = useState<'password' | 'seed'>('password');
+  const [mobileQr, setMobileQr] = useState<{ challenge_id: string; browser_key: string; confirm_url: string; expires_at: string } | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
@@ -535,6 +539,29 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (screen !== 'qrLogin' || !mobileQr) return;
+    let active = true;
+    let checking = false;
+    const poll = async () => {
+      if (checking || !active) return;
+      checking = true;
+      try {
+        const result = await completeMobileQrChallenge(mobileQr.challenge_id, mobileQr.browser_key);
+        if (!active || result.status === 'pending') return;
+        await saveAccessToken(result.access_token);
+        setMobileQr(null);
+        await activateSession(result.access_token, result.user);
+      } catch (exception) {
+        if (active) setError(exception instanceof Error ? exception.message : 'Ошибка подтверждения QR-входа.');
+      } finally {
+        checking = false;
+      }
+    };
+    const interval = setInterval(poll, 2500);
+    return () => { active = false; clearInterval(interval); };
+  }, [screen, mobileQr]);
+
   const handleSeedLogin = async () => {
     setError('');
     setNotice('');
@@ -556,6 +583,20 @@ export default function App() {
     } finally {
       accountSecret?.fill(0);
       challengeBytes?.fill(0);
+      setBusy(false);
+    }
+  };
+
+  const handleStartMobileQrLogin = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const challenge = await createMobileQrChallenge();
+      setMobileQr(challenge);
+      setScreen('qrLogin');
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось создать QR-запрос.');
+    } finally {
       setBusy(false);
     }
   };
@@ -2108,6 +2149,25 @@ export default function App() {
     return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подключаем защищённую сессию…</Text></View>;
   }
 
+  if (screen === 'qrLogin' && mobileQr) {
+    return (
+      <View style={styles.scanScreen}>
+        <Pressable onPress={() => { setMobileQr(null); setScreen('login'); }} style={styles.backButton}>
+          <Text style={styles.backText}>‹ Назад ко входу</Text>
+        </Pressable>
+        <View style={styles.qrLoginPanel}>
+          <Text style={styles.eyebrow}>БЕЗОПАСНЫЙ ВХОД ПО QR</Text>
+          <Text style={styles.heading}>Подтвердите вход</Text>
+          <Text style={styles.bodyText}>Откройте камеру на другом устройстве, где уже выполнен вход в DAODES, отсканируйте код и подтвердите запрос. Не подтверждайте незнакомые устройства.</Text>
+          <View style={styles.qrCodeFrame}><QRCode value={mobileQr.confirm_url} size={224} backgroundColor="#FFFFFF" color="#0B0C18" /></View>
+          <Text style={styles.qrUrl} selectable>{mobileQr.confirm_url}</Text>
+          <Text style={styles.authHint}>Запрос одноразовый и действует 2 минуты. Приложение автоматически завершит вход после подтверждения.</Text>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </View>
+      </View>
+    );
+  }
+
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
@@ -2830,11 +2890,14 @@ export default function App() {
           <Text style={styles.loginSubtitle}>Защищённая связь. Ваши ключи остаются у вас.</Text>
         </View>
         <View style={styles.authModeRow}>
+          <Pressable style={styles.authModeButton} onPress={handleStartMobileQrLogin} disabled={busy}>
+            <Text style={[styles.authModeText, styles.qrModeText]}>QR-вход</Text>
+          </Pressable>
           <Pressable style={[styles.authModeButton, authMode === 'seed' ? styles.authModeButtonActive : null]} onPress={() => { setAuthMode('seed'); setError(''); }}>
             <Text style={[styles.authModeText, authMode === 'seed' ? styles.authModeTextActive : null]}>Seed-фраза</Text>
           </Pressable>
           <Pressable style={[styles.authModeButton, authMode === 'password' ? styles.authModeButtonActive : null]} onPress={() => { setAuthMode('password'); setError(''); }}>
-            <Text style={[styles.authModeText, authMode === 'password' ? styles.authModeTextActive : null]}>Логин и пароль</Text>
+            <Text style={[styles.authModeText, authMode === 'password' ? styles.authModeTextActive : null]}>Пароль</Text>
           </Pressable>
         </View>
         <View style={styles.card}>
@@ -2872,6 +2935,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  qrLoginPanel: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 22, marginTop: 16 },
+  qrCodeFrame: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 18, marginVertical: 22 },
+  qrUrl: { color: colors.cyan, fontSize: 10, textAlign: 'center', marginTop: 6 },
+  qrModeText: { color: colors.cyan },
   authBrandPanel: { alignItems: 'center', paddingTop: 16, paddingBottom: 26 },
   authBrandRing: { width: 112, height: 112, borderRadius: 56, borderWidth: 3, borderColor: colors.cyan, alignItems: 'center', justifyContent: 'center', marginBottom: 18, shadowColor: colors.cyan, shadowOpacity: 0.25, shadowRadius: 18, elevation: 8 },
   authBrandGlyph: { width: 76, height: 76, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
