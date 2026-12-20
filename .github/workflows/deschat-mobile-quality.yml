@@ -4,15 +4,28 @@ on:
   push:
     branches:
       - feature/deschat-reliability-foundation
+      - feature/deschat-brand-auth-rebuild
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
+      - 'app/Http/Controllers/Auth/QrLoginController.php'
+      - 'app/Http/Controllers/Api/Messenger/**'
+      - 'routes/api.php'
+      - 'resources/views/auth/qr-confirm.blade.php'
+      - 'tests/Feature/MessengerApiAuthenticationTest.php'
+      - 'tests/Feature/PrimaryAccountQrLoginTest.php'
   pull_request:
     branches:
       - main
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
+      - 'app/Http/Controllers/Auth/QrLoginController.php'
+      - 'app/Http/Controllers/Api/Messenger/**'
+      - 'routes/api.php'
+      - 'resources/views/auth/qr-confirm.blade.php'
+      - 'tests/Feature/MessengerApiAuthenticationTest.php'
+      - 'tests/Feature/PrimaryAccountQrLoginTest.php'
   workflow_dispatch:
 
 concurrency:
