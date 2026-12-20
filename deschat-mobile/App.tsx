@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -2884,7 +2885,7 @@ export default function App() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
         <View style={styles.authBrandPanel}>
-          <View style={styles.authBrandRing}><View style={styles.authBrandGlyph}><Text style={styles.authBrandGlyphText}>D</Text></View></View>
+          <View style={styles.authBrandRing}><Svg width={112} height={112} viewBox="0 0 512 512"><Circle cx="256" cy="256" r="184" fill="none" stroke={colors.cyan} strokeWidth="14" opacity={0.85} /><Path d="M330 133H225c-69 0-116 48-116 123v1c0 75 47 123 116 123h105v-55H229c-39 0-63-25-63-68v-1c0-43 24-68 63-68h101z" fill={colors.accent} /><Path d="M278 188h56v136h-56z" fill={colors.cyan} /></Svg></View>
           <Text style={styles.loginTitle}>DAODES</Text>
           <Text style={styles.authProductName}>DESCHAT</Text>
           <Text style={styles.loginSubtitle}>Защищённая связь. Ваши ключи остаются у вас.</Text>
@@ -2940,9 +2941,7 @@ const styles = StyleSheet.create({
   qrUrl: { color: colors.cyan, fontSize: 10, textAlign: 'center', marginTop: 6 },
   qrModeText: { color: colors.cyan },
   authBrandPanel: { alignItems: 'center', paddingTop: 16, paddingBottom: 26 },
-  authBrandRing: { width: 112, height: 112, borderRadius: 56, borderWidth: 3, borderColor: colors.cyan, alignItems: 'center', justifyContent: 'center', marginBottom: 18, shadowColor: colors.cyan, shadowOpacity: 0.25, shadowRadius: 18, elevation: 8 },
-  authBrandGlyph: { width: 76, height: 76, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  authBrandGlyphText: { color: colors.background, fontSize: 48, fontWeight: '900', letterSpacing: -4 },
+  authBrandRing: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', marginBottom: 18, shadowColor: colors.cyan, shadowOpacity: 0.25, shadowRadius: 18, elevation: 8 },
   authProductName: { color: colors.cyan, fontSize: 14, fontWeight: '900', letterSpacing: 5, marginTop: 3 },
   authModeRow: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 14, padding: 4, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
   authModeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 8 },
