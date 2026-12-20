@@ -6,6 +6,7 @@ on:
       - main
       - feature/messenger-ux-refresh
       - feature/deschat-reliability-foundation
+      - feature/deschat-brand-auth-rebuild
     paths:
       - 'app/Http/Controllers/Chat*.php'
       - 'app/Http/Controllers/MessageController.php'
@@ -20,6 +21,19 @@ on:
       - 'routes/api.php'
       - 'routes/web.php'
       - 'tests/Feature/Messenger*.php'
+      - 'tests/Feature/PrimaryAccountQrLoginTest.php'
+      - 'resources/views/auth/qr-confirm.blade.php'
+      - '.github/workflows/messenger-quality.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/Http/Controllers/Auth/QrLoginController.php'
+      - 'app/Http/Controllers/Api/Messenger/**'
+      - 'routes/api.php'
+      - 'resources/views/auth/qr-confirm.blade.php'
+      - 'tests/Feature/MessengerApiAuthenticationTest.php'
+      - 'tests/Feature/PrimaryAccountQrLoginTest.php'
       - '.github/workflows/messenger-quality.yml'
   workflow_dispatch:
 
