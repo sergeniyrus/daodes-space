@@ -442,6 +442,59 @@ class MessengerApiAuthenticationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_user_can_sign_in_with_seed_v2_proof_without_sending_the_mnemonic(): void
+    {
+        $user = $this->createUser();
+        $accountSecret = random_bytes(SODIUM_CRYPTO_BOX_SECRETKEYBYTES);
+        $accountPublic = sodium_crypto_scalarmult_base($accountSecret);
+        $publicKey = base64_encode($accountPublic);
+        $user->profile()->create([
+            'public_key' => $publicKey,
+            'seed_version' => 2,
+        ]);
+
+        $challenge = $this->postJson('/api/messenger/v1/auth/seed/challenge', [
+            'public_key' => $publicKey,
+        ])->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->json();
+
+        $clientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            $accountSecret,
+            base64_decode($challenge['server_public_key'])
+        );
+        $proof = sodium_crypto_box_open(
+            base64_decode($challenge['encrypted_challenge']),
+            base64_decode($challenge['nonce']),
+            $clientKeypair
+        );
+        $this->assertNotFalse($proof);
+
+        $completed = $this->postJson('/api/messenger/v1/auth/seed/verify', [
+            'challenge_id' => $challenge['challenge_id'],
+            'public_key' => $publicKey,
+            'challenge_response' => base64_encode($proof),
+            'device_name' => 'DESChat Seed test',
+        ])->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('user.id', $user->id);
+
+        $token = $completed->json('access_token');
+        $this->assertNotEmpty($token);
+
+        Auth::forgetGuards();
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/me')
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->postJson('/api/messenger/v1/auth/seed/verify', [
+            'challenge_id' => $challenge['challenge_id'],
+            'public_key' => $publicKey,
+            'challenge_response' => base64_encode($proof),
+        ])->assertStatus(410);
+    }
+
     private function createUser(): User
     {
         $user = new User();
