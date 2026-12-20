@@ -58,6 +58,34 @@ export async function login(
   });
 }
 
+export type SeedLoginChallenge = {
+  status: 'success';
+  challenge_id: string;
+  encrypted_challenge: string;
+  nonce: string;
+  server_public_key: string;
+  expires_in: number;
+};
+
+export async function requestSeedLoginChallenge(publicKey: string): Promise<SeedLoginChallenge> {
+  return request<SeedLoginChallenge>('/auth/seed/challenge', {
+    method: 'POST',
+    body: { public_key: publicKey },
+  });
+}
+
+export async function completeSeedLogin(
+  challengeId: string,
+  publicKey: string,
+  challengeResponse: string,
+  deviceName: string,
+): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/seed/verify', {
+    method: 'POST',
+    body: { challenge_id: challengeId, public_key: publicKey, challenge_response: challengeResponse, device_name: deviceName },
+  });
+}
+
 export async function getMe(token: string): Promise<MessengerUser> {
   const data = await request<{ user: MessengerUser }>('/me', { token });
   return data.user;
