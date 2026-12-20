@@ -71,6 +71,8 @@ import {
   updateModerationReport,
   uploadEncryptedStory,
   login,
+  requestSeedLoginChallenge,
+  completeSeedLogin,
   logout,
   markConversationRead,
   markNotificationRead,
@@ -159,14 +161,15 @@ async function cleanupTemporaryPlaintextFiles() {
 }
 
 const colors = {
-  background: '#090D14',
-  surface: '#111A25',
-  surfaceRaised: '#182433',
-  border: '#29394A',
-  text: '#F3F7FA',
-  muted: '#91A2B3',
-  accent: '#C9F36A',
-  danger: '#FF8B8B',
+  background: '#0B0C18',
+  surface: '#151827',
+  surfaceRaised: '#20243A',
+  border: '#343A55',
+  text: '#F7F8FC',
+  muted: '#A8AEC2',
+  accent: '#FFD700',
+  cyan: '#00E5D4',
+  danger: '#FF777F',
 };
 
 function displayMessageText(plaintext: string, messageType: string): string {
@@ -432,6 +435,7 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
+  const [authMode, setAuthMode] = useState<'password' | 'seed'>('password');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
@@ -527,6 +531,31 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось войти.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSeedLogin = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    let accountSecret: Uint8Array | null = null;
+    let challengeBytes: Uint8Array | null = null;
+    try {
+      accountSecret = deriveAccountSecret(mnemonic, passphrase);
+      const publicKey = encodeBase64(nacl.scalarMult.base(accountSecret));
+      const challenge = await requestSeedLoginChallenge(publicKey);
+      challengeBytes = openSeedChallenge(challenge, accountSecret);
+      const result = await completeSeedLogin(challenge.challenge_id, publicKey, encodeBase64(challengeBytes), 'DAODES DESChat Android');
+      await saveAccessToken(result.access_token);
+      setMnemonic('');
+      setPassphrase('');
+      await activateSession(result.access_token, result.user);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось войти по Seed v2.');
+    } finally {
+      accountSecret?.fill(0);
+      challengeBytes?.fill(0);
       setBusy(false);
     }
   };
@@ -2794,27 +2823,66 @@ export default function App() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandMarkLarge}><Text style={styles.brandMarkLargeText}>D</Text></View>
-        <Text style={styles.loginTitle}>DESChat</Text>
-        <Text style={styles.loginSubtitle}>Ваши разговоры. Ваши ключи. Ваш контроль.</Text>
-        <View style={styles.card}>
-          <Text style={styles.eyebrow}>ВХОД В DAODES</Text>
-          <Text style={styles.fieldLabel}>Логин</Text>
-          <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин DAODES" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
-          <Text style={styles.fieldLabel}>Пароль</Text>
-          <TextInput value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} onSubmitEditing={handleLogin} />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={[styles.primaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
-            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Войти безопасно</Text>}
+        <View style={styles.authBrandPanel}>
+          <View style={styles.authBrandRing}><View style={styles.authBrandGlyph}><Text style={styles.authBrandGlyphText}>D</Text></View></View>
+          <Text style={styles.loginTitle}>DAODES</Text>
+          <Text style={styles.authProductName}>DESCHAT</Text>
+          <Text style={styles.loginSubtitle}>Защищённая связь. Ваши ключи остаются у вас.</Text>
+        </View>
+        <View style={styles.authModeRow}>
+          <Pressable style={[styles.authModeButton, authMode === 'seed' ? styles.authModeButtonActive : null]} onPress={() => { setAuthMode('seed'); setError(''); }}>
+            <Text style={[styles.authModeText, authMode === 'seed' ? styles.authModeTextActive : null]}>Seed-фраза</Text>
+          </Pressable>
+          <Pressable style={[styles.authModeButton, authMode === 'password' ? styles.authModeButtonActive : null]} onPress={() => { setAuthMode('password'); setError(''); }}>
+            <Text style={[styles.authModeText, authMode === 'password' ? styles.authModeTextActive : null]}>Логин и пароль</Text>
           </Pressable>
         </View>
-        <Text style={styles.footer}>Токен и ключ устройства хранятся в защищённом хранилище.</Text>
+        <View style={styles.card}>
+          {authMode === 'seed' ? (
+            <>
+              <Text style={styles.eyebrow}>ВХОД С ПОМОЩЬЮ DAODES SEED V2</Text>
+              <Text style={styles.bodyText}>Введите 24 слова восстановления и секретную passphrase. Проверка выполняется на устройстве через одноразовый криптографический challenge. Секреты не отправляются серверу.</Text>
+              <Text style={styles.fieldLabel}>24 слова Seed</Text>
+              <TextInput value={mnemonic} onChangeText={setMnemonic} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
+              <Text style={styles.fieldLabel}>Секретная passphrase</Text>
+              <TextInput value={passphrase} onChangeText={setPassphrase} placeholder="Ваша passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+              <Pressable style={[styles.primaryButton, busy || !mnemonic.trim() || !passphrase.trim() ? styles.disabledButton : null]} onPress={handleSeedLogin} disabled={busy || !mnemonic.trim() || !passphrase.trim()}>
+                {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Войти по Seed v2</Text>}
+              </Pressable>
+              <Text style={styles.authHint}>Доступно для аккаунтов с уже настроенным Seed v2. Для первичной настройки используйте вход по паролю.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.eyebrow}>ВХОД В АККАУНТ DAODES</Text>
+              <Text style={styles.fieldLabel}>Логин</Text>
+              <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин DAODES" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+              <Text style={styles.fieldLabel}>Пароль</Text>
+              <TextInput value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} onSubmitEditing={handleLogin} />
+              <Pressable style={[styles.primaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
+                {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Войти безопасно</Text>}
+              </Pressable>
+            </>
+          )}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </View>
+        <Text style={styles.footer}>Шифрование выполняется на устройстве. Сервер не получает Seed-фразу или закрытые ключи.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  authBrandPanel: { alignItems: 'center', paddingTop: 16, paddingBottom: 26 },
+  authBrandRing: { width: 112, height: 112, borderRadius: 56, borderWidth: 3, borderColor: colors.cyan, alignItems: 'center', justifyContent: 'center', marginBottom: 18, shadowColor: colors.cyan, shadowOpacity: 0.25, shadowRadius: 18, elevation: 8 },
+  authBrandGlyph: { width: 76, height: 76, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  authBrandGlyphText: { color: colors.background, fontSize: 48, fontWeight: '900', letterSpacing: -4 },
+  authProductName: { color: colors.cyan, fontSize: 14, fontWeight: '900', letterSpacing: 5, marginTop: 3 },
+  authModeRow: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 14, padding: 4, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
+  authModeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 8 },
+  authModeButtonActive: { backgroundColor: '#292A38', borderWidth: 1, borderColor: colors.accent },
+  authModeText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  authModeTextActive: { color: colors.accent },
+  authHint: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 14 },
   recoveryCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
   recoveryDetail: { backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 14, marginTop: 16 },
   welcome: { color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: '800', marginBottom: 10 },
