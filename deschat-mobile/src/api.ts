@@ -112,6 +112,25 @@ export type DeviceChallenge = {
   expires_in: number;
 };
 
+export async function createSeedLoginChallenge(publicKey: string): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/auth/seed/challenge', {
+    method: 'POST',
+    body: { public_key: publicKey },
+  });
+}
+
+export async function completeSeedLogin(payload: {
+  challenge_id: string;
+  public_key: string;
+  challenge_response: string;
+  device_name: string;
+}): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/seed/login', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
 export type DeviceBackup = {
   status: 'success';
   device_uuid: string;
