@@ -103,37 +103,28 @@ class QrLoginController extends Controller
         $browserKey = (string) $request->header('X-QR-Browser-Key', '');
         abort_unless(strlen($browserKey) === 64, 404);
 
+        $record = DB::table('web_qr_login_challenges')->where('id', $challenge)->first();
+        abort_unless($record && hash_equals((string) $record->browser_secret_hash, hash('sha256', $browserKey)), 404);
+
+        if (now()->greaterThanOrEqualTo($record->expires_at) || in_array($record->status, ['expired', 'consumed'], true)) {
+            return response()->json(['status' => 'expired'], 410);
+        }
+
+        if ($record->status !== 'approved' || !$record->approved_user_id) {
+            return response()->json(['status' => 'pending'], 202);
+        }
+
         $user = DB::transaction(function () use ($challenge, $browserKey) {
-            $record = DB::table('web_qr_login_challenges')
-                ->where('id', $challenge)
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$record
-                || !hash_equals((string) $record->browser_secret_hash, hash('sha256', $browserKey))
-                || $record->status !== 'approved'
-                || $record->consumed_at !== null
-                || now()->greaterThanOrEqualTo($record->expires_at)
-                || !$record->approved_user_id
-            ) {
-                return null;
-            }
-
+            $record = DB::table('web_qr_login_challenges')->where('id', $challenge)->lockForUpdate()->first();
+            if (!$record || !hash_equals((string) $record->browser_secret_hash, hash('sha256', $browserKey)) || $record->status !== 'approved' || $record->consumed_at !== null || now()->greaterThanOrEqualTo($record->expires_at) || !$record->approved_user_id) return null;
             $user = User::query()->find($record->approved_user_id);
             if (!$user) return null;
-
-            DB::table('web_qr_login_challenges')->where('id', $challenge)->update([
-                'status' => 'consumed',
-                'consumed_at' => now(),
-                'updated_at' => now(),
-            ]);
-
+            DB::table('web_qr_login_challenges')->where('id', $challenge)->update(['status' => 'consumed', 'consumed_at' => now(), 'updated_at' => now()]);
             return $user;
         });
 
         if (!$user) {
-            return response()->json(['status' => 'pending'], 202);
+            return response()->json(['status' => 'expired'], 410);
         }
 
         $token = $user->createToken('DAODES DESChat · QR', ['messenger:access']);
