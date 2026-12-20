@@ -86,6 +86,25 @@ export async function completeSeedLogin(
   });
 }
 
+export type MobileQrChallenge = {
+  status: 'pending';
+  challenge_id: string;
+  browser_key: string;
+  confirm_url: string;
+  expires_at: string;
+  expires_in: number;
+};
+
+export async function createMobileQrChallenge(): Promise<MobileQrChallenge> {
+  return request<MobileQrChallenge>('/auth/qr/mobile', { method: 'POST' });
+}
+
+export async function completeMobileQrChallenge(challengeId: string, browserKey: string): Promise<LoginResponse | { status: 'pending' }> {
+  return request<LoginResponse | { status: 'pending' }>(`/auth/qr/mobile/${challengeId}/complete`, {
+    headers: { 'X-QR-Browser-Key': browserKey },
+  });
+}
+
 export async function getMe(token: string): Promise<MessengerUser> {
   const data = await request<{ user: MessengerUser }>('/me', { token });
   return data.user;
