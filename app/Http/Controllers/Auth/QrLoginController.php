@@ -61,6 +61,96 @@ class QrLoginController extends Controller
         ]);
     }
 
+    /**
+     * Create a mobile sign-in request. A trusted browser session must approve it.
+     * The browser key is returned once and never stored in plaintext.
+     */
+    public function createMobileChallenge(Request $request): JsonResponse
+    {
+        DB::table('web_qr_login_challenges')->where('expires_at', '<', now()->subDay())->delete();
+
+        $challenge = (string) Str::uuid();
+        $browserKey = Str::random(64);
+        $expiresAt = now()->addSeconds(self::LIFETIME_SECONDS);
+
+        DB::table('web_qr_login_challenges')->insert([
+            'id' => $challenge,
+            'browser_secret_hash' => hash('sha256', $browserKey),
+            'browser_name' => 'DAODES DESChat · мобильный вход',
+            'remember' => true,
+            'status' => 'pending',
+            'expires_at' => $expiresAt,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'status' => 'pending',
+            'challenge_id' => $challenge,
+            'browser_key' => $browserKey,
+            'confirm_url' => route('login.qr.confirm', ['challenge' => $challenge]),
+            'expires_at' => $expiresAt->toIso8601String(),
+            'expires_in' => self::LIFETIME_SECONDS,
+        ]);
+    }
+
+    /**
+     * Complete a mobile QR login after a trusted web session approved the request.
+     * The browser key binds polling to the device that created the QR challenge.
+     */
+    public function completeMobileChallenge(Request $request, string $challenge): JsonResponse
+    {
+        $browserKey = (string) $request->header('X-QR-Browser-Key', '');
+        abort_unless(strlen($browserKey) === 64, 404);
+
+        $user = DB::transaction(function () use ($challenge, $browserKey) {
+            $record = DB::table('web_qr_login_challenges')
+                ->where('id', $challenge)
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$record
+                || !hash_equals((string) $record->browser_secret_hash, hash('sha256', $browserKey))
+                || $record->status !== 'approved'
+                || $record->consumed_at !== null
+                || now()->greaterThanOrEqualTo($record->expires_at)
+                || !$record->approved_user_id
+            ) {
+                return null;
+            }
+
+            $user = User::query()->find($record->approved_user_id);
+            if (!$user) return null;
+
+            DB::table('web_qr_login_challenges')->where('id', $challenge)->update([
+                'status' => 'consumed',
+                'consumed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $user;
+        });
+
+        if (!$user) {
+            return response()->json(['status' => 'pending'], 202);
+        }
+
+        $token = $user->createToken('DAODES DESChat · QR', ['messenger:access']);
+
+        return response()->json([
+            'status' => 'authenticated',
+            'token_type' => 'Bearer',
+            'access_token' => $token->plainTextToken,
+            'user' => [
+                'id' => (int) $user->id,
+                'name' => $user->name,
+                'public_key' => $user->profile?->public_key,
+                'seed_version' => (int) ($user->profile?->seed_version ?? 1),
+            ],
+        ]);
+    }
+
     public function details(Request $request, string $challenge): JsonResponse
     {
         $record = DB::table('web_qr_login_challenges')
