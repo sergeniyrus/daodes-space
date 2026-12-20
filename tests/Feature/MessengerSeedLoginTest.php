@@ -100,6 +100,17 @@ class MessengerSeedLoginTest extends TestCase
             ->assertJsonPath('message', 'Подтверждение Seed v2 недействительно или истекло.');
     }
 
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->name = 'deschat_seed_login_' . Str::uuid();
+        $user->password = 'correct-test-password';
+        $user->keyword = 'synthetic-deschat-seed-test';
+        $user->save();
+
+        return $user;
+    }
+
     public function test_seed_login_does_not_disclose_unknown_public_keys(): void
     {
         $response = $this->postJson('/api/messenger/v1/auth/seed/challenge', [
