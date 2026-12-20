@@ -188,6 +188,10 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
 
     Route::post('/auth/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
+    Route::post('/auth/seed/challenge', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\AuthController::class, 'seedChallenge'])
+        ->middleware('throttle:10,1')->name('auth.seed.challenge');
+    Route::post('/auth/seed/verify', [\\App\\Http\\Controllers\\Api\\Messenger\\V1\\AuthController::class, 'seedVerify'])
+        ->middleware('throttle:10,1')->name('auth.seed.verify');
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMessengerApiAbility::class])->group(function () {
         Route::get('/auth/qr/{challenge}', [\App\Http\Controllers\Auth\QrLoginController::class, 'details'])
