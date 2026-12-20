@@ -486,7 +486,7 @@ export default function App() {
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
           setScreen('chats');
-          return;
+          return true;
         }
         privateKey.fill(0);
       }
@@ -495,6 +495,7 @@ export default function App() {
     setDeviceId(null);
     setDevicePrivateKey(null);
     setScreen('setup');
+    return false;
   };
 
   useEffect(() => {
@@ -551,9 +552,11 @@ export default function App() {
         device_name: 'DAODES DESChat',
       });
       await saveAccessToken(result.access_token);
-      setMnemonic('');
-      setPassphrase('');
-      await activateSession(result.access_token, result.user);
+      const deviceReady = await activateSession(result.access_token, result.user);
+      if (deviceReady) {
+        setMnemonic('');
+        setPassphrase('');
+      }
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось войти по Seed v2.');
     } finally {
