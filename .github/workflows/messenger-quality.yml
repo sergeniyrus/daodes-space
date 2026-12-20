@@ -21,6 +21,9 @@ on:
       - 'routes/web.php'
       - 'tests/Feature/Messenger*.php'
       - '.github/workflows/messenger-quality.yml'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -73,6 +76,7 @@ jobs:
           php -l tests/Feature/MessengerChatSecurityTest.php
           php -l tests/Feature/MessengerDeviceEnrollmentTest.php
           php -l tests/Feature/MessengerApiAuthenticationTest.php
+          php -l tests/Feature/MessengerSeedLoginTest.php
           php -l routes/web.php
           php -l routes/api.php
           php -l config/broadcasting.php
