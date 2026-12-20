@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -2162,8 +2163,7 @@ export default function App() {
             <Text style={styles.backText}>‹ Способы входа</Text>
           </Pressable>
           <View style={styles.authBrand}>
-            <Text style={styles.authBrandName}>DAODES</Text>
-            <View style={styles.authBrandRule} />
+            <Image source={require('./assets/daodes-logo.jpg')} style={styles.authLogo} resizeMode="contain" />
             <Text style={styles.authBrandProduct}>DESChat</Text>
           </View>
           <View style={styles.card}>
@@ -2887,8 +2887,7 @@ export default function App() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
         <View style={styles.authBrand}>
-          <Text style={styles.authBrandName}>DAODES</Text>
-          <View style={styles.authBrandRule} />
+          <Image source={require('./assets/daodes-logo.jpg')} style={styles.authLogo} resizeMode="contain" />
           <Text style={styles.authBrandProduct}>DESChat</Text>
         </View>
         <Text style={styles.loginSubtitle}>Защищённые разговоры. Ваши ключи остаются вашими.</Text>
@@ -2941,10 +2940,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loginContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 30 },
   content: { paddingBottom: 40 },
-  authBrand: { alignItems: 'center', justifyContent: 'center', marginBottom: 14, paddingVertical: 18 },
-  authBrandName: { color: colors.text, fontSize: 30, fontWeight: '900', letterSpacing: 5 },
-  authBrandRule: { width: 82, height: 3, borderRadius: 2, backgroundColor: colors.accent, marginVertical: 10 },
-  authBrandProduct: { color: colors.gold, fontSize: 16, fontWeight: '800', letterSpacing: 3 },
+  authBrand: { alignItems: 'center', justifyContent: 'center', marginBottom: 14, paddingVertical: 8 },
+  authLogo: { width: 230, height: 154 },
+  authBrandProduct: { color: colors.gold, fontSize: 16, fontWeight: '800', letterSpacing: 3, marginTop: 2 },
   authHint: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 10 },
   authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24 },
   authDividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
