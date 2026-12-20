@@ -87,6 +87,7 @@ jobs:
           php -l tests/Feature/MessengerChatSecurityTest.php
           php -l tests/Feature/MessengerDeviceEnrollmentTest.php
           php -l tests/Feature/MessengerApiAuthenticationTest.php
+          php -l tests/Feature/PrimaryAccountQrLoginTest.php
           php -l routes/web.php
           php -l routes/api.php
           php -l config/broadcasting.php
@@ -135,7 +136,7 @@ jobs:
         run: |
           mkdir -p build/test-reports
           set -o pipefail
-          php artisan test --filter=Messenger --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
+          php artisan test --filter='Messenger|PrimaryAccountQrLogin' --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
 
       - name: Upload sanitized messenger test log
         if: always()
