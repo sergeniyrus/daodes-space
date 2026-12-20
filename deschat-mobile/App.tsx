@@ -33,6 +33,8 @@ import {
   getContacts,
   getDevicePublicKeys,
   createSeedChallenge,
+  createSeedLoginChallenge,
+  completeSeedLogin,
   createSeedMigrationChallenge,
   enrollDevice,
   getChatKey,
@@ -138,7 +140,7 @@ import {
   saveDeviceIdentity,
 } from './src/storage';
 
-type Screen = 'login' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
+type Screen = 'login' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -159,14 +161,15 @@ async function cleanupTemporaryPlaintextFiles() {
 }
 
 const colors = {
-  background: '#090D14',
-  surface: '#111A25',
-  surfaceRaised: '#182433',
-  border: '#29394A',
-  text: '#F3F7FA',
-  muted: '#91A2B3',
-  accent: '#C9F36A',
-  danger: '#FF8B8B',
+  background: '#0B1118',
+  surface: '#111B26',
+  surfaceRaised: '#172432',
+  border: '#2A3B4B',
+  text: '#E8F0F7',
+  muted: '#91A3B5',
+  accent: '#38C8DF',
+  gold: '#D7B76B',
+  danger: '#F07178',
 };
 
 function displayMessageText(plaintext: string, messageType: string): string {
@@ -527,6 +530,34 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'Не удалось войти.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSeedLogin = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    let secret: Uint8Array | null = null;
+    try {
+      secret = deriveAccountSecret(mnemonic, passphrase);
+      const publicKey = encodeBase64(nacl.scalarMult.base(secret));
+      const challenge = await createSeedLoginChallenge(publicKey);
+      const proof = openSeedChallenge(challenge, secret);
+      const result = await completeSeedLogin({
+        challenge_id: challenge.challenge_id,
+        public_key: publicKey,
+        challenge_response: encodeBase64(proof),
+        device_name: 'DAODES DESChat',
+      });
+      await saveAccessToken(result.access_token);
+      setMnemonic('');
+      setPassphrase('');
+      await activateSession(result.access_token, result.user);
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'Не удалось войти по Seed v2.');
+    } finally {
+      secret?.fill(0);
       setBusy(false);
     }
   };
@@ -2120,6 +2151,64 @@ export default function App() {
     );
   }
 
+  if (screen === 'seedLogin') {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
+            <Text style={styles.backText}>‹ Способы входа</Text>
+          </Pressable>
+          <View style={styles.authBrand}>
+            <Text style={styles.authBrandName}>DAODES</Text>
+            <View style={styles.authBrandRule} />
+            <Text style={styles.authBrandProduct}>DESChat</Text>
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>КРИПТОГРАФИЧЕСКАЯ АВТОРИЗАЦИЯ</Text>
+            <Text style={styles.heading}>Вход по Seed v2</Text>
+            <Text style={styles.bodyText}>Введите 24 слова восстановления и секретную passphrase. Они обрабатываются только на этом устройстве. Сервер получает только публичный ключ и одноразовое доказательство владения.</Text>
+            <Text style={styles.fieldLabel}>24 слова BIP-39</Text>
+            <TextInput
+              value={mnemonic}
+              onChangeText={setMnemonic}
+              placeholder="Введите 24 слова через пробел"
+              placeholderTextColor={colors.muted}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.input, styles.multiline]}
+              editable={!busy}
+              textContentType="none"
+            />
+            <Text style={styles.fieldLabel}>Секретная passphrase</Text>
+            <TextInput
+              value={passphrase}
+              onChangeText={setPassphrase}
+              placeholder="Ваша секретная passphrase"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.input}
+              editable={!busy}
+              textContentType="none"
+              onSubmitEditing={handleSeedLogin}
+            />
+            <Text style={styles.warning}>Не вводите Seed на чужом устройстве. Сотрудники DAODES никогда не запрашивают ваши слова или passphrase.</Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Pressable
+              style={[styles.primaryButton, busy || !mnemonic.trim() || !passphrase.trim() ? styles.disabledButton : null]}
+              onPress={handleSeedLogin}
+              disabled={busy || !mnemonic.trim() || !passphrase.trim()}
+            >
+              {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Проверить Seed и войти</Text>}
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
   if (screen === 'unlockSeed' && user && selectedConversation) {
     return (
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -2794,21 +2883,29 @@ export default function App() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandMarkLarge}><Text style={styles.brandMarkLargeText}>D</Text></View>
-        <Text style={styles.loginTitle}>DESChat</Text>
-        <Text style={styles.loginSubtitle}>Ваши разговоры. Ваши ключи. Ваш контроль.</Text>
+        <View style={styles.authBrand}>
+          <Text style={styles.authBrandName}>DAODES</Text>
+          <View style={styles.authBrandRule} />
+          <Text style={styles.authBrandProduct}>DESChat</Text>
+        </View>
+        <Text style={styles.loginSubtitle}>Защищённые разговоры. Ваши ключи остаются вашими.</Text>
         <View style={styles.card}>
-          <Text style={styles.eyebrow}>ВХОД В DAODES</Text>
-          <Text style={styles.fieldLabel}>Логин</Text>
-          <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин DAODES" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+          <Text style={styles.eyebrow}>БЕЗОПАСНЫЙ ВХОД</Text>
+          <Pressable style={styles.primaryButton} onPress={() => { setError(''); setScreen('seedLogin'); }} disabled={busy}>
+            <Text style={styles.primaryButtonText}>Войти по Seed v2</Text>
+          </Pressable>
+          <Text style={styles.authHint}>24 слова восстановления и секретная passphrase</Text>
+          <View style={styles.authDivider}><View style={styles.authDividerLine} /><Text style={styles.authDividerText}>ИЛИ ПО ПАРОЛЮ</Text><View style={styles.authDividerLine} /></View>
+          <Text style={styles.fieldLabel}>Логин DAODES</Text>
+          <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
           <Text style={styles.fieldLabel}>Пароль</Text>
-          <TextInput value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} onSubmitEditing={handleLogin} />
+          <TextInput value={password} onChangeText={setPassword} placeholder="Пароль аккаунта" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} onSubmitEditing={handleLogin} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={[styles.primaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
-            {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Войти безопасно</Text>}
+          <Pressable style={[styles.secondaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
+            {busy ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.secondaryButtonText}>Войти по логину и паролю</Text>}
           </Pressable>
         </View>
-        <Text style={styles.footer}>Токен и ключ устройства хранятся в защищённом хранилище.</Text>
+        <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -2821,7 +2918,7 @@ const styles = StyleSheet.create({
   nextTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 8 },
   folderFilters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 },
   folderChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: colors.surface },
-  folderChipActive: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  folderChipActive: { borderColor: colors.accent, backgroundColor: '#12313A' },
   folderChipText: { color: colors.text, fontSize: 11, fontWeight: '700' },
   conversationActions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 8 },
   callScreen: { flex: 1, backgroundColor: colors.background, paddingTop: 54, paddingHorizontal: 18 },
@@ -2841,8 +2938,14 @@ const styles = StyleSheet.create({
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loginContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 30 },
   content: { paddingBottom: 40 },
-  brandMarkLarge: { width: 76, height: 76, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 },
-  brandMarkLargeText: { color: colors.background, fontSize: 44, fontWeight: '900' },
+  authBrand: { alignItems: 'center', justifyContent: 'center', marginBottom: 14, paddingVertical: 18 },
+  authBrandName: { color: colors.text, fontSize: 30, fontWeight: '900', letterSpacing: 5 },
+  authBrandRule: { width: 82, height: 3, borderRadius: 2, backgroundColor: colors.accent, marginVertical: 10 },
+  authBrandProduct: { color: colors.gold, fontSize: 16, fontWeight: '800', letterSpacing: 3 },
+  authHint: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 10 },
+  authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24 },
+  authDividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  authDividerText: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   loginTitle: { color: colors.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
   loginSubtitle: { color: colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 34 },
   card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
@@ -2910,12 +3013,12 @@ const styles = StyleSheet.create({
   pollCard: { marginTop: 4, gap: 7 },
   pollQuestion: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 5 },
   pollOption: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 9 },
-  pollOptionSelected: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  pollOptionSelected: { borderColor: colors.accent, backgroundColor: '#12313A' },
   pollOptionText: { color: colors.text, fontSize: 12, flex: 1 },
   pollCount: { color: colors.accent, fontSize: 12, fontWeight: '800' },
   reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 8 },
   reactionChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
-  reactionMine: { borderColor: colors.accent, backgroundColor: '#26352B' },
+  reactionMine: { borderColor: colors.accent, backgroundColor: '#12313A' },
   reactionQuick: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, opacity: 0.8 },
   reactionText: { color: colors.text, fontSize: 10 },
   replyBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, marginBottom: 8, gap: 8 },
@@ -2936,7 +3039,7 @@ const styles = StyleSheet.create({
   metaLabel: { color: colors.muted, fontSize: 12 },
   metaValue: { color: colors.text, fontSize: 12, fontWeight: '700' },
   deviceChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, marginTop: 10 },
-  deviceChoiceActive: { borderColor: colors.accent, backgroundColor: '#1C2A30' },
+  deviceChoiceActive: { borderColor: colors.accent, backgroundColor: '#12313A' },
   dangerButton: { borderWidth: 1, borderColor: colors.danger, borderRadius: 10, padding: 10, alignSelf: 'flex-start', marginTop: 10 },
   dangerButtonText: { color: colors.danger, fontSize: 12, fontWeight: '800' },
   deviceName: { color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: 4 },
