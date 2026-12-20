@@ -98,6 +98,8 @@ class AuthController extends Controller
         $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($serverSecretKey, $publicKey);
         $encryptedChallenge = sodium_crypto_box($challenge, $nonce, $recipientKeypair);
 
+        RateLimiter::hit($throttleKey, 60);
+
         Cache::put('messenger:seed-login:' . $challengeId, [
             'user_id' => (int) $user->id,
             'public_key' => $validated['public_key'],
