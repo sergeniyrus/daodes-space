@@ -187,6 +187,54 @@ class PrimaryAccountQrLoginTest extends TestCase
         ]);
     }
 
+    public function test_native_deschat_can_sign_in_after_a_trusted_browser_approves_its_qr_code(): void
+    {
+        $created = $this->postJson('/api/messenger/v1/auth/qr/mobile')->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+        $this->assertSame(64, strlen($browserKey));
+
+        $user = $this->createUser();
+        $this->actingAs($user)
+            ->get(route('login.qr.confirm', ['challenge' => $challenge]))
+            ->assertOk()
+            ->assertSee('мобильное приложение DAODES DESChat');
+
+        $this->actingAs($user)
+            ->postJson(route('login.qr.approve', ['challenge' => $challenge]))
+            ->assertOk()
+            ->assertJsonPath('status', 'approved');
+
+        $completed = $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson('/api/messenger/v1/auth/qr/mobile/' . $challenge . '/complete')
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated')
+            ->assertJsonPath('user.id', $user->id);
+
+        $token = $completed->json('access_token');
+        $this->assertNotEmpty($token);
+
+        Auth::forgetGuards();
+        $this->withToken($token)
+            ->getJson('/api/messenger/v1/me')
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson('/api/messenger/v1/auth/qr/mobile/' . $challenge . '/complete')
+            ->assertStatus(410);
+    }
+
+    public function test_native_qr_login_rejects_an_invalid_browser_key(): void
+    {
+        $created = $this->postJson('/api/messenger/v1/auth/qr/mobile')->assertOk();
+        $challenge = $created->json('challenge_id');
+
+        $this->withHeader('X-QR-Browser-Key', str_repeat('x', 64))
+            ->postJson('/api/messenger/v1/auth/qr/mobile/' . $challenge . '/complete')
+            ->assertNotFound();
+    }
+
     private function createUser(): User
     {
         $user = new User();
