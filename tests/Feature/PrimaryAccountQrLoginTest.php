@@ -198,7 +198,7 @@ class PrimaryAccountQrLoginTest extends TestCase
         $this->actingAs($user)
             ->get(route('login.qr.confirm', ['challenge' => $challenge]))
             ->assertOk()
-            ->assertSee('мобильное приложение DAODES DESChat');
+            ->assertSee('в приложение DAODES DESChat');
 
         $this->actingAs($user)
             ->postJson(route('login.qr.approve', ['challenge' => $challenge]))
