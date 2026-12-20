@@ -56,7 +56,11 @@
         {{ $userName }}
     </div>
 
-    <p>Подтверждая запрос, вы войдёте в этот аккаунт DAODES в браузере на компьютере.</p>
+    @if (str_contains($browserName, 'мобильный вход'))
+        <p>Подтверждая запрос, вы разрешаете вход в приложение DAODES DESChat на другом устройстве.</p>
+    @else
+        <p>Подтверждая запрос, вы войдёте в этот аккаунт DAODES в браузере на компьютере.</p>
+    @endif
 
     <form method="POST" action="{{ route('login.qr.approve', ['challenge' => $challenge]) }}">
         @csrf
