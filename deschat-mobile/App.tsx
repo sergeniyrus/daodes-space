@@ -173,6 +173,44 @@ const colors = {
   danger: '#F07178',
 };
 
+function localizedError(message: string): string {
+  const value = message.trim();
+  if (!value) return 'Не удалось выполнить операцию. Повторите попытку.';
+  if (/[А-Яа-яЁё]/.test(value)) return value;
+  const normalized = value.toLowerCase();
+  if (normalized.includes('network request failed') || normalized.includes('network error')) return 'Нет соединения с сервером. Проверьте интернет и повторите попытку.';
+  if (normalized.includes('timeout') || normalized.includes('timed out')) return 'Сервер долго не отвечает. Повторите попытку позже.';
+  if (normalized.includes('unauthorized') || normalized.includes('unauthenticated')) return 'Сеанс завершён. Войдите в аккаунт снова.';
+  if (normalized.includes('forbidden') || normalized.includes('permission')) return 'Недостаточно прав для выполнения этого действия.';
+  if (normalized.includes('not found')) return 'Запрошенные данные не найдены.';
+  return 'Не удалось выполнить операцию. Проверьте подключение и повторите попытку.';
+}
+
+function translateMediaType(value: string): string {
+  const labels: Record<string, string> = { image: 'ФОТО', video: 'ВИДЕО', audio: 'АУДИО', file: 'ФАЙЛ' };
+  return labels[value.toLowerCase()] ?? 'ВЛОЖЕНИЕ';
+}
+
+function translateReportReason(value: string): string {
+  const labels: Record<string, string> = { spam: 'СПАМ', abuse: 'ОСКОРБЛЕНИЯ', harassment: 'ПРИТЕСНЕНИЕ', scam: 'МОШЕННИЧЕСТВО', inappropriate: 'НЕПРИЕМЛЕМОЕ', other: 'ДРУГОЕ' };
+  return labels[value.toLowerCase()] ?? 'ДРУГАЯ ПРИЧИНА';
+}
+
+function translateReportStatus(value: string): string {
+  const labels: Record<string, string> = { new: 'Новая', reviewing: 'На рассмотрении', resolved: 'Решена', rejected: 'Отклонена' };
+  return labels[value.toLowerCase()] ?? 'Неизвестный статус';
+}
+
+function translateMeetingResponse(value: string): string {
+  const labels: Record<string, string> = { accepted: 'Принято', pending: 'Ожидает ответа', maybe: 'Возможно', declined: 'Отклонено' };
+  return labels[value.toLowerCase()] ?? 'Нет ответа';
+}
+
+function translateScheduledStatus(value: string): string {
+  const labels: Record<string, string> = { pending: 'Ожидает отправки', failed: 'Ошибка отправки' };
+  return labels[value.toLowerCase()] ?? 'Неизвестный статус';
+}
+
 function displayMessageText(plaintext: string, messageType: string): string {
   if (messageType === 'media' || messageType === 'file') {
     try {
@@ -285,7 +323,7 @@ function NativeGroupCallScreen({
         await currentRoom.localParticipant.setMicrophoneEnabled(true);
         await currentRoom.localParticipant.setCameraEnabled(true);
       } catch (exception) {
-        onErrorRef.current(exception instanceof Error ? exception.message : 'Не удалось подключиться к защищённому звонку.');
+        onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
         onLeaveRef.current();
       }
     };
@@ -304,7 +342,7 @@ function NativeGroupCallScreen({
     return (
       <View style={styles.callScreen}>
         <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
-        <Text style={styles.callSubtitle}>E2EE · LiveKit · ключ текущего чата</Text>
+        <Text style={styles.callSubtitle}>Сквозное шифрование · защищённый групповой звонок</Text>
         <View style={styles.callWaiting}>
           <ActivityIndicator color={colors.accent} size="large" />
           <Text style={styles.muted}>Подготавливаем шифрование и подключаемся…</Text>
@@ -316,7 +354,7 @@ function NativeGroupCallScreen({
   return (
     <View style={styles.callScreen}>
       <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
-      <Text style={styles.callSubtitle}>E2EE · LiveKit</Text>
+      <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
       <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
         <NativeCallRoomContent onLeave={onLeave} />
       </LiveKitRoom>
@@ -530,7 +568,7 @@ export default function App() {
       setPassword('');
       await activateSession(result.access_token, result.user);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось войти.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось войти.');
     } finally {
       setBusy(false);
     }
@@ -559,7 +597,7 @@ export default function App() {
         setPassphrase('');
       }
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось войти по Seed v2.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось войти по Seed v2.');
     } finally {
       secret?.fill(0);
       setBusy(false);
@@ -626,7 +664,7 @@ export default function App() {
       secret.fill(0);
     } catch (exception) {
       secret?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось разблокировать старые ключи.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось разблокировать старые ключи.');
     } finally {
       setBusy(false);
     }
@@ -641,7 +679,7 @@ export default function App() {
       setBackupConfirmed(false);
       setError('');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать Seed v2.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать Seed v2.');
     }
   };
 
@@ -722,7 +760,7 @@ export default function App() {
     } catch (exception) {
       privateKey?.fill(0);
       secret?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось настроить защищённое устройство.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось настроить защищённое устройство.');
     } finally {
       setBusy(false);
     }
@@ -786,7 +824,7 @@ export default function App() {
         if (hasAccountEnvelope && !activeAccountSecret) {
           setSelectedConversation(conversation);
           setScreen('unlockSeed');
-          setError('Для старых сообщений нужен Seed v2. Введите 24 слова и passphrase; они останутся только в памяти устройства.');
+          setError('Для старых сообщений нужен Seed v2. Введите 24 слова и секретную фразу; они останутся только в памяти устройства.');
           return;
         }
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
@@ -814,7 +852,7 @@ export default function App() {
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
     } catch (exception) {
-      const message = exception instanceof Error ? exception.message : 'Не удалось открыть переписку.';
+      const message = exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть переписку.';
       const normalized = message.toLowerCase();
       const missingKey = normalized.includes('encrypted key for this device')
         || normalized.includes('нет ключа текущей версии чата');
@@ -827,11 +865,11 @@ export default function App() {
           setScreen('keyRecovery');
         } catch {
           setRecoveryStatus(null);
-          setError(message);
+          setError(localizedError(message));
           setScreen('keyRecovery');
         }
       } else {
-        setError(message);
+        setError(localizedError(message));
       }
     } finally {
       setBusy(false);
@@ -844,7 +882,7 @@ export default function App() {
       setRecoveryStatus(await getDeviceRecoveryStatus(token, deviceId));
       setError('');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось проверить источники восстановления.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось проверить источники восстановления.');
     }
   };
 
@@ -866,7 +904,7 @@ export default function App() {
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось обновить сообщения.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить сообщения.');
     }
   };
 
@@ -950,7 +988,7 @@ export default function App() {
       const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys));
       setMessages(previous => [...decoded, ...previous]);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить историю.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю.');
     } finally {
       setLoadingOlder(false);
     }
@@ -987,7 +1025,7 @@ export default function App() {
       setRotationRequired(false);
       setNotice('Ключ чата обновлён для всех активных устройств.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось обновить ключ чата.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить ключ чата.');
     } finally {
       setBusy(false);
     }
@@ -1020,7 +1058,7 @@ export default function App() {
       });
     } catch (exception) {
       decrypted?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть вложение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть вложение.');
     } finally {
       setBusy(false);
     }
@@ -1037,7 +1075,7 @@ export default function App() {
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть тему.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть тему.');
     } finally {
       setBusy(false);
     }
@@ -1052,7 +1090,7 @@ export default function App() {
       setTopicPanelOpen(false);
       await handleSelectTopic(topic.id);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать тему.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать тему.');
     }
   };
 
@@ -1082,7 +1120,7 @@ export default function App() {
       await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
       setNotice('Встреча создана. Участники могут принять приглашение.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать встречу.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать встречу.');
     } finally {
       setBusy(false);
     }
@@ -1094,7 +1132,7 @@ export default function App() {
       await respondToMeeting(token, meeting.id, response);
       await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось обновить ответ на приглашение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить ответ на приглашение.');
     }
   };
 
@@ -1104,7 +1142,7 @@ export default function App() {
       await deleteMeeting(token, meetingId);
       await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отменить встречу.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отменить встречу.');
     }
   };
 
@@ -1134,7 +1172,7 @@ export default function App() {
         chatKey: key.slice(),
       });
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось начать защищённый звонок.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать защищённый звонок.');
     } finally {
       setBusy(false);
     }
@@ -1156,7 +1194,7 @@ export default function App() {
         chatKey: key.slice(),
       });
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось подключиться к встрече.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к встрече.');
     } finally {
       setBusy(false);
     }
@@ -1188,7 +1226,7 @@ export default function App() {
       await refreshScheduledMessages(selectedConversation.id, token, chatKeys);
       setNotice('Сообщение добавлено в очередь отправки.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось запланировать сообщение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось запланировать сообщение.');
     } finally {
       setBusy(false);
     }
@@ -1200,7 +1238,7 @@ export default function App() {
       await deleteScheduledMessage(token, selectedConversation.id, id);
       await refreshScheduledMessages(selectedConversation.id, token, chatKeys);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось удалить отложенное сообщение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось удалить отложенное сообщение.');
     }
   };
 
@@ -1239,7 +1277,7 @@ export default function App() {
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать опрос.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать опрос.');
     } finally {
       setBusy(false);
     }
@@ -1258,7 +1296,7 @@ export default function App() {
       const result = await votePoll(token, messageId, nextOptions);
       setPollResults(previous => new Map(previous).set(messageId, result));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось проголосовать.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось проголосовать.');
     }
   };
 
@@ -1268,7 +1306,7 @@ export default function App() {
       const result = await closePoll(token, messageId);
       setPollResults(previous => new Map(previous).set(messageId, result));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось закрыть опрос.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось закрыть опрос.');
     }
   };
 
@@ -1292,7 +1330,7 @@ export default function App() {
       await reportMessage(token, selectedConversation.id, message.id, message.plaintext, reason);
       setNotice('Жалоба отправлена модераторам. Текст сообщения передан для рассмотрения.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить жалобу.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить жалобу.');
     }
   };
 
@@ -1312,7 +1350,7 @@ export default function App() {
         return updated;
       });
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось удалить сообщение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось удалить сообщение.');
     }
   };
 
@@ -1335,7 +1373,7 @@ export default function App() {
         return updated;
       });
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось изменить закрепление.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить закрепление.');
     }
   };
 
@@ -1347,7 +1385,7 @@ export default function App() {
         message.id === messageId ? { ...message, reactions: result.reactions } : message,
       ));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
   };
 
@@ -1411,7 +1449,7 @@ export default function App() {
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить вложение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
       setBusy(false);
     }
@@ -1440,7 +1478,7 @@ export default function App() {
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить сообщение.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить сообщение.');
     } finally {
       setBusy(false);
     }
@@ -1454,7 +1492,7 @@ export default function App() {
       setStories(await getStories(token, deviceId));
       setScreen('stories');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить истории.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить истории.');
     } finally {
       setBusy(false);
     }
@@ -1468,7 +1506,7 @@ export default function App() {
       setChannelStories(await getChannelStories(token, deviceId, selectedConversation.id));
       setScreen('channelStories');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить истории канала.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить истории канала.');
     } finally {
       setBusy(false);
     }
@@ -1505,7 +1543,7 @@ export default function App() {
       await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История канала · ${story.publisher_name || story.author_name}` });
     } catch (exception) {
       plaintext?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть историю канала.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю канала.');
     } finally {
       storyKey?.fill(0);
       setBusy(false);
@@ -1560,7 +1598,7 @@ export default function App() {
       originalBytes?.fill(0);
       encryptedStoryBytes?.fill(0);
       storyKey?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось опубликовать историю канала.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось опубликовать историю канала.');
     } finally {
       setBusy(false);
     }
@@ -1572,7 +1610,7 @@ export default function App() {
       await reactToChannelStory(token, deviceId, selectedConversation.id, story.id, reaction);
       setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
   };
 
@@ -1628,7 +1666,7 @@ export default function App() {
       originalBytes?.fill(0);
       encryptedStoryBytes?.fill(0);
       storyKey?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать историю.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать историю.');
     } finally {
       setBusy(false);
     }
@@ -1667,7 +1705,7 @@ export default function App() {
       await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История · ${story.author_name}` });
     } catch (exception) {
       plaintext?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть историю.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю.');
     } finally {
       storyKey?.fill(0);
       setBusy(false);
@@ -1680,7 +1718,7 @@ export default function App() {
       await reactToStory(token, deviceId, story.id, reaction);
       setStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить реакцию.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
   };
 
@@ -1696,7 +1734,7 @@ export default function App() {
       setModerationReports(await getModerationReports(token, selectedConversation.id));
       setScreen('moderation');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить жалобы.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить жалобы.');
     } finally {
       setBusy(false);
     }
@@ -1708,7 +1746,7 @@ export default function App() {
       await updateModerationReport(token, selectedConversation.id, report.id, status);
       setModerationReports(previous => previous.map(item => item.id === report.id ? { ...item, status, handler_name: user?.name || item.handler_name } : item));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось обновить жалобу.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить жалобу.');
     }
   };
 
@@ -1721,7 +1759,7 @@ export default function App() {
       setNotifications(result.notifications);
       setScreen('notifications');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить уведомления.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить уведомления.');
     } finally {
       setBusy(false);
     }
@@ -1739,7 +1777,7 @@ export default function App() {
         if (conversation) await openConversation(conversation);
       }
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть уведомление.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть уведомление.');
     }
   };
 
@@ -1751,7 +1789,7 @@ export default function App() {
       setDevices(await getDevices(token));
       setScreen('devices');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить устройства.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить устройства.');
     } finally {
       setBusy(false);
     }
@@ -1771,7 +1809,7 @@ export default function App() {
       secret.fill(0);
     } catch (exception) {
       secret?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось проверить Seed v2.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось проверить Seed v2.');
     }
   };
 
@@ -1813,7 +1851,7 @@ export default function App() {
       }
       setNotice(`Ключи переданы для ${transferred} из ${prepared.length} чатов. На целевом устройстве обновите список диалогов.`);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось передать ключи устройству.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось передать ключи устройству.');
     } finally {
       setBusy(false);
     }
@@ -1837,7 +1875,7 @@ export default function App() {
       setDevices(await getDevices(token));
       setNotice('Устройство отозвано. В затронутых чатах потребуется обновить ключи.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отозвать устройство.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отозвать устройство.');
     } finally {
       setBusy(false);
     }
@@ -1850,7 +1888,7 @@ export default function App() {
       await setChatFavorite(token, conversation.id, next);
       setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, is_favorite: next } : item));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось изменить избранное.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить избранное.');
     }
   };
 
@@ -1861,7 +1899,7 @@ export default function App() {
       setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, folder_id: folderId } : item));
       setFolders(await getChatFolders(token));
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось переместить чат.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось переместить чат.');
     }
   };
 
@@ -1875,7 +1913,7 @@ export default function App() {
       setActiveFolderId(folder.id);
       setFavoritesOnly(false);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать папку.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать папку.');
     }
   };
 
@@ -1886,7 +1924,7 @@ export default function App() {
       const result = await getContacts(token, query.trim());
       setContacts(result);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось загрузить контакты.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить контакты.');
     }
   };
 
@@ -1933,7 +1971,7 @@ export default function App() {
       await openConversation(created);
     } catch (exception) {
       chatKey?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать защищённый чат.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать защищённый чат.');
     } finally {
       setBusy(false);
     }
@@ -1963,7 +2001,7 @@ export default function App() {
       await openConversation(saved);
     } catch (exception) {
       savedKey?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось открыть сохранённые сообщения.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть сохранённые сообщения.');
     } finally {
       setBusy(false);
     }
@@ -2014,7 +2052,7 @@ export default function App() {
       await openConversation(created);
     } catch (exception) {
       chatKey?.fill(0);
-      setError(exception instanceof Error ? exception.message : 'Не удалось создать группу.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать группу.');
     } finally {
       setBusy(false);
     }
@@ -2035,7 +2073,7 @@ export default function App() {
       await refreshContacts(contactQuery);
       setNotice('Заявка отправлена.');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось отправить заявку.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить заявку.');
     } finally {
       setBusy(false);
     }
@@ -2049,7 +2087,7 @@ export default function App() {
       await acceptContactRequest(token, requestId);
       await refreshContacts(contactQuery);
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось принять заявку.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось принять заявку.');
     } finally {
       setBusy(false);
     }
@@ -2072,7 +2110,7 @@ export default function App() {
       setPendingExpiresAt(details.expires_at);
       setScreen('confirmQr');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'QR-запрос недоступен.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'QR-запрос недоступен.');
     } finally {
       setBusy(false);
       scanLock.current = false;
@@ -2089,7 +2127,7 @@ export default function App() {
       setPendingChallenge(null);
       setScreen('chats');
     } catch (exception) {
-      setError(exception instanceof Error ? exception.message : 'Не удалось подтвердить вход.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подтвердить вход.');
     } finally {
       setBusy(false);
     }
@@ -2105,13 +2143,13 @@ export default function App() {
           activeCall.chatKey.fill(0);
           setActiveCall(null);
         }}
-        onError={message => setError(message)}
+        onError={message => setError(localizedError(message))}
       />
     );
   }
 
   if (busy && !user && screen === 'login') {
-    return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подключаем защищённую сессию…</Text></View>;
+    return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подготавливаем защищённое подключение…</Text></View>;
   }
 
   if (screen === 'confirmQr') {
@@ -2123,7 +2161,7 @@ export default function App() {
           <Text style={styles.heading}>Подтвердить вход?</Text>
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
-          <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString() : 'Ограничен'}</Text></View>
+          <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
           <Text style={styles.muted}>Подтверждайте только если вы сами начали вход на этом компьютере.</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Подтверждаем…' : 'Подтвердить вход на компьютере'}</Text></Pressable>
@@ -2170,7 +2208,7 @@ export default function App() {
             <Text style={styles.eyebrow}>КРИПТОГРАФИЧЕСКАЯ АВТОРИЗАЦИЯ</Text>
             <Text style={styles.heading}>Вход по Seed v2</Text>
             <Text style={styles.bodyText}>Введите 24 слова восстановления и секретную passphrase. Они обрабатываются только на этом устройстве. Сервер получает только публичный ключ и одноразовое доказательство владения.</Text>
-            <Text style={styles.fieldLabel}>24 слова BIP-39</Text>
+            <Text style={styles.fieldLabel}>24 слова восстановления (BIP-39)</Text>
             <TextInput
               value={mnemonic}
               onChangeText={setMnemonic}
@@ -2187,7 +2225,7 @@ export default function App() {
             <TextInput
               value={passphrase}
               onChangeText={setPassphrase}
-              placeholder="Ваша секретная passphrase"
+              placeholder="Ваша секретная фраза"
               placeholderTextColor={colors.muted}
               secureTextEntry
               autoCapitalize="none"
@@ -2220,7 +2258,7 @@ export default function App() {
           <Text style={styles.heading}>Разблокировать историю</Text>
           <Text style={styles.bodyText}>Некоторые старые версии ключа чата были зашифрованы непосредственно Seed v2. Для чтения этих сообщений нужен ваш локальный секрет.</Text>
           <TextInput value={unlockMnemonic} onChangeText={setUnlockMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
-          <TextInput value={unlockPassphrase} onChangeText={setUnlockPassphrase} placeholder="Recovery passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
+          <TextInput value={unlockPassphrase} onChangeText={setUnlockPassphrase} placeholder="Секретная фраза восстановления" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable style={styles.primaryButton} onPress={handleUnlockLegacySeed} disabled={busy || !unlockMnemonic.trim() || !unlockPassphrase.trim()}>
             {busy ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryButtonText}>Разблокировать переписку</Text>}
@@ -2248,7 +2286,7 @@ export default function App() {
                 <View style={styles.card}>
                   <Text style={styles.eyebrow}>24 СЛОВА ДЛЯ ВОССТАНОВЛЕНИЯ</Text>
                   <Text selectable style={styles.seedText}>{mnemonic}</Text>
-                  <Text style={styles.eyebrow}>СЕКРЕТНАЯ PASSPHRASE</Text>
+                  <Text style={styles.eyebrow}>СЕКРЕТНАЯ ФРАЗА</Text>
                   <Text selectable style={styles.seedText}>{passphrase}</Text>
                   <Text style={styles.warning}>Сохраните оба секрета офлайн. Потеря любого из них лишит возможности восстановить ключи. Не отправляйте их никому.</Text>
                   <Pressable style={styles.checkRow} onPress={() => setBackupConfirmed(!backupConfirmed)}>
@@ -2261,7 +2299,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <TextInput value={mnemonic} onChangeText={setMnemonic} placeholder="24 слова BIP-39" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
+              <TextInput value={mnemonic} onChangeText={setMnemonic} placeholder="24 слова восстановления (BIP-39)" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
               <TextInput value={passphrase} onChangeText={setPassphrase} placeholder="Секретная passphrase" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
             </>
           )}
@@ -2272,7 +2310,7 @@ export default function App() {
               {devices.filter(item => !item.revoked_at).map(item => (
                 <Pressable key={item.device_uuid} style={[styles.deviceChoice, selectedDeviceId === item.device_uuid ? styles.deviceChoiceActive : null]} onPress={() => setSelectedDeviceId(item.device_uuid)}>
                   <Text style={styles.deviceName}>{item.device_name || 'DAODES Web'}</Text>
-                  <Text style={styles.muted}>{item.last_seen_at ? new Date(item.last_seen_at).toLocaleString() : 'Дата активности неизвестна'}</Text>
+                  <Text style={styles.muted}>{item.last_seen_at ? new Date(item.last_seen_at).toLocaleString('ru-RU') : 'Дата активности неизвестна'}</Text>
                   <Text style={styles.muted}>ID: {item.device_uuid.slice(0, 8)}…</Text>
                 </Pressable>
               ))}
@@ -2338,7 +2376,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{(story.publisher_name || story.author_name).slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{story.publisher_name || story.author_name}</Text>
-                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString()}</Text>
+                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
               </View>
               <Pressable style={styles.smallAction} onPress={() => handleOpenChannelStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
               <Pressable style={styles.smallActionMuted} onPress={() => handleChannelStoryReaction(story, '❤️')}><Text style={styles.smallActionText}>{story.my_reaction === '❤️' ? '♥' : '♡'}</Text></Pressable>
@@ -2368,7 +2406,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{story.author_name}{story.is_own ? ' · Вы' : ''}</Text>
-                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString()}</Text>
+                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
               </View>
               <Pressable style={styles.smallAction} onPress={() => handleOpenStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
               {!story.is_own ? (
@@ -2397,7 +2435,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>●</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{notification.sender_name || 'Новое сообщение'}</Text>
-                <Text style={styles.muted}>{notification.chat_name || 'Чат'} · {new Date(notification.created_at).toLocaleString()}</Text>
+                <Text style={styles.muted}>{notification.chat_name || 'Чат'} · {new Date(notification.created_at).toLocaleString('ru-RU')}</Text>
               </View>
               <Text style={styles.backText}>Открыть ›</Text>
             </Pressable>
@@ -2474,7 +2512,7 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.eyebrow}>ПОДТВЕРЖДЕНИЕ SEED V2</Text>
             <TextInput value={deviceSeedMnemonic} onChangeText={setDeviceSeedMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
-            <TextInput value={deviceSeedPassphrase} onChangeText={setDeviceSeedPassphrase} placeholder="Recovery passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
+            <TextInput value={deviceSeedPassphrase} onChangeText={setDeviceSeedPassphrase} placeholder="Секретная фраза восстановления" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
             <Pressable style={styles.primaryButton} onPress={handleUnlockDeviceManagement} disabled={!deviceSeedMnemonic.trim() || !deviceSeedPassphrase.trim()}>
               <Text style={styles.primaryButtonText}>Подтвердить Seed v2</Text>
             </Pressable>
@@ -2487,7 +2525,7 @@ export default function App() {
             <View key={device.id} style={styles.deviceChoice}>
               <Text style={styles.deviceName}>{device.device_name || 'Устройство DESChat'}</Text>
               <Text style={styles.muted}>ID: {device.device_uuid}</Text>
-              <Text style={styles.muted}>Последняя активность: {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'Неизвестно'}</Text>
+              <Text style={styles.muted}>Последняя активность: {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('ru-RU') : 'Неизвестно'}</Text>
               <Text style={styles.muted}>{device.revoked_at ? 'Отозвано' : device.device_uuid === deviceId ? 'Текущее устройство' : 'Активно'}</Text>
               {!device.revoked_at && device.device_uuid !== deviceId ? (
                 <>
@@ -2640,8 +2678,8 @@ export default function App() {
               return (
                 <View key={meeting.id} style={styles.meetingRow}>
                   <Text style={styles.conversationName}>{meeting.title}</Text>
-                  <Text style={styles.muted}>{new Date(meeting.starts_at).toLocaleString()} · {meeting.duration_minutes} мин.</Text>
-                  <Text style={styles.muted}>Ваш ответ: {meeting.response} · Приняли: {meeting.response_counts.accepted}</Text>
+                  <Text style={styles.muted}>{new Date(meeting.starts_at).toLocaleString('ru-RU')} · {meeting.duration_minutes} мин.</Text>
+                  <Text style={styles.muted}>Ваш ответ: {translateMeetingResponse(meeting.response)} · Приняли: {meeting.response_counts.accepted}</Text>
                   {meeting.response === 'pending' ? (
                     <View style={styles.meetingActions}>
                       <Pressable onPress={() => handleMeetingResponse(meeting, 'accepted')}><Text style={styles.backText}>Принять</Text></Pressable>
@@ -2704,7 +2742,7 @@ export default function App() {
               {message.attachmentData ? (
                 <View style={styles.attachmentCard}>
                   <Text style={styles.messageText}>{message.plaintext}</Text>
-                  <Text style={styles.muted}>{message.attachmentData.media_type.toUpperCase()} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
+                  <Text style={styles.muted}>{translateMediaType(message.attachmentData.media_type)} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
                   <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy}><Text style={styles.backText}>Скачать и открыть</Text></Pressable>
                 </View>
               ) : message.pollData ? (
@@ -2729,7 +2767,7 @@ export default function App() {
               ) : (
                 <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
               )}
-              <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+              <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
                 {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(message.id)) ? (
                   <Pressable style={styles.reactionQuick} onPress={() => handleTogglePin(message.id)}>
@@ -2762,7 +2800,7 @@ export default function App() {
               <View key={item.id} style={styles.scheduledRow}>
                 <View style={styles.conversationCopy}>
                   <Text style={styles.messageText}>{item.plaintext}</Text>
-                  <Text style={styles.muted}>{new Date(item.scheduled_for).toLocaleString()} · {item.status}</Text>
+                  <Text style={styles.muted}>{new Date(item.scheduled_for).toLocaleString('ru-RU')} · {translateScheduledStatus(item.status)}</Text>
                 </View>
                 <Pressable onPress={() => handleDeleteScheduled(item.id)}><Text style={styles.dangerButtonText}>Удалить</Text></Pressable>
               </View>
@@ -2809,7 +2847,7 @@ export default function App() {
     return (
       <View style={styles.container}>
         <View style={styles.topBar}>
-          <View style={styles.brandMark}><Text style={styles.brandMarkText}>D</Text></View>
+          <View style={styles.brandMark}><Image source={require('./assets/daodes-logo.jpg')} style={styles.brandMarkImage} resizeMode="contain" /></View>
           <View style={styles.brandCopy}><Text style={styles.brand}>DESChat</Text><Text style={styles.brandSub}>{user.name} · защищённый мессенджер</Text></View>
           <Pressable onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }}><Text style={styles.backText}>QR</Text></Pressable>
         </View>
@@ -2858,7 +2896,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{conversation.name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{conversation.name}</Text>
-                <Text style={styles.muted}>{conversation.latest_message ? `${conversation.latest_message.sender_name || 'Сообщение'} · ${new Date(conversation.latest_message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Начните общение'}</Text>
+                <Text style={styles.muted}>{conversation.latest_message ? `${conversation.latest_message.sender_name || 'Сообщение'} · ${new Date(conversation.latest_message.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Начните общение'}</Text>
               </View>
               <View style={styles.conversationActions}>
                 <Pressable onPress={event => { event.stopPropagation(); void handleToggleFavorite(conversation); }}><Text style={styles.backText}>{conversation.is_favorite ? '★' : '☆'}</Text></Pressable>
@@ -2896,7 +2934,7 @@ export default function App() {
           <Pressable style={styles.primaryButton} onPress={() => { setError(''); setScreen('seedLogin'); }} disabled={busy}>
             <Text style={styles.primaryButtonText}>Войти по Seed v2</Text>
           </Pressable>
-          <Text style={styles.authHint}>24 слова восстановления и секретная passphrase</Text>
+          <Text style={styles.authHint}>24 слова восстановления и дополнительная секретная фраза</Text>
           <View style={styles.authDivider}><View style={styles.authDividerLine} /><Text style={styles.authDividerText}>ИЛИ ПО ПАРОЛЮ</Text><View style={styles.authDividerLine} /></View>
           <Text style={styles.fieldLabel}>Логин DAODES</Text>
           <TextInput value={username} onChangeText={setUsername} placeholder="Введите логин" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
@@ -2949,7 +2987,9 @@ const styles = StyleSheet.create({
   authDividerText: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   loginTitle: { color: colors.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
   loginSubtitle: { color: colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 34 },
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
+  card: { backgroundColor: '#111C28', borderColor: '#344B5C', borderWidth: 1, borderRadius: 24, padding: 22, marginTop: 18, shadowColor: '#000000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 18, elevation: 8 },
+  brandMarkImage: { width: 58, height: 42 },
+
   eyebrow: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 14 },
   heading: { color: colors.text, fontSize: 25, fontWeight: '800', marginBottom: 10 },
   fieldLabel: { color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 8, marginTop: 12 },
@@ -2962,7 +3002,9 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   footer: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 22 },
   topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
-  brandMark: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  brandMark: { width: 58, height: 42, borderRadius: 12, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  brandMarkImage: { width: 58, height: 42 },
+
   brandMarkText: { color: colors.background, fontSize: 25, fontWeight: '900' },
   brandCopy: { marginLeft: 12, flex: 1 },
   brand: { color: colors.text, fontSize: 19, fontWeight: '800' },
