@@ -2256,7 +2256,7 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('chats'); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.heading}>Разблокировать историю</Text>
-          <Text style={styles.bodyText}>Некоторые старые версии ключа чата были зашифрованы непосредственно Seed v2. Для чтения этих сообщений нужен ваш локальный секрет.</Text>
+          <Text style={styles.bodyText}>Некоторые старые версии ключа чата были зашифрованы непосредственно с помощью Seed v2. Чтобы прочитать эти сообщения, введите свой секрет восстановления.</Text>
           <TextInput value={unlockMnemonic} onChangeText={setUnlockMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
           <TextInput value={unlockPassphrase} onChangeText={setUnlockPassphrase} placeholder="Секретная фраза восстановления" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -2309,7 +2309,7 @@ export default function App() {
               <Text style={styles.muted}>Выберите устройство, ключи которого нужно восстановить. Для восстановления истории используйте запись именно этого браузера или устройства.</Text>
               {devices.filter(item => !item.revoked_at).map(item => (
                 <Pressable key={item.device_uuid} style={[styles.deviceChoice, selectedDeviceId === item.device_uuid ? styles.deviceChoiceActive : null]} onPress={() => setSelectedDeviceId(item.device_uuid)}>
-                  <Text style={styles.deviceName}>{item.device_name || 'DAODES Web'}</Text>
+                  <Text style={styles.deviceName}>{item.device_name || 'Браузер DAODES'}</Text>
                   <Text style={styles.muted}>{item.last_seen_at ? new Date(item.last_seen_at).toLocaleString('ru-RU') : 'Дата активности неизвестна'}</Text>
                   <Text style={styles.muted}>ID: {item.device_uuid.slice(0, 8)}…</Text>
                 </Pressable>
@@ -2342,7 +2342,7 @@ export default function App() {
         <ScrollView style={styles.chatList}>
           {moderationReports.map(report => (
             <View key={report.id} style={styles.meetingRow}>
-              <Text style={styles.conversationName}>{report.reason.toUpperCase()} · {report.status}</Text>
+              <Text style={styles.conversationName}>{translateReportReason(report.reason)} · {translateReportStatus(report.status)}</Text>
               <Text style={styles.muted}>Сообщение от {report.message_author_name} · пожаловался {report.reporter_name}</Text>
               <Text style={styles.messageText}>{report.message_text}</Text>
               <View style={styles.meetingActions}>
@@ -2376,7 +2376,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{(story.publisher_name || story.author_name).slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{story.publisher_name || story.author_name}</Text>
-                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
+                <Text style={styles.muted}>{translateMediaType(story.media_type)} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
               </View>
               <Pressable style={styles.smallAction} onPress={() => handleOpenChannelStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
               <Pressable style={styles.smallActionMuted} onPress={() => handleChannelStoryReaction(story, '❤️')}><Text style={styles.smallActionText}>{story.my_reaction === '❤️' ? '♥' : '♡'}</Text></Pressable>
@@ -2406,7 +2406,7 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={styles.conversationCopy}>
                 <Text style={styles.conversationName}>{story.author_name}{story.is_own ? ' · Вы' : ''}</Text>
-                <Text style={styles.muted}>{story.media_type.toUpperCase()} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
+                <Text style={styles.muted}>{translateMediaType(story.media_type)} · {story.viewed ? 'Просмотрено' : 'Новое'} · до {new Date(story.expires_at).toLocaleString('ru-RU')}</Text>
               </View>
               <Pressable style={styles.smallAction} onPress={() => handleOpenStory(story)} disabled={busy}><Text style={styles.smallActionText}>Открыть</Text></Pressable>
               {!story.is_own ? (
@@ -2988,7 +2988,6 @@ const styles = StyleSheet.create({
   loginTitle: { color: colors.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
   loginSubtitle: { color: colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 34 },
   card: { backgroundColor: '#111C28', borderColor: '#344B5C', borderWidth: 1, borderRadius: 24, padding: 22, marginTop: 18, shadowColor: '#000000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 18, elevation: 8 },
-  brandMarkImage: { width: 58, height: 42 },
 
   eyebrow: { color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 14 },
   heading: { color: colors.text, fontSize: 25, fontWeight: '800', marginBottom: 10 },
