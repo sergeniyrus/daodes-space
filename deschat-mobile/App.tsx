@@ -696,7 +696,7 @@ export default function App() {
 
       if (isSeedMigration) {
         if (!generatedSeed || !backupConfirmed) {
-          throw new Error('Сначала создайте Seed v2 и подтвердите, что сохранили 24 слова и passphrase.');
+          throw new Error('Сначала создайте Seed v2 и подтвердите, что сохранили 24 слова и секретную фразу.');
         }
         if (!currentPassword) throw new Error('Введите текущий пароль аккаунта для первичной настройки Seed v2.');
         const challenge = await createSeedMigrationChallenge(token, accountPublicKey);
@@ -709,7 +709,7 @@ export default function App() {
         });
         setUser({ ...user, public_key: accountPublicKey, seed_version: 2 });
       } else if (accountPublicKey !== user.public_key) {
-        throw new Error('Seed v2 не совпадает с публичным ключом аккаунта. Проверьте 24 слова и passphrase.');
+        throw new Error('Seed v2 не совпадает с публичным ключом аккаунта. Проверьте 24 слова и секретную фразу.');
       }
 
       if (selectedDeviceId) {
@@ -1164,7 +1164,7 @@ export default function App() {
       const invite = encryptMessagePayload('📞 Входящий защищённый звонок. Откройте раздел «Встречи» в чате, чтобы присоединиться.', key, currentEpoch);
       await sendEncryptedMessage(token, selectedConversation.id, invite.message, invite.nonce, invite.keyEpoch);
       const access = await getLiveKitMeetingToken(token, created.meeting_id);
-      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное E2EE. Звонок отменён.');
+      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное сквозное шифрование. Звонок отменён.');
       setActiveCall({
         meetingId: created.meeting_id,
         serverUrl: access.server_url,
@@ -1186,7 +1186,7 @@ export default function App() {
     setError('');
     try {
       const access = await getLiveKitMeetingToken(token, meetingId);
-      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное E2EE. Звонок отменён.');
+      if (!access.e2ee_required) throw new Error('Сервер не подтвердил обязательное сквозное шифрование. Звонок отменён.');
       setActiveCall({
         meetingId,
         serverUrl: access.server_url,
@@ -2207,7 +2207,7 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.eyebrow}>КРИПТОГРАФИЧЕСКАЯ АВТОРИЗАЦИЯ</Text>
             <Text style={styles.heading}>Вход по Seed v2</Text>
-            <Text style={styles.bodyText}>Введите 24 слова восстановления и секретную passphrase. Они обрабатываются только на этом устройстве. Сервер получает только публичный ключ и одноразовое доказательство владения.</Text>
+            <Text style={styles.bodyText}>Введите 24 слова восстановления и секретную фразу. Они обрабатываются только на этом устройстве. Сервер получает только публичный ключ и одноразовое доказательство владения.</Text>
             <Text style={styles.fieldLabel}>24 слова восстановления (BIP-39)</Text>
             <TextInput
               value={mnemonic}
@@ -2221,7 +2221,7 @@ export default function App() {
               editable={!busy}
               textContentType="none"
             />
-            <Text style={styles.fieldLabel}>Секретная passphrase</Text>
+            <Text style={styles.fieldLabel}>Секретная фраза</Text>
             <TextInput
               value={passphrase}
               onChangeText={setPassphrase}
@@ -2277,7 +2277,7 @@ export default function App() {
           <Text style={styles.bodyText}>
             {isSeedMigration
               ? 'Для этого аккаунта ещё не настроен Seed v2. Создайте резервную фразу и сохраните её отдельно.'
-              : 'Введите существующие 24 слова Seed v2 и passphrase. Они нужны только для восстановления ключа устройства и не отправляются на сервер.'}
+              : 'Введите существующие 24 слова Seed v2 и секретную фразу. Они нужны только для восстановления ключа устройства и не отправляются на сервер.'}
           </Text>
           {isSeedMigration ? (
             <>
@@ -2291,7 +2291,7 @@ export default function App() {
                   <Text style={styles.warning}>Сохраните оба секрета офлайн. Потеря любого из них лишит возможности восстановить ключи. Не отправляйте их никому.</Text>
                   <Pressable style={styles.checkRow} onPress={() => setBackupConfirmed(!backupConfirmed)}>
                     <Text style={styles.checkMark}>{backupConfirmed ? '☑' : '□'}</Text>
-                    <Text style={styles.bodyText}>Я сохранил 24 слова и passphrase отдельно.</Text>
+                    <Text style={styles.bodyText}>Я сохранил 24 слова и секретную фразу отдельно.</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -2300,7 +2300,7 @@ export default function App() {
           ) : (
             <>
               <TextInput value={mnemonic} onChangeText={setMnemonic} placeholder="24 слова восстановления (BIP-39)" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} />
-              <TextInput value={passphrase} onChangeText={setPassphrase} placeholder="Секретная passphrase" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
+              <TextInput value={passphrase} onChangeText={setPassphrase} placeholder="Секретная фраза" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} secureTextEntry style={styles.input} />
             </>
           )}
           {!isSeedMigration && devices.filter(item => !item.revoked_at).length > 0 ? (
