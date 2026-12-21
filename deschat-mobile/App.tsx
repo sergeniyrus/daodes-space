@@ -2235,7 +2235,7 @@ export default function App() {
               textContentType="none"
               onSubmitEditing={handleSeedLogin}
             />
-            <Text style={styles.warning}>Не вводите Seed на чужом устройстве. Сотрудники DAODES никогда не запрашивают ваши слова или passphrase.</Text>
+            <Text style={styles.warning}>Не вводите Seed на чужом устройстве. Сотрудники DAODES никогда не запрашивают ваши слова или секретную фразу.</Text>
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Pressable
               style={[styles.primaryButton, busy || !mnemonic.trim() || !passphrase.trim() ? styles.disabledButton : null]}
