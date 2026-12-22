@@ -260,6 +260,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:30,1')->name('messenger.devices.index');
     Route::get('/messenger/devices/manage', [ChatDeviceController::class, 'manage'])
         ->middleware('throttle:30,1')->name('messenger.devices.manage');
+    Route::get('/messenger/devices/{deviceUuid}/recovery-backup', [ChatDeviceController::class, 'recoveryBackup'])
+        ->whereUuid('deviceUuid')->middleware('throttle:5,1')->name('messenger.devices.recovery-backup');
     Route::get('/messenger/devices/shareable-chats', [ChatDeviceController::class, 'shareableChats'])
         ->middleware('throttle:30,1')->name('messenger.devices.shareable-chats');
     Route::post('/messenger/devices/{device}/chat-keys', [ChatDeviceController::class, 'shareKeys'])
