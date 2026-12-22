@@ -1,10 +1,11 @@
 import nacl from 'tweetnacl';
 import { deriveAccountKeyPair, generateMnemonic, generateRecoveryPassphrase, validateRecoveryPassphrase } from './crypto/seed-v2.js';
 import { b64ToU8, u8ToB64 } from './chat/utils.js';
+import { decryptDevicePrivateKeyBackup } from './chat/device-key-recovery.js';
 import {
     loadDevicePrivateKey,
-    storeDevicePrivateKey,
     deleteDevicePrivateKey,
+    storeDevicePrivateKey,
     clearLegacyAccountKeyStorage,
 } from './chat/device-key-storage.js';
 
@@ -100,6 +101,63 @@ const createDeviceUuid = () => {
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
+const chooseRecoveryDevice = devices => new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'width:min(560px,calc(100vw - 32px));max-height:80vh;border:1px solid #334155;border-radius:18px;padding:22px;background:#101923;color:#f8fafc;box-shadow:0 24px 80px #0009;';
+    const title = document.createElement('h2');
+    title.textContent = 'Восстановить прежнее устройство?';
+    title.style.cssText = 'font-size:20px;margin:0 0 10px;';
+    const description = document.createElement('p');
+    description.textContent = 'Выберите браузер или устройство, на котором раньше открывались ваши чаты. Это восстановит прежнюю криптографическую идентичность и доступ к существующим ключам.';
+    description.style.cssText = 'color:#aab8c7;line-height:1.5;margin:0 0 16px;';
+    const list = document.createElement('div');
+    list.style.cssText = 'display:grid;gap:8px;max-height:42vh;overflow:auto;';
+    let finished = false;
+    const finish = result => {
+        if (finished) return;
+        finished = true;
+        dialog.close();
+        dialog.remove();
+        resolve(result);
+    };
+
+    devices.forEach(device => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.style.cssText = 'display:block;width:100%;text-align:left;padding:13px;border:1px solid #334155;border-radius:12px;background:#1a2633;color:#f8fafc;cursor:pointer;';
+        const name = document.createElement('strong');
+        name.textContent = device.device_name || 'Устройство DESChat';
+        const details = document.createElement('small');
+        details.style.cssText = 'display:block;color:#aab8c7;margin-top:5px;';
+        const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'активность неизвестна';
+        details.textContent = `${lastSeen} · ID ${String(device.device_uuid).slice(0, 8)}…`;
+        option.append(name, details);
+        option.addEventListener('click', () => finish({ device, cancelled: false }));
+        list.appendChild(option);
+    });
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;';
+    const newDevice = document.createElement('button');
+    newDevice.type = 'button';
+    newDevice.textContent = 'Создать новую идентичность';
+    newDevice.style.cssText = 'padding:11px 14px;border:1px solid #9dbb5b;border-radius:11px;background:#c9f36a;color:#101923;font-weight:700;cursor:pointer;';
+    newDevice.addEventListener('click', () => finish({ device: null, cancelled: false }));
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Отмена';
+    cancel.style.cssText = 'padding:11px 14px;border:1px solid #475569;border-radius:11px;background:transparent;color:#f8fafc;cursor:pointer;';
+    cancel.addEventListener('click', () => finish({ device: null, cancelled: true }));
+    actions.append(newDevice, cancel);
+    dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        finish({ device: null, cancelled: true });
+    });
+    dialog.append(title, description, list, actions);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+});
+
 button?.addEventListener('click', async () => {
     errorElement.textContent = '';
     button.disabled = true;
@@ -151,28 +209,71 @@ button?.addEventListener('click', async () => {
 
         const deviceIdKey = `messengerDeviceId_${config.userId}`;
         const devicesData = await requestJson('/messenger/devices');
-        const previousDeviceId = localStorage.getItem(deviceIdKey);
-        const previousDevice = (devicesData.devices || []).find(device =>
-            device.device_uuid === previousDeviceId && !device.revoked_at
-        );
+        let previousDeviceId = localStorage.getItem(deviceIdKey);
+        const activeDevices = (devicesData.devices || []).filter(device => !device.revoked_at);
+        let previousDevice = activeDevices.find(device => device.device_uuid === previousDeviceId) || null;
 
-        if (!config.needsSeedMigration && previousDevice) {
-            try {
-                const existingPrivateKey = await loadDevicePrivateKey(config.userId, previousDeviceId);
-                const existingPublicKey = existingPrivateKey
-                    ? u8ToB64(nacl.scalarMult.base(existingPrivateKey))
-                    : null;
-                if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
-                    existingPrivateKey.fill(0);
-                    await clearLegacyAccountKeyStorage(config.userId);
-                    accountKeys.secret_key.fill(0);
-                    window.location.href = config.intendedUrl || '/chats';
-                    return;
-                }
-                existingPrivateKey?.fill(0);
-            } catch {
-                // Missing/corrupt local device storage requires a fresh device enrollment.
+        // localStorage/IndexedDB may have been cleared by logout, browser cleanup or QR login.
+        // Never silently create a new identity while recoverable device backups still exist.
+        if (!config.needsSeedMigration && activeDevices.length > 0 && !previousDevice) {
+            const choice = await chooseRecoveryDevice(activeDevices);
+            if (choice.cancelled) {
+                throw new Error('Восстановление отменено. Старые устройства и ключи не изменены.');
             }
+            previousDevice = choice.device;
+            previousDeviceId = previousDevice?.device_uuid || null;
+        }
+
+        if (!config.needsSeedMigration && previousDevice && previousDeviceId) {
+            let existingPrivateKey = null;
+            try {
+                existingPrivateKey = await loadDevicePrivateKey(config.userId, previousDeviceId);
+            } catch {
+                // The server-side encrypted backup below is the recovery source.
+            }
+
+            const existingPublicKey = existingPrivateKey
+                ? u8ToB64(nacl.scalarMult.base(existingPrivateKey))
+                : null;
+
+            if (existingPrivateKey && existingPublicKey === previousDevice.public_key) {
+                existingPrivateKey.fill(0);
+                localStorage.setItem(deviceIdKey, previousDeviceId);
+                await clearLegacyAccountKeyStorage(config.userId);
+                accountKeys.secret_key.fill(0);
+                window.location.href = config.intendedUrl || '/chats';
+                return;
+            }
+            existingPrivateKey?.fill(0);
+
+            // Restore the exact previous device identity before considering enrollment.
+            // This preserves the public key to which existing chat-key envelopes are encrypted.
+            const backup = await requestJson(
+                `/messenger/devices/${encodeURIComponent(previousDeviceId)}/recovery-backup`
+            );
+            const restoredPrivateKey = decryptDevicePrivateKeyBackup(
+                backup,
+                previousDevice,
+                accountKeys.secret_key,
+                nacl
+            );
+
+            try {
+                await storeDevicePrivateKey(
+                    config.userId,
+                    previousDeviceId,
+                    restoredPrivateKey,
+                    previousDevice.public_key
+                );
+            } finally {
+                restoredPrivateKey.fill(0);
+            }
+
+            localStorage.setItem(deviceIdKey, previousDeviceId);
+            await clearLegacyAccountKeyStorage(config.userId);
+            accountKeys.secret_key.fill(0);
+            window.location.href = config.intendedUrl || '/chats';
+            return;
         }
 
         // A new device key is generated independently of the account recovery key.
@@ -205,9 +306,6 @@ button?.addEventListener('click', async () => {
         if (deviceResponse.status !== 'success') throw new Error(message('seed_device_register_failed'));
 
         localStorage.setItem(deviceIdKey, deviceId);
-        if (previousDeviceId && previousDeviceId !== deviceId) {
-            await deleteDevicePrivateKey(config.userId, previousDeviceId).catch(() => {});
-        }
         await clearLegacyAccountKeyStorage(config.userId);
 
         accountKeys.secret_key.fill(0);
