@@ -105,7 +105,7 @@ label{display:block;margin:10px 0 5px;color:#fff}
 .qr-login-code img, .qr-login-code canvas { max-width: 100%; height: auto; }
 .qr-login-message { min-height: 24px; font-size: .9rem; }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+<script src="{{ asset('js/vendor/qrcode.min.js') }}"></script>
 <script>
 function togglePasswordVisibility() {
     const passwordInput = document.getElementById('password');
