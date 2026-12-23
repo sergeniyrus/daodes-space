@@ -37,3 +37,24 @@ test('DAODES Seed v2 enforces six distinct BIP-39 recovery words', () => {
   assert.throws(() => validateSeedPassphrase('ability ability velvet maple canyon forest'));
   assert.equal(validateSeedPassphrase('ability orbit velvet maple canyon forest').split(' ').length, 6);
 });
+
+
+test('QR Seed v2 transfer is decryptable only by the browser ephemeral key', () => {
+  const accountSecret = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
+  const browserSecret = Uint8Array.from({ length: 32 }, (_, index) => 255 - index);
+  const browserPublicKey = nacl.scalarMult.base(browserSecret);
+  const accountPublicKey = nacl.scalarMult.base(accountSecret);
+  const nonce = new Uint8Array(nacl.box.nonceLength).fill(19);
+
+  const encrypted = nacl.box(accountSecret, nonce, browserPublicKey, accountSecret);
+  const decrypted = nacl.box.open(encrypted, nonce, accountPublicKey, browserSecret);
+  const wrongBrowserSecret = new Uint8Array(32).fill(42);
+  const rejected = nacl.box.open(encrypted, nonce, accountPublicKey, wrongBrowserSecret);
+
+  assert.ok(encrypted);
+  assert.deepEqual(decrypted, accountSecret);
+  assert.equal(rejected, null);
+  accountSecret.fill(0);
+  browserSecret.fill(0);
+  wrongBrowserSecret.fill(0);
+});
