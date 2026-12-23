@@ -111,9 +111,14 @@ jobs:
               exit 1
             fi
             "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a deschat-mobile-quality.log
-            if ! unzip -l "$APK" | grep -q 'assets/index.android.bundle'; then
-              echo "ERROR: ${VARIANT} APK has no embedded React Native bundle" | tee -a deschat-mobile-quality.log
-              exit 1
+            if [ "$VARIANT" = "release" ]; then
+              if ! unzip -l "$APK" | grep -q 'assets/index.android.bundle'; then
+                echo "ERROR: Release APK has no embedded React Native bundle" | tee -a deschat-mobile-quality.log
+                exit 1
+              fi
+              echo "VERIFIED release bundle: assets/index.android.bundle" | tee -a deschat-mobile-quality.log
+            else
+              echo "INFO: Debug APK bundle is supplied by the development workflow; embedded bundle check is release-only" | tee -a deschat-mobile-quality.log
             fi
             echo "VERIFIED ${VARIANT}: package=${PACKAGE}" | tee -a deschat-mobile-quality.log
             sha256sum "$APK" | tee -a deschat-mobile-quality.log
