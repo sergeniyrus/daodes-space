@@ -270,6 +270,7 @@ export default function App() {
   const [pendingExpiresAt, setPendingExpiresAt] = useState('');
   const [pendingBrowserPublicKey, setPendingBrowserPublicKey] = useState<string | null>(null);
   const [pendingBrowserDeviceId, setPendingBrowserDeviceId] = useState<string | null>(null);
+  const [pendingQrApproved, setPendingQrApproved] = useState(false);
   const [qrSeedMnemonic, setQrSeedMnemonic] = useState('');
   const [qrSeedPassphrase, setQrSeedPassphrase] = useState('');
   const [busy, setBusy] = useState(true);
@@ -1928,6 +1929,7 @@ export default function App() {
       setPendingExpiresAt(details.expires_at);
       setPendingBrowserPublicKey(details.browser_public_key);
       setPendingBrowserDeviceId(details.browser_device_id);
+      setPendingQrApproved(false);
       setQrSeedMnemonic('');
       setQrSeedPassphrase('');
       setScreen('confirmQr');
@@ -1944,32 +1946,80 @@ export default function App() {
     setBusy(true);
     setError('');
     let secret: Uint8Array | null = null;
+    let transferredChats = 0;
     try {
+      if (!deviceId || !devicePrivateKey) {
+        throw new Error('Сначала завершите настройку этого телефона как устройства DESChat.');
+      }
       secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
       const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
       if (accountPublicKey !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
       }
-      const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
-      if (browserPublicKey.length !== nacl.box.publicKeyLength) {
-        throw new Error('Публичный ключ браузера имеет неверный формат. Создайте новый QR-код.');
+
+      if (!pendingQrApproved) {
+        const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
+        if (browserPublicKey.length !== nacl.box.publicKeyLength) {
+          throw new Error('Публичный ключ браузера имеет неверный формат. Создайте новый QR-код.');
+        }
+        const nonce = nacl.randomBytes(nacl.box.nonceLength);
+        const encrypted = nacl.box(secret, nonce, browserPublicKey, secret);
+        if (!encrypted) throw new Error('Не удалось зашифровать ключ для браузера.');
+        await approveQrLogin(pendingChallenge, token, {
+          encrypted_account_secret: encodeBase64(encrypted),
+          account_secret_nonce: encodeBase64(nonce),
+        });
+        setPendingQrApproved(true);
       }
-      const nonce = nacl.randomBytes(nacl.box.nonceLength);
-      const encrypted = nacl.box(secret, nonce, browserPublicKey, secret);
-      if (!encrypted) throw new Error('Не удалось зашифровать ключ для браузера.');
-      await approveQrLogin(pendingChallenge, token, {
-        encrypted_account_secret: encodeBase64(encrypted),
-        account_secret_nonce: encodeBase64(nonce),
-      });
-      setNotice('Вход на компьютере подтверждён. Ключ Seed v2 передан только в зашифрованном виде.');
+
+      let browserDevice: MessengerDevice | undefined;
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const registered = await getDevices(token);
+        browserDevice = registered.find(item =>
+          item.device_uuid === pendingBrowserDeviceId && !item.revoked_at,
+        );
+        if (browserDevice) break;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+      if (!browserDevice) {
+        throw new Error('Вход подтверждён, но браузер ещё не зарегистрировал ключ устройства. Нажмите кнопку повторно через несколько секунд.');
+      }
+
+      const shareableChats = await getShareableChats(token, deviceId);
+      for (const chat of shareableChats) {
+        const keyData = await getChatKey(token, chat.id, deviceId);
+        const envelopes = keyData.key_epochs || [];
+        const chatKeysByEpoch = decryptChatKeyEnvelopes(envelopes, devicePrivateKey, secret);
+        try {
+          const encryptedDeviceKeys = [];
+          for (const envelope of envelopes) {
+            const chatKey = chatKeysByEpoch.get(Number(envelope.key_epoch) || 1);
+            if (!chatKey) continue;
+            const encrypted = encryptChatKeyForDevice(chatKey, browserDevice.public_key, devicePrivateKey);
+            encryptedDeviceKeys.push({
+              key_epoch: Number(envelope.key_epoch) || 1,
+              encrypted_key: encrypted.encrypted_key,
+              nonce: encrypted.nonce,
+            });
+          }
+          if (!encryptedDeviceKeys.length) continue;
+          await shareDeviceChatKeys(token, deviceId, browserDevice.id, chat.id, encryptedDeviceKeys);
+          transferredChats += 1;
+        } finally {
+          chatKeysByEpoch.forEach(key => key.fill(0));
+        }
+      }
+
+      setNotice(`Браузер подключён. Переданы ключи ${transferredChats} чатов. Телефон остаётся активным.`);
       setPendingChallenge(null);
       setPendingBrowserPublicKey(null);
       setPendingBrowserDeviceId(null);
+      setPendingQrApproved(false);
       setQrSeedMnemonic('');
       setQrSeedPassphrase('');
       setScreen('chats');
     } catch (exception) {
-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подтвердить вход.');
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.');
     } finally {
       secret?.fill(0);
       setBusy(false);
@@ -2011,7 +2061,7 @@ export default function App() {
           <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
           <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная passphrase Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || !qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()}><Text style={styles.primaryButtonText}>{busy ? 'Шифруем и подтверждаем…' : 'Подтвердить и подключить браузер'}</Text></Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || !qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
         </View>
       </View>
     );
