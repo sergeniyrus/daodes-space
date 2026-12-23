@@ -74,6 +74,7 @@ import {
   updateModerationReport,
   uploadEncryptedStory,
   login,
+  registerAccount,
   logout,
   markConversationRead,
   markNotificationRead,
@@ -154,7 +155,7 @@ import {
   type ThemePreferences,
 } from './src/theme';
 
-type Screen = 'login' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 registerGlobals();
 
@@ -251,6 +252,10 @@ export default function App() {
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [registerName, setRegisterName] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [registerPasswordConfirmation, setRegisterPasswordConfirmation] = useState('');
+  const [registerTermsAccepted, setRegisterTermsAccepted] = useState(false);
   const [mnemonic, setMnemonic] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [unlockMnemonic, setUnlockMnemonic] = useState('');
@@ -361,6 +366,22 @@ export default function App() {
     }
   };
 
+  const handleRegister = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const result = await registerAccount(registerName.trim(), registerPassword, registerPasswordConfirmation);
+      await saveAccessToken(result.access_token);
+      setRegisterPassword('');
+      setRegisterPasswordConfirmation('');
+      await activateSession(result.access_token, result.user);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать аккаунт.');
+    } finally {
+      setBusy(false);
+    }
+  };
   const handleSeedLogin = async () => {
     setError('');
     setNotice('');
@@ -2851,11 +2872,39 @@ export default function App() {
     );
   }
 
+  if (screen === 'register') {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
+          <Pressable onPress={() => { setError(''); setScreen('login'); }}><Text style={styles.backText}>‹ Назад ко входу</Text></Pressable>
+          <View style={styles.authBrand}><Text style={styles.authBrandProduct}>DESChat</Text></View>
+          <Text style={styles.loginSubtitle}>Создайте аккаунт и настройте Seed v2 прямо в приложении.</Text>
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>НОВЫЙ АККАУНТ DAODES</Text>
+            <Text style={styles.fieldLabel}>Логин</Text>
+            <TextInput value={registerName} onChangeText={setRegisterName} placeholder="3–20 символов: латиница, цифры, _ -" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+            <Text style={styles.fieldLabel}>Пароль</Text>
+            <TextInput value={registerPassword} onChangeText={setRegisterPassword} placeholder="Не менее 8 символов" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} />
+            <Text style={styles.fieldLabel}>Повторите пароль</Text>
+            <TextInput value={registerPasswordConfirmation} onChangeText={setRegisterPasswordConfirmation} placeholder="Повторите пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} />
+            <Pressable onPress={() => setRegisterTermsAccepted(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 }}>
+              <Text style={styles.backText}>{registerTermsAccepted ? '☑' : '□'}</Text>
+              <Text style={styles.bodyText}>Я принимаю условия использования DAODES.</Text>
+            </Pressable>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Pressable style={[styles.primaryButton, busy || !registerName.trim() || registerPassword.length < 8 || registerPassword !== registerPasswordConfirmation || !registerTermsAccepted ? styles.disabledButton : null]} onPress={handleRegister} disabled={busy || !registerName.trim() || registerPassword.length < 8 || registerPassword !== registerPasswordConfirmation || !registerTermsAccepted}>
+              {busy ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.primaryButtonText}>Создать аккаунт</Text>}
+            </Pressable>
+            <Text style={styles.authHint}>После создания аккаунта приложение предложит сохранить 24 слова Seed v2 и секретную фразу. Без них восстановить ключи будет невозможно.</Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
         <View style={styles.authBrand}>
-          <Image source={require('./assets/daodes-logo.jpg')} style={styles.authLogo} resizeMode="contain" />
           <Text style={styles.authBrandProduct}>DESChat</Text>
         </View>
         <Text style={styles.loginSubtitle}>Защищённые разговоры. Ваши ключи остаются вашими.</Text>
