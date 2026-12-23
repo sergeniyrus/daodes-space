@@ -1,6 +1,8 @@
 import type { EncryptedMessage } from './api';
 import { decryptMessagePayload } from './crypto';
 
+export type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
+
 export function localizedError(message: string): string {
   const value = message.trim();
   if (!value) return 'Не удалось выполнить операцию. Повторите попытку.';
