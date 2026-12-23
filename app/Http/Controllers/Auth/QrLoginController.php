@@ -18,6 +18,15 @@ class QrLoginController extends Controller
 
     public function create(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'browser_public_key' => ['nullable', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+        ]);
+
+        if (!empty($validated['browser_public_key'])) {
+            $decodedBrowserKey = base64_decode($validated['browser_public_key'], true);
+            abort_unless($decodedBrowserKey !== false && strlen($decodedBrowserKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422, 'Некорректный публичный ключ браузера.');
+        }
+
         DB::table('web_qr_login_challenges')->where('expires_at', '<', now()->subDay())->delete();
 
         $challenge = (string) Str::uuid();
@@ -27,6 +36,7 @@ class QrLoginController extends Controller
             'id' => $challenge,
             'browser_secret_hash' => hash('sha256', $browserKey = Str::random(64)),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
+            'browser_public_key' => $validated['browser_public_key'] ?? null,
             'remember' => $request->boolean('remember', true),
             'status' => 'pending',
             'expires_at' => $expiresAt,
@@ -37,6 +47,7 @@ class QrLoginController extends Controller
         return response()->json([
             'challenge_id' => $challenge,
             'browser_key' => $browserKey,
+            'browser_public_key' => $validated['browser_public_key'] ?? null,
             'confirm_url' => route('login.qr.confirm', ['challenge' => $challenge]),
             'expires_at' => $expiresAt->toIso8601String(),
             'expires_in' => self::LIFETIME_SECONDS,
@@ -79,16 +90,33 @@ class QrLoginController extends Controller
             'status' => 'pending',
             'browser_name' => $record->browser_name ?: 'Неизвестный браузер',
             'expires_at' => $record->expires_at,
+            'browser_public_key' => $record->browser_public_key,
         ]);
     }
 
     public function approve(Request $request, string $challenge): RedirectResponse|JsonResponse
     {
+        $validated = $request->validate([
+            'encrypted_account_secret' => ['required_with:account_secret_nonce', 'nullable', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'account_secret_nonce' => ['required_with:encrypted_account_secret', 'nullable', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:64'],
+        ]);
+
+        if (!empty($validated['encrypted_account_secret']) || !empty($validated['account_secret_nonce'])) {
+            $ciphertext = base64_decode($validated['encrypted_account_secret'] ?? '', true);
+            $nonce = base64_decode($validated['account_secret_nonce'] ?? '', true);
+            abort_unless(
+                $ciphertext !== false && strlen($ciphertext) === 48
+                && $nonce !== false && strlen($nonce) === SODIUM_CRYPTO_BOX_NONCEBYTES,
+                422,
+                'Некорректный зашифрованный пакет Seed v2.'
+            );
+        }
+
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
 
-        $approved = DB::transaction(function () use ($challenge, $user) {
+        $approved = DB::transaction(function () use ($challenge, $user, $validated) {
             $record = DB::table('web_qr_login_challenges')
                 ->where('id', $challenge)
                 ->lockForUpdate()
@@ -98,9 +126,26 @@ class QrLoginController extends Controller
                 return false;
             }
 
+            if (!empty($record->browser_public_key)) {
+                abort_unless(
+                    !empty($validated['encrypted_account_secret']) && !empty($validated['account_secret_nonce']),
+                    422,
+                    'Для этого QR-запроса требуется зашифрованная передача Seed v2.'
+                );
+                abort_unless(
+                    $user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2,
+                    409,
+                    'Для безопасного подключения браузера сначала настройте Seed v2 на телефоне.'
+                );
+            } elseif (!empty($validated['encrypted_account_secret']) || !empty($validated['account_secret_nonce'])) {
+                abort(409, 'QR-запрос браузера не поддерживает передачу Seed v2.');
+            }
+
             DB::table('web_qr_login_challenges')
                 ->where('id', $challenge)
                 ->update([
+                    'encrypted_account_secret' => $validated['encrypted_account_secret'] ?? null,
+                    'account_secret_nonce' => $validated['account_secret_nonce'] ?? null,
                     'approved_user_id' => $user->id,
                     'status' => 'approved',
                     'approved_at' => now(),
@@ -224,16 +269,31 @@ class QrLoginController extends Controller
         Auth::guard('web')->login($user, $remember);
         $request->session()->regenerate();
 
+        $transfer = DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->first(['encrypted_account_secret', 'account_secret_nonce', 'browser_public_key']);
+
+        $transferPayload = $transfer?->encrypted_account_secret && $transfer?->account_secret_nonce
+            ? [
+                'encrypted_account_secret' => $transfer->encrypted_account_secret,
+                'account_secret_nonce' => $transfer->account_secret_nonce,
+                'browser_public_key' => $transfer->browser_public_key,
+            ]
+            : [];
+
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
-            return response()->json(['status' => 'authenticated', 'redirect' => route('home')]);
+            return response()->json(array_merge([
+                'status' => 'authenticated',
+                'redirect' => route('home'),
+            ], $transferPayload));
         }
 
         $intended = $request->session()->pull('url.intended', route('home'));
         $request->session()->put('url.intended', $intended);
 
-        return response()->json([
+        return response()->json(array_merge([
             'status' => 'authenticated',
             'redirect' => route('auth.seed.setup'),
-        ]);
+        ], $transferPayload));
     }
 }
