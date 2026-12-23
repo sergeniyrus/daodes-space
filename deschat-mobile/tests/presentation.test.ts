@@ -42,6 +42,6 @@ test('message presentation never fabricates a missing historical key', () => {
     key_epoch: 1,
     message_type: 'text',
   } as unknown as EncryptedMessage;
-  const decoded = decodeMessageForDisplay(message, new Map());
+  const decoded = decodeMessageForDisplay(message, new Map(), (ciphertext) => ciphertext);
   assert.equal(decoded.plaintext, 'Ключ этой версии истории недоступен на устройстве.');
 });
