@@ -16,8 +16,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { AudioSession, LiveKitRoom, registerGlobals, RNKeyProvider, RNE2EEManager } from '@livekit/react-native';
-import { Room, RoomEvent, Track } from 'livekit-client';
+import { registerGlobals } from '@livekit/react-native';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import {
@@ -134,8 +133,8 @@ import {
 import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
-import { NativeCallRoomContent } from './src/components/NativeCallRoomContent';
 import { MainTabBar } from './src/components/MainTabBar';
+import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -151,7 +150,6 @@ import {
   DEFAULT_THEME_PREFERENCES,
   resolveThemeColors,
   THEME_OPTIONS,
-  type ThemeColors,
   type ThemePreferences,
 } from './src/theme';
 
@@ -172,103 +170,6 @@ async function cleanupTemporaryPlaintextFiles() {
   } catch {
     // Cache cleanup is best-effort; the encrypted source files remain untouched.
   }
-}
-
-function NativeGroupCallScreen({
-  serverUrl,
-  token,
-  chatKey,
-  onLeave,
-  onError,
-  themeColors,
-  themePreferences,
-}: {
-  serverUrl: string;
-  token: string;
-  chatKey: Uint8Array;
-  onLeave: () => void;
-  onError: (message: string) => void;
-  themeColors: ThemeColors;
-  themePreferences: ThemePreferences;
-}) {
-  const colors = themeColors;
-  const styles = useMemo(() => createStyles(themeColors, themePreferences), [themeColors, themePreferences]);
-  const [room, setRoom] = useState<Room | null>(null);
-  const onLeaveRef = useRef(onLeave);
-  const onErrorRef = useRef(onError);
-  const sharedKey = encodeBase64(chatKey);
-
-  useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
-
-  useEffect(() => {
-    let active = true;
-    let currentRoom: Room | null = null;
-    let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
-    const disconnected = () => onLeaveRef.current();
-
-    const connect = async () => {
-      try {
-        await AudioSession.startAudioSession();
-        keyProvider = new RNKeyProvider({
-          sharedKey: true,
-          ratchetSalt: 'LKFrameEncryptionKey',
-          ratchetWindowSize: 0,
-          failureTolerance: -1,
-          keyringSize: 16,
-          keySize: 128,
-        });
-        await keyProvider.setSharedKey(sharedKey);
-        const e2eeManager = new RNE2EEManager(keyProvider, false);
-        currentRoom = new Room({
-          adaptiveStream: { pixelDensity: 'screen' },
-          encryption: { e2eeManager },
-        });
-        await currentRoom.setE2EEEnabled(true);
-        currentRoom.on(RoomEvent.Disconnected, disconnected);
-        if (!active) return;
-        setRoom(currentRoom);
-        await currentRoom.connect(serverUrl, token);
-        await currentRoom.localParticipant.setMicrophoneEnabled(true);
-        await currentRoom.localParticipant.setCameraEnabled(true);
-      } catch (exception) {
-        onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
-        onLeaveRef.current();
-      }
-    };
-
-    void connect();
-    return () => {
-      active = false;
-      currentRoom?.removeAllListeners();
-      void currentRoom?.disconnect();
-      keyProvider?.dispose();
-      void AudioSession.stopAudioSession();
-    };
-  }, [serverUrl, token, sharedKey]);
-
-  if (!room) {
-    return (
-      <View style={styles.callScreen}>
-        <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
-        <Text style={styles.callSubtitle}>Сквозное шифрование · защищённый групповой звонок</Text>
-        <View style={styles.callWaiting}>
-          <ActivityIndicator color={colors.accent} size="large" />
-          <Text style={styles.muted}>Подготавливаем шифрование и подключаемся…</Text>
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.callScreen}>
-      <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
-      <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
-      <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
-        <NativeCallRoomContent onLeave={onLeave} styles={styles} />
-      </LiveKitRoom>
-    </View>
-  );
 }
 
 export default function App() {
