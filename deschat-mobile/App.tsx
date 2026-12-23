@@ -2633,7 +2633,7 @@ export default function App() {
             </Pressable>
           ) : null}
           {messages.map(message => (
-            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} onLongPress={() => {
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => {
               const ownMessage = message.sender.id === user?.id;
               const canModerate = ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '');
               const actions: Array<{ text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }> = [
@@ -2750,11 +2750,11 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy}><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy}><Text style={styles.attachButtonText}>◷</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy}><Text style={styles.attachButtonText}>▤</Text></Pressable>
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline />
-          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
+          <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
+          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
       </KeyboardAvoidingView>
     );
