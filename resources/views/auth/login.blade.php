@@ -130,6 +130,7 @@ function togglePasswordVisibility() {
     let pollTimer = null;
     let activeChallenge = null;
     let activeBrowserKey = null;
+    let completeRetryAt = 0;
 
     function stopPolling() {
         if (pollTimer) window.clearTimeout(pollTimer);
@@ -163,6 +164,17 @@ function togglePasswordVisibility() {
             return true;
         }
 
+        if (completeResponse.status === 429) {
+            const retryAfter = Number(completeResponse.headers.get('Retry-After'));
+            const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0
+                ? retryAfter * 1000
+                : 60000;
+            completeRetryAt = Date.now() + Math.min(Math.max(retryAfterMs, 5000), 120000);
+            const retrySeconds = Math.ceil((completeRetryAt - Date.now()) / 1000);
+            message.textContent = 'Сервер временно ограничил частоту запросов. Повторим завершение входа через ' + retrySeconds + ' сек.';
+            return false;
+        }
+
         if (completeResponse.status === 419 || completeResponse.status === 401 || completeResponse.status === 403) {
             showExpired((completed.message || 'Сервер отклонил завершение входа.') + ' Код ошибки: HTTP ' + completeResponse.status + '. Обновите страницу и создайте новый QR-код.');
             return true;
@@ -180,10 +192,15 @@ function togglePasswordVisibility() {
             const data = await response.json();
 
             if (data.status === 'approved' || data.status === 'consumed') {
-                message.textContent = data.status === 'approved'
-                    ? 'Вход подтверждён. Выполняем авторизацию…'
-                    : 'Завершаем подтверждённый вход…';
-                if (await completeLogin()) return;
+                if (Date.now() >= completeRetryAt) {
+                    message.textContent = data.status === 'approved'
+                        ? 'Вход подтверждён. Выполняем авторизацию…'
+                        : 'Завершаем подтверждённый вход…';
+                    if (await completeLogin()) return;
+                } else {
+                    const retrySeconds = Math.ceil((completeRetryAt - Date.now()) / 1000);
+                    message.textContent = 'Вход подтверждён. Ожидаем разрешения сервера на повторный запрос (' + retrySeconds + ' сек.)…';
+                }
             } else if (data.status === 'expired') {
                 showExpired('Срок действия QR-кода истёк. Создайте новый код.');
                 return;
