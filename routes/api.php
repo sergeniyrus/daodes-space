@@ -186,6 +186,8 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         'api_version' => 'v1',
     ]))->name('health');
 
+    Route::post('/auth/register', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'register'])
+        ->middleware('throttle:3,60')->name('auth.register');
     Route::post('/auth/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
     Route::post('/auth/seed/challenge', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'seedChallenge'])
