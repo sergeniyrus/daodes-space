@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice, verifyAccountKeyPossession, unlockAccountPrivateKey } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
@@ -27,6 +28,70 @@ if (root) {
         return data;
     };
 
+    const qrLogin = root.querySelector('[data-qr-device-login]');
+    if (qrLogin) {
+        const createButton = qrLogin.querySelector('[data-qr-create]');
+        const refreshButton = qrLogin.querySelector('[data-qr-refresh]');
+        const panel = qrLogin.querySelector('[data-qr-panel]');
+        const canvas = qrLogin.querySelector('[data-qr-canvas]');
+        const qrStatus = qrLogin.querySelector('[data-qr-status]');
+        let pollTimer = null;
+        let polling = false;
+
+        const stopQrPolling = () => {
+            if (pollTimer) window.clearTimeout(pollTimer);
+            pollTimer = null;
+            polling = false;
+        };
+
+        const createQrLogin = async () => {
+            stopQrPolling();
+            createButton.disabled = true;
+            if (refreshButton) refreshButton.disabled = true;
+            if (qrStatus) qrStatus.textContent = 'Создаём защищённый запрос…';
+            panel.hidden = false;
+            panel.style.display = 'flex';
+            try {
+                const challenge = await requestJson('/login/qr', { method: 'POST', body: JSON.stringify({ remember: true }) });
+                const qrUrl = `https://daodes.space/login/qr/${challenge.challenge_id}`;
+                await QRCode.toCanvas(canvas, qrUrl, { width: 240, margin: 2, errorCorrectionLevel: 'M' });
+                if (qrStatus) qrStatus.textContent = 'Отсканируйте код в приложении DESChat и подтвердите вход. Код действует 2 минуты.';
+                polling = true;
+                const checkStatus = async () => {
+                    if (!polling) return;
+                    try {
+                        const state = await requestJson(`/login/qr/${challenge.challenge_id}/status`, { headers: { 'X-QR-Browser-Key': challenge.browser_key } });
+                        if (state.status === 'approved') {
+                            if (qrStatus) qrStatus.textContent = 'Вход подтверждён. Завершаем подключение…';
+                            const result = await requestJson(`/login/qr/${challenge.challenge_id}/complete`, { method: 'POST', headers: { 'X-QR-Browser-Key': challenge.browser_key }, body: JSON.stringify({}) });
+                            stopQrPolling();
+                            if (qrStatus) qrStatus.textContent = 'Устройство подключено. Перенаправляем…';
+                            window.location.assign(result.redirect || '/');
+                            return;
+                        }
+                        if (state.status === 'expired' || state.status === 'consumed') {
+                            stopQrPolling();
+                            if (qrStatus) qrStatus.textContent = 'Срок действия QR-кода истёк. Нажмите «Обновить QR».';
+                            return;
+                        }
+                        pollTimer = window.setTimeout(checkStatus, 1500);
+                    } catch (error) {
+                        stopQrPolling();
+                        if (qrStatus) qrStatus.textContent = error.message || 'Не удалось проверить подтверждение. Создайте новый QR-код.';
+                    }
+                };
+                pollTimer = window.setTimeout(checkStatus, 1000);
+            } catch (error) {
+                if (qrStatus) qrStatus.textContent = error.message || 'Не удалось создать QR-код.';
+            } finally {
+                createButton.disabled = false;
+                if (refreshButton) refreshButton.disabled = false;
+            }
+        };
+        createButton?.addEventListener('click', createQrLogin);
+        refreshButton?.addEventListener('click', createQrLogin);
+        window.addEventListener('pagehide', stopQrPolling, { once: true });
+    }
     const rotateChatKeys = async (chatId, deviceContext) => {
         const deviceHeaders = { 'X-DAODES-DEVICE-ID': deviceContext.deviceId };
         const keyData = await requestJson(`/chats/${chatId}/my-key`, { headers: deviceHeaders });
