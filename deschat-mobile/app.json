@@ -1,14 +1,19 @@
 {
   "expo": {
-    "name": "DAODES DESChat Preview",
+    "name": "DAODES DESChat",
     "slug": "daodes-chat",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "scheme": "daodeschat-preview",
+    "scheme": "daodeschat",
+    "icon": "./assets/DESChat-logo.png",
     "android": {
-      "package": "space.daodes.chat.preview",
-      "versionCode": 1,
+      "package": "space.daodes.chat",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/DESChat-logo.png",
+        "backgroundColor": "#10131C"
+      },
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.CAMERA",
@@ -22,7 +27,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Разрешите DAODES DESChat Preview сканировать QR-коды для подтверждения входа.",
+          "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
           "barcodeScannerEnabled": true
         }
       ],
@@ -30,8 +35,8 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Разрешите DAODES DESChat Preview использовать камеру во время защищённых видеозвонков.",
-          "microphonePermission": "Разрешите DAODES DESChat Preview использовать микрофон во время защищённых звонков."
+          "cameraPermission": "Разрешите DAODES DESChat использовать камеру во время защищённых видеозвонков.",
+          "microphonePermission": "Разрешите DAODES DESChat использовать микрофон во время защищённых аудио- и видеозвонков."
         }
       ],
       [
@@ -53,8 +58,8 @@
     },
     "ios": {
       "infoPlist": {
-        "NSCameraUsageDescription": "Камера используется для защищённых видеозвонков DAODES DESChat Preview.",
-        "NSMicrophoneUsageDescription": "Микрофон используется для защищённых аудио- и видеозвонков DAODES DESChat Preview."
+        "NSCameraUsageDescription": "Камера используется для защищённых видеозвонков DAODES DESChat.",
+        "NSMicrophoneUsageDescription": "Микрофон используется для защищённых аудио- и видеозвонков DAODES DESChat."
       }
     }
   }
