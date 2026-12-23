@@ -45,9 +45,13 @@ if (root) {
             polling = false;
         };
 
-        const enrollQrBrowserDevice = async (result, browserDeviceId, accountSecret) => {
+        const enrollQrBrowserDevice = async (result, browserDeviceId, qrPair, browserDevicePair) => {
             if (!result.encrypted_account_secret || !result.account_secret_nonce || !result.browser_public_key) {
                 throw new Error('Сервер не вернул зашифрованный Seed v2. Создайте новый QR-код.');
+            }
+
+            if (result.browser_device_id !== browserDeviceId || result.browser_public_key !== u8ToB64(qrPair.publicKey)) {
+                throw new Error('Параметры QR-подключения не совпадают. Создайте новый QR-код.');
             }
 
             const profileKeyData = await requestJson('/profile/public-key');
@@ -60,15 +64,14 @@ if (root) {
                 b64ToU8(result.encrypted_account_secret),
                 b64ToU8(result.account_secret_nonce),
                 b64ToU8(accountPublicKey),
-                result._qrPrivateKey
+                qrPair.secretKey
             );
             if (!browserSecret || browserSecret.length !== nacl.box.secretKeyLength) {
                 throw new Error('Не удалось расшифровать Seed v2 этим браузером. Создайте новый QR-код.');
             }
 
             try {
-                const browserPair = nacl.box.keyPair();
-                const devicePublicKey = u8ToB64(browserPair.publicKey);
+                const devicePublicKey = u8ToB64(browserDevicePair.publicKey);
                 const seedChallenge = await requestJson('/messenger/devices/seed-challenge', {
                     method: 'POST',
                     body: JSON.stringify({ public_key: accountPublicKey }),
@@ -80,17 +83,18 @@ if (root) {
                     browserSecret
                 );
                 if (!proof) {
-                    browserPair.secretKey.fill(0);
+                    browserDevicePair.secretKey.fill(0);
                     throw new Error('Seed v2 не прошёл проверку владения аккаунтом.');
                 }
 
                 const backupNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-                const encryptedBackup = nacl.secretbox(browserPair.secretKey, backupNonce, browserSecret);
+                const encryptedBackup = nacl.secretbox(browserDevicePair.secretKey, backupNonce, browserSecret);
                 if (!encryptedBackup) {
                     browserPair.secretKey.fill(0);
                     throw new Error('Не удалось создать резервную копию ключа браузера.');
                 }
 
+                await storeDevicePrivateKey(userId, browserDeviceId, browserDevicePair.secretKey, devicePublicKey);
                 await requestJson('/messenger/devices/enroll', {
                     method: 'POST',
                     body: JSON.stringify({
@@ -105,9 +109,8 @@ if (root) {
                     }),
                 });
 
-                await storeDevicePrivateKey(userId, browserDeviceId, browserPair.secretKey, devicePublicKey);
                 localStorage.setItem(`messengerDeviceId_${userId}`, browserDeviceId);
-                browserPair.secretKey.fill(0);
+                browserDevicePair.secretKey.fill(0);
                 proof.fill(0);
             } finally {
                 browserSecret.fill(0);
@@ -122,8 +125,10 @@ if (root) {
             panel.hidden = false;
             panel.style.display = 'flex';
             let qrPair = null;
+            let browserDevicePair = null;
             try {
                 qrPair = nacl.box.keyPair();
+                browserDevicePair = nacl.box.keyPair();
                 const browserDeviceId = crypto.randomUUID();
                 const challenge = await requestJson('/login/qr', {
                     method: 'POST',
@@ -149,8 +154,7 @@ if (root) {
                                 headers: { 'X-QR-Browser-Key': challenge.browser_key },
                                 body: JSON.stringify({}),
                             });
-                            result._qrPrivateKey = qrPair.secretKey;
-                            await enrollQrBrowserDevice(result, browserDeviceId);
+                            await enrollQrBrowserDevice(result, browserDeviceId, qrPair, browserDevicePair);
                             enrolled = true;
                             stopQrPolling();
                             qrPair.secretKey.fill(0);
@@ -172,6 +176,7 @@ if (root) {
                 pollTimer = window.setTimeout(checkStatus, 1000);
             } catch (error) {
                 qrPair?.secretKey.fill(0);
+                browserDevicePair?.secretKey.fill(0);
                 if (qrStatus) qrStatus.textContent = error.message || 'Не удалось создать QR-код.';
             } finally {
                 createButton.disabled = false;
