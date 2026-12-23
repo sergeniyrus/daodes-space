@@ -141,12 +141,16 @@ class QrLoginController extends Controller
                 ->lockForUpdate()
                 ->first();
 
+            $isRetry = $record
+                && $record->status === 'consumed'
+                && $record->consumed_at !== null
+                && now()->diffInSeconds($record->consumed_at) <= 600;
+
             if (
                 !$record
                 || !$this->hasValidBrowserKey($request, $record->browser_secret_hash)
-                || $record->status !== 'approved'
-                || $record->consumed_at !== null
-                || now()->greaterThanOrEqualTo($record->expires_at)
+                || (!$isRetry && $record->status !== 'approved')
+                || (!$isRetry && now()->greaterThanOrEqualTo($record->expires_at))
                 || !$record->approved_user_id
             ) {
                 return null;
@@ -158,13 +162,17 @@ class QrLoginController extends Controller
                 return null;
             }
 
-            DB::table('web_qr_login_challenges')
-                ->where('id', $challenge)
-                ->update([
-                    'status' => 'consumed',
-                    'consumed_at' => now(),
-                    'updated_at' => now(),
-                ]);
+            // Allow the same browser secret to safely retry if the first
+            // response was lost after the challenge had already been consumed.
+            if (!$isRetry) {
+                DB::table('web_qr_login_challenges')
+                    ->where('id', $challenge)
+                    ->update([
+                        'status' => 'consumed',
+                        'consumed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+            }
 
             return $user;
         });
