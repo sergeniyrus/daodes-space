@@ -26,7 +26,9 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertSee('qr-login-start')
             ->assertSee('name="remember"', false)
             ->assertSee('checked', false)
-            ->assertSee('js/vendor/qrcode.min.js');
+            ->assertSee('js/vendor/qrcode.min.js')
+            ->assertSee('completeResponse.status === 429', false)
+            ->assertSee('Retry-After', false);
     }
 
     public function test_qr_challenge_is_created_and_bound_to_browser_secret(): void
