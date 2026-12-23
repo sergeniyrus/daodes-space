@@ -125,6 +125,7 @@ import {
   decryptAttachmentBytes,
   decryptChatKeyEnvelopes,
   decryptDeviceBackup,
+  decryptMessagePayload,
   encryptDeviceBackup,
   encryptMessagePayload,
   encodeBase64,
