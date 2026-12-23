@@ -156,6 +156,25 @@ import {
 } from './src/theme';
 
 type Screen = 'login' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+
+registerGlobals();
+
+async function cleanupTemporaryPlaintextFiles() {
+  const directory = FileSystem.cacheDirectory;
+  if (!directory) return;
+  try {
+    const names = await FileSystem.readDirectoryAsync(directory);
+    await Promise.all(
+      names
+        .filter(name => name.startsWith('deschat-plaintext-'))
+        .map(name => FileSystem.deleteAsync(`${directory}${name}`, { idempotent: true })),
+    );
+  } catch {
+    // Cache cleanup is best-effort; the encrypted source files remain untouched.
+  }
+}
+
+const colors = resolveThemeColors(DEFAULT_THEME_PREFERENCES, 'dark');
 function NativeGroupCallScreen({
   serverUrl,
   token,
