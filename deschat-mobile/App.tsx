@@ -2769,7 +2769,8 @@ export default function App() {
           <Pressable onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }}><Text style={styles.backText}>QR</Text></Pressable>
         </View>
         <View style={styles.listHeader}>
-          <Text style={styles.heading}>Сообщения</Text>
+          <Text style={styles.eyebrow}>ЗАЩИЩЁННОЕ ПРОСТРАНСТВО</Text>
+          <Text style={styles.heading}>Ваши чаты</Text>
           <View style={styles.headerActions}>
             <Pressable onPress={handleOpenSavedMessages} disabled={busy}><Text style={styles.backText}>Сохранённое</Text></Pressable>
             <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
@@ -2785,7 +2786,7 @@ export default function App() {
           <TextInput value={chatSearch} onChangeText={setChatSearch} placeholder="Поиск по диалогам" placeholderTextColor={colors.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Поиск по диалогам" />
         </View>
         <View style={styles.folderFilters}>
-          <Pressable style={styles.folderChip} onPress={() => { setActiveFolderId(null); setFavoritesOnly(false); }}>
+          <Pressable style={[styles.folderChip, activeFolderId === null && !favoritesOnly ? styles.folderChipActive : null]} onPress={() => { setActiveFolderId(null); setFavoritesOnly(false); }}>
             <Text style={styles.folderChipText}>Все</Text>
           </Pressable>
           <Pressable style={[styles.folderChip, favoritesOnly ? styles.folderChipActive : null]} onPress={() => { setActiveFolderId(null); setFavoritesOnly(true); }}>
