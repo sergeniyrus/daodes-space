@@ -2050,7 +2050,7 @@ export default function App() {
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable onPress={() => { setPendingChallenge(null); setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
+        <Pressable onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false); setQrSeedMnemonic(''); setQrSeedPassphrase(''); setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
         <View style={styles.card}>
           <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
           <Text style={styles.heading}>Подтвердить вход?</Text>
