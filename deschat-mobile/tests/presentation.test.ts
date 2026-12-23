@@ -8,7 +8,9 @@ import {
   translateMeetingResponse,
   translateScheduledStatus,
   displayMessageText,
+  decodeMessageForDisplay,
 } from '../src/presentation';
+import type { EncryptedMessage } from '../src/api';
 
 test('localizedError maps common transport and authorization failures', () => {
   assert.match(localizedError('Network request failed'), /Нет соединения/);
@@ -31,4 +33,15 @@ test('displayMessageText preserves ordinary text and labels attachment payloads'
   assert.equal(displayMessageText('Привет', 'text'), 'Привет');
   assert.equal(displayMessageText(JSON.stringify({ type: 'attachment', file_name: 'photo.jpg' }), 'media'), '📎 photo.jpg');
   assert.equal(displayMessageText('{broken', 'file'), '{broken');
+});
+
+test('message presentation never fabricates a missing historical key', () => {
+  const message = {
+    activity_only: false,
+    message: 'ciphertext',
+    key_epoch: 1,
+    message_type: 'text',
+  } as unknown as EncryptedMessage;
+  const decoded = decodeMessageForDisplay(message, new Map());
+  assert.equal(decoded.plaintext, 'Ключ этой версии истории недоступен на устройстве.');
 });
