@@ -268,6 +268,10 @@ export default function App() {
   const [pendingChallenge, setPendingChallenge] = useState<string | null>(null);
   const [pendingBrowserName, setPendingBrowserName] = useState('');
   const [pendingExpiresAt, setPendingExpiresAt] = useState('');
+  const [pendingBrowserPublicKey, setPendingBrowserPublicKey] = useState<string | null>(null);
+  const [pendingBrowserDeviceId, setPendingBrowserDeviceId] = useState<string | null>(null);
+  const [qrSeedMnemonic, setQrSeedMnemonic] = useState('');
+  const [qrSeedPassphrase, setQrSeedPassphrase] = useState('');
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -1915,7 +1919,17 @@ export default function App() {
       const details = await getQrLoginDetails(match[1], token);
       setPendingChallenge(match[1]);
       setPendingBrowserName(details.browser_name);
+      if (!details.browser_public_key || !details.browser_device_id) {
+        throw new Error('Этот QR-код не содержит ключ нового устройства. Обновите страницу подключения в браузере.');
+      }
+      if (!user?.public_key || user.seed_version !== 2) {
+        throw new Error('Для защищённого подключения браузера сначала настройте Seed v2.');
+      }
       setPendingExpiresAt(details.expires_at);
+      setPendingBrowserPublicKey(details.browser_public_key);
+      setPendingBrowserDeviceId(details.browser_device_id);
+      setQrSeedMnemonic('');
+      setQrSeedPassphrase('');
       setScreen('confirmQr');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'QR-запрос недоступен.');
@@ -1926,17 +1940,38 @@ export default function App() {
   };
 
   const handleApproveQr = async () => {
-    if (!token || !pendingChallenge) return;
+    if (!token || !pendingChallenge || !pendingBrowserPublicKey || !pendingBrowserDeviceId || !user?.public_key) return;
     setBusy(true);
     setError('');
+    let secret: Uint8Array | null = null;
     try {
-      await approveQrLogin(pendingChallenge, token);
-      setNotice('Вход на компьютере подтверждён.');
+      secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+      const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
+      if (accountPublicKey !== user.public_key) {
+        throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
+      }
+      const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
+      if (browserPublicKey.length !== nacl.box.publicKeyLength) {
+        throw new Error('Публичный ключ браузера имеет неверный формат. Создайте новый QR-код.');
+      }
+      const nonce = nacl.randomBytes(nacl.box.nonceLength);
+      const encrypted = nacl.box(secret, nonce, browserPublicKey, secret);
+      if (!encrypted) throw new Error('Не удалось зашифровать ключ для браузера.');
+      await approveQrLogin(pendingChallenge, token, {
+        encrypted_account_secret: encodeBase64(encrypted),
+        account_secret_nonce: encodeBase64(nonce),
+      });
+      setNotice('Вход на компьютере подтверждён. Ключ Seed v2 передан только в зашифрованном виде.');
       setPendingChallenge(null);
+      setPendingBrowserPublicKey(null);
+      setPendingBrowserDeviceId(null);
+      setQrSeedMnemonic('');
+      setQrSeedPassphrase('');
       setScreen('chats');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подтвердить вход.');
     } finally {
+      secret?.fill(0);
       setBusy(false);
     }
   };
@@ -1972,9 +2007,11 @@ export default function App() {
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
-          <Text style={styles.muted}>Подтверждайте только если вы сами начали вход на этом компьютере.</Text>
+          <Text style={styles.bodyText}>Для подключения нового браузера подтвердите Seed v2. Секретная фраза и 24 слова не отправляются на сервер: ключ шифруется непосредственно для этого браузера.</Text>
+          <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
+          <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная passphrase Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Подтверждаем…' : 'Подтвердить вход на компьютере'}</Text></Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || !qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()}><Text style={styles.primaryButtonText}>{busy ? 'Шифруем и подтверждаем…' : 'Подтвердить и подключить браузер'}</Text></Pressable>
         </View>
       </View>
     );
