@@ -856,7 +856,7 @@ export default function App() {
     if (!token || !selectedConversation) return;
     try {
       const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId);
-      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys));
+      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
       setMessages(decoded);
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
@@ -951,7 +951,7 @@ export default function App() {
     setError('');
     try {
       const older = await getMessages(token, selectedConversation.id, messages[0].id, activeTopicId);
-      const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys));
+      const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
       setMessages(previous => [...decoded, ...previous]);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю.');
@@ -1036,7 +1036,7 @@ export default function App() {
     setBusy(true);
     try {
       const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, topicId);
-      setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys)));
+      setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload)));
       setPollResults(new Map());
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
