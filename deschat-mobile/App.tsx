@@ -151,6 +151,7 @@ import {
   DEFAULT_THEME_PREFERENCES,
   resolveThemeColors,
   THEME_OPTIONS,
+  type ThemeColors,
   type ThemePreferences,
 } from './src/theme';
 
