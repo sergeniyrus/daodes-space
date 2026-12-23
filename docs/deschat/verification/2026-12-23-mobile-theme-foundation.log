@@ -28,3 +28,40 @@ Follow-up build attempt:
 - The initial standalone build completed Expo prebuild and all native compilation stages but failed at `:app:mergeExtDexRelease` because D8 exhausted the default Java heap (OutOfMemoryError: Java heap space).
 - CI was updated to use a 4 GiB Gradle heap and at most two workers.
 - The rebased PR #184 reruns the standalone release build with this setting. Final result is pending; this log does not claim APK success.
+
+
+Final integrated verification — PR #184
+Date: 2026-12-23
+Branch: feature/deschat-mainline-integration
+Commit: 1ed49fccdbbb8cf63fb2ebd5a8e26b6faa95220b
+DESChat GitHub Actions run: 51279139005
+Run URL: https://github.com/sergeniyrus/daodes-space/actions/runs/51279139005
+
+[PASS] TypeScript checks
+[PASS] Seed v2 crypto compatibility tests
+[PASS] Expo configuration and dependency diagnostics
+[PASS] Expo Doctor
+[PASS] Android native project generation
+[PASS] Android standalone debug and release APK build
+[PASS] APK and sanitized test log uploaded as workflow artifacts
+[PASS] Messenger quality checks
+[PASS] DAODES Mobile API checks
+[PASS] DAODES verified CI
+[PASS] Employee mobile checks
+[PASS] DAODES TV4 menu checks
+[PASS] Online orders quality checks
+
+Android build:
+- Gradle: BUILD SUCCESSFUL in 13m 6s; 1212 actionable tasks.
+- Build command uses -Xmx4g and --max-workers=2; the previous D8 heap exhaustion is resolved in this CI run.
+- Artifact: deschat-android-debug (contains debug and release APKs), ID 17641041145.
+- Release APK: release/app-release.apk; 143,951,257 bytes.
+- Release APK SHA-256: 103c738b1875f2009db7c82d210feadca824a1fd08f212cf6d2ba8b975895e56.
+- Verified assets/index.android.bundle is embedded; this APK does not require Metro.
+- APK contains arm64-v8a, armeabi-v7a, x86 and x86_64 native libraries.
+- Artifact retention expires 2027-01-06.
+
+Limitations:
+- CI success and APK packaging do not constitute two-device end-to-end acceptance.
+- Existing monolithic App.tsx and the documented partial/missing screens/features remain follow-up work.
+- Do not merge this Draft PR or distribute as production until physical-device acceptance, signing/release configuration review, and remaining feature/security checks are complete.
