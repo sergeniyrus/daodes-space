@@ -796,7 +796,7 @@ export default function App() {
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
       }
       const encryptedMessages = await getMessages(token, conversation.id);
-      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, keys));
+      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, keys, decryptMessagePayload));
       setChatKeys(keys);
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
