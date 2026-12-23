@@ -20,9 +20,11 @@ class QrLoginController extends Controller
     {
         $validated = $request->validate([
             'browser_public_key' => ['nullable', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:128'],
+            'browser_device_id' => ['nullable', 'uuid'],
         ]);
 
         if (!empty($validated['browser_public_key'])) {
+            abort_unless(!empty($validated['browser_device_id']), 422, 'Не указан идентификатор нового устройства.');
             $decodedBrowserKey = base64_decode($validated['browser_public_key'], true);
             abort_unless($decodedBrowserKey !== false && strlen($decodedBrowserKey) === SODIUM_CRYPTO_BOX_PUBLICKEYBYTES, 422, 'Некорректный публичный ключ браузера.');
         }
@@ -37,6 +39,7 @@ class QrLoginController extends Controller
             'browser_secret_hash' => hash('sha256', $browserKey = Str::random(64)),
             'browser_name' => Str::limit((string) $request->userAgent(), 100, ''),
             'browser_public_key' => $validated['browser_public_key'] ?? null,
+            'browser_device_id' => $validated['browser_device_id'] ?? null,
             'remember' => $request->boolean('remember', true),
             'status' => 'pending',
             'expires_at' => $expiresAt,
@@ -91,6 +94,7 @@ class QrLoginController extends Controller
             'browser_name' => $record->browser_name ?: 'Неизвестный браузер',
             'expires_at' => $record->expires_at,
             'browser_public_key' => $record->browser_public_key,
+            'browser_device_id' => $record->browser_device_id,
         ]);
     }
 
@@ -271,13 +275,14 @@ class QrLoginController extends Controller
 
         $transfer = DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
-            ->first(['encrypted_account_secret', 'account_secret_nonce', 'browser_public_key']);
+            ->first(['encrypted_account_secret', 'account_secret_nonce', 'browser_public_key', 'browser_device_id']);
 
         $transferPayload = $transfer?->encrypted_account_secret && $transfer?->account_secret_nonce
             ? [
                 'encrypted_account_secret' => $transfer->encrypted_account_secret,
                 'account_secret_nonce' => $transfer->account_secret_nonce,
                 'browser_public_key' => $transfer->browser_public_key,
+                'browser_device_id' => $transfer->browser_device_id,
             ]
             : [];
 
