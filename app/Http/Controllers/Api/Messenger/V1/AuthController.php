@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules;
 
 class AuthController extends Controller
 {
@@ -19,7 +20,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:20', 'regex:/^[a-zA-Z0-9_-]+$/', 'unique:users,name'],
-            'password' => ['required', 'string', 'min:8', 'max:30', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'max:30', 'confirmed', Rules\Password::defaults()],
             'agree_to_terms' => ['required', 'accepted'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
