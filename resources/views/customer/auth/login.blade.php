@@ -67,7 +67,7 @@
     <a href="{{ route('customer.password.request') }}" class="customer-auth-link">Первый вход? Регистрация по SMS / Забыли пароль?</a>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+<script src="{{ asset('js/vendor/qrcode.min.js') }}"></script>
 <script>
 (() => {
     const startButton = document.getElementById('customer-qr-login-start');
