@@ -13,6 +13,19 @@
     </div>
 
 
+
+
+    <div style="padding:14px 16px;border:1px solid #d97706;border-radius:10px;background:rgba(217,119,6,.08);margin-bottom:20px;">
+        <strong>Важно о безопасности</strong>
+        <p style="margin:6px 0 0;">
+            Отзыв запрещает этому устройству получать сохранённые на сервере конверты ключей и удаляет их.
+            Но если устройство уже получило ключ существующего чата, оно может сохранить его и продолжить читать
+            историю и новые сообщения этого чата. Для полного отзыва доступа потребуется ротация ключей чатов —
+            это отдельный следующий этап. Отзыв не удаляет историю чатов.
+        </p>
+    </div>
+
+    <div data-messenger-devices data-user-id="{{ auth()->id() }}" data-csrf="{{ csrf_token() }}">
     <section style="padding:20px;border:1px solid #0d9488;border-radius:14px;margin:0 0 20px;background:rgba(13,148,136,.05);" data-qr-device-login>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
@@ -29,18 +42,6 @@
             </div>
         </div>
     </section>
-
-    <div style="padding:14px 16px;border:1px solid #d97706;border-radius:10px;background:rgba(217,119,6,.08);margin-bottom:20px;">
-        <strong>Важно о безопасности</strong>
-        <p style="margin:6px 0 0;">
-            Отзыв запрещает этому устройству получать сохранённые на сервере конверты ключей и удаляет их.
-            Но если устройство уже получило ключ существующего чата, оно может сохранить его и продолжить читать
-            историю и новые сообщения этого чата. Для полного отзыва доступа потребуется ротация ключей чатов —
-            это отдельный следующий этап. Отзыв не удаляет историю чатов.
-        </p>
-    </div>
-
-    <div data-messenger-devices data-user-id="{{ auth()->id() }}" data-csrf="{{ csrf_token() }}">
         <p data-device-status role="status" aria-live="polite" style="min-height:24px;color:#6b7280;"></p>
         <button type="button" data-rotate-pending hidden style="margin:0 0 16px;border:1px solid #0d9488;color:#0d9488;background:transparent;border-radius:8px;padding:10px 14px;cursor:pointer;">Завершить ротацию ключей чатов</button>
 
