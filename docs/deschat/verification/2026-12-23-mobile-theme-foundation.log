@@ -65,3 +65,11 @@ Limitations:
 - CI success and APK packaging do not constitute two-device end-to-end acceptance.
 - Existing monolithic App.tsx and the documented partial/missing screens/features remain follow-up work.
 - Do not merge this Draft PR or distribute as production until physical-device acceptance, signing/release configuration review, and remaining feature/security checks are complete.
+
+
+Post-build review findings:
+- Expo Doctor reports 21/21 checks passed and `expo install --check` reports dependencies up to date.
+- Expo prebuild emits a non-fatal warning: `userInterfaceStyle` requires `expo-system-ui`. The app currently builds, but this config warning should be resolved by adding the SDK 57-compatible expo-system-ui package and rerunning prebuild/CI.
+- `deschat-mobile/package-lock.json` is not committed in the integration branch. CI currently uses `npm install`, so dependency resolution is not fully reproducible. Add and commit the npm lockfile, then prefer `npm ci` in CI.
+- The release APK includes four Android ABIs and is 143,951,257 bytes. Consider a separate arm64-v8a distribution build after checking the actual device fleet; retain a universal build for compatibility if needed.
+- The APK artifact is CI-signed and is not approved as an update over an existing installation. Do not uninstall or overwrite a device that contains the user's existing DESChat identity/keys. First establish a stable release signing key and test upgrade-signature compatibility on a disposable test profile.
