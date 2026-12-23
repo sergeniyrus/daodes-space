@@ -406,6 +406,7 @@ export default function App() {
       await saveAccessToken(result.access_token);
       const deviceReady = await activateSession(result.access_token, result.user);
       if (deviceReady) {
+        setAccountSecret(secret.slice());
         setMnemonic('');
         setPassphrase('');
       }
@@ -1951,7 +1952,7 @@ export default function App() {
       if (!deviceId || !devicePrivateKey) {
         throw new Error('Сначала завершите настройку этого телефона как устройства DESChat.');
       }
-      secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+      secret = accountSecret ? accountSecret.slice() : deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
       const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
       if (accountPublicKey !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
@@ -2010,6 +2011,7 @@ export default function App() {
         }
       }
 
+      setAccountSecret(secret.slice());
       setNotice(`Браузер подключён. Переданы ключи ${transferredChats} чатов. Телефон остаётся активным.`);
       setPendingChallenge(null);
       setPendingBrowserPublicKey(null);
@@ -2057,11 +2059,19 @@ export default function App() {
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
-          <Text style={styles.bodyText}>Для подключения нового браузера подтвердите Seed v2. Секретная фраза и 24 слова не отправляются на сервер: ключ шифруется непосредственно для этого браузера.</Text>
-          <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="24 слова Seed v2" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
-          <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная passphrase Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+          <Text style={styles.bodyText}>Секрет Seed v2 будет зашифрован непосредственно для нового браузера. Он не передаётся серверу в открытом виде.</Text>
+          {!accountSecret ? (
+            <>
+              <Text style={styles.fieldLabel}>24 слова Seed v2</Text>
+              <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
+              <Text style={styles.fieldLabel}>Секретная passphrase</Text>
+              <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная фраза Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+            </>
+          ) : (
+            <Text style={styles.muted}>Seed v2 разблокирован на этом телефоне. Можно безопасно продолжить без повторного ввода.</Text>
+          )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || !qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || (!accountSecret && (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()))}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
         </View>
       </View>
     );
