@@ -12,6 +12,24 @@
         <a href="{{ route('chats.index') }}" style="text-decoration:none;">← Вернуться к чатам</a>
     </div>
 
+
+    <section style="padding:20px;border:1px solid #0d9488;border-radius:14px;margin:0 0 20px;background:rgba(13,148,136,.05);" data-qr-device-login>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+                <h2 style="font-size:19px;font-weight:700;margin:0 0 6px;">Подключить браузер по QR</h2>
+                <p style="margin:0;color:#6b7280;">Откройте DESChat на телефоне, выберите QR и подтвердите вход. Текущая сессия телефона не завершится.</p>
+            </div>
+            <button type="button" data-qr-create style="border:0;color:#fff;background:#0d9488;border-radius:9px;padding:11px 16px;cursor:pointer;">Показать QR-код</button>
+        </div>
+        <div data-qr-panel hidden style="display:none;align-items:center;gap:20px;flex-wrap:wrap;margin-top:18px;">
+            <canvas data-qr-canvas width="240" height="240" style="background:#fff;border-radius:10px;padding:8px;max-width:100%;"></canvas>
+            <div style="flex:1;min-width:220px;">
+                <p data-qr-status role="status" aria-live="polite" style="color:#6b7280;">Подготовка запроса…</p>
+                <button type="button" data-qr-refresh style="border:1px solid #0d9488;color:#0d9488;background:transparent;border-radius:8px;padding:9px 13px;cursor:pointer;">Обновить QR</button>
+            </div>
+        </div>
+    </section>
+
     <div style="padding:14px 16px;border:1px solid #d97706;border-radius:10px;background:rgba(217,119,6,.08);margin-bottom:20px;">
         <strong>Важно о безопасности</strong>
         <p style="margin:6px 0 0;">
