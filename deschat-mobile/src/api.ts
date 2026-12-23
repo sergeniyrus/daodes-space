@@ -84,6 +84,8 @@ export type QrLoginDetails = {
   status: 'pending';
   browser_name: string;
   expires_at: string;
+  browser_public_key: string | null;
+  browser_device_id: string | null;
 };
 
 export async function getQrLoginDetails(
@@ -96,10 +98,12 @@ export async function getQrLoginDetails(
 export async function approveQrLogin(
   challenge: string,
   token: string,
+  payload: { encrypted_account_secret: string; account_secret_nonce: string },
 ): Promise<void> {
   await request<{ status: string }>(`/auth/qr/${challenge}/approve`, {
     method: 'POST',
     token,
+    body: payload,
   });
 }
 
