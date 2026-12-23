@@ -85,7 +85,7 @@ jobs:
       - name: Build standalone Android APK
         run: |
           set -o pipefail
-          cd android && ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee -a ../deschat-mobile-quality.log
+          cd android && ./gradlew assembleDebug assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a ../deschat-mobile-quality.log
 
       - name: Upload DESChat Android APK
         uses: actions/upload-artifact@v4
