@@ -1,27 +1,5 @@
-
 import type { EncryptedMessage } from './api';
 import { decryptMessagePayload } from './crypto';
-
-export type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
-
-registerGlobals();
-
-async function cleanupTemporaryPlaintextFiles() {
-  const directory = FileSystem.cacheDirectory;
-  if (!directory) return;
-  try {
-    const names = await FileSystem.readDirectoryAsync(directory);
-    await Promise.all(
-      names
-        .filter(name => name.startsWith('deschat-plaintext-'))
-        .map(name => FileSystem.deleteAsync(`${directory}${name}`, { idempotent: true })),
-    );
-  } catch {
-    // Cache cleanup is best-effort; the encrypted source files remain untouched.
-  }
-}
-
-const colors = resolveThemeColors(DEFAULT_THEME_PREFERENCES, 'dark');
 
 export function localizedError(message: string): string {
   const value = message.trim();
