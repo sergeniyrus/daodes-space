@@ -4,15 +4,52 @@ namespace App\Http\Controllers\Api\Messenger\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:20', 'regex:/^[a-zA-Z0-9_-]+$/', 'unique:users,name'],
+            'password' => ['required', 'string', 'min:8', 'max:30', 'confirmed'],
+            'agree_to_terms' => ['required', 'accepted'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $throttleKey = 'messenger-register|' . Str::transliterate(Str::lower($validated['name'])) . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            return response()->json(['message' => 'Слишком много попыток регистрации. Повторите позже.', 'retry_after' => RateLimiter::availableIn($throttleKey)], 429);
+        }
+        RateLimiter::hit($throttleKey, 3600);
+
+        $user = DB::transaction(function () use ($validated) {
+            $user = new User();
+            $user->name = $validated['name'];
+            $user->password = Hash::make($validated['password']);
+            $user->save();
+            Wallet::firstOrCreate(['user_id' => $user->id], ['balance' => 0]);
+            return $user;
+        });
+
+        $deviceName = trim($validated['device_name'] ?? 'DAODES DESChat');
+        $token = $user->createToken('DAODES DESChat · ' . ($deviceName !== '' ? $deviceName : 'Device'), ['messenger:access']);
+
+        return response()->json([
+            'status' => 'success',
+            'token_type' => 'Bearer',
+            'access_token' => $token->plainTextToken,
+            'user' => $this->userPayload($user),
+            'next_step' => 'seed_setup',
+        ], 201);
+    }
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
