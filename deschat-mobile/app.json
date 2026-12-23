@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "DAODES DESChat",
+    "name": "DAODES DESChat Preview",
     "slug": "daodes-chat",
     "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "scheme": "daodeschat",
+    "scheme": "daodeschat-preview",
     "android": {
-      "package": "space.daodes.chat",
-      "versionCode": 2,
+      "package": "space.daodes.chat.preview",
+      "versionCode": 1,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.CAMERA",
@@ -22,7 +22,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
+          "cameraPermission": "Разрешите DAODES DESChat Preview сканировать QR-коды для подтверждения входа.",
           "barcodeScannerEnabled": true
         }
       ],
@@ -30,8 +30,8 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Разрешите DAODES DESChat использовать камеру во время защищённых видеозвонков.",
-          "microphonePermission": "Разрешите DAODES DESChat использовать микрофон во время защищённых звонков."
+          "cameraPermission": "Разрешите DAODES DESChat Preview использовать камеру во время защищённых видеозвонков.",
+          "microphonePermission": "Разрешите DAODES DESChat Preview использовать микрофон во время защищённых звонков."
         }
       ],
       [
@@ -53,8 +53,8 @@
     },
     "ios": {
       "infoPlist": {
-        "NSCameraUsageDescription": "Камера используется для защищённых видеозвонков DAODES DESChat.",
-        "NSMicrophoneUsageDescription": "Микрофон используется для защищённых аудио- и видеозвонков DAODES DESChat."
+        "NSCameraUsageDescription": "Камера используется для защищённых видеозвонков DAODES DESChat Preview.",
+        "NSMicrophoneUsageDescription": "Микрофон используется для защищённых аудио- и видеозвонков DAODES DESChat Preview."
       }
     }
   }
