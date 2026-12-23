@@ -1,4 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
+import {
+  DEFAULT_THEME_PREFERENCES,
+  sanitizeThemePreferences,
+  type ThemePreferences,
+} from './theme';
 
 const ACCESS_TOKEN_KEY = 'deschat.access-token.v1';
 
@@ -43,4 +48,22 @@ export async function clearDeviceIdentity(): Promise<void> {
     SecureStore.deleteItemAsync(DEVICE_ID_KEY),
     SecureStore.deleteItemAsync(DEVICE_PRIVATE_KEY),
   ]);
+}
+
+const THEME_PREFERENCES_KEY = 'deschat.ui-preferences.v1';
+
+export async function loadThemePreferences(): Promise<ThemePreferences> {
+  try {
+    const stored = await SecureStore.getItemAsync(THEME_PREFERENCES_KEY);
+    if (!stored) return DEFAULT_THEME_PREFERENCES;
+    return sanitizeThemePreferences(JSON.parse(stored));
+  } catch {
+    return DEFAULT_THEME_PREFERENCES;
+  }
+}
+
+export async function saveThemePreferences(preferences: ThemePreferences): Promise<void> {
+  await SecureStore.setItemAsync(THEME_PREFERENCES_KEY, JSON.stringify(preferences), {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
 }
