@@ -2011,7 +2011,6 @@ export default function App() {
             <Text style={styles.backText}>‹ Способы входа</Text>
           </Pressable>
           <View style={styles.authBrand}>
-            <Image source={require('./assets/daodes-logo.jpg')} style={styles.authLogo} resizeMode="contain" />
             <Text style={styles.authBrandProduct}>DESChat</Text>
           </View>
           <View style={styles.card}>
