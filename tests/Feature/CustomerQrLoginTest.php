@@ -24,7 +24,8 @@ class CustomerQrLoginTest extends TestCase
             ->assertOk()
             ->assertSee('Войти по QR-коду')
             ->assertSee('Запомнить меня')
-            ->assertSee('customer-qr-login-start');
+            ->assertSee('customer-qr-login-start')
+            ->assertSee('js/vendor/qrcode.min.js');
     }
 
     public function test_password_login_can_remember_customer_for_thirty_days(): void
