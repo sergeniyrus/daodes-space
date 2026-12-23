@@ -126,7 +126,25 @@ class QrLoginController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$record || $record->status !== 'pending' || now()->greaterThanOrEqualTo($record->expires_at)) {
+            if (!$record) {
+                return false;
+            }
+
+            $sameApproval = in_array($record->status, ['approved', 'consumed'], true)
+                && (int) $record->approved_user_id === (int) $user->id
+                && !empty($record->encrypted_account_secret)
+                && !empty($record->account_secret_nonce)
+                && hash_equals((string) $record->encrypted_account_secret, (string) ($validated['encrypted_account_secret'] ?? ''))
+                && hash_equals((string) $record->account_secret_nonce, (string) ($validated['account_secret_nonce'] ?? ''));
+
+            if ($sameApproval && (
+                ($record->status === 'approved' && now()->lessThan($record->expires_at))
+                || ($record->status === 'consumed' && $record->consumed_at && now()->diffInSeconds($record->consumed_at) <= 600)
+            )) {
+                return true;
+            }
+
+            if ($record->status !== 'pending' || now()->greaterThanOrEqualTo($record->expires_at)) {
                 return false;
             }
 
