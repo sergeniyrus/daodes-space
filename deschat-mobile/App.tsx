@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  useColorScheme,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
@@ -137,11 +138,23 @@ import {
   clearAccessToken,
   loadAccessToken,
   loadDeviceIdentity,
+  loadThemePreferences,
   saveAccessToken,
   saveDeviceIdentity,
+  saveThemePreferences,
 } from './src/storage';
+import {
+  ACCENT_OPTIONS,
+  DEFAULT_THEME_PREFERENCES,
+  getDensityScale,
+  getTextScale,
+  resolveThemeColors,
+  THEME_OPTIONS,
+  type ThemeColors,
+  type ThemePreferences,
+} from './src/theme';
 
-type Screen = 'login' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery';
+type Screen = 'login' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
 registerGlobals();
@@ -161,17 +174,7 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
-const colors = {
-  background: '#080E16',
-  surface: '#101B27',
-  surfaceRaised: '#192A3A',
-  border: '#30495D',
-  text: '#F2F6FA',
-  muted: '#9AAFC0',
-  accent: '#45D4E8',
-  gold: '#E0BD70',
-  danger: '#F07178',
-};
+const colors = resolveThemeColors(DEFAULT_THEME_PREFERENCES, 'dark');
 
 function localizedError(message: string): string {
   const value = message.trim();
@@ -413,6 +416,19 @@ function NativeCallRoomContent({ onLeave }: { onLeave: () => void }) {
 }
 
 export default function App() {
+  const systemColorScheme = useColorScheme();
+  const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
+  const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
+  const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
+
+  useEffect(() => {
+    let active = true;
+    void loadThemePreferences().then(preferences => {
+      if (active) setThemePreferences(preferences);
+    });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
@@ -441,6 +457,7 @@ export default function App() {
   const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
   const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
   const [contactQuery, setContactQuery] = useState('');
+  const [chatSearch, setChatSearch] = useState('');
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
@@ -494,6 +511,48 @@ export default function App() {
   const scanLock = useRef(false);
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
+
+  const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
+    const next = { ...themePreferences, ...patch };
+    setThemePreferences(next);
+    try {
+      await saveThemePreferences(next);
+    } catch {
+      setNotice('Не удалось сохранить настройки оформления на этом устройстве.');
+    }
+  };
+
+  const renderMainTabBar = () => (
+    <View style={styles.bottomTabBar}>
+      {[
+        { screen: 'chats' as const, label: 'Чаты', glyph: '◉' },
+        { screen: 'contacts' as const, label: 'Контакты', glyph: '◎' },
+        { screen: 'stories' as const, label: 'Истории', glyph: '◌' },
+        { screen: 'settings' as const, label: 'Настройки', glyph: '⚙' },
+      ].map(tab => {
+        const active = screen === tab.screen;
+        return (
+          <Pressable
+            key={tab.screen}
+            style={[styles.bottomTab, active ? styles.bottomTabActive : null]}
+            onPress={() => {
+              setError('');
+              setNotice('');
+              if (tab.screen === 'contacts') openContacts();
+              else if (tab.screen === 'stories') openStories();
+              else setScreen(tab.screen);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: active }}
+          >
+            <Text style={[styles.bottomTabIcon, active ? styles.bottomTabLabelActive : null]}>{tab.glyph}</Text>
+            <Text style={[styles.bottomTabLabel, active ? styles.bottomTabLabelActive : null]}>{tab.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 
   const loadChatList = async (activeToken: string) => {
     const [list, userFolders] = await Promise.all([
@@ -2416,6 +2475,7 @@ export default function App() {
           ))}
           {!stories.length ? <Text style={styles.muted}>Активных историй пока нет.</Text> : null}
         </ScrollView>
+        {renderMainTabBar()}
       </View>
     );
   }
@@ -2442,6 +2502,7 @@ export default function App() {
           ))}
           {!notifications.length ? <Text style={styles.muted}>Новых уведомлений нет.</Text> : null}
         </ScrollView>
+        {renderMainTabBar()}
       </View>
     );
   }
@@ -2495,6 +2556,91 @@ export default function App() {
             <Text style={styles.secondaryButtonText}>Открыть управление устройствами</Text>
           </Pressable>
         </View>
+      </View>
+    );
+  }
+
+  if (screen === 'settings' && user) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
+          <Text style={styles.chatTitle}>Настройки</Text>
+          <View style={{ width: 56 }} />
+        </View>
+        <ScrollView style={styles.chatList} contentContainerStyle={{ paddingBottom: 20 }}>
+          <View style={styles.settingsSection}>
+            <Text style={styles.eyebrow}>ВНЕШНИЙ ВИД</Text>
+            <Text style={styles.settingsHeading}>Тема приложения</Text>
+            {THEME_OPTIONS.map(option => (
+              <Pressable key={option.value} style={[styles.settingsOption, themePreferences.theme === option.value ? styles.settingsOptionActive : null]} onPress={() => { void updateThemePreferences({ theme: option.value }); }}>
+                <View style={styles.settingsOptionCopy}>
+                  <Text style={styles.settingsOptionText}>{option.label}</Text>
+                  <Text style={styles.settingsOptionDescription}>{option.description}</Text>
+                </View>
+                <Text style={styles.settingsOptionCheck}>{themePreferences.theme === option.value ? '✓' : ''}</Text>
+              </Pressable>
+            ))}
+            <View style={styles.settingsControlRow}>
+              <Text style={styles.settingsControlLabel}>Акцентный цвет</Text>
+              <View style={styles.settingsControlChoices}>
+                {ACCENT_OPTIONS.map(option => {
+                  const active = themePreferences.accent === option.value;
+                  const swatch = resolveThemeColors({ ...themePreferences, accent: option.value }, systemColorScheme).accent;
+                  return (
+                    <Pressable key={option.value} style={[styles.settingsChoice, active ? styles.settingsChoiceActive : null]} onPress={() => { void updateThemePreferences({ accent: option.value }); }} accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: active }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.settingsSwatch, { backgroundColor: swatch }]} />
+                        <Text style={[styles.settingsChoiceText, active ? styles.settingsChoiceTextActive : null]}>{option.label}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            <View style={styles.settingsControlRow}>
+              <Text style={styles.settingsControlLabel}>Плотность интерфейса</Text>
+              <View style={styles.settingsControlChoices}>
+                {[
+                  { value: 'compact' as const, label: 'Компактная' },
+                  { value: 'standard' as const, label: 'Обычная' },
+                  { value: 'comfortable' as const, label: 'Свободная' },
+                ].map(option => {
+                  const active = themePreferences.density === option.value;
+                  return <Pressable key={option.value} style={[styles.settingsChoice, active ? styles.settingsChoiceActive : null]} onPress={() => { void updateThemePreferences({ density: option.value }); }}><Text style={[styles.settingsChoiceText, active ? styles.settingsChoiceTextActive : null]}>{option.label}</Text></Pressable>;
+                })}
+              </View>
+            </View>
+            <View style={styles.settingsControlRow}>
+              <Text style={styles.settingsControlLabel}>Размер текста</Text>
+              <View style={styles.settingsControlChoices}>
+                {[
+                  { value: 'standard' as const, label: 'Стандартный' },
+                  { value: 'large' as const, label: 'Крупный' },
+                  { value: 'largest' as const, label: 'Очень крупный' },
+                ].map(option => {
+                  const active = themePreferences.textSize === option.value;
+                  return <Pressable key={option.value} style={[styles.settingsChoice, active ? styles.settingsChoiceActive : null]} onPress={() => { void updateThemePreferences({ textSize: option.value }); }}><Text style={[styles.settingsChoiceText, active ? styles.settingsChoiceTextActive : null]}>{option.label}</Text></Pressable>;
+                })}
+              </View>
+            </View>
+            <View style={styles.settingsControlRow}>
+              <Text style={styles.settingsControlLabel}>Анимация интерфейса</Text>
+              <Pressable style={[styles.settingsOption, themePreferences.reduceMotion ? styles.settingsOptionActive : null]} onPress={() => { void updateThemePreferences({ reduceMotion: !themePreferences.reduceMotion }); }}>
+                <Text style={styles.settingsOptionText}>{themePreferences.reduceMotion ? 'Уменьшенная анимация включена' : 'Обычная анимация'}</Text>
+                <Text style={styles.settingsOptionCheck}>{themePreferences.reduceMotion ? '✓' : '○'}</Text>
+              </Pressable>
+            </View>
+          </View>
+          <View style={styles.settingsSection}>
+            <Text style={styles.eyebrow}>АККАУНТ И БЕЗОПАСНОСТЬ</Text>
+            <Pressable style={styles.settingsAction} onPress={openDevices}><Text style={styles.settingsActionText}>Управление устройствами и ключами ›</Text></Pressable>
+            <Pressable style={styles.settingsAction} onPress={openNotifications}><Text style={styles.settingsActionText}>Центр уведомлений ›</Text></Pressable>
+            <Pressable style={styles.settingsAction} onPress={() => setScreen('stories')}><Text style={styles.settingsActionText}>Мои истории ›</Text></Pressable>
+            <Pressable style={styles.settingsAction} onPress={handleLogout}><Text style={[styles.settingsActionText, { color: colors.danger }]}>Выйти из аккаунта</Text></Pressable>
+          </View>
+        </ScrollView>
+        {renderMainTabBar()}
       </View>
     );
   }
@@ -2613,6 +2759,7 @@ export default function App() {
           ))}
           {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
         </ScrollView>
+        {renderMainTabBar()}
       </View>
     );
   }
@@ -2864,6 +3011,9 @@ export default function App() {
         </View>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={[styles.searchRow, styles.chatSearch]}>
+          <TextInput value={chatSearch} onChangeText={setChatSearch} placeholder="Поиск по диалогам" placeholderTextColor={colors.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Поиск по диалогам" />
+        </View>
         <View style={styles.folderFilters}>
           <Pressable style={styles.folderChip} onPress={() => { setActiveFolderId(null); setFavoritesOnly(false); }}>
             <Text style={styles.folderChipText}>Все</Text>
@@ -2890,6 +3040,7 @@ export default function App() {
           {conversations.filter(conversation => {
             if (favoritesOnly && !conversation.is_favorite) return false;
             if (activeFolderId !== null && conversation.folder_id !== activeFolderId) return false;
+            if (chatSearch.trim() && !conversation.name.toLocaleLowerCase().includes(chatSearch.trim().toLocaleLowerCase())) return false;
             return true;
           }).map(conversation => (
             <Pressable key={conversation.id} style={styles.conversationRow} onPress={() => openConversation(conversation)}>
@@ -2914,9 +3065,7 @@ export default function App() {
           ))}
           {conversations.length === 0 ? <Text style={styles.muted}>Диалогов пока нет.</Text> : null}
         </ScrollView>
-        <View style={styles.bottomActions}>
-          <Pressable style={styles.secondaryButton} onPress={handleLogout}><Text style={styles.secondaryButtonText}>Выйти</Text></Pressable>
-        </View>
+        {renderMainTabBar()}
       </View>
     );
   }
@@ -2951,19 +3100,22 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  recoveryCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20, marginTop: 18 },
+const createStyles = (colors: ThemeColors, preferences: ThemePreferences) => {
+  const densityScale = getDensityScale(preferences.density);
+  const textScale = getTextScale(preferences.textSize);
+  return StyleSheet.create({
+  recoveryCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22, padding: 20 * densityScale, marginTop: 18 * densityScale },
   recoveryDetail: { backgroundColor: colors.surfaceRaised, borderRadius: 14, padding: 14, marginTop: 16 },
-  welcome: { color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: '800', marginBottom: 10 },
-  nextTitle: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 8 },
+  welcome: { color: colors.text, fontSize: 22 * textScale, lineHeight: 28 * textScale, fontWeight: '800', marginBottom: 10 },
+  nextTitle: { color: colors.text, fontSize: 15 * textScale, fontWeight: '800', marginBottom: 8 },
   folderFilters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 },
-  folderChip: { borderWidth: 1, borderColor: '#344B5E', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: '#111E2B' },
-  folderChipActive: { borderColor: colors.accent, backgroundColor: '#12313A' },
-  folderChipText: { color: colors.text, fontSize: 11, fontWeight: '700' },
+  folderChip: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 18, paddingHorizontal: 14 * densityScale, paddingVertical: 9 * densityScale, backgroundColor: colors.surface },
+  folderChipActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  folderChipText: { color: colors.text, fontSize: 11 * textScale, fontWeight: '700' },
   conversationActions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 8 },
   callScreen: { flex: 1, backgroundColor: colors.background, paddingTop: 54, paddingHorizontal: 18 },
-  callTitle: { color: colors.text, fontSize: 23, fontWeight: '800', textAlign: 'center' },
-  callSubtitle: { color: colors.accent, fontSize: 12, textAlign: 'center', marginTop: 6, marginBottom: 16 },
+  callTitle: { color: colors.text, fontSize: 23 * textScale, fontWeight: '800', textAlign: 'center' },
+  callSubtitle: { color: colors.accent, fontSize: 12 * textScale, textAlign: 'center', marginTop: 6, marginBottom: 16 },
   callWaiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   callContent: { flex: 1 },
   callTracks: { flexGrow: 1, gap: 10, paddingVertical: 10 },
@@ -2971,43 +3123,43 @@ const styles = StyleSheet.create({
   callPlaceholder: { minHeight: 180, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   callControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingVertical: 18 },
   callControl: { backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 12 },
-  callControlText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  callControlText: { color: colors.text, fontSize: 12 * textScale, fontWeight: '700' },
   callHangup: { backgroundColor: colors.danger, borderRadius: 12, padding: 12 },
-  callHangupText: { color: colors.background, fontSize: 12, fontWeight: '900' },
+  callHangupText: { color: colors.background, fontSize: 12 * textScale, fontWeight: '900' },
   container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 18, paddingTop: Platform.OS === 'android' ? 48 : 54 },
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loginContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 34 },
   content: { paddingBottom: 40 },
   authBrand: { alignItems: 'center', justifyContent: 'center', marginBottom: 18, paddingVertical: 12 },
   authLogo: { width: 248, height: 166 },
-  authBrandProduct: { color: colors.gold, fontSize: 17, fontWeight: '900', letterSpacing: 4, marginTop: 3 },
-  authHint: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 10 },
+  authBrandProduct: { color: colors.gold, fontSize: 17 * textScale, fontWeight: '900', letterSpacing: 4, marginTop: 3 },
+  authHint: { color: colors.muted, fontSize: 11 * textScale, textAlign: 'center', marginTop: 10 },
   authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24 },
   authDividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  authDividerText: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  loginTitle: { color: colors.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
-  loginSubtitle: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 10, marginBottom: 26, paddingHorizontal: 18 },
-  card: { backgroundColor: '#111E2B', borderColor: '#345064', borderWidth: 1, borderRadius: 26, padding: 22, marginTop: 16, shadowColor: '#000000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 22, elevation: 10 },
+  authDividerText: { color: colors.muted, fontSize: 9 * textScale, fontWeight: '800', letterSpacing: 1 },
+  loginTitle: { color: colors.text, fontSize: 34 * textScale, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
+  loginSubtitle: { color: colors.muted, fontSize: 14 * textScale, lineHeight: 21 * textScale, textAlign: 'center', marginTop: 10, marginBottom: 26, paddingHorizontal: 18 },
+  card: { backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 26, padding: 22 * densityScale, marginTop: 16 * densityScale, shadowColor: '#000000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 22, elevation: 10 },
 
-  eyebrow: { color: colors.gold, fontSize: 10, fontWeight: '900', letterSpacing: 2, marginBottom: 16 },
-  heading: { color: colors.text, fontSize: 27, lineHeight: 33, fontWeight: '900', marginBottom: 12, letterSpacing: -0.5 },
-  fieldLabel: { color: '#D6E2EB', fontSize: 12, fontWeight: '800', letterSpacing: 0.3, marginBottom: 2, marginTop: 16 },
-  input: { color: colors.text, backgroundColor: '#0D1823', borderColor: '#38546A', borderWidth: 1, borderRadius: 15, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, marginTop: 8 },
+  eyebrow: { color: colors.gold, fontSize: 10 * textScale, fontWeight: '900', letterSpacing: 2, marginBottom: 16 },
+  heading: { color: colors.text, fontSize: 27 * textScale, lineHeight: 33 * textScale, fontWeight: '900', marginBottom: 12, letterSpacing: -0.5 },
+  fieldLabel: { color: colors.text, fontSize: 12 * textScale, fontWeight: '800', letterSpacing: 0.3, marginBottom: 2, marginTop: 16 },
+  input: { color: colors.text, backgroundColor: colors.background, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 15, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15 * textScale, marginTop: 8 },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
   primaryButton: { backgroundColor: colors.accent, borderRadius: 15, paddingHorizontal: 18, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', marginTop: 18, minHeight: 54, shadowColor: colors.accent, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 4 },
-  primaryButtonText: { color: colors.background, fontWeight: '800', fontSize: 14, textAlign: 'center' },
+  primaryButtonText: { color: colors.background, fontWeight: '800', fontSize: 14 * textScale, textAlign: 'center' },
   disabledButton: { opacity: 0.45 },
-  secondaryButton: { borderWidth: 1, borderColor: '#3A5368', backgroundColor: '#142332', borderRadius: 15, padding: 15, alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 50 },
-  secondaryButtonText: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  footer: { color: '#8197A9', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 22, paddingHorizontal: 14 },
-  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 22, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#203344' },
+  secondaryButton: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, borderRadius: 15, padding: 15, alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 50 },
+  secondaryButtonText: { color: colors.text, fontSize: 13 * textScale, fontWeight: '700' },
+  footer: { color: colors.muted, fontSize: 11 * textScale, lineHeight: 17 * textScale, textAlign: 'center', marginTop: 22, paddingHorizontal: 14 },
+  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 22, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: colors.border },
   brandMark: { width: 58, height: 42, borderRadius: 12, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   brandMarkImage: { width: 58, height: 42 },
 
-  brandMarkText: { color: colors.background, fontSize: 25, fontWeight: '900' },
+  brandMarkText: { color: colors.background, fontSize: 25 * textScale, fontWeight: '900' },
   brandCopy: { marginLeft: 12, flex: 1 },
-  brand: { color: colors.text, fontSize: 19, fontWeight: '800' },
-  brandSub: { color: colors.muted, fontSize: 10, marginTop: 2 },
+  brand: { color: colors.text, fontSize: 19 * textScale, fontWeight: '800' },
+  brandSub: { color: colors.muted, fontSize: 10 * textScale, marginTop: 2 },
   listHeader: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', marginBottom: 14, gap: 10 },
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   groupToolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
@@ -3015,23 +3167,23 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   searchInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   searchButton: { width: 46, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  sectionLabel: { color: colors.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1.4, marginTop: 18, marginBottom: 7 },
+  sectionLabel: { color: colors.accent, fontSize: 10 * textScale, fontWeight: '900', letterSpacing: 1.4, marginTop: 18, marginBottom: 7 },
   storyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 8 },
   contactRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 10 },
   smallAction: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   smallActionMuted: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  smallActionText: { color: colors.background, fontSize: 11, fontWeight: '800' },
+  smallActionText: { color: colors.background, fontSize: 11 * textScale, fontWeight: '800' },
   chatList: { flex: 1 },
-  conversationRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 13, marginBottom: 8, borderWidth: 1, borderColor: '#263D50', borderRadius: 18, backgroundColor: '#101C28', gap: 12 },
-  avatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: '#1B3445', borderWidth: 1, borderColor: '#3C6579', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.accent, fontSize: 20, fontWeight: '800' },
+  conversationRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * densityScale, paddingVertical: 13 * densityScale * densityScale, marginBottom: 8 * densityScale, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.surface, gap: 12 },
+  avatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.accent, fontSize: 20 * textScale, fontWeight: '800' },
   conversationCopy: { flex: 1 },
-  conversationName: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 5 },
+  conversationName: { color: colors.text, fontSize: 15 * textScale, fontWeight: '800', marginBottom: 5 },
   unread: { backgroundColor: colors.accent, borderRadius: 12, minWidth: 23, height: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  unreadText: { color: colors.background, fontSize: 11, fontWeight: '900' },
+  unreadText: { color: colors.background, fontSize: 11 * textScale, fontWeight: '900' },
   bottomActions: { paddingVertical: 10 },
-  chatHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 17, borderBottomColor: '#263D50', borderBottomWidth: 1 },
-  chatTitle: { color: colors.text, fontSize: 17, fontWeight: '800', flex: 1, textAlign: 'center' },
+  chatHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 17, borderBottomColor: colors.border, borderBottomWidth: 1 },
+  chatTitle: { color: colors.text, fontSize: 17 * textScale, fontWeight: '800', flex: 1, textAlign: 'center' },
   messages: { flex: 1, marginTop: 12 },
   messagesContent: { paddingVertical: 12, gap: 10 },
   loadOlderButton: { alignSelf: 'center', padding: 10, marginBottom: 8 },
@@ -3041,54 +3193,83 @@ const styles = StyleSheet.create({
   meetingPanel: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 12, marginTop: 10, maxHeight: 300 },
   meetingRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 10, gap: 5 },
   meetingActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-  rotationBanner: { backgroundColor: colors.surfaceRaised, borderColor: '#B58B43', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 },
-  rotationText: { color: '#FFD18A', fontSize: 12, lineHeight: 18 },
-  messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: '#111E2B', borderColor: '#2D4558', borderWidth: 1, borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 11 },
-  myMessage: { alignSelf: 'flex-end', backgroundColor: '#153544', borderColor: '#2E7180', borderTopLeftRadius: 18, borderTopRightRadius: 6 },
-  messageSender: { color: colors.accent, fontSize: 11, fontWeight: '800', marginBottom: 5 },
-  messageText: { color: colors.text, fontSize: 14, lineHeight: 20 },
-  messageTime: { color: colors.muted, fontSize: 10, textAlign: 'right', marginTop: 6 },
+  rotationBanner: { backgroundColor: colors.surfaceRaised, borderColor: colors.gold, borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 12 },
+  rotationText: { color: colors.warning, fontSize: 12 * textScale, lineHeight: 18 * textScale },
+  messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 11 },
+  myMessage: { alignSelf: 'flex-end', backgroundColor: colors.accentSoft, borderColor: colors.accentStrong, borderTopLeftRadius: 18, borderTopRightRadius: 6 },
+  messageSender: { color: colors.accent, fontSize: 11 * textScale, fontWeight: '800', marginBottom: 5 },
+  messageText: { color: colors.text, fontSize: 14 * textScale, lineHeight: 20 * textScale },
+  messageTime: { color: colors.muted, fontSize: 10 * textScale, textAlign: 'right', marginTop: 6 },
   attachmentCard: { backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, gap: 5 },
   scheduledRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 8, gap: 8 },
   pollComposer: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
   pollSettings: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   pollCard: { marginTop: 4, gap: 7 },
-  pollQuestion: { color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 5 },
+  pollQuestion: { color: colors.text, fontSize: 15 * textScale, fontWeight: '800', marginBottom: 5 },
   pollOption: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 9 },
-  pollOptionSelected: { borderColor: colors.accent, backgroundColor: '#12313A' },
-  pollOptionText: { color: colors.text, fontSize: 12, flex: 1 },
-  pollCount: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  pollOptionSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  pollOptionText: { color: colors.text, fontSize: 12 * textScale, flex: 1 },
+  pollCount: { color: colors.accent, fontSize: 12 * textScale, fontWeight: '800' },
   reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 8 },
   reactionChip: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
-  reactionMine: { borderColor: colors.accent, backgroundColor: '#12313A' },
+  reactionMine: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   reactionQuick: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, opacity: 0.8 },
-  reactionText: { color: colors.text, fontSize: 10 },
+  reactionText: { color: colors.text, fontSize: 10 * textScale },
   replyBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 10, marginBottom: 8, gap: 8 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 7, paddingTop: 12, paddingBottom: 8, borderTopColor: '#263D50', borderTopWidth: 1 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 7, paddingTop: 12, paddingBottom: 8, borderTopColor: colors.border, borderTopWidth: 1 },
   attachButton: { width: 42, height: 46, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  attachButtonText: { color: colors.accent, fontSize: 24, fontWeight: '700' },
-  composerInput: { flex: 1, color: colors.text, backgroundColor: '#132231', borderWidth: 1, borderColor: '#30495D', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, maxHeight: 110 },
+  attachButtonText: { color: colors.accent, fontSize: 24 * textScale, fontWeight: '700' },
+  composerInput: { flex: 1, color: colors.text, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, maxHeight: 110 },
   sendButton: { backgroundColor: colors.accent, width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  sendButtonText: { color: colors.background, fontSize: 21, fontWeight: '900' },
+  sendButtonText: { color: colors.background, fontSize: 21 * textScale, fontWeight: '900' },
   scanScreen: { flex: 1, backgroundColor: colors.background, padding: 22, paddingTop: 58 },
   backButton: { alignSelf: 'flex-start', marginBottom: 18 },
-  backText: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  backText: { color: colors.accent, fontSize: 14 * textScale, fontWeight: '700' },
   cameraFrame: { flex: 1, maxHeight: 430, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: 20 },
   scanCorners: { position: 'absolute', top: '18%', left: '12%', right: '12%', bottom: '18%', borderWidth: 3, borderColor: colors.accent, borderRadius: 18 },
-  bodyText: { color: colors.muted, fontSize: 13, lineHeight: 20 },
-  muted: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  bodyText: { color: colors.muted, fontSize: 13 * textScale, lineHeight: 20 * textScale },
+  muted: { color: colors.muted, fontSize: 12 * textScale, lineHeight: 18 * textScale },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 13, marginTop: 13, borderTopColor: colors.border, borderTopWidth: 1 },
-  metaLabel: { color: colors.muted, fontSize: 12 },
-  metaValue: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  metaLabel: { color: colors.muted, fontSize: 12 * textScale },
+  metaValue: { color: colors.text, fontSize: 12 * textScale, fontWeight: '700' },
   deviceChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, marginTop: 10 },
-  deviceChoiceActive: { borderColor: colors.accent, backgroundColor: '#12313A' },
+  deviceChoiceActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   dangerButton: { borderWidth: 1, borderColor: colors.danger, borderRadius: 10, padding: 10, alignSelf: 'flex-start', marginTop: 10 },
-  dangerButtonText: { color: colors.danger, fontSize: 12, fontWeight: '800' },
-  deviceName: { color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: 4 },
-  seedText: { color: colors.text, fontSize: 14, lineHeight: 24, marginBottom: 14 },
-  warning: { color: '#FFD18A', fontSize: 12, lineHeight: 18, marginVertical: 8 },
+  dangerButtonText: { color: colors.danger, fontSize: 12 * textScale, fontWeight: '800' },
+  deviceName: { color: colors.text, fontSize: 13 * textScale, fontWeight: '800', marginBottom: 4 },
+  seedText: { color: colors.text, fontSize: 14 * textScale, lineHeight: 24 * textScale, marginBottom: 14 },
+  warning: { color: colors.warning, fontSize: 12 * textScale, lineHeight: 18 * textScale, marginVertical: 8 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  checkMark: { color: colors.accent, fontSize: 22 },
-  error: { color: colors.danger, fontSize: 13, lineHeight: 19, marginTop: 12 },
-  notice: { color: colors.accent, fontSize: 12, marginBottom: 10 },
-});
+  checkMark: { color: colors.accent, fontSize: 22 * textScale },
+  error: { color: colors.danger, fontSize: 13 * textScale, lineHeight: 19 * textScale, marginTop: 12 },
+  notice: { color: colors.accent, fontSize: 12 * textScale, marginBottom: 10 },
+    bottomTabBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, paddingBottom: 10, marginTop: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+    bottomTab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 13, marginHorizontal: 3 },
+    bottomTabActive: { backgroundColor: colors.accentSoft },
+    bottomTabIcon: { color: colors.muted, fontSize: 19 * textScale, fontWeight: '700' },
+    bottomTabLabel: { color: colors.muted, fontSize: 10 * textScale, fontWeight: '700' },
+    bottomTabLabelActive: { color: colors.accent, fontWeight: '900' },
+    settingsSection: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 18, padding: 16 * densityScale, marginTop: 14 },
+    settingsHeading: { color: colors.text, fontSize: 17 * textScale, fontWeight: '800', marginBottom: 8 },
+    settingsOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11 * densityScale, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginTop: 7, backgroundColor: colors.surfaceRaised },
+    settingsOptionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    settingsOptionCopy: { flex: 1, paddingRight: 10 },
+    settingsOptionText: { color: colors.text, fontSize: 13 * textScale, fontWeight: '800' },
+    settingsOptionDescription: { color: colors.muted, fontSize: 11 * textScale, marginTop: 3 },
+    settingsOptionCheck: { color: colors.accent, fontSize: 17 * textScale, fontWeight: '900' },
+    settingsSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.borderStrong, marginRight: 10 },
+    settingsControlRow: { marginTop: 15 },
+    settingsControlLabel: { color: colors.text, fontSize: 13 * textScale, fontWeight: '800', marginBottom: 8 },
+    settingsControlChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+    settingsChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surfaceRaised },
+    settingsChoiceActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    settingsChoiceText: { color: colors.muted, fontSize: 11 * textScale, fontWeight: '700' },
+    settingsChoiceTextActive: { color: colors.accent, fontWeight: '900' },
+    settingsAction: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border },
+    settingsActionText: { color: colors.text, fontSize: 13 * textScale, fontWeight: '700' },
+    chatSearch: { marginBottom: 10 },
+
+  });
+};
+
+const styles = createStyles(colors, DEFAULT_THEME_PREFERENCES);
