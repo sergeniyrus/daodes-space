@@ -2784,7 +2784,7 @@ export default function App() {
     return (
       <View style={styles.container}>
         <View style={styles.topBar}>
-          <View style={styles.brandMark}><Image source={require('./assets/daodes-logo.jpg')} style={styles.brandMarkImage} resizeMode="contain" /></View>
+          <View style={styles.brandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.brandMarkImage} resizeMode="contain" /></View>
           <View style={styles.brandCopy}><Text style={styles.brand}>DESChat</Text><Text style={styles.brandSub}>{user.name} · защищённый мессенджер</Text></View>
           <Pressable onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }}><Text style={styles.backText}>QR</Text></Pressable>
         </View>
