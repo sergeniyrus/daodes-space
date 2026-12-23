@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/deschat-reliability-foundation
+      - feature/deschat-mainline-integration
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
@@ -95,10 +96,34 @@ jobs:
           set -o pipefail
           cd android && ./gradlew assembleDebug assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a ../deschat-mobile-quality.log
 
-      - name: Upload DESChat Android APK
+      - name: Verify preview APK identity, signature and embedded bundle
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          EXPECTED_PACKAGE="space.daodes.chat.preview"
+          for VARIANT in debug release; do
+            APK="android/app/build/outputs/apk/${VARIANT}/app-${VARIANT}.apk"
+            test -s "$APK"
+            PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            if [ "$PACKAGE" != "$EXPECTED_PACKAGE" ]; then
+              echo "ERROR: ${VARIANT} APK package is '$PACKAGE', expected '$EXPECTED_PACKAGE'" | tee -a deschat-mobile-quality.log
+              exit 1
+            fi
+            "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a deschat-mobile-quality.log
+            if ! unzip -l "$APK" | grep -q 'assets/index.android.bundle'; then
+              echo "ERROR: ${VARIANT} APK has no embedded React Native bundle" | tee -a deschat-mobile-quality.log
+              exit 1
+            fi
+            echo "VERIFIED ${VARIANT}: package=${PACKAGE}" | tee -a deschat-mobile-quality.log
+            sha256sum "$APK" | tee -a deschat-mobile-quality.log
+            "$AAPT" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | tee -a deschat-mobile-quality.log
+          done
+
+      - name: Upload DESChat preview APKs
         uses: actions/upload-artifact@v4
         with:
-          name: deschat-android-debug
+          name: deschat-android-preview-apks
           path: |
             deschat-mobile/android/app/build/outputs/apk/debug/app-debug.apk
             deschat-mobile/android/app/build/outputs/apk/release/app-release.apk
