@@ -152,7 +152,7 @@ export function sanitizeThemePreferences(value: unknown): ThemePreferences {
 
 export function resolveThemeColors(
   preferences: ThemePreferences,
-  systemScheme: 'light' | 'dark' | null = 'dark',
+  systemScheme: 'light' | 'dark' | 'unspecified' | null = 'dark',
 ): ThemeColors {
   const theme: Exclude<ThemeName, 'system'> = preferences.theme === 'system'
     ? (systemScheme === 'light' ? 'pearl' : 'midnight')
