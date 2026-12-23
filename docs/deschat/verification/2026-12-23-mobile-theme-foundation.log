@@ -22,3 +22,9 @@ Notes:
 - Initial TypeScript run found that React Native ColorSchemeName also includes "unspecified". The theme resolver was corrected to handle it; the current run's TypeScript checks pass.
 - No crypto, account identity, device key, message payload, or server route was changed in this UI foundation increment.
 - This is a development verification record, not a release approval.
+
+
+Follow-up build attempt:
+- The initial standalone build completed Expo prebuild and all native compilation stages but failed at `:app:mergeExtDexRelease` because D8 exhausted the default Java heap (OutOfMemoryError: Java heap space).
+- CI was updated to use a 4 GiB Gradle heap and at most two workers.
+- The rebased PR #184 reruns the standalone release build with this setting. Final result is pending; this log does not claim APK success.
