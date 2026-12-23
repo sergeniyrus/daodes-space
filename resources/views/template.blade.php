@@ -183,7 +183,10 @@
                             return fetch("{{ route('profile.has-public-key') }}", {
                                 credentials: "include",
                                 headers: { "Accept": "application/json" }
-                            }).then(r => r.json());
+                            }).then(r => {
+                                if (!r.ok) throw new Error("Не удалось проверить публичный ключ аккаунта");
+                                return r.json();
+                            });
                         })
                         .then(data => {
                             if (data && !data.has_public_key) {
@@ -192,9 +195,11 @@
                             }
                         })
                         .catch(err => {
+                            // A temporary network/server error is not proof that the
+                            // browser identity is missing. Never send the user into
+                            // Seed recovery unless the successful checks above confirm
+                            // that the local device UUID is absent or no longer active.
                             console.error("[KEYCHECK ERROR]", err);
-                            sessionStorage.setItem("url.intended", location.href);
-                            window.location.href = "/setup-keys?new_device=1";
                         });
                 });
             }
