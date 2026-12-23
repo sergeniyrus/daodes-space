@@ -1,5 +1,4 @@
 import type { EncryptedMessage } from './api';
-import { decryptMessagePayload } from './crypto';
 
 export type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
 
@@ -56,6 +55,7 @@ export function displayMessageText(plaintext: string, messageType: string): stri
 export function decodeMessageForDisplay(
   message: EncryptedMessage,
   keys: Map<number, Uint8Array>,
+  decrypt: (ciphertext: string, key: Uint8Array) => string,
 ): UiMessage {
   let plaintext = '';
   let pollData: UiMessage['pollData'];
@@ -66,7 +66,7 @@ export function decodeMessageForDisplay(
       plaintext = 'Ключ этой версии истории недоступен на устройстве.';
     } else {
       try {
-        plaintext = decryptMessagePayload(message.message, key);
+        plaintext = decrypt(message.message, key);
         if (message.message_type === 'poll') {
           const payload = JSON.parse(plaintext);
           if (payload?.type === 'poll' && Array.isArray(payload.options)) {
