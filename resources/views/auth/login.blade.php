@@ -142,40 +142,60 @@ function togglePasswordVisibility() {
         retryButton.hidden = false;
     }
 
+    async function completeLogin() {
+        const completeUrl = completeUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
+        const completeResponse = await fetch(completeUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-QR-Browser-Key': activeBrowserKey }
+        });
+        const completed = await completeResponse.json().catch(() => ({}));
+
+        if (completeResponse.ok && completed.redirect) {
+            stopPolling();
+            message.textContent = 'Вход выполнен. Перенаправляем…';
+            window.location.assign(completed.redirect);
+            return true;
+        }
+
+        if (completeResponse.status === 410) {
+            showExpired(completed.message || 'Срок действия QR-кода истёк. Создайте новый код.');
+            return true;
+        }
+
+        if (completeResponse.status === 419 || completeResponse.status === 401 || completeResponse.status === 403) {
+            showExpired((completed.message || 'Сервер отклонил завершение входа.') + ' Код ошибки: HTTP ' + completeResponse.status + '. Обновите страницу и создайте новый QR-код.');
+            return true;
+        }
+
+        throw new Error('Завершение входа временно недоступно (HTTP ' + completeResponse.status + '). Повторяем…');
+    }
+
     async function pollStatus() {
         if (!activeChallenge) return;
         try {
             const url = statusUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
-            const response = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-QR-Browser-Key': activeBrowserKey } });
-            if (!response.ok) throw new Error('Не удалось проверить статус запроса.');
+            const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json', 'X-QR-Browser-Key': activeBrowserKey } });
+            if (!response.ok) throw new Error('Проверка статуса временно недоступна (HTTP ' + response.status + '). Повторяем…');
             const data = await response.json();
 
-            if (data.status === 'approved') {
-                message.textContent = 'Вход подтверждён. Выполняем авторизацию…';
-                const completeUrl = completeUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
-                const completeResponse = await fetch(completeUrl, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-QR-Browser-Key': activeBrowserKey }
-                });
-                const completed = await completeResponse.json();
-                if (!completeResponse.ok || !completed.redirect) {
-                    throw new Error(completed.message || 'Не удалось завершить вход.');
-                }
-                stopPolling();
-                window.location.assign(completed.redirect);
-                return;
-            }
-
-            if (data.status === 'expired' || data.status === 'consumed') {
+            if (data.status === 'approved' || data.status === 'consumed') {
+                message.textContent = data.status === 'approved'
+                    ? 'Вход подтверждён. Выполняем авторизацию…'
+                    : 'Завершаем подтверждённый вход…';
+                if (await completeLogin()) return;
+            } else if (data.status === 'expired') {
                 showExpired('Срок действия QR-кода истёк. Создайте новый код.');
                 return;
+            } else if (data.status !== 'pending') {
+                showExpired('Неизвестный статус QR-запроса. Создайте новый код.');
+                return;
             }
-
-            pollTimer = window.setTimeout(pollStatus, 1800);
         } catch (error) {
-            showExpired(error.message || 'Ошибка соединения. Создайте новый QR-код.');
+            message.textContent = (error.message || 'Временная ошибка соединения.') + ' Не закрывайте страницу, повторяем проверку…';
         }
+
+        pollTimer = window.setTimeout(pollStatus, 1800);
     }
 
     async function createChallenge() {

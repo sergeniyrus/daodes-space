@@ -106,9 +106,12 @@ class PrimaryAccountQrLoginTest extends TestCase
             'status' => 'consumed',
         ]);
 
+        // A retry from the same browser is allowed briefly in case the
+        // first successful response was lost before the browser received its session cookie.
         $this->withHeader('X-QR-Browser-Key', $browserKey)
             ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
-            ->assertStatus(410);
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated');
     }
 
     public function test_primary_qr_login_respects_disabled_remember_preference(): void
