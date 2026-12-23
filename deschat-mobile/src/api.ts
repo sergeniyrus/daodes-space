@@ -58,6 +58,16 @@ export async function login(
   });
 }
 
+export async function registerAccount(
+  name: string,
+  password: string,
+  passwordConfirmation: string,
+): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/register', {
+    method: 'POST',
+    body: { name, password, password_confirmation: passwordConfirmation, agree_to_terms: true, device_name: 'DAODES DESChat' },
+  });
+}
 export async function getMe(token: string): Promise<MessengerUser> {
   const data = await request<{ user: MessengerUser }>('/me', { token });
   return data.user;
