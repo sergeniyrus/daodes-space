@@ -17,7 +17,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { AudioSession, LiveKitRoom, VideoTrack, isTrackReference, registerGlobals, RNKeyProvider, RNE2EEManager, useRoomContext, useTracks } from '@livekit/react-native';
+import { AudioSession, LiveKitRoom, registerGlobals, RNKeyProvider, RNE2EEManager } from '@livekit/react-native';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
@@ -135,6 +135,7 @@ import {
 import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
+import { NativeCallRoomContent } from './src/components/NativeCallRoomContent';
 import {
   clearAccessToken,
   loadAccessToken,
@@ -266,58 +267,8 @@ function NativeGroupCallScreen({
       <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
       <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
       <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
-        <NativeCallRoomContent onLeave={onLeave} />
+        <NativeCallRoomContent onLeave={onLeave} styles={styles} />
       </LiveKitRoom>
-    </View>
-  );
-}
-
-function NativeCallRoomContent({ onLeave }: { onLeave: () => void }) {
-  const room = useRoomContext();
-  const tracks = useTracks([Track.Source.Camera]);
-  const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(true);
-
-  const toggleMic = async () => {
-    const next = !micEnabled;
-    await room.localParticipant.setMicrophoneEnabled(next);
-    setMicEnabled(next);
-  };
-
-  const toggleCamera = async () => {
-    const next = !cameraEnabled;
-    await room.localParticipant.setCameraEnabled(next);
-    setCameraEnabled(next);
-  };
-
-  const leave = async () => {
-    await room.disconnect();
-    onLeave();
-  };
-
-  return (
-    <View style={styles.callContent}>
-      <ScrollView contentContainerStyle={styles.callTracks}>
-        {tracks.map((track, index) => isTrackReference(track) ? (
-          <VideoTrack key={track.participant.sid + '-' + index} trackRef={track} style={styles.callVideo} />
-        ) : (
-          <View key={'placeholder-' + index} style={styles.callPlaceholder}>
-            <Text style={styles.muted}>Ожидаем видео участников…</Text>
-          </View>
-        ))}
-        {!tracks.length ? <Text style={styles.muted}>Вы подключены. Ожидаем участников…</Text> : null}
-      </ScrollView>
-      <View style={styles.callControls}>
-        <Pressable style={styles.callControl} onPress={() => { void toggleMic(); }}>
-          <Text style={styles.callControlText}>{micEnabled ? 'Микрофон выкл.' : 'Микрофон вкл.'}</Text>
-        </Pressable>
-        <Pressable style={styles.callControl} onPress={() => { void toggleCamera(); }}>
-          <Text style={styles.callControlText}>{cameraEnabled ? 'Камера выкл.' : 'Камера вкл.'}</Text>
-        </Pressable>
-        <Pressable style={styles.callHangup} onPress={() => { void leave(); }}>
-          <Text style={styles.callHangupText}>Завершить</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
