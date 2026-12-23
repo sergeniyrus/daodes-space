@@ -83,14 +83,12 @@ if (root) {
                     browserSecret
                 );
                 if (!proof) {
-                    browserDevicePair.secretKey.fill(0);
                     throw new Error('Seed v2 не прошёл проверку владения аккаунтом.');
                 }
 
                 const backupNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
                 const encryptedBackup = nacl.secretbox(browserDevicePair.secretKey, backupNonce, browserSecret);
                 if (!encryptedBackup) {
-                    browserPair.secretKey.fill(0);
                     throw new Error('Не удалось создать резервную копию ключа браузера.');
                 }
 
