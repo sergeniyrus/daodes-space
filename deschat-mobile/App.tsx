@@ -136,6 +136,7 @@ import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { NativeCallRoomContent } from './src/components/NativeCallRoomContent';
+import { MainTabBar } from './src/components/MainTabBar';
 import {
   clearAccessToken,
   loadAccessToken,
@@ -380,37 +381,7 @@ export default function App() {
     }
   };
 
-  const renderMainTabBar = () => (
-    <View style={styles.bottomTabBar}>
-      {[
-        { screen: 'chats' as const, label: 'Чаты', glyph: '◉' },
-        { screen: 'contacts' as const, label: 'Контакты', glyph: '◎' },
-        { screen: 'stories' as const, label: 'Истории', glyph: '◌' },
-        { screen: 'settings' as const, label: 'Настройки', glyph: '⚙' },
-      ].map(tab => {
-        const active = screen === tab.screen;
-        return (
-          <Pressable
-            key={tab.screen}
-            style={[styles.bottomTab, active ? styles.bottomTabActive : null]}
-            onPress={() => {
-              setError('');
-              setNotice('');
-              if (tab.screen === 'contacts') openContacts();
-              else if (tab.screen === 'stories') openStories();
-              else setScreen(tab.screen);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={tab.label}
-            accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.bottomTabIcon, active ? styles.bottomTabLabelActive : null]}>{tab.glyph}</Text>
-            <Text style={[styles.bottomTabLabel, active ? styles.bottomTabLabelActive : null]}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+
 
   const loadChatList = async (activeToken: string) => {
     const [list, userFolders] = await Promise.all([
@@ -2335,7 +2306,17 @@ export default function App() {
           ))}
           {!stories.length ? <Text style={styles.muted}>Активных историй пока нет.</Text> : null}
         </ScrollView>
-        {renderMainTabBar()}
+        <MainTabBar
+        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        styles={styles}
+        onNavigate={target => {
+          setError('');
+          setNotice('');
+          if (target === 'contacts') openContacts();
+          else if (target === 'stories') openStories();
+          else setScreen(target);
+        }}
+      />
       </View>
     );
   }
@@ -2362,7 +2343,17 @@ export default function App() {
           ))}
           {!notifications.length ? <Text style={styles.muted}>Новых уведомлений нет.</Text> : null}
         </ScrollView>
-        {renderMainTabBar()}
+        <MainTabBar
+        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        styles={styles}
+        onNavigate={target => {
+          setError('');
+          setNotice('');
+          if (target === 'contacts') openContacts();
+          else if (target === 'stories') openStories();
+          else setScreen(target);
+        }}
+      />
       </View>
     );
   }
@@ -2500,7 +2491,17 @@ export default function App() {
             <Pressable style={styles.settingsAction} onPress={handleLogout}><Text style={[styles.settingsActionText, { color: colors.danger }]}>Выйти из аккаунта</Text></Pressable>
           </View>
         </ScrollView>
-        {renderMainTabBar()}
+        <MainTabBar
+        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        styles={styles}
+        onNavigate={target => {
+          setError('');
+          setNotice('');
+          if (target === 'contacts') openContacts();
+          else if (target === 'stories') openStories();
+          else setScreen(target);
+        }}
+      />
       </View>
     );
   }
@@ -2619,7 +2620,17 @@ export default function App() {
           ))}
           {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
         </ScrollView>
-        {renderMainTabBar()}
+        <MainTabBar
+        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        styles={styles}
+        onNavigate={target => {
+          setError('');
+          setNotice('');
+          if (target === 'contacts') openContacts();
+          else if (target === 'stories') openStories();
+          else setScreen(target);
+        }}
+      />
       </View>
     );
   }
@@ -2925,7 +2936,17 @@ export default function App() {
           ))}
           {conversations.length === 0 ? <Text style={styles.muted}>Диалогов пока нет.</Text> : null}
         </ScrollView>
-        {renderMainTabBar()}
+        <MainTabBar
+        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        styles={styles}
+        onNavigate={target => {
+          setError('');
+          setNotice('');
+          if (target === 'contacts') openContacts();
+          else if (target === 'stories') openStories();
+          else setScreen(target);
+        }}
+      />
       </View>
     );
   }
