@@ -1,0 +1,1128 @@
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1').replace(/\/+$/, '');
+
+export type MessengerUser = {
+  id: number;
+  name: string;
+  public_key: string | null;
+  seed_version: number;
+};
+
+type LoginResponse = {
+  status: 'success';
+  token_type: 'Bearer';
+  access_token: string;
+  user: MessengerUser;
+};
+
+async function request<T>(
+  path: string,
+  options: {
+    token?: string;
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    body?: Record<string, unknown>;
+    headers?: Record<string, string>;
+  } = {},
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: options.method ?? 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      ...(options.headers ?? {}),
+    },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      typeof data.message === 'string'
+        ? data.message
+        : typeof data.error === 'string'
+          ? data.error
+          : `Ошибка сервера: ${response.status}`,
+    );
+  }
+  return data as T;
+}
+
+export async function login(
+  name: string,
+  password: string,
+  deviceName: string,
+): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/login', {
+    method: 'POST',
+    body: { name, password, device_name: deviceName },
+  });
+}
+
+export async function getMe(token: string): Promise<MessengerUser> {
+  const data = await request<{ user: MessengerUser }>('/me', { token });
+  return data.user;
+}
+
+export async function logout(token: string): Promise<void> {
+  await request<{ status: string }>('/auth/logout', {
+    method: 'POST',
+    token,
+  });
+}
+
+export type QrLoginDetails = {
+  status: 'pending';
+  browser_name: string;
+  expires_at: string;
+};
+
+export async function getQrLoginDetails(
+  challenge: string,
+  token: string,
+): Promise<QrLoginDetails> {
+  return request<QrLoginDetails>(`/auth/qr/${challenge}`, { token });
+}
+
+export async function approveQrLogin(
+  challenge: string,
+  token: string,
+): Promise<void> {
+  await request<{ status: string }>(`/auth/qr/${challenge}/approve`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export type MessengerDevice = {
+  id: number;
+  device_uuid: string;
+  device_name: string;
+  public_key: string;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+};
+
+export type DeviceChallenge = {
+  status: 'success';
+  challenge_id: string;
+  encrypted_challenge: string;
+  nonce: string;
+  server_public_key: string;
+  expires_in: number;
+};
+
+export async function createSeedLoginChallenge(publicKey: string): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/auth/seed/challenge', {
+    method: 'POST',
+    body: { public_key: publicKey },
+  });
+}
+
+export async function completeSeedLogin(payload: {
+  challenge_id: string;
+  public_key: string;
+  challenge_response: string;
+  device_name: string;
+}): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/seed/login', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export type DeviceBackup = {
+  status: 'success';
+  device_uuid: string;
+  device_public_key: string;
+  encrypted_private_key: string;
+  nonce: string;
+};
+
+export type Conversation = {
+  id: number;
+  type: 'personal' | 'group' | 'channel' | 'saved' | string;
+  name: string;
+  updated_at: string | null;
+  unread_count: number;
+  is_favorite: boolean;
+  folder_id: number | null;
+  current_role?: string;
+  topics?: ChatTopic[];
+  participants: Array<{ id: number; name: string; nickname: string | null; avatar_url: string | null; role: string | null }>;
+  latest_message: { id: number; sender_id: number; sender_name: string | null; message_type: string; key_epoch: number; created_at: string } | null;
+};
+
+export type EncryptedMessage = {
+  id: number;
+  activity_only: boolean;
+  sender: { id: number; name: string };
+  message: string | null;
+  ipfs_cid: string | null;
+  message_type: string;
+  key_epoch: number;
+  created_at: string;
+  reply_to_message_id: number | null;
+  reactions?: Array<{ reaction: string; count: number; mine: boolean }>;
+  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number }>;
+};
+
+export async function getDevices(token: string): Promise<MessengerDevice[]> {
+  const data = await request<{ devices: MessengerDevice[] }>('/devices', { token });
+  return data.devices;
+}
+
+export async function createSeedChallenge(token: string, publicKey: string): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/devices/seed-challenge', {
+    method: 'POST',
+    token,
+    body: { public_key: publicKey },
+  });
+}
+
+export async function createSeedMigrationChallenge(
+  token: string,
+  publicKey: string,
+): Promise<DeviceChallenge> {
+  return request<DeviceChallenge>('/devices/seed-migration-challenge', {
+    method: 'POST',
+    token,
+    body: { public_key: publicKey },
+  });
+}
+
+export async function migrateSeed(
+  token: string,
+  payload: { challenge_id: string; public_key: string; challenge_response: string; current_password: string },
+): Promise<void> {
+  await request('/devices/seed-migrate', { method: 'POST', token, body: payload });
+}
+
+export async function enrollDevice(
+  token: string,
+  payload: {
+    challenge_id: string;
+    public_key: string;
+    challenge_response: string;
+    device_id: string;
+    device_name: string;
+    device_public_key: string;
+    encrypted_private_key: string;
+    nonce: string;
+  },
+): Promise<void> {
+  await request('/devices/enroll', { method: 'POST', token, body: payload });
+}
+
+export async function recoverDeviceBackup(
+  token: string,
+  deviceId: string,
+  payload: { challenge_id: string; public_key: string; challenge_response: string },
+): Promise<DeviceBackup> {
+  return request<DeviceBackup>(`/devices/${deviceId}/recovery-backup`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export async function getConversations(token: string): Promise<Conversation[]> {
+  const data = await request<{ data: Conversation[] }>('/conversations?per_page=100', { token });
+  return data.data;
+}
+
+export async function getConversation(token: string, chatId: number) {
+  return request<{ conversation: Conversation & { current_epoch: number; rotation_required: boolean; current_role: string } }>(
+    `/conversations/${chatId}`,
+    { token },
+  );
+}
+
+export async function getChatKey(token: string, chatId: number, deviceId: string) {
+  const data = await request<{
+    encrypted_key: string;
+    nonce: string;
+    initiator_public_key: string;
+    key_scope: 'device' | 'account';
+    key_epoch: number;
+    key_epochs: Array<{
+      key_epoch: number;
+      encrypted_key: string;
+      nonce: string;
+      initiator_public_key: string;
+      key_scope?: 'device' | 'account';
+    }>;
+  }>(`/conversations/${chatId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+  return {
+    ...data,
+    key_epochs: (data.key_epochs ?? []).map(envelope => ({
+      ...envelope,
+      key_scope: envelope.key_scope ?? data.key_scope,
+    })),
+  };
+}
+
+export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null): Promise<EncryptedMessage[]> {
+  const params = [beforeId ? `before_id=${beforeId}` : '', topicId ? `topic_id=${topicId}` : ''].filter(Boolean).join('&');
+  const suffix = params ? `?${params}` : '';
+  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages${suffix}`, { token });
+}
+
+export async function sendEncryptedMessage(
+  token: string,
+  chatId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+  messageType = 'text',
+  attachmentUploadIds?: number[],
+  replyToMessageId?: number,
+  topicId?: number | null,
+): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
+  return request(`/conversations/${chatId}/messages`, {
+    method: 'POST',
+    token,
+    body: {
+      message,
+      nonce,
+      key_epoch: keyEpoch,
+      message_type: messageType,
+      ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
+      ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      ...(topicId ? { topic_id: topicId } : {}),
+    },
+  });
+}
+
+export async function markConversationRead(
+  token: string,
+  chatId: number,
+  messageId: number,
+): Promise<void> {
+  await request(`/conversations/${chatId}/read`, {
+    method: 'POST',
+    token,
+    body: { message_id: messageId },
+  });
+}
+
+export type MessengerContact = {
+  id: number;
+  name: string;
+  nickname: string | null;
+  avatar_url: string | null;
+};
+
+export type ContactsResponse = {
+  contacts: MessengerContact[];
+  incoming_requests: Array<{ id: number; user_id: number; name: string; nickname: string | null; avatar_url: string | null; created_at: string }>;
+  outgoing_requests: Array<{ id: number; user_id: number; name: string; nickname: string | null; avatar_url: string | null; created_at: string }>;
+  search_results: MessengerContact[];
+};
+
+export async function getContacts(token: string, query = ''): Promise<ContactsResponse> {
+  const suffix = query ? `?q=${encodeURIComponent(query)}` : '';
+  return request<ContactsResponse>(`/contacts${suffix}`, { token });
+}
+
+export async function sendContactRequest(token: string, userId: number): Promise<void> {
+  await request(`/contacts/${userId}/requests`, { method: 'POST', token, body: {} });
+}
+
+export async function acceptContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}/accept`, { method: 'POST', token, body: {} });
+}
+
+export async function declineContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}/decline`, { method: 'POST', token, body: {} });
+}
+
+export type DevicePublicKey = {
+  id: number;
+  user_id: number;
+  device_uuid: string;
+  device_name: string;
+  public_key: string;
+};
+
+export async function getDevicePublicKeys(token: string, userIds: number[]): Promise<Record<string, DevicePublicKey[]>> {
+  return request<Record<string, DevicePublicKey[]>>('/users/device-public-keys', {
+    method: 'POST',
+    token,
+    body: { user_ids: userIds },
+  });
+}
+
+export async function createPersonalConversation(
+  token: string,
+  otherUserId: number,
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'personal',
+      name: '',
+      users: JSON.stringify([otherUserId]),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
+
+export async function getChatKeyRotationContext(token: string, chatId: number, deviceId: string) {
+  return request<{
+    status: string;
+    current_epoch: number;
+    rotation_required: boolean;
+    devices: Array<{ id: number; user_id: number; public_key: string }>;
+  }>(`/chats/${chatId}/keys/rotation-context`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function rotateChatKey(
+  token: string,
+  chatId: number,
+  deviceId: string,
+  expectedEpoch: number,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<{ status: string; current_epoch: number; message: string }> {
+  return request(`/chats/${chatId}/keys/rotate`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { expected_epoch: expectedEpoch, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
+
+export async function uploadEncryptedAttachment(
+  token: string,
+  chatId: number,
+  file: { encryptedBytes: Uint8Array; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
+): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
+  const form = new FormData();
+  const encryptedBlob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', encryptedBlob, `${file.name}.enc`);
+  form.append('media_type', file.mediaType);
+  form.append('original_file_name', file.name);
+  form.append('encrypted', '1');
+
+  const response = await fetch(`${API_BASE}/conversations/${chatId}/attachments`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки: ${response.status}`);
+  }
+  return data as { status: string; upload_id: number; media_type: string; byte_size: number };
+}
+
+export async function toggleMessageReaction(
+  token: string,
+  messageId: number,
+  reaction: string,
+): Promise<{ status: string; active: boolean; reactions: Array<{ reaction: string; count: number; mine: boolean }> }> {
+  return request(`/messages/${messageId}/reactions`, {
+    method: 'POST',
+    token,
+    body: { reaction },
+  });
+}
+
+export type PollResults = {
+  status: string;
+  is_anonymous: boolean;
+  allows_multiple: boolean;
+  option_count: number;
+  closed_at: string | null;
+  total_voters: number;
+  counts: Array<{ option_id: number; count: number }>;
+  my_option_ids: number[];
+};
+
+export async function sendEncryptedPoll(
+  token: string,
+  chatId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+  anonymous: boolean,
+  allowsMultiple: boolean,
+  optionCount: number,
+  topicId?: number | null,
+): Promise<void> {
+  await request(`/conversations/${chatId}/messages`, {
+    method: 'POST',
+    token,
+    body: {
+      message,
+      nonce,
+      key_epoch: keyEpoch,
+      message_type: 'poll',
+      poll_is_anonymous: anonymous,
+      poll_allows_multiple: allowsMultiple,
+      poll_option_count: optionCount,
+      ...(topicId ? { topic_id: topicId } : {}),    },
+  });
+}
+
+export async function getPollResults(token: string, messageId: number): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-results`, { token });
+}
+
+export async function votePoll(token: string, messageId: number, optionIds: number[]): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-votes`, {
+    method: 'POST',
+    token,
+    body: { option_ids: optionIds },
+  });
+}
+
+export async function closePoll(token: string, messageId: number): Promise<PollResults> {
+  return request<PollResults>(`/messages/${messageId}/poll-close`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
+
+export async function downloadEncryptedAttachment(
+  token: string,
+  chatId: number,
+  messageId: number,
+  attachmentId: number,
+): Promise<Uint8Array> {
+  const response = await fetch(
+    `${API_BASE}/conversations/${chatId}/messages/${messageId}/attachments/${attachmentId}`,
+    {
+      headers: {
+        Accept: 'application/octet-stream',
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  if (!response.ok) {
+    throw new Error(response.status === 410 ? 'Одноразовое вложение уже просмотрено.' : `Файл недоступен: ${response.status}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function createGroupConversation(
+  token: string,
+  name: string,
+  userIds: number[],
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'group',
+      name,
+      users: JSON.stringify(userIds),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
+
+export async function revokeDevice(
+  token: string,
+  deviceDbId: number,
+  payload: { challenge_id: string; public_key: string; challenge_response: string },
+): Promise<{ status: string; deleted_envelopes: number; affected_chat_count: number; message: string }> {
+  return request(`/devices/${deviceDbId}`, {
+    method: 'DELETE',
+    token,
+    body: payload,
+  });
+}
+
+export async function getShareableChats(token: string, deviceId: string): Promise<Array<{ id: number; name: string; current_epoch: number }>> {
+  const data = await request<{ chats: Array<{ id: number; name: string; current_epoch: number }> }>('/devices/shareable-chats', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+  return data.chats;
+}
+
+export async function shareDeviceChatKeys(
+  token: string,
+  sourceDeviceId: string,
+  targetDeviceDbId: number,
+  chatId: number,
+  encryptedDeviceKeys: Array<{ key_epoch: number; encrypted_key: string; nonce: string }>,
+): Promise<void> {
+  await request(`/devices/${targetDeviceDbId}/chat-keys`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { chat_id: chatId, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
+
+export type ScheduledMessage = {
+  id: number;
+  encrypted_message: string;
+  nonce: string;
+  key_epoch: number;
+  scheduled_for: string;
+  status: 'pending' | 'failed';
+  last_error: string | null;
+};
+
+export async function getScheduledMessages(token: string, chatId: number): Promise<ScheduledMessage[]> {
+  return request<ScheduledMessage[]>(`/chats/${chatId}/scheduled-messages`, { token });
+}
+
+export async function scheduleEncryptedMessage(
+  token: string,
+  chatId: number,
+  encryptedMessage: string,
+  nonce: string,
+  keyEpoch: number,
+  scheduledFor: string,
+): Promise<void> {
+  await request(`/chats/${chatId}/scheduled-messages`, {
+    method: 'POST',
+    token,
+    body: {
+      encrypted_message: encryptedMessage,
+      nonce,
+      key_epoch: keyEpoch,
+      scheduled_for: scheduledFor,
+    },
+  });
+}
+
+export async function deleteScheduledMessage(token: string, chatId: number, scheduledMessageId: number): Promise<void> {
+  await request(`/chats/${chatId}/scheduled-messages/${scheduledMessageId}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export type PinnedMessage = {
+  message_id: number;
+  topic_id: number | null;
+  sender_name: string;
+  pinned_by: number;
+  position: number;
+  pinned_at: string;
+  can_unpin: boolean;
+};
+
+export async function getPinnedMessages(token: string, chatId: number): Promise<PinnedMessage[]> {
+  return request<PinnedMessage[]>(`/conversations/${chatId}/pinned-messages`, { token });
+}
+
+export async function pinMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}/pin`, { method: 'POST', token, body: {} });
+}
+
+export async function unpinMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}/pin`, { method: 'DELETE', token });
+}
+
+export type MessengerNotification = {
+  id: number;
+  message_id: number | null;
+  chat_id: number | null;
+  chat_name: string | null;
+  sender_name: string | null;
+  created_at: string;
+};
+
+export async function getNotifications(token: string): Promise<{ unread_count: number; notifications: MessengerNotification[] }> {
+  return request('/notifications', { token });
+}
+
+export async function markNotificationRead(token: string, notificationId: number): Promise<void> {
+  await request(`/notifications/${notificationId}/mark-as-read`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
+
+export type MessengerStory = {
+  id: number;
+  user_id: number;
+  direct_chat_id: number | null;
+  author_name: string;
+  avatar_url: string | null;
+  media_type: 'image' | 'video';
+  mime_type: string;
+  file_nonce: string;
+  created_at: string;
+  expires_at: string;
+  viewed: boolean;
+  my_reaction: string | null;
+  is_own: boolean;
+  publisher_name?: string;
+  is_channel?: boolean;
+  can_manage?: boolean;
+};
+
+export async function getStories(token: string, deviceId: string): Promise<MessengerStory[]> {
+  return request<MessengerStory[]>('/stories', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getStoryKey(token: string, deviceId: string, storyId: number) {
+  return request<{
+    encrypted_key: string;
+    nonce: string;
+    sender_public_key: string;
+    file_nonce: string;
+    mime_type: string;
+    media_type: string;
+  }>(`/stories/${storyId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function downloadEncryptedStoryMedia(token: string, deviceId: string, storyId: number): Promise<Uint8Array> {
+  const response = await fetch(`${API_BASE}/stories/${storyId}/media`, {
+    headers: {
+      Accept: 'application/octet-stream',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+  });
+  if (!response.ok) throw new Error(`История недоступна: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function markStoryViewed(token: string, deviceId: string, storyId: number): Promise<void> {
+  await request(`/stories/${storyId}/view`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: {},
+  });
+}
+
+export async function reactToStory(token: string, deviceId: string, storyId: number, reaction: string): Promise<void> {
+  await request(`/stories/${storyId}/reactions`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { reaction },
+  });
+}
+
+export type StoryRecipientDevice = {
+  user_id: number;
+  device_id: string;
+  public_key: string;
+  name: string;
+  avatar_url: string | null;
+  is_self: boolean;
+};
+
+export async function getStoryRecipientDevices(token: string, deviceId: string): Promise<StoryRecipientDevice[]> {
+  return request<StoryRecipientDevice[]>('/stories/contacts', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function uploadEncryptedStory(
+  token: string,
+  deviceId: string,
+  file: {
+    encryptedBytes: Uint8Array;
+    fileName: string;
+    mediaType: 'image' | 'video';
+    mimeType: string;
+    fileNonce: string;
+    expiresHours: 24 | 48;
+    keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
+  },
+): Promise<{ status: string; story_id: number }> {
+  const form = new FormData();
+  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', blob, `${file.fileName}.enc`);
+  form.append('media_type', file.mediaType);
+  form.append('mime_type', file.mimeType);
+  form.append('file_nonce', file.fileNonce);
+  form.append('encrypted', '1');
+  form.append('expires_hours', String(file.expiresHours));
+  file.keys.forEach((key, index) => {
+    form.append(`keys[${index}][device_id]`, key.device_id);
+    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
+    form.append(`keys[${index}][nonce]`, key.nonce);
+  });
+
+  const response = await fetch(`${API_BASE}/stories`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось загрузить историю: ${response.status}`);
+  }
+  return data as { status: string; story_id: number };
+}
+
+export type MessengerMeeting = {
+  id: number;
+  chat_id: number;
+  organizer_id: number;
+  encrypted_title: string;
+  title_nonce: string;
+  encrypted_description: string | null;
+  description_nonce: string | null;
+  starts_at: string;
+  duration_minutes: number;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  response: 'accepted' | 'pending' | 'maybe' | 'declined';
+  response_counts: { accepted: number; maybe: number; declined: number };
+};
+
+export async function getMeetings(token: string, chatId: number): Promise<MessengerMeeting[]> {
+  return request<MessengerMeeting[]>(`/chats/${chatId}/meetings`, { token });
+}
+
+export async function createMeeting(
+  token: string,
+  chatId: number,
+  payload: {
+    encrypted_title: string;
+    title_nonce: string;
+    starts_at: string;
+    duration_minutes: number;
+  },
+): Promise<{ status: string; meeting_id: number }> {
+  return request(`/chats/${chatId}/meetings`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export async function respondToMeeting(
+  token: string,
+  meetingId: number,
+  response: 'accepted' | 'maybe' | 'declined',
+): Promise<void> {
+  await request(`/meetings/${meetingId}/response`, {
+    method: 'POST',
+    token,
+    body: { response },
+  });
+}
+
+export async function deleteMeeting(token: string, meetingId: number): Promise<void> {
+  await request(`/meetings/${meetingId}`, { method: 'DELETE', token });
+}
+
+export async function getLiveKitMeetingToken(
+  token: string,
+  meetingId: number,
+): Promise<{ server_url: string; token: string; room: string; identity: string; expires_at: string; e2ee_required: boolean }> {
+  return request(`/meetings/${meetingId}/livekit-token`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+}
+
+export type ChatFolder = {
+  id: number;
+  name: string;
+  position: number;
+  chats_count: number;
+};
+
+export async function getChatFolders(token: string): Promise<ChatFolder[]> {
+  return request<ChatFolder[]>('/chat-folders', { token });
+}
+
+export async function setChatFavorite(token: string, chatId: number, isFavorite: boolean): Promise<void> {
+  await request(`/chats/${chatId}/favorite`, {
+    method: 'PATCH',
+    token,
+    body: { is_favorite: isFavorite },
+  });
+}
+
+export async function moveChatToFolder(token: string, chatId: number, folderId: number | null): Promise<void> {
+  await request(`/chats/${chatId}/folder`, {
+    method: 'PATCH',
+    token,
+    body: { folder_id: folderId },
+  });
+}
+
+export async function createChatFolder(token: string, name: string): Promise<ChatFolder> {
+  const data = await request<{ status: string; folder: ChatFolder }>('/chat-folders', {
+    method: 'POST',
+    token,
+    body: { name },
+  });
+  return data.folder;
+}
+
+export async function renameChatFolder(token: string, folderId: number, name: string): Promise<void> {
+  await request(`/chat-folders/${folderId}`, {
+    method: 'PATCH',
+    token,
+    body: { name },
+  });
+}
+
+export async function deleteChatFolder(token: string, folderId: number): Promise<void> {
+  await request(`/chat-folders/${folderId}`, { method: 'DELETE', token });
+}
+
+export async function updateEncryptedMessage(
+  token: string,
+  messageId: number,
+  message: string,
+  nonce: string,
+  keyEpoch: number,
+): Promise<void> {
+  await request(`/messages/${messageId}`, {
+    method: 'PATCH',
+    token,
+    body: { message, nonce, key_epoch: keyEpoch },
+  });
+}
+
+export async function deleteMessage(token: string, messageId: number): Promise<void> {
+  await request(`/messages/${messageId}`, { method: 'DELETE', token });
+}
+
+export async function getChannelStories(token: string, deviceId: string, chatId: number): Promise<MessengerStory[]> {
+  return request<MessengerStory[]>(`/chats/${chatId}/stories`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getChannelStoryRecipientDevices(token: string, deviceId: string, chatId: number): Promise<StoryRecipientDevice[]> {
+  return request<StoryRecipientDevice[]>(`/chats/${chatId}/stories/contacts`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function getChannelStoryKey(token: string, deviceId: string, chatId: number, storyId: number) {
+  return request<{
+    encrypted_key: string;
+    nonce: string;
+    sender_public_key: string;
+    file_nonce: string;
+    mime_type: string;
+    media_type: string;
+  }>(`/chats/${chatId}/stories/${storyId}/key`, {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+export async function downloadEncryptedChannelStoryMedia(token: string, deviceId: string, chatId: number, storyId: number): Promise<Uint8Array> {
+  const response = await fetch(`${API_BASE}/chats/${chatId}/stories/${storyId}/media`, {
+    headers: {
+      Accept: 'application/octet-stream',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+  });
+  if (!response.ok) throw new Error(`История канала недоступна: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function markChannelStoryViewed(token: string, deviceId: string, chatId: number, storyId: number): Promise<void> {
+  await request(`/chats/${chatId}/stories/${storyId}/view`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: {},
+  });
+}
+
+export async function reactToChannelStory(token: string, deviceId: string, chatId: number, storyId: number, reaction: string): Promise<void> {
+  await request(`/chats/${chatId}/stories/${storyId}/reactions`, {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { reaction },
+  });
+}
+
+export async function uploadEncryptedChannelStory(
+  token: string,
+  deviceId: string,
+  chatId: number,
+  file: {
+    encryptedBytes: Uint8Array;
+    fileName: string;
+    mediaType: 'image' | 'video';
+    mimeType: string;
+    fileNonce: string;
+    expiresHours: 24 | 48;
+    keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
+  },
+): Promise<{ status: string; story_id: number }> {
+  const form = new FormData();
+  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
+  form.append('file', blob, `${file.fileName}.enc`);
+  form.append('media_type', file.mediaType);
+  form.append('mime_type', file.mimeType);
+  form.append('file_nonce', file.fileNonce);
+  form.append('encrypted', '1');
+  form.append('expires_hours', String(file.expiresHours));
+  file.keys.forEach((key, index) => {
+    form.append(`keys[${index}][device_id]`, key.device_id);
+    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
+    form.append(`keys[${index}][nonce]`, key.nonce);
+  });
+  const response = await fetch(`${API_BASE}/chats/${chatId}/stories`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-DAODES-DEVICE-ID': deviceId,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю канала: ${response.status}`);
+  return data as { status: string; story_id: number };
+}
+
+export async function createSavedMessages(
+  token: string,
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<{ status: string; redirect_url: string }> {
+  return request('/chats/saved', {
+    method: 'POST',
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
+
+export async function reportMessage(
+  token: string,
+  chatId: number,
+  messageId: number,
+  messageText: string,
+  reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other',
+): Promise<void> {
+  await request(`/chats/${chatId}/messages/${messageId}/reports`, {
+    method: 'POST',
+    token,
+    body: { message_text: messageText, reason },
+  });
+}
+
+export type ModerationReport = {
+  id: number;
+  message_id: number;
+  message_author_name: string;
+  message_text: string;
+  reason: string;
+  status: 'new' | 'reviewing' | 'resolved' | 'rejected';
+  created_at: string;
+  handled_at: string | null;
+  reporter_name: string;
+  handler_name: string | null;
+};
+
+export async function getModerationReports(token: string, chatId: number): Promise<ModerationReport[]> {
+  const data = await request<{ status: string; reports: ModerationReport[] }>(`/chats/${chatId}/moderation`, { token });
+  return data.reports;
+}
+
+export async function updateModerationReport(
+  token: string,
+  chatId: number,
+  reportId: number,
+  status: 'reviewing' | 'resolved' | 'rejected',
+): Promise<void> {
+  await request(`/chats/${chatId}/moderation/reports/${reportId}`, {
+    method: 'PATCH',
+    token,
+    body: { status },
+  });
+}
+
+export type ChatTopic = { id: number; name: string; created_at: string };
+
+export async function createChatTopic(token: string, chatId: number, name: string): Promise<ChatTopic> {
+  const data = await request<{ status: string; topic: ChatTopic }>(`/chats/${chatId}/topics`, {
+    method: 'POST',
+    token,
+    body: { name },
+  });
+  return data.topic;
+}
+
+export type MessengerRealtimeConfig = {
+  key: string | null;
+  host: string;
+  port: number;
+  scheme: 'http' | 'https';
+  auth_endpoint: string;
+};
+
+export async function getRealtimeConfig(token: string): Promise<MessengerRealtimeConfig> {
+  const config = await request<MessengerRealtimeConfig>('/realtime/config', { token });
+  return { ...config, auth_endpoint: `${API_BASE}/broadcasting/auth` };
+}
+
+export type DeviceRecoveryChatStatus = {
+  chat_id: number;
+  chat_name: string | null;
+  current_epoch: number;
+  rotation_required: boolean;
+  current_device_has_key: boolean;
+  active_devices_with_current_key: number;
+  legacy_account_key_available: boolean;
+  recoverable_from_registered_device: boolean;
+  recoverable_from_legacy_key: boolean;
+};
+
+export type DeviceRecoveryStatus = {
+  status: string;
+  current_device_registered: boolean;
+  active_device_count: number;
+  chat_count: number;
+  recoverable_chat_count: number;
+  chats: DeviceRecoveryChatStatus[];
+};
+
+export async function getDeviceRecoveryStatus(token: string, deviceId: string): Promise<DeviceRecoveryStatus> {
+  return request<DeviceRecoveryStatus>('/devices/recovery-status', {
+    token,
+    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}

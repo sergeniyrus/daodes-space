@@ -61,7 +61,28 @@ class QrLoginController extends Controller
         ]);
     }
 
-    public function approve(Request $request, string $challenge): RedirectResponse
+    public function details(Request $request, string $challenge): JsonResponse
+    {
+        $record = DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->first();
+
+        abort_unless(
+            $record
+            && $record->status === 'pending'
+            && now()->lessThan($record->expires_at),
+            410,
+            'QR-запрос уже подтверждён, использован или истёк.'
+        );
+
+        return response()->json([
+            'status' => 'pending',
+            'browser_name' => $record->browser_name ?: 'Неизвестный браузер',
+            'expires_at' => $record->expires_at,
+        ]);
+    }
+
+    public function approve(Request $request, string $challenge): RedirectResponse|JsonResponse
     {
         $user = $request->user();
 
@@ -90,8 +111,22 @@ class QrLoginController extends Controller
         });
 
         if (!$approved) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'expired',
+                    'message' => 'Запрос входа уже использован или срок его действия истёк. Создайте новый QR-код.',
+                ], 410);
+            }
+
             return redirect()->route('login')
                 ->withErrors(['qr' => 'Запрос входа уже использован или срок его действия истёк. Создайте новый QR-код.']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'approved',
+                'message' => 'Вход на компьютере подтверждён.',
+            ]);
         }
 
         return redirect()->route('home')

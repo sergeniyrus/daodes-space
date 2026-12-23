@@ -26,6 +26,11 @@ return [
                 'port' => env('REVERB_PORT', 8090),
                 'scheme' => env('REVERB_SCHEME', 'http'),
             ],
+            'public' => [
+                'host' => env('VITE_REVERB_HOST'),
+                'port' => env('VITE_REVERB_PORT', 443),
+                'scheme' => env('VITE_REVERB_SCHEME', 'https'),
+            ],
         ],
 
         'log' => [

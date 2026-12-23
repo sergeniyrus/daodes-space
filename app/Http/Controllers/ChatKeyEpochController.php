@@ -25,6 +25,7 @@ class ChatKeyEpochController extends Controller
             ->where('user_id', auth()->id())
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
 
         abort_unless($currentDevice, 403, 'Текущее устройство не зарегистрировано.');
@@ -36,6 +37,7 @@ class ChatKeyEpochController extends Controller
         $devices = DB::table('chat_devices')
             ->whereIn('user_id', $participantIds)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->orderBy('id')
             ->get(['id', 'user_id', 'public_key']);
 
@@ -131,6 +133,7 @@ class ChatKeyEpochController extends Controller
             $activeDevices = DB::table('chat_devices')
                 ->whereIn('user_id', $participantIds)
                 ->whereNull('revoked_at')
+                ->whereNotNull('public_key')
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get(['id', 'user_id', 'public_key']);
