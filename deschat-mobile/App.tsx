@@ -280,13 +280,19 @@ function NativeGroupCallScreen({
   chatKey,
   onLeave,
   onError,
+  themeColors,
+  themePreferences,
 }: {
   serverUrl: string;
   token: string;
   chatKey: Uint8Array;
   onLeave: () => void;
   onError: (message: string) => void;
+  themeColors: ThemeColors;
+  themePreferences: ThemePreferences;
 }) {
+  const colors = themeColors;
+  const styles = useMemo(() => createStyles(themeColors, themePreferences), [themeColors, themePreferences]);
   const [room, setRoom] = useState<Room | null>(null);
   const onLeaveRef = useRef(onLeave);
   const onErrorRef = useRef(onError);
@@ -2198,6 +2204,8 @@ export default function App() {
         serverUrl={activeCall.serverUrl}
         token={activeCall.token}
         chatKey={activeCall.chatKey}
+        themeColors={colors}
+        themePreferences={themePreferences}
         onLeave={() => {
           activeCall.chatKey.fill(0);
           setActiveCall(null);
@@ -2636,7 +2644,7 @@ export default function App() {
             <Text style={styles.eyebrow}>АККАУНТ И БЕЗОПАСНОСТЬ</Text>
             <Pressable style={styles.settingsAction} onPress={openDevices}><Text style={styles.settingsActionText}>Управление устройствами и ключами ›</Text></Pressable>
             <Pressable style={styles.settingsAction} onPress={openNotifications}><Text style={styles.settingsActionText}>Центр уведомлений ›</Text></Pressable>
-            <Pressable style={styles.settingsAction} onPress={() => setScreen('stories')}><Text style={styles.settingsActionText}>Мои истории ›</Text></Pressable>
+            <Pressable style={styles.settingsAction} onPress={openStories}><Text style={styles.settingsActionText}>Мои истории ›</Text></Pressable>
             <Pressable style={styles.settingsAction} onPress={handleLogout}><Text style={[styles.settingsActionText, { color: colors.danger }]}>Выйти из аккаунта</Text></Pressable>
           </View>
         </ScrollView>
@@ -3174,7 +3182,7 @@ const createStyles = (colors: ThemeColors, preferences: ThemePreferences) => {
   smallActionMuted: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   smallActionText: { color: colors.background, fontSize: 11 * textScale, fontWeight: '800' },
   chatList: { flex: 1 },
-  conversationRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * densityScale, paddingVertical: 13 * densityScale * densityScale, marginBottom: 8 * densityScale, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.surface, gap: 12 },
+  conversationRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * densityScale, paddingVertical: 13 * densityScale, marginBottom: 8 * densityScale, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.surface, gap: 12 },
   avatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: colors.accent, fontSize: 20 * textScale, fontWeight: '800' },
   conversationCopy: { flex: 1 },
