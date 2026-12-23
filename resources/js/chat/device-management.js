@@ -72,7 +72,7 @@ if (root) {
 
             try {
                 const devicePublicKey = u8ToB64(browserDevicePair.publicKey);
-                const seedChallenge = await requestJson('/messenger/devices/seed-challenge', {
+                const seedChallenge = await requestJson('/setup-keys/challenge', {
                     method: 'POST',
                     body: JSON.stringify({ public_key: accountPublicKey }),
                 });
@@ -86,6 +86,14 @@ if (root) {
                     throw new Error('Seed v2 не прошёл проверку владения аккаунтом.');
                 }
 
+                await requestJson('/setup-keys/verify', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        public_key: accountPublicKey,
+                        challenge_response: u8ToB64(proof),
+                    }),
+                });
+
                 const backupNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
                 const encryptedBackup = nacl.secretbox(browserDevicePair.secretKey, backupNonce, browserSecret);
                 if (!encryptedBackup) {
@@ -93,15 +101,12 @@ if (root) {
                 }
 
                 await storeDevicePrivateKey(userId, browserDeviceId, browserDevicePair.secretKey, devicePublicKey);
-                await requestJson('/messenger/devices/enroll', {
+                await requestJson('/messenger/devices', {
                     method: 'POST',
                     body: JSON.stringify({
-                        challenge_id: seedChallenge.challenge_id,
-                        public_key: accountPublicKey,
-                        challenge_response: u8ToB64(proof),
                         device_id: browserDeviceId,
                         device_name: 'DAODES DESChat · Browser',
-                        device_public_key: devicePublicKey,
+                        public_key: devicePublicKey,
                         encrypted_private_key: u8ToB64(encryptedBackup),
                         nonce: u8ToB64(backupNonce),
                     }),
