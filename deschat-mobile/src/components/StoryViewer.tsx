@@ -1,0 +1,81 @@
+import React from 'react';
+import { Image, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import type { MessengerStory } from '../api';
+
+type Props = {
+  story: MessengerStory | null;
+  uri: string | null;
+  visible: boolean;
+  onClose: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  onReact: () => void;
+  hasPrevious: boolean;
+  hasNext: boolean;
+};
+
+function StoryVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, instance => {
+    instance.loop = true;
+    instance.play();
+  });
+  return <VideoView player={player} style={styles.media} contentFit="contain" nativeControls />;
+}
+
+export default function StoryViewer({
+  story, uri, visible, onClose, onPrevious, onNext, onReact, hasPrevious, hasNext,
+}: Props) {
+  return (
+    <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.root}>
+        <StatusBar hidden />
+        {uri && story ? (
+          story.media_type === 'video'
+            ? <StoryVideo key={uri} uri={uri} />
+            : <Image source={{ uri }} style={styles.media} resizeMode="contain" />
+        ) : null}
+        <View style={styles.top}>
+          <View style={styles.progress}><View style={styles.progressFill} /></View>
+          <View style={styles.header}>
+            <View style={styles.identity}>
+              <Text style={styles.name} numberOfLines={1}>{story?.publisher_name || story?.author_name || 'История'}</Text>
+              <Text style={styles.date}>{story ? new Date(story.created_at).toLocaleString('ru-RU') : ''}</Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>
+          </View>
+        </View>
+        <View style={styles.navigation}>
+          <Pressable style={styles.navHalf} onPress={onPrevious} disabled={!hasPrevious} accessibilityLabel="Предыдущая история" />
+          <Pressable style={styles.navHalf} onPress={onNext} disabled={!hasNext} accessibilityLabel="Следующая история" />
+        </View>
+        <View style={styles.bottom}>
+          {story && !story.is_own ? (
+            <Pressable style={styles.reaction} onPress={onReact}><Text style={styles.reactionText}>{story.my_reaction === '❤️' ? '♥ Отправлено' : '♡ Нравится'}</Text></Pressable>
+          ) : <View />}
+          <Text style={styles.counter}>{story?.viewed ? 'Просмотрено' : 'Новая история'}</Text>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#050608', justifyContent: 'center' },
+  media: { width: '100%', height: '100%' },
+  top: { position: 'absolute', top: Platform.OS === 'android' ? 28 : 52, left: 14, right: 14 },
+  progress: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden', marginBottom: 13 },
+  progressFill: { width: '100%', height: 3, backgroundColor: '#D6B56D' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  identity: { flex: 1 },
+  name: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  date: { color: 'rgba(255,255,255,0.7)', fontSize: 11, marginTop: 3 },
+  close: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  closeText: { color: '#FFFFFF', fontSize: 30, lineHeight: 34 },
+  navigation: { position: 'absolute', top: '20%', bottom: '20%', left: 0, right: 0, flexDirection: 'row' },
+  navHalf: { flex: 1 },
+  bottom: { position: 'absolute', bottom: Platform.OS === 'android' ? 26 : 42, left: 18, right: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  reaction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 11, backgroundColor: 'rgba(0,0,0,0.42)' },
+  reactionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  counter: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
+});
