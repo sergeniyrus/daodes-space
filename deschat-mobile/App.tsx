@@ -2637,7 +2637,7 @@ export default function App() {
 
   if (screen === 'seedLogin') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
             <Text style={styles.backText}>‹ Способы входа</Text>
@@ -2693,7 +2693,7 @@ export default function App() {
 
   if (screen === 'unlockSeed' && user && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('chats'); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.heading}>Разблокировать историю</Text>
@@ -2711,7 +2711,7 @@ export default function App() {
 
   if (screen === 'setup' && user) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.brand}>DESChat</Text>
           <Text style={styles.heading}>Защищённое устройство</Text>
@@ -3814,7 +3814,7 @@ export default function App() {
 
   if (screen === 'register') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('login'); }}><Text style={styles.backText}>‹ Назад ко входу</Text></Pressable>
           <View style={styles.authBrand}><Text style={styles.authBrandProduct}>DESChat</Text></View>
@@ -3842,7 +3842,7 @@ export default function App() {
     );
   }
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={[styles.loginContent, { flex: 1, paddingVertical: 8 }]} accessibilityLabel="Экран входа DESChat">
         <View style={styles.authBrand}>
           <Text style={styles.authBrandProduct}>DESChat</Text>
