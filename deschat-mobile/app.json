@@ -2,15 +2,15 @@
   "expo": {
     "name": "DAODES DESChat",
     "slug": "daodes-chat",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "daodeschat",
     "icon": "./assets/DESChat-logo.png",
     "android": {
       "package": "space.daodes.chat",
-      "softwareKeyboardLayoutMode": "pan",
-      "versionCode": 14,
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/DESChat-logo.png",
         "backgroundColor": "#10131C"
