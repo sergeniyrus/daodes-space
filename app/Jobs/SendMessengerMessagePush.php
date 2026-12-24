@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Exceptions\FirebaseMessagingException;
+use App\Models\MessengerPushDevice;
 use App\Services\FirebaseMessagingService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
