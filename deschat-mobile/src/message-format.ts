@@ -1,10 +1,10 @@
 export type MessageFormatToken = { type: 'text' | 'bold' | 'italic' | 'strike' | 'code' | 'link' | 'mention'; value: string };
 export type MessageFormatLine = { quote: boolean; tokens: MessageFormatToken[] };
 
-const TOKEN_PATTERN = /(\\*\\*[^*\\n]+\\*\\*|~~[^~\\n]+~~|`[^`\\n]+`|\\*[^*\\n]+\\*|https?:\\/\\/[^\\s<>]+|@[a-zA-Z0-9_]{2,32})/g;
+const TOKEN_PATTERN = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\*[^*\n]+\*|https?:\/\/[^\s<>]+|@[a-zA-Z0-9_]{2,32})/g;
 
 export function parseFormattedMessage(source: string): MessageFormatLine[] {
-  return String(source ?? '').split('\\n').map(line => {
+  return String(source ?? '').split('\n').map(line => {
     const quote = line.startsWith('> ');
     const value = quote ? line.slice(2) : line;
     const tokens: MessageFormatToken[] = [];
