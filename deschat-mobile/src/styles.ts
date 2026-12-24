@@ -198,7 +198,7 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   qrLoginPanel: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 22, marginTop: 16 },
   qrCodeFrame: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 18, marginVertical: 22 },
   qrUrl: { color: colors.accent, fontSize: 10 * textScale, textAlign: 'center', marginTop: 6 },
-  scanScreen: { flex: 1, backgroundColor: colors.background, padding: 22, paddingTop: 58 },
+  scanScreen: { flex: 1, backgroundColor: colors.background, padding: DES_SPACING.xl },
   backButton: { alignSelf: 'flex-start', marginBottom: 18 },
   backText: { color: colors.accent, fontSize: 14 * textScale, fontWeight: '700' },
   cameraFrame: { flex: 1, maxHeight: 430, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: 20 },
