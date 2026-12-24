@@ -21,10 +21,12 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(styles, /StatusBar\.currentHeight \?\? 24/);
-  assert.match(styles, /chatHeader: \{[^}]*minHeight: 47/);
+  assert.match(styles, /chatHeader: \{[^}]*minHeight: 42/);
 });
 
-test('Android conversation relies on window resize without double KAV adjustment', () => {
-  assert.match(app, /if \(screen === 'conversation' && selectedConversation\) \{\s*return \(\s*<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}>/);
+test('Android conversation resizes when the keyboard opens', () => {
+  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
+  assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
 });
