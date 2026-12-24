@@ -1459,7 +1459,10 @@ export default function App() {
         setError('');
         setNotice('Идёт запись голосового сообщения. Нажмите ■ для завершения и отправки.');
       } catch (exception) {
+        voiceRecordingContext.current?.chatKey.fill(0);
+        voiceRecordingContext.current = null;
         setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать запись голосового сообщения.');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
       }
       return;
     }
