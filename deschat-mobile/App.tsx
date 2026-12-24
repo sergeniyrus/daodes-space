@@ -338,6 +338,17 @@ export default function App() {
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
+  useEffect(() => {
+    if (screen !== 'chats' || !token || !deviceId) return;
+    let active = true;
+    void getStories(token, deviceId).then(result => {
+      if (active) setStories(result);
+    }).catch(() => {
+      // Stories are an optional part of the chat overview; keep the chat list usable if they fail to load.
+    });
+    return () => { active = false; };
+  }, [screen, token, deviceId]);
+
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
@@ -3210,34 +3221,40 @@ export default function App() {
     return (
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.chatHeader}>
-          <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
-          <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
-          <View style={styles.headerActions}>
-            <Pressable onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}><Text style={styles.backText}>Инфо</Text></Pressable>
+          <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
+            <Text style={styles.chatHeaderAction}>‹</Text>
+          </Pressable>
+          <View style={styles.chatHeaderAvatar}><Text style={styles.chatHeaderAvatarText}>{selectedConversation.name.slice(0, 1).toUpperCase()}</Text></View>
+          <Pressable style={styles.chatHeaderIdentity} onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}>
+            <Text style={styles.chatTitle} numberOfLines={1}>{selectedConversation.name}</Text>
+            <Text style={styles.chatHeaderSubtitle}>{selectedConversation.type === 'personal' ? 'Личный чат' : selectedConversation.type === 'group' ? 'Групповой чат' : 'Канал'} · {selectedConversation.participants.length} участников</Text>
+          </Pressable>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chatHeaderTools}>
             {selectedConversation.type === 'channel' ? (
-              <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
+              <Pressable style={styles.chatHeaderTool} onPress={openChannelStories}><Text style={styles.chatHeaderAction}>◉</Text></Pressable>
             ) : null}
             {selectedConversation.type === 'group' ? (
-              <Pressable onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.backText}>Темы</Text></Pressable>
+              <Pressable style={[styles.chatHeaderTool, topicPanelOpen ? styles.chatHeaderToolActive : null]} onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.chatHeaderAction}>▤</Text></Pressable>
             ) : null}
-            <Pressable onPress={() => {
+            <Pressable style={styles.chatHeaderTool} onPress={() => {
               if (selectedConversation.type === 'personal') {
                 if (!chatKeys.get(currentEpoch)) setError('Ключ текущего чата недоступен для защищённого звонка.');
                 else setDirectCallOpen(true);
               } else {
                 void handleStartInstantCall();
               }
-            }} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
+            }} disabled={busy}><Text style={styles.chatHeaderAction}>☎</Text></Pressable>
+            <Pressable style={styles.chatHeaderTool} onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}><Text style={styles.chatHeaderAction}>ⓘ</Text></Pressable>
             {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
-              <Pressable onPress={openModeration}><Text style={styles.backText}>Жалобы</Text></Pressable>
+              <Pressable style={styles.chatHeaderTool} onPress={openModeration}><Text style={styles.chatHeaderAction}>!</Text></Pressable>
             ) : null}
-            <Pressable onPress={async () => {
+            <Pressable style={styles.chatHeaderTool} onPress={async () => {
               const next = !meetingPanelOpen;
               setMeetingPanelOpen(next);
               if (next && token) await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
-            }}><Text style={styles.backText}>Встречи</Text></Pressable>
-            <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
-          </View>
+            }}><Text style={styles.chatHeaderAction}>▦</Text></Pressable>
+            <Pressable style={styles.chatHeaderTool} onPress={refreshMessages}><Text style={styles.chatHeaderAction}>↻</Text></Pressable>
+          </ScrollView>
         </View>
         {chatInfoOpen ? (
           <View style={styles.meetingPanel}>
@@ -3695,23 +3712,35 @@ export default function App() {
   if (screen === 'chats' && user) {
     return (
       <View style={styles.container}>
-        <View style={styles.topBar}>
-          <View style={styles.brandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.brandMarkImage} resizeMode="contain" /></View>
-          <View style={styles.brandCopy}><Text style={styles.brand}>DESChat</Text><Text style={styles.brandSub}>{user.name} · защищённый мессенджер</Text></View>
-          <Pressable onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }}><Text style={styles.backText}>QR</Text></Pressable>
-        </View>
-        <View style={styles.listHeader}>
-          <Text style={styles.eyebrow}>ЗАЩИЩЁННОЕ ПРОСТРАНСТВО</Text>
-          <Text style={styles.heading}>Ваши чаты</Text>
-          <View style={styles.headerActions}>
-            <Pressable onPress={handleOpenSavedMessages} disabled={busy}><Text style={styles.backText}>Сохранённое</Text></Pressable>
-            <Pressable onPress={openContacts}><Text style={styles.backText}>Контакты</Text></Pressable>
-            <Pressable onPress={openStories}><Text style={styles.backText}>Истории</Text></Pressable>
-            <Pressable onPress={openNotifications}><Text style={styles.backText}>Уведомления</Text></Pressable>
-            <Pressable onPress={openDevices}><Text style={styles.backText}>Устройства</Text></Pressable>
-            <Pressable onPress={() => token && loadChatList(token)}><Text style={styles.backText}>Обновить</Text></Pressable>
+        <View style={styles.compactTopBar}>
+          <View style={styles.compactBrandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.compactBrandImage} resizeMode="contain" /></View>
+          <View style={styles.compactBrandCopy}>
+            <Text style={styles.compactBrand}>DESChat</Text>
+            <Text style={styles.compactBrandSub}>{user.name} · защищённая связь</Text>
           </View>
+          <Pressable style={styles.headerIconButton} onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }} accessibilityLabel="Сканировать QR"><Text style={styles.headerIconText}>⌗</Text></Pressable>
+          <Pressable style={styles.headerIconButton} onPress={openNotifications} accessibilityLabel="Уведомления"><Text style={styles.headerIconText}>♧</Text></Pressable>
+          <Pressable style={styles.headerIconButton} onPress={openDevices} accessibilityLabel="Устройства"><Text style={styles.headerIconText}>⋯</Text></Pressable>
         </View>
+        <View style={styles.chatListHeading}>
+          <Text style={styles.chatListTitle}>Сообщения</Text>
+          <Pressable onPress={handleOpenSavedMessages} disabled={busy}><Text style={styles.chatListUtility}>Сохранённое ↗</Text></Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.storyStrip} contentContainerStyle={styles.storyStripContent}>
+          <Pressable style={styles.storyBubble} onPress={handleCreateStory} disabled={busy}>
+            <View style={styles.storyRingOwn}><Text style={styles.storyPlus}>＋</Text></View>
+            <Text style={styles.storyBubbleName} numberOfLines={1}>Моя история</Text>
+          </Pressable>
+          {stories.map(story => (
+            <Pressable key={story.id} style={styles.storyBubble} onPress={() => handleOpenStory(story)} disabled={busy}>
+              <View style={[styles.storyRing, story.viewed ? styles.storyRingViewed : null]}>
+                <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
+              </View>
+              <Text style={styles.storyBubbleName} numberOfLines={1}>{story.is_own ? 'Вы' : story.author_name}</Text>
+            </Pressable>
+          ))}
+          {!stories.length ? <Pressable style={styles.storyBubble} onPress={openStories}><View style={styles.storyRingViewed}><View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>◌</Text></View></View><Text style={styles.storyBubbleName}>Все истории</Text></Pressable> : null}
+        </ScrollView>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={[styles.searchRow, styles.chatSearch]}>
