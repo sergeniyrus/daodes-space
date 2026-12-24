@@ -7,9 +7,11 @@ on:
       - feature/messenger-ux-refresh
       - feature/deschat-reliability-foundation
       - feature/deschat-mobile-qr-login
+      - fix/deschat-1.0.16-transcription-throttle
     paths:
       - 'app/Http/Controllers/Chat*.php'
       - 'app/Http/Controllers/MessageController.php'
+      - 'app/Providers/RouteServiceProvider.php'
       - 'app/Http/Controllers/UserKeyController.php'
       - 'app/Http/Controllers/Auth/QrLoginController.php'
       - 'app/Http/Controllers/Api/Messenger/**'
