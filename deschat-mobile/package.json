@@ -40,7 +40,8 @@
     "react-native-qrcode-svg": "^6.3.15",
     "react-native-svg": "15.15.4",
     "tweetnacl": "^1.0.3",
-    "expo-asset": "~57.0.22"
+    "expo-asset": "~57.0.22",
+    "expo-video": "~57.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
