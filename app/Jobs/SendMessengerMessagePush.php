@@ -35,7 +35,7 @@ class SendMessengerMessagePush implements ShouldQueue
             return;
         }
 
-        $devices = DB::table('messenger_push_devices')
+        $devices = MessengerPushDevice::query()
             ->join('chat_devices', function ($join) {
                 $join->on('chat_devices.user_id', '=', 'messenger_push_devices.user_id')
                     ->on('chat_devices.device_uuid', '=', 'messenger_push_devices.device_uuid');
@@ -43,10 +43,7 @@ class SendMessengerMessagePush implements ShouldQueue
             ->whereIn('messenger_push_devices.user_id', $this->recipientIds)
             ->where('messenger_push_devices.is_active', true)
             ->whereNull('chat_devices.revoked_at')
-            ->get([
-                'messenger_push_devices.id',
-                'messenger_push_devices.push_token',
-            ]);
+            ->get(['messenger_push_devices.*']);
 
         foreach ($devices as $device) {
             try {
