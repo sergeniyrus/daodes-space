@@ -1,3 +1,4 @@
+// Compact messenger shell styles; keep theme tokens centralized in createStyles.
 import { Platform, StyleSheet } from 'react-native';
 import {
   getDensityScale,
