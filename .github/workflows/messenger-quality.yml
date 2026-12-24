@@ -99,14 +99,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
 
       - name: Install frontend dependencies
         run: npm ci
 
       - name: Install DESChat mobile dependencies
-        run: npm ci --prefix deschat-mobile
+        run: npm install --prefix deschat-mobile --no-audit --no-fund
 
       - name: DESChat mobile TypeScript checks
         run: npm run typecheck --prefix deschat-mobile
