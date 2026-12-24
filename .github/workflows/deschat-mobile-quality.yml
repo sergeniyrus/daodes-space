@@ -96,12 +96,12 @@ jobs:
           set -o pipefail
           cd android && ./gradlew assembleDebug assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a ../deschat-mobile-quality.log
 
-      - name: Verify preview APK identity, signature and embedded bundle
+      - name: Verify standalone APK identity, signature and embedded bundle
         run: |
           set -euo pipefail
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          EXPECTED_PACKAGE="space.daodes.chat.preview"
+          EXPECTED_PACKAGE="space.daodes.chat"
           for VARIANT in debug release; do
             APK="android/app/build/outputs/apk/${VARIANT}/app-${VARIANT}.apk"
             test -s "$APK"
@@ -125,10 +125,10 @@ jobs:
             "$AAPT" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | tee -a deschat-mobile-quality.log
           done
 
-      - name: Upload DESChat preview APKs
+      - name: Upload DESChat standalone APKs
         uses: actions/upload-artifact@v4
         with:
-          name: deschat-android-preview-apks
+          name: deschat-android-apks
           path: |
             deschat-mobile/android/app/build/outputs/apk/debug/app-debug.apk
             deschat-mobile/android/app/build/outputs/apk/release/app-release.apk
