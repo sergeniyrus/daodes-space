@@ -1,3 +1,5 @@
+import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
+
 export type ThemeName = 'midnight' | 'amoled' | 'pearl' | 'nebula' | 'system';
 export type AccentName = 'cyan' | 'violet' | 'emerald' | 'gold' | 'blue';
 export type DensityName = 'compact' | 'standard' | 'comfortable';
@@ -29,6 +31,82 @@ export interface ThemeColors {
   success: string;
   warning: string;
   overlay: string;
+}
+
+export const DES_SPACING = {
+  xxs: 2,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+} as const;
+
+export const DES_RADIUS = {
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 28,
+  pill: 999,
+} as const;
+
+export const DES_LAYOUT = {
+  compactAppBar: 44,
+  appBar: 56,
+  navigationBar: 64,
+  composerControl: 46,
+  composerMaxHeight: 112,
+} as const;
+
+export function createDESPaperTheme(colors: ThemeColors, dark: boolean) {
+  const base = dark ? MD3DarkTheme : MD3LightTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.accent,
+      onPrimary: colors.accentForeground,
+      primaryContainer: colors.accentSoft,
+      onPrimaryContainer: colors.text,
+      secondary: colors.gold,
+      onSecondary: colors.background,
+      secondaryContainer: colors.surfaceElevated,
+      onSecondaryContainer: colors.text,
+      tertiary: colors.success,
+      onTertiary: colors.background,
+      tertiaryContainer: colors.surfaceRaised,
+      onTertiaryContainer: colors.text,
+      background: colors.background,
+      onBackground: colors.text,
+      surface: colors.surface,
+      onSurface: colors.text,
+      surfaceVariant: colors.surfaceRaised,
+      onSurfaceVariant: colors.muted,
+      surfaceTint: colors.accent,
+      outline: colors.borderStrong,
+      outlineVariant: colors.border,
+      error: colors.danger,
+      onError: '#FFFFFF',
+      errorContainer: colors.surfaceElevated,
+      onErrorContainer: colors.danger,
+      inverseSurface: colors.text,
+      inverseOnSurface: colors.background,
+      inversePrimary: colors.accentStrong,
+      shadow: '#000000',
+      scrim: colors.overlay,
+      backdrop: colors.overlay,
+      elevation: {
+        level0: colors.background,
+        level1: colors.surface,
+        level2: colors.surfaceRaised,
+        level3: colors.surfaceRaised,
+        level4: colors.surfaceElevated,
+        level5: colors.surfaceElevated,
+      },
+    },
+  };
 }
 
 export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
