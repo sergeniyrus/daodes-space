@@ -5,10 +5,12 @@ import { test } from 'node:test';
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
+const api = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
   assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
-  assert.match(app, /<View style=\{styles\.composerInputRow\}>[\s\S]*?accessibilityLabel="Открыть панель эмодзи"[\s\S]*?<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>\s*<Pressable style=\{styles\.sendButton\}/);
+  assert.match(app, /<View style=\{styles\.composerInputRow\}>[\s\S]*?<IconButton[\s\S]*?accessibilityLabel="Открыть панель эмодзи"[\s\S]*?<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>\s*<IconButton[\s\S]*?style=\{styles\.sendButton\}/);
   assert.match(styles, /composer:\s*\{\s*flexDirection:\s*'column'/);
   assert.match(styles, /composerInputRow:\s*\{\s*flexDirection:\s*'row'/);
   assert.match(styles, /sendButton:\s*\{[^}]*flexShrink:\s*0/);
@@ -20,13 +22,43 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
-  assert.match(styles, /StatusBar\.currentHeight \?\? 24/);
-  assert.match(styles, /chatHeader: \{[^}]*minHeight: 42/);
+  assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
+  assert.match(styles, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
   assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
+  assert.doesNotMatch(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
+});
+
+
+test('native encrypted uploads avoid React Native Blob/FormData file transport', () => {
+  assert.match(api, /new ExpoFile\(Paths\.cache/);
+  assert.match(api, /temporaryFile\.write\(encryptedBytes\)/);
+  assert.match(api, /temporaryFile\.upload\(url,\s*\{/);
+  assert.match(api, /uploadType:\s*UploadType\.MULTIPART/);
+  assert.doesNotMatch(api, /new Blob\(\[file\.encryptedBytes/);
+  assert.match(api, /keys\[\$\{index\}\]\[encrypted_key\]/);
+});
+
+test('camera capture waits for a ready preview and explicitly includes Android audio permission', () => {
+  assert.match(app, /onCameraReady=\{\(\) => setStoryCameraReady\(true\)\}/);
+  assert.match(app, /onCameraReady=\{\(\) => setVideoNoteCameraReady\(true\)\}/);
+  assert.match(app, /!storyCameraReady/);
+  assert.match(app, /!videoNoteCameraReady/);
+  assert.match(config, /recordAudioAndroid/);
+  assert.match(config, /microphonePermission/);
+});
+
+test('Material 3 theme maps all DES color themes through one shared provider', () => {
+  assert.match(app, /createDESPaperTheme\(colors, isDark\)/);
+  assert.match(theme, /MD3DarkTheme/);
+  assert.match(theme, /MD3LightTheme/);
+  assert.match(theme, /DES_SPACING/);
+  assert.match(theme, /DES_RADIUS/);
+  assert.match(theme, /DES_LAYOUT/);
 });
