@@ -3145,7 +3145,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'unlockSeed' && user && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('chats'); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.heading}>Разблокировать историю</Text>
@@ -3163,7 +3163,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'setup' && user) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.brand}>DESChat</Text>
           <Text style={styles.heading}>Защищённое устройство</Text>
@@ -4399,7 +4399,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'register') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('login'); }}><Text style={styles.backText}>‹ Назад ко входу</Text></Pressable>
           <View style={styles.authBrand}><Text style={styles.authBrandProduct}>DESChat</Text></View>
@@ -4427,7 +4427,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     );
   }
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.loginContent, { flex: 1, paddingVertical: 8 }]} accessibilityLabel="Экран входа DESChat">
         <View style={styles.authBrand}>
           <Text style={styles.authBrandProduct}>DESChat</Text>
