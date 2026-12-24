@@ -345,8 +345,7 @@ export default function App() {
       setDraftLoadedContext(null);
       return;
     }
-    const draftKey = devicePrivateKey;
-    if (!draftKey) return;
+    const draftKey = devicePrivateKey.slice();
     const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`;
     let active = true;
     setDraftLoadedContext(null);
@@ -358,7 +357,8 @@ export default function App() {
     });
     return () => {
       active = false;
-      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, draftKey);
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, draftKey)
+        .finally(() => draftKey.fill(0));
     };
   }, [screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
 
@@ -370,12 +370,17 @@ export default function App() {
       || !draftContextKey
       || draftLoadedContext !== draftContextKey
     ) return;
-    const draftKey = devicePrivateKey;
-    if (!draftKey) return;
+    const draftKey = devicePrivateKey.slice();
+    let saveStarted = false;
     const timer = setTimeout(() => {
-      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, draftKey);
+      saveStarted = true;
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, draftKey)
+        .finally(() => draftKey.fill(0));
     }, 350);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (!saveStarted) draftKey.fill(0);
+    };
   }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
