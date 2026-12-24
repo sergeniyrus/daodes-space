@@ -619,3 +619,282 @@ FAIL: Frontend production build (exit 127)
 
 ===== FINAL RESULT =====
 SOME CHECKS FAILED
+=== Root npm dependencies ===
+
+added 522 packages in 5s
+npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   @firebase/util@1.15.3 (postinstall: node ./postinstall.js)
+npm warn install-scripts   esbuild@0.28.1 (postinstall: node install.js)
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+PASS: Root npm dependencies
+=== Frontend production build ===
+
+> build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+
+/img/main/bg01.webp referenced in /img/main/bg01.webp didn't resolve at build time, it will remain unchanged to be resolved at runtime
+✓ 978 modules transformed.
+Generated an empty chunk: "app".
+rendering chunks...
+computing gzip size...
+public/build/manifest.json                                    8.09 kB │ gzip:   1.28 kB
+public/build/assets/livekit-client.e2ee.worker-C1iS_M5G.js  101.76 kB
+public/build/assets/ckeditor-CEFHnKnh.css                     1.18 kB │ gzip:   0.33 kB
+public/build/assets/category-CfveIvuN.css                     1.78 kB │ gzip:   0.67 kB
+public/build/assets/tasks-ZOfwAkkJ.css                        2.10 kB │ gzip:   0.73 kB
+public/build/assets/chat_index-aoyrFhx7.css                   2.70 kB │ gzip:   0.82 kB
+public/build/assets/menu-BjsCbtRn.css                         3.37 kB │ gzip:   1.06 kB
+public/build/assets/wallet-BUf4fdR5.css                       3.39 kB │ gzip:   1.07 kB
+public/build/assets/offers-BWv6hEi6.css                       5.96 kB │ gzip:   1.44 kB
+public/build/assets/page-hFu6OwsU.css                         6.25 kB │ gzip:   1.56 kB
+public/build/assets/organizations-C2Ey7iPm.css               12.19 kB │ gzip:   2.50 kB
+public/build/assets/main-DBZbybCa.css                        29.85 kB │ gzip:   5.63 kB
+public/build/assets/chat_show-DusJmaUD.css                   30.24 kB │ gzip:   5.85 kB
+public/build/assets/deschat-standalone-B9dO-vb1.css          33.37 kB │ gzip:   5.54 kB
+public/build/assets/messenger-design-system-thZlTHdv.css     43.81 kB │ gzip:   6.85 kB
+public/build/assets/ckeditor-config-Bt6TTBol.css            293.43 kB │ gzip:  43.63 kB
+public/build/assets/app-l0sNRNKZ.js                           0.00 kB │ gzip:   0.02 kB
+public/build/assets/ckeditor-DmegEwhi.js                      0.09 kB │ gzip:   0.10 kB
+public/build/assets/ckeditor-init-CKyX5YNz.js                 0.13 kB │ gzip:   0.12 kB
+public/build/assets/bt_top-DGp7lctT.js                        0.22 kB │ gzip:   0.16 kB
+public/build/assets/category-modal-CN4l8ooh.js                0.48 kB │ gzip:   0.21 kB
+public/build/assets/form-validation-dqCiOS3k.js               0.82 kB │ gzip:   0.43 kB
+public/build/assets/category-submit-Ds52wDIn.js               0.92 kB │ gzip:   0.54 kB
+public/build/assets/password-recovery-0cSDLumV.js             1.82 kB │ gzip:   0.97 kB
+public/build/assets/cropper-init-L59C4oql.js                  1.83 kB │ gzip:   0.84 kB
+public/build/assets/seed-registration-axTRmNVL.js             3.30 kB │ gzip:   1.51 kB
+public/build/assets/device-key-storage-C_50V0e9.js            3.61 kB │ gzip:   1.38 kB
+public/build/assets/image-uploader-bwIsr0NY.js                3.90 kB │ gzip:   1.58 kB
+public/build/assets/deschat-command-palette-BrxhhUQf.js       4.50 kB │ gzip:   1.82 kB
+public/build/assets/messenger-router-Busqf2aC.js              4.56 kB │ gzip:   2.03 kB
+public/build/assets/device-keys-CeIxVli8.js                   5.86 kB │ gzip:   2.41 kB
+public/build/assets/chat_index-qxdKffJy.js                    7.37 kB │ gzip:   2.37 kB
+public/build/assets/messenger-theme-BUNyb4U-.js               8.15 kB │ gzip:   2.96 kB
+public/build/assets/seed-setup-C2q5LPjZ.js                    9.02 kB │ gzip:   3.62 kB
+public/build/assets/device-management-CM5Q79Jx.js            38.46 kB │ gzip:  14.53 kB
+public/build/assets/seed-v2-BSf65GYM.js                      54.20 kB │ gzip:  20.59 kB
+public/build/assets/pusher-C6BXZkOw.js                       71.71 kB │ gzip:  22.48 kB
+public/build/assets/index-DagnW0Vv.js                       737.01 kB │ gzip: 196.57 kB
+public/build/assets/ckeditor-config-BPh_m6Wd.js             905.62 kB │ gzip: 241.07 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.63s
+PASS: Frontend production build
+=== DAODES Seed crypto ===
+
+> test:seed-crypto
+> node --test tests-js/*.test.js
+
+✔ QR Seed v2 transfer and browser device backup stay encrypted client-side (15.416521ms)
+✔ QR browser enrollment uses authenticated web-session routes, not mobile-only API routes (3.60206ms)
+✔ Seed v2 backup restores the original device private key and public identity (10.448642ms)
+✔ device backup rejects a wrong account recovery key (1.540341ms)
+✔ device backup rejects a different device identity before decrypting (1.015504ms)
+✔ device backup rejects a public key that does not match the decrypted private key (1.840389ms)
+✔ device private key is encrypted with a non-extractable local CryptoKey (7.055138ms)
+✔ device key ciphertext is bound to account, device id, and public key (1.233692ms)
+✔ BIP-39 256-bit zero entropy produces the standard 24-word vector (6.275763ms)
+✔ BIP-39 rejects wrong checksum and unknown words (0.679586ms)
+✔ BIP-39 PBKDF2 seed matches the published TREZOR vector (2.326347ms)
+✔ recovery passphrase requires six distinct words from the BIP-39 list (0.393238ms)
+✔ generated recovery passphrase contains six distinct words selected from the BIP-39 list (0.304319ms)
+✔ DAODES account key derivation is deterministic and passphrase-sensitive (13.504943ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 80.608749
+PASS: DAODES Seed crypto
+=== Messenger feature tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\MessengerApiAuthenticationTest
+  ✓ primary account can login and use a scoped messenger token           0.26s  
+  ✓ authenticated messenger app can approve primary account web qr logi… 0.03s  
+  ✓ qr web login preserves existing device encryption keys               0.02s  
+  ✓ messenger conversation api returns only member chats                 0.04s  
+  ✓ native client can migrate a legacy account to seed v2                0.02s  
+  ✓ native device can enroll and recover its encrypted backup with seed… 0.02s  
+  ✓ native client can create a personal chat with per device envelopes   0.02s  
+  ✓ messenger recovery inventory is read only and contains no key mater… 0.02s  
+  ✓ messenger notifications endpoint returns json for native clients     0.02s  
+  ✓ messenger login rejects invalid password without issuing token       0.02s  
+  ✓ messenger api rejects tokens without messenger ability               0.02s  
+
+   PASS  Tests\Feature\MessengerCallPushNotificationsTest
+  ✓ user can register check and disable call push device                 0.03s  
+  ✓ user cannot disable another users call push device                   0.02s  
+  ✓ starting a call queues push only for the callee devices              0.02s  
+
+   PASS  Tests\Feature\MessengerCallsTest
+  ✓ only personal chat members can start a call                          0.03s  
+  ✓ personal chat members receive short lived turn credentials           0.02s  
+  ✓ non members cannot fetch turn credentials                            0.02s  
+  ✓ group chats cannot start calls                                       0.02s  
+
+   PASS  Tests\Feature\MessengerChannelStoriesTest
+  ✓ only channel owner can change role permissions                       0.02s  
+  ✓ moderator can publish encrypted channel story only after owner gran… 0.03s  
+
+   PASS  Tests\Feature\MessengerChatKeyRotationTest
+  ✓ rotation context returns only active chat devices                    0.02s  
+  ✓ rotation publishes a complete new epoch and preserves history        0.02s  
+  ✓ rotation rejects a partial active device set                         0.02s  
+  ✓ rotation rejects a stale epoch without writing envelopes             0.02s  
+  ✓ non member cannot rotate chat keys                                   0.02s  
+
+   PASS  Tests\Feature\MessengerChatMuteTest
+  ✓ member can mute and unmute chat for themselves                       0.02s  
+  ✓ non member cannot mute chat and invalid duration is rejected         0.02s  
+
+   PASS  Tests\Feature\MessengerChatSecurityTest
+  ✓ non member cannot fetch chat key even if a key row exists            0.02s  
+  ✓ chat creation rejects encryption keys for non participants           0.02s  
+  ✓ personal chat creation stores device keys for every active device    0.02s  
+  ✓ device can fetch only its own chat key envelope                      0.02s  
+  ✓ legacy chat key remains available during device migration            0.02s  
+  ✓ revoked device cannot fetch its chat key envelope                    0.02s  
+  ✓ create or open sends new personal chat through browser key setup     0.03s  
+  ✓ contact block prevents new messages and attachment uploads in perso… 0.02s  
+  ✓ my key returns the current epoch without overwriting historical env… 0.02s  
+  ✓ new messages are blocked until device revocation rotation finishes   0.02s  
+  ✓ rotated legacy chat returns account envelope for old history and de… 0.02s  
+  ✓ recovery inventory reports missing envelopes without exposing or mu… 0.02s  
+
+   PASS  Tests\Feature\MessengerContactsTest
+  ✓ user can send and accept contact request                             0.03s  
+  ✓ contacts page stays on the main application host                     0.02s  
+  ✓ reciprocal request automatically confirms the contact                0.02s  
+  ✓ blocking removes contact and prevents existing story access          0.03s  
+
+   PASS  Tests\Feature\MessengerDeviceEnrollmentTest
+  ✓ device enrollment requires recent seed verification                  0.02s  
+  ✓ verified user can register device with encrypted private key backup  0.02s  
+  ✓ seed verified owner can fetch only their active device recovery bac… 0.03s  
+  ✓ recovery backup requires recent seed verification                    0.02s  
+  ✓ device listing is account scoped and never returns private key back… 0.02s  
+  ✓ expired seed verification cannot register a device                   0.02s  
+  ✓ revoked device uuid cannot be reenrolled                             0.02s  
+  ✓ revocation requires fresh account key proof                          0.02s  
+  ✓ revocation is account scoped and removes device envelopes            0.03s  
+  ✓ revoked device is hidden from active device public key lookup        0.02s  
+  ✓ pending rotation list is limited to the current users chats          0.02s  
+
+   PASS  Tests\Feature\MessengerExpiringMessagesTest
+  ✓ expired messages are deleted and unreferenced ipfs content is unpin… 0.02s  
+  ✓ expired message is not returned by chat history endpoint             0.02s  
+
+   PASS  Tests\Feature\MessengerGroupCallsTest
+  ✓ accepted group meeting participant receives a short lived room toke… 0.02s  
+  ✓ pending invitation cannot get group call token                       0.02s  
+  ✓ personal chat meeting cannot use group call token                    0.02s  
+  ✓ group call token is unavailable when livekit is not configured       0.02s  
+  ✓ removed chat member cannot get group call token                      0.02s  
+
+   PASS  Tests\Feature\MessengerGroupRolesAndMentionsTest
+  ✓ owner can assign and revoke group moderator role                     0.03s  
+  ✓ admin cannot assign roles or change another admin                    0.02s  
+  ✓ owner role cannot be changed or assigned by request                  0.02s  
+  ✓ regular member cannot send all member mention                        0.02s  
+  ✓ all member mention is not available in personal chats                0.02s  
+  ✓ removing a participant requires key rotation before more messages    0.02s  
+
+   PASS  Tests\Feature\MessengerMeetingRemindersTest
+  ✓ accepted participant receives one queued reminder within fifteen mi… 0.03s  
+  ✓ pending invitation does not receive meeting reminder                 0.02s  
+
+   PASS  Tests\Feature\MessengerMeetingsTest
+  ✓ chat member can schedule meeting for chat participants               0.03s  
+  ✓ member can change rsvp to maybe and counts are returned              0.02s  
+  ✓ non participant cannot change meeting rsvp                           0.03s  
+
+   PASS  Tests\Feature\MessengerPinnedMessagesTest
+  ✓ moderator can pin and unpin message                                  0.02s  
+  ✓ regular member cannot pin message and non member cannot list pins    0.03s  
+  ✓ moderator can reorder pinned messages                                0.03s  
+
+   PASS  Tests\Feature\MessengerPollsTest
+  ✓ open poll records voter and returns public voter name                0.02s  
+  ✓ anonymous poll never stores or returns voter identity                0.02s  
+  ✓ multiple choice poll accepts more than one option                    0.02s  
+  ✓ vote rejects option outside poll option count                        0.02s  
+  ✓ non member cannot vote and closed poll rejects votes                 0.03s  
+
+   PASS  Tests\Feature\MessengerReadReceiptsTest
+  ✓ member can mark incoming messages read and sender can fetch receipt… 0.02s  
+  ✓ non member cannot mark messages as read                              0.02s  
+
+   PASS  Tests\Feature\MessengerSavedMessagesTest
+  ✓ user can create and reopen private saved messages chat               0.03s  
+  ✓ saved messages requires an authenticated user with a public key      0.02s  
+
+   PASS  Tests\Feature\MessengerScheduledMessagesTest
+  ✓ member can schedule and cancel an encrypted message                  0.02s  
+  ✓ sender can edit a pending scheduled message                          0.03s  
+  ✓ sender cannot edit another users scheduled message                   0.02s  
+  ✓ scheduling is blocked during rotation and new schedules use current… 0.02s  
+  ✓ non member cannot schedule messages                                  0.02s  
+
+   PASS  Tests\Feature\MessengerSeedLoginTest
+  ✓ seed v2 owner can sign in without sending recovery material          0.02s  
+  ✓ seed v2 login challenge is one time and cannot be replayed           0.02s  
+  ✓ seed login does not disclose unknown public keys                     0.02s  
+
+   PASS  Tests\Feature\MessengerStoriesTest
+  ✓ story is shared only with direct contact devices that have key enve… 0.03s  
+  ✓ story views are recorded once and only for recipient devices         0.03s  
+  ✓ story owner can delete story and unpin encrypted media               0.03s  
+  ✓ story upload requires an envelope for every active seed v2 contact…  0.03s  
+
+   PASS  Tests\Feature\MessengerViewOnceTest
+  ✓ view once media can be opened once per participant                   0.03s  
+
+   PASS  Tests\Feature\PrimaryAccountQrLoginTest
+  ✓ mobile qr login requires approval and issues a single messenger tok… 0.04s  
+
+  Tests:    98 passed (510 assertions)
+  Duration: 2.59s
+
+PASS: Messenger feature tests
+=== Primary QR login tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\PrimaryAccountQrLoginTest
+  ✓ primary login page offers qr sign in                                 0.24s  
+  ✓ qr challenge is created and bound to browser secret                  0.03s  
+  ✓ qr status rejects missing or invalid browser secret                  0.02s  
+  ✓ authenticated user can approve and complete qr login only once       0.03s  
+  ✓ primary qr login respects disabled remember preference               0.02s  
+  ✓ expired qr challenge cannot be confirmed                             0.03s  
+  ✓ approved qr challenge transitions to expired after deadline          0.02s  
+  ✓ mobile qr challenge is created and bound to mobile browser secret    0.02s  
+  ✓ mobile qr login requires approval and issues a single messenger tok… 0.03s  
+  ✓ mobile qr login rejects invalid browser secret and expired challeng… 0.02s  
+
+  Tests:    10 passed (85 assertions)
+  Duration: 0.49s
+
+PASS: Primary QR login tests
+===== FINAL RESULT =====
+ALL CHECKS PASSED
