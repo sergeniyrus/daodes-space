@@ -225,6 +225,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::post('/devices/{device}/chat-keys', [\App\Http\Controllers\ChatDeviceController::class, 'shareKeys'])->whereNumber('device')->middleware('throttle:30,1')->name('devices.share-keys');
 
         // Conversations and encrypted message transport. Existing controllers keep the E2EE/IPFS format.
+        Route::get('/link-preview', [\\App\\Http\\Controllers\\ChatLinkPreviewController::class, 'show'])->middleware('throttle:30,1')->name('link-preview');
         Route::get('/conversations', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'index'])->middleware('throttle:60,1')->name('conversations.index');
         Route::get('/conversations/{chat}', [\App\Http\Controllers\Api\Messenger\V1\ConversationController::class, 'show'])->whereNumber('chat')->middleware('throttle:60,1')->name('conversations.show');
         Route::get('/conversations/{chat}/key', [\App\Http\Controllers\ChatController::class, 'myKey'])->whereNumber('chat')->middleware('throttle:60,1')->name('conversations.key');
