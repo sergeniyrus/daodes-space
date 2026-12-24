@@ -1252,30 +1252,38 @@ export async function uploadEncryptedChannelStory(
     keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
   },
 ): Promise<{ status: string; story_id: number }> {
-  const form = new FormData();
-  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', blob, `${file.fileName}.enc`);
-  form.append('media_type', file.mediaType);
-  form.append('mime_type', file.mimeType);
-  form.append('file_nonce', file.fileNonce);
-  form.append('encrypted', '1');
-  form.append('expires_hours', String(file.expiresHours));
+  if (file.encryptedBytes.byteLength > 50 * 1024 * 1024) {
+    throw new Error('История канала после шифрования превышает лимит 50 МБ.');
+  }
+  if (!file.keys.length) {
+    throw new Error('Нет активных Seed v2 устройств участников канала.');
+  }
+
+  const parameters: Record<string, string> = {
+    media_type: file.mediaType,
+    mime_type: file.mimeType,
+    file_nonce: file.fileNonce,
+    encrypted: '1',
+    expires_hours: String(file.expiresHours),
+  };
   file.keys.forEach((key, index) => {
-    form.append(`keys[${index}][device_id]`, key.device_id);
-    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
-    form.append(`keys[${index}][nonce]`, key.nonce);
+    parameters[`keys[${index}][device_id]`] = key.device_id;
+    parameters[`keys[${index}][encrypted_key]`] = key.encrypted_key;
+    parameters[`keys[${index}][nonce]`] = key.nonce;
   });
-  const response = await fetch(`${API_BASE}/chats/${chatId}/stories`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-      'X-DAODES-DEVICE-ID': deviceId,
-    },
-    body: form,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю канала: ${response.status}`);
+
+  const data = await uploadEncryptedMultipart(
+    `${API_BASE}/chats/${chatId}/stories`,
+    token,
+    file.encryptedBytes,
+    parameters,
+    deviceId,
+  );
+
+  if (!Number.isInteger(data.story_id)) {
+    throw new Error('Сервер не подтвердил публикацию истории канала.');
+  }
+
   return data as { status: string; story_id: number };
 }
 
