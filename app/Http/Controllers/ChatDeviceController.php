@@ -333,6 +333,7 @@ class ChatDeviceController extends Controller
             ->get([
                 'chats.id',
                 'chats.name',
+                'chats.type',
                 DB::raw('COALESCE(epochs.current_epoch, 1) as current_epoch'),
             ]);
 
