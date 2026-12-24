@@ -17,6 +17,17 @@ class MessengerPushDeviceTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->name = 'deschat_push_test_' . bin2hex(random_bytes(8));
+        $user->password = 'correct-test-password';
+        $user->keyword = 'synthetic-deschat-push-test';
+        $user->save();
+
+        return $user;
+    }
+
     private function createActiveMessengerDevice(User $user, string $deviceUuid): void
     {
         DB::table('chat_devices')->insert([
@@ -35,7 +46,7 @@ class MessengerPushDeviceTest extends TestCase
 
     public function test_push_token_is_bound_to_an_active_messenger_device_and_can_be_revoked(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createUser();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         $this->withToken($user->createToken('push-test', ['messenger:access'])->plainTextToken);
@@ -75,7 +86,7 @@ class MessengerPushDeviceTest extends TestCase
 
     public function test_push_registration_rejects_a_missing_or_revoked_crypto_device(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createUser();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         DB::table('chat_devices')->where('device_uuid', $deviceUuid)->update(['revoked_at' => now()]);
@@ -92,7 +103,7 @@ class MessengerPushDeviceTest extends TestCase
 
     public function test_logout_deactivates_only_the_current_device_push_registration(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createUser();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         MessengerPushDevice::query()->create([
@@ -163,7 +174,7 @@ class MessengerPushDeviceTest extends TestCase
 
     public function test_message_push_job_sends_only_opaque_event_identifiers(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createUser();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         MessengerPushDevice::query()->create([
