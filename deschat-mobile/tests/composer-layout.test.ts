@@ -7,6 +7,7 @@ const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8'
 const config = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
+const storyViewer = readFileSync(new URL('../src/components/StoryViewer.tsx', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
   assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
@@ -72,4 +73,7 @@ test('Material 3 theme maps all DES color themes through one shared provider', (
   assert.match(theme, /DES_TYPE/);
   assert.match(theme, /DES_ELEVATION/);
   assert.match(theme, /DES_MOTION/);
+  assert.match(storyViewer, /useSafeAreaInsets\(\)/);
+  assert.match(storyViewer, /top: insets\.top \+ 12/);
+  assert.match(storyViewer, /bottom: insets\.bottom \+ 16/);
 });
