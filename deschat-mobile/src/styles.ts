@@ -32,7 +32,7 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   callControlText: { color: colors.text, fontSize: 12 * textScale, fontWeight: '700' },
   callHangup: { backgroundColor: colors.danger, borderRadius: 12, padding: 12 },
   callHangupText: { color: colors.background, fontSize: 12 * textScale, fontWeight: '900' },
-  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 18, paddingTop: Platform.OS === 'android' ? 10 : 8 },
+  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 18, paddingTop: Platform.OS === 'android' ? 10 : 54 },
   center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loginContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 34 },
   content: { paddingBottom: 40 },
