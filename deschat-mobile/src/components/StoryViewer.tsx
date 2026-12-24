@@ -11,7 +11,9 @@ type Props = {
   onClose: () => void;
   onPrevious: () => void;
   onNext: () => void;
-  onReact: () => void;
+  onReact: (reaction: string) => void;
+  onShowViews: () => void;
+  onDelete: () => void;
   hasPrevious: boolean;
   hasNext: boolean;
   progressCount: number;
@@ -27,7 +29,7 @@ function StoryVideo({ uri }: { uri: string }) {
 }
 
 export default function StoryViewer({
-  story, uri, visible, onClose, onPrevious, onNext, onReact, hasPrevious, hasNext, progressCount, progressIndex,
+  story, uri, visible, onClose, onPrevious, onNext, onReact, onShowViews, onDelete, hasPrevious, hasNext, progressCount, progressIndex,
 }: Props) {
   const insets = useSafeAreaInsets();
   return (
@@ -60,8 +62,19 @@ export default function StoryViewer({
           <Pressable style={styles.navHalf} onPress={onNext} disabled={!hasNext} accessibilityLabel="Следующая история" />
         </View>
         <View style={[styles.bottom, { bottom: insets.bottom + 16 }]}>
-          {story && !story.is_own ? (
-            <Pressable style={styles.reaction} onPress={onReact}><Text style={styles.reactionText}>{story.my_reaction === '❤️' ? '♥ Отправлено' : '♡ Нравится'}</Text></Pressable>
+          {story?.is_own ? (
+            <View style={styles.ownerActions}>
+              <Pressable style={styles.reaction} onPress={onShowViews}><Text style={styles.reactionText}>◉ Просмотры</Text></Pressable>
+              <Pressable style={styles.deleteAction} onPress={onDelete}><Text style={styles.reactionText}>Удалить</Text></Pressable>
+            </View>
+          ) : story ? (
+            <View style={styles.reactions}>
+              {['❤️', '🔥', '😂', '😮', '👏', '😢'].map(reaction => (
+                <Pressable key={reaction} style={[styles.reactionChoice, story.my_reaction === reaction ? styles.reactionSelected : null]} onPress={() => onReact(reaction)}>
+                  <Text style={styles.reactionEmoji}>{reaction}</Text>
+                </Pressable>
+              ))}
+            </View>
           ) : <View />}
           <Text style={styles.counter}>{story?.viewed ? 'Просмотрено' : 'Новая история'}</Text>
         </View>
@@ -86,7 +99,13 @@ const styles = StyleSheet.create({
   closeText: { color: '#FFFFFF', fontSize: 30, lineHeight: 34 },
   navigation: { position: 'absolute', top: '20%', bottom: '20%', left: 0, right: 0, flexDirection: 'row' },
   navHalf: { flex: 1 },
-  bottom: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bottom: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  reactions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  ownerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reactionChoice: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  reactionSelected: { borderColor: '#D6B56D', backgroundColor: 'rgba(214,181,109,0.25)' },
+  reactionEmoji: { color: '#FFFFFF', fontSize: 19 },
+  deleteAction: { borderWidth: 1, borderColor: 'rgba(255,100,100,0.7)', borderRadius: 22, paddingHorizontal: 15, paddingVertical: 11, backgroundColor: 'rgba(0,0,0,0.42)' },
   reaction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 11, backgroundColor: 'rgba(0,0,0,0.42)' },
   reactionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   counter: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
