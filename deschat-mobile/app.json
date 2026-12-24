@@ -34,6 +34,13 @@
         }
       ],
       [
+        "expo-audio",
+        {
+          "microphonePermission": "Разрешите DAODES DESChat записывать и отправлять зашифрованные голосовые сообщения.",
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
         "@livekit/react-native-expo-plugin",
         {
           "android": {
