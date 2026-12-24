@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendMessengerMessagePush;
+use App\Models\MessengerPushDevice;
 use App\Models\User;
 use App\Services\FirebaseMessagingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
