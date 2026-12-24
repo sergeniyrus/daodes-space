@@ -1446,7 +1446,7 @@ export default function App() {
       } else {
         const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
           && ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')
-          && /(?:^|\\s)@all\\b/i.test(draft.trim());
+          && /(?:^|\s)@all\b/i.test(draft.trim());
         const mentionedNames = new Set([...draft.matchAll(/@([a-zA-Z0-9_]{2,32})/g)].map(match => match[1].toLowerCase()));
         const mentionedUserIds = mentionUsers
           .filter(item => item.nickname && mentionedNames.has(item.nickname.toLowerCase()))
@@ -3388,7 +3388,7 @@ export default function App() {
             value={draft}
             onChangeText={value => {
               setDraft(value);
-              const match = value.match(/(?:^|\\s)@([a-zA-Z0-9_]{0,32})$/);
+              const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
               setMentionQuery(match ? match[1].toLowerCase() : null);
             }}
             placeholder="Сообщение…"
@@ -3409,8 +3409,8 @@ export default function App() {
                   key={item.id}
                   style={styles.contactRow}
                   onPress={() => {
-                    setDraft(previous => previous.replace(/(?:^|\\s)@[a-zA-Z0-9_]{0,32}$/, match => {
-                      const prefix = match.match(/^\\s/) ? ' ' : '';
+                    setDraft(previous => previous.replace(/(?:^|\s)@[a-zA-Z0-9_]{0,32}$/, match => {
+                      const prefix = match.match(/^\s/) ? ' ' : '';
                       return prefix + '@' + item.nickname + ' ';
                     }));
                     setMentionQuery(null);
