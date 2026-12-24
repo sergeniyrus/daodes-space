@@ -172,7 +172,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     peer.onicecandidate = event => {
       if (!event.candidate) return;
       const candidate = event.candidate.toJSON();
-      if (!callRef.current) pendingLocalCandidates.current.push(candidate);
+      if (!callRef.current) pendingLocalCandidates.current.push(candidate as SignalPayload);
       else void sendSignal('ice', candidate).catch(error => setStatus(error instanceof Error ? error.message : 'Ошибка ICE.'));
     };
     peer.onconnectionstatechange = () => {
@@ -203,7 +203,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         if (signal.signal_type === 'offer') {
           await peer.setRemoteDescription(new RTCSessionDescription(payload as RTCSessionDescriptionInit));
           for (const candidate of pendingRemoteCandidates.current.splice(0)) {
-            await peer.addIceCandidate(new RTCIceCandidate(candidate));
+            await peer.addIceCandidate(new RTCIceCandidate(candidate as never));
           }
           if (!answering.current) {
             answering.current = true;
@@ -221,7 +221,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           await flushLocalCandidates();
           setStatus('Соединение установлено');
         } else if (signal.signal_type === 'ice') {
-          const candidate = payload as RTCIceCandidateInit;
+          const candidate = payload as SignalPayload;
           if (!peer.remoteDescription) pendingRemoteCandidates.current.push(candidate);
           else {
             try { await peer.addIceCandidate(new RTCIceCandidate(candidate)); } catch { /* stale ICE candidate */ }
