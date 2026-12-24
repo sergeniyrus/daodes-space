@@ -64,3 +64,25 @@ test('message polling appends new messages without dropping loaded history', () 
   assert.equal(merged[1].reactions?.[0].reaction, '❤️');
   assert.equal(merged[2].plaintext, 'new message');
 });
+
+
+test('voice message payload is decoded into playable metadata', () => {
+  const payload = JSON.stringify({
+    type: 'voice',
+    audio_nonce: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    duration: 12,
+    mime_type: 'audio/mp4',
+  });
+  const message = {
+    activity_only: false,
+    message: 'ciphertext',
+    key_epoch: 1,
+    message_type: 'voice',
+    attachments: [{ id: 44, media_type: 'audio', byte_size: 2048 }],
+  } as unknown as EncryptedMessage;
+  const decoded = decodeMessageForDisplay(message, new Map([[1, new Uint8Array(32)]]), () => payload);
+  assert.equal(decoded.plaintext, 'Голосовое сообщение');
+  assert.equal(decoded.voiceData?.duration, 12);
+  assert.equal(decoded.voiceData?.mime_type, 'audio/mp4');
+  assert.equal(decoded.voiceData?.audio_nonce, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+});
