@@ -3081,7 +3081,7 @@ export default function App() {
   }
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
+      <View style={[styles.loginContent, { flex: 1, paddingVertical: 8 }]} accessibilityLabel="Экран входа DESChat">
         <View style={styles.authBrand}>
           <Text style={styles.authBrandProduct}>DESChat</Text>
         </View>
@@ -3106,7 +3106,7 @@ export default function App() {
           </Pressable>
         </View>
         <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
