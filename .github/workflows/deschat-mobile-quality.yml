@@ -7,6 +7,7 @@ on:
       - feature/deschat-mainline-integration
       - fix/deschat-1.0.12-composer-stories-video
       - fix/deschat-1.0.13-keyboard-voice-focus
+      - fix/deschat-1.0.14-message-position-no-autofocus
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
