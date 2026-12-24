@@ -24,7 +24,7 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(styles, /chatHeader: \{[^}]*minHeight: 47/);
 });
 
-test('Android conversation screen actively avoids the soft keyboard', () => {
+test('Android conversation relies on window resize without double KAV adjustment', () => {
   assert.match(app, /if \(screen === 'conversation' && selectedConversation\) \{\s*return \(\s*<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}>/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
 });
