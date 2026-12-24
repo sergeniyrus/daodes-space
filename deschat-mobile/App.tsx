@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Image,
   Platform,
   Pressable,
@@ -149,6 +150,7 @@ import {
 import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
+import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
@@ -2215,44 +2217,41 @@ export default function App() {
 
   const handleBarcode = async ({ data }: { data: string }) => {
     if (scanLock.current || !token) return;
-      let challengeId = '';
-      try {
-        const scannedUrl = new URL(data);
-        const allowedHost = ['daodes.space', 'www.daodes.space'].includes(scannedUrl.hostname.toLowerCase());
-        const match = scannedUrl.pathname.match(/^\/login\/qr\/([0-9a-f-]{36})\/?$/i);
-        if (allowedHost && ['https:', 'http:'].includes(scannedUrl.protocol) && match) challengeId = match[1];
-      } catch {
-        // Non-URL QR payloads are rejected below.
-      }
-      if (!challengeId) {
-        setError('Это не QR-код входа DAODES. Наведите камеру на код с экрана компьютера.');
-        return;
-      }
-      scanLock.current = true;
-      setBusy(true);
-      setError('');
-      try {
-        const details = await getQrLoginDetails(challengeId, token);
-        setPendingChallenge(challengeId);
-      setPendingBrowserName(details.browser_name);
+
+    const challengeId = parseBrowserLoginQr(data);
+    if (!challengeId) {
+      setError('QR-код не распознан. Нужен HTTPS-код входа с daodes.space/login/qr/…');
+      return;
+    }
+
+    scanLock.current = true;
+    setBusy(true);
+    setError('');
+    let openedConfirmation = false;
+    try {
+      const details = await getQrLoginDetails(challengeId, token);
       if (!details.browser_public_key || !details.browser_device_id) {
-        throw new Error('Этот QR-код не содержит ключ нового устройства. Обновите страницу подключения в браузере.');
+        throw new Error('QR-код устарел или не содержит ключ нового браузера. Обновите код на компьютере.');
       }
       if (!user?.public_key || user.seed_version !== 2) {
         throw new Error('Для защищённого подключения браузера сначала настройте Seed v2.');
       }
+
+      setPendingChallenge(challengeId);
+      setPendingBrowserName(details.browser_name);
       setPendingExpiresAt(details.expires_at);
       setPendingBrowserPublicKey(details.browser_public_key);
       setPendingBrowserDeviceId(details.browser_device_id);
       setPendingQrApproved(false);
       setQrSeedMnemonic('');
       setQrSeedPassphrase('');
+      openedConfirmation = true;
       setScreen('confirmQr');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'QR-запрос недоступен.');
     } finally {
       setBusy(false);
-      scanLock.current = false;
+      if (!openedConfirmation) scanLock.current = false;
     }
   };
 
@@ -2421,13 +2420,27 @@ export default function App() {
         <Text style={styles.muted}>Наведите камеру на QR-код на компьютере.</Text>
         {cameraPermission?.granted ? (
           <View style={styles.cameraFrame}>
-            <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={handleBarcode} />
+            <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={handleBarcode}
+            onCameraReady={() => setError('')}
+            onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+          />
             <View pointerEvents="none" style={styles.scanCorners} />
           </View>
         ) : (
           <View style={styles.card}>
             <Text style={styles.bodyText}>Для подтверждения входа нужен доступ к камере.</Text>
-            <Pressable style={styles.primaryButton} onPress={requestCameraPermission}><Text style={styles.primaryButtonText}>Разрешить камеру</Text></Pressable>
+            {cameraPermission?.canAskAgain === false ? (
+              <>
+                <Text style={styles.muted}>Разрешение камеры запрещено в настройках Android. Откройте настройки приложения и включите доступ к камере.</Text>
+                <Pressable style={styles.primaryButton} onPress={() => { void Linking.openSettings(); }}><Text style={styles.primaryButtonText}>Открыть настройки приложения</Text></Pressable>
+              </>
+            ) : (
+              <Pressable style={styles.primaryButton} onPress={() => { void requestCameraPermission(); }}><Text style={styles.primaryButtonText}>Разрешить камеру</Text></Pressable>
+            )}
           </View>
         )}
         {busy ? <ActivityIndicator color={colors.accent} /> : null}
