@@ -80,6 +80,8 @@ import {
   getShareableChats,
   getScheduledMessages,
   getStories,
+  getStoryViews,
+  deleteStory,
   getChannelStories,
   getChannelStoryRecipientDevices,
   getChannelStoryKey,
@@ -359,6 +361,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [videoNoteRecording, setVideoNoteRecording] = useState(false);
   const cancelVideoNoteRecording = useRef(false);
   const videoNoteCameraRef = useRef<CameraView>(null);
+  const [videoNoteCameraFacing, setVideoNoteCameraFacing] = useState<'front' | 'back'>('front');
   const [storyCameraOpen, setStoryCameraOpen] = useState(false);
   const [storyCameraReady, setStoryCameraReady] = useState(false);
   const [storyCameraMode, setStoryCameraMode] = useState<'picture' | 'video'>('picture');
@@ -2179,9 +2182,40 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     try {
       await reactToStory(token, deviceId, story.id, reaction);
       setStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
+      setStoryViewer(previous => previous?.story.id === story.id ? { ...previous, story: { ...previous.story, my_reaction: previous.story.my_reaction === reaction ? null : reaction } } : previous);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
+  };
+
+  const handleShowStoryViews = async (story: MessengerStory) => {
+    if (!token) return;
+    try {
+      const views = await getStoryViews(token, story.id);
+      const details = views.map(view => `${view.name} · ${new Date(view.viewed_at).toLocaleString('ru-RU')}`).join('\\n');
+      Alert.alert(`Просмотры · ${views.length}`, details || 'Пока никто не посмотрел эту историю.');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить список просмотров.');
+    }
+  };
+
+  const handleDeleteStory = (story: MessengerStory) => {
+    Alert.alert('Удалить историю?', 'История будет удалена для всех получателей.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: () => {
+        void (async () => {
+          if (!token) return;
+          try {
+            await deleteStory(token, story.id);
+            setStories(previous => previous.filter(item => item.id !== story.id));
+            if (storyViewer?.story.id === story.id) closeStoryViewer();
+            setNotice('История удалена.');
+          } catch (exception) {
+            setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось удалить историю.');
+          }
+        })();
+      } },
+    ]);
   };
 
   const closeStoryViewer = () => {
@@ -2211,11 +2245,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       onClose={closeStoryViewer}
       onPrevious={() => navigateStoryViewer(-1)}
       onNext={() => navigateStoryViewer(1)}
-      onReact={() => {
+      onReact={reaction => {
         if (!storyViewer) return;
-        if (storyViewer.source === 'channel') void handleChannelStoryReaction(storyViewer.story, '❤️');
-        else void handleStoryReaction(storyViewer.story, '❤️');
+        if (storyViewer.source === 'channel') void handleChannelStoryReaction(storyViewer.story, reaction);
+        else void handleStoryReaction(storyViewer.story, reaction);
       }}
+      onShowViews={() => { if (storyViewer?.story.is_own) void handleShowStoryViews(storyViewer.story); }}
+      onDelete={() => { if (storyViewer?.story.is_own) handleDeleteStory(storyViewer.story); }}
       hasPrevious={storyViewerIndex > 0}
       hasNext={storyViewerIndex >= 0 && storyViewerIndex < storyViewerList.length - 1}
       progressCount={storyViewerList.length}
@@ -3702,7 +3738,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   if (screen === 'conversation' && selectedConversation) {
     return (
       // Android uses adjustPan; KeyboardAvoidingView owns the single keyboard offset.
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
@@ -4035,7 +4071,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           </View>
         ) : null}
         <View style={styles.composer}>
-        {!keyboardVisible ? <ScrollView
+        <ScrollView
           horizontal
           style={styles.formatToolbar}
           contentContainerStyle={styles.formatToolbarContent}
@@ -4048,7 +4084,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
-        </ScrollView> : null}
+        </ScrollView>
         {!keyboardVisible ? <ScrollView
           horizontal
           style={styles.composerTools}
@@ -4197,7 +4233,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <CameraView
               ref={videoNoteCameraRef}
               style={{ flex: 1 }}
-              facing="front"
+              facing={videoNoteCameraFacing}
               mode="video"
               videoQuality="480p"
               onCameraReady={() => setVideoNoteCameraReady(true)}
@@ -4206,6 +4242,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
               <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
                 <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
+              </Pressable>
+              <Pressable onPress={() => setVideoNoteCameraFacing(current => current === 'front' ? 'back' : 'front')} disabled={busy || videoNoteRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: '#202B3D' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 13 }}>↻ {videoNoteCameraFacing === 'front' ? 'Передняя' : 'Задняя'}</Text>
               </Pressable>
               <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy || !videoNoteCameraReady} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: videoNoteRecording ? 25 : 52, height: videoNoteRecording ? 25 : 52, borderRadius: videoNoteRecording ? 5 : 28, backgroundColor: videoNoteRecording ? '#FF5B67' : '#42D6C5' }} />
