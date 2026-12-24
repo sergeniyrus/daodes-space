@@ -1438,7 +1438,10 @@ export default function App() {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
-        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined);
+        const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
+          && ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')
+          && /(?:^|\\s)@all\\b/i.test(draft.trim());
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll);
       }
       setDraft('');
       setReplyingTo(null);
