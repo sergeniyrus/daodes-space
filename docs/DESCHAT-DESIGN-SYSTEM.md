@@ -27,7 +27,7 @@ Do not copy source code, assets, icons, or distinctive branded UI from Telegram 
 
 The shared token source lives in `deschat-mobile/src/theme.ts` and is consumed by styles and the Material 3 theme adapter rather than hardcoding screen-specific values.
 
-Implemented token groups include named spacing, shape, and compact layout dimensions; color roles are resolved from the existing DES theme preferences. Typography and motion tokens remain part of the next component-migration pass.
+Implemented token groups include named spacing, shape, compact layout dimensions, typography roles, elevation levels, and motion durations; color roles are resolved from the existing DES theme preferences. Broader adoption of typography and motion tokens continues as shared components are migrated.
 - Color roles: background, surface/container levels, primary/accent, on-colors, outline, muted text, success, warning, error, and scrim.
 - Typography: display, headline, title, body, and label roles with defined size, weight, and line-height.
 - Shape: small, medium, large, and full rounding.
