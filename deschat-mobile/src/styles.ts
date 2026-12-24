@@ -3,7 +3,6 @@ import { Platform, StyleSheet } from 'react-native';
 import {
   DES_ELEVATION,
   DES_LAYOUT,
-  DES_MOTION,
   DES_RADIUS,
   DES_TYPE,
   DES_SPACING,
