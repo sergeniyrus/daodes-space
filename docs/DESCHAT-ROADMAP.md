@@ -31,6 +31,14 @@
 - `deschat-mobile/app.json` and `package.json` do not currently include `expo-notifications`; Android permissions do not include `POST_NOTIFICATIONS`. Add notification integration through the Expo SDK 57-compatible package/plugin and regenerate native Android files only through the project's normal prebuild/build workflow.
 - Recommended implementation boundary: new `messenger_push_devices` table keyed by user + messenger device UUID + token hash; separate messenger registration endpoints; queue a data-only FCM event after message transaction commit. The client then fetches the authoritative message by opaque IDs and decrypts locally. Avoid storing FCM tokens in `chat_devices` public-key records.
 
+### P0.1 implementation update (2026-12-25)
+- Added `messenger_push_devices` with a dedicated token hash and a binding to the active `chat_devices.device_uuid`; Android registration, status and revoke endpoints are isolated under the messenger API.
+- Added a queued FCM data-only sender. The message payload contains only event/chat/message/sender identifiers; it has no `notification` object and no plaintext. It uses the recipient list already filtered by the message controller, so the sender and muted members are excluded. Device revocation disables the associated push token.
+- Added the Expo SDK 57 notification/task integration. The app creates a generic local notification from the opaque background event and opens the chat through the normal authenticated API when tapped; message content is fetched and decrypted on-device.
+- Added feature coverage for active-device binding, revoked-device rejection, token deactivation and the exact opaque push payload.
+- Android build configuration expects a local `deschat-mobile/google-services.json` for the Firebase Android app (`space.daodes.chat`). It is intentionally git-ignored; it must be supplied from the Firebase Console before prebuild. The Firebase service-account credentials remain server-side.
+- Validation is pending on the current branch CI run. A local Android release build and real-device background/terminated push test are still required before P0.1 can be marked complete.
+
 ## P0 — reliability, delivery and cryptographic safety
 
 ### P0.1 Dedicated DESChat push registration and delivery
