@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\FirebaseMessagingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class MessengerPushDeviceTest extends TestCase
@@ -35,7 +34,7 @@ class MessengerPushDeviceTest extends TestCase
         $user = User::factory()->create();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
-        Sanctum::actingAs($user, ['messenger:access']);
+        $this->withToken($user->createToken('push-test', ['messenger:access'])->plainTextToken);
 
         $token = 'fcm-test-token-' . bin2hex(random_bytes(8));
         $this->postJson('/api/messenger/v1/push/devices', [
@@ -69,7 +68,7 @@ class MessengerPushDeviceTest extends TestCase
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         DB::table('chat_devices')->where('device_uuid', $deviceUuid)->update(['revoked_at' => now()]);
-        Sanctum::actingAs($user, ['messenger:access']);
+        $this->withToken($user->createToken('push-test', ['messenger:access'])->plainTextToken);
 
         $this->postJson('/api/messenger/v1/push/devices', [
             'device_uuid' => $deviceUuid,
