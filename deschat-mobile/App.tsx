@@ -295,6 +295,7 @@ export default function App() {
   const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
+  const [voiceRecordingActive, setVoiceRecordingActive] = useState(false);
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
@@ -1445,7 +1446,8 @@ export default function App() {
   const handleVoiceRecording = async () => {
     if (!token || (!recorderState.isRecording && rotationRequired)) return;
 
-    if (!recorderState.isRecording) {
+    const isRecording = recorderState.isRecording || voiceRecordingActive;
+    if (!isRecording) {
       if (!selectedConversation) return;
       const chatKey = chatKeys.get(currentEpoch);
       if (!chatKey) {
@@ -1465,11 +1467,13 @@ export default function App() {
         };
         await audioRecorder.prepareToRecordAsync();
         audioRecorder.record();
+        setVoiceRecordingActive(true);
         setError('');
         setNotice('Идёт запись голосового сообщения. Нажмите ■ для завершения и отправки.');
       } catch (exception) {
         voiceRecordingContext.current?.chatKey.fill(0);
         voiceRecordingContext.current = null;
+        setVoiceRecordingActive(false);
         setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать запись голосового сообщения.');
         await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
       }
@@ -1529,6 +1533,7 @@ export default function App() {
     } finally {
       context?.chatKey.fill(0);
       voiceRecordingContext.current = null;
+      setVoiceRecordingActive(false);
       setBusy(false);
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     }
@@ -3479,11 +3484,11 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={[styles.attachButton, recorderState.isRecording ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
-            <Text style={styles.attachButtonText}>{recorderState.isRecording ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
+          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
+            <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
           </Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
           <Pressable
             style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
