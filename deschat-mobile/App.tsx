@@ -3529,7 +3529,7 @@ export default function App() {
               value={draft}
               onChangeText={value => {
                 setDraft(value);
-                const match = value.match(/(?:^|\\s)@([a-zA-Z0-9_]{0,32})$/);
+                const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
                 setMentionQuery(match ? match[1].toLowerCase() : null);
               }}
               placeholder="Сообщение…"
