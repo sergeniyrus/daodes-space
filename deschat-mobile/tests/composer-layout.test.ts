@@ -52,6 +52,7 @@ test('camera capture waits for a ready preview and explicitly includes Android a
   assert.match(app, /onCameraReady=\{\(\) => setVideoNoteCameraReady\(true\)\}/);
   assert.match(app, /!storyCameraReady/);
   assert.match(app, /!videoNoteCameraReady/);
+  assert.equal((app.match(/<SafeAreaView edges=\{\['bottom', 'left', 'right'\]\}/g) || []).length, 2);
   assert.match(config, /recordAudioAndroid/);
   assert.match(config, /microphonePermission/);
   assert.match(app, /AudioModule\.requestRecordingPermissionsAsync\(\)/);
