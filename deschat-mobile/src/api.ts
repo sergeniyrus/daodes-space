@@ -497,8 +497,8 @@ export async function uploadEncryptedAttachment(
     body: form,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки: ${response.status}`);
+  if (!response.ok || data.status !== 'success' || !Number.isInteger(data.upload_id)) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки вложения: HTTP ${response.status}`);
   }
   return data as { status: string; upload_id: number; media_type: string; byte_size: number };
 }
@@ -987,8 +987,8 @@ export async function uploadEncryptedStory(
     body: form,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось загрузить историю: ${response.status}`);
+  if (!response.ok || data.status !== 'success' || !Number.isInteger(data.story_id)) {
+    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю: HTTP ${response.status}`);
   }
   return data as { status: string; story_id: number };
 }
