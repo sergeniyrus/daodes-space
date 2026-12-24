@@ -40,6 +40,10 @@ class MessengerPushDeviceTest extends TestCase
         $this->withToken($user->createToken('push-test', ['messenger:access'])->plainTextToken);
 
         $token = 'fcm-test-token-' . bin2hex(random_bytes(8));
+        $this->postJson('/api/messenger/v1/push/devices/status', [
+            'device_uuid' => $deviceUuid,
+        ])->assertOk()->assertJson(['enabled' => false]);
+
         $this->postJson('/api/messenger/v1/push/devices', [
             'device_uuid' => $deviceUuid,
             'token' => $token,
@@ -53,6 +57,9 @@ class MessengerPushDeviceTest extends TestCase
             'token_hash' => hash('sha256', $token),
             'is_active' => 1,
         ]);
+        $this->postJson('/api/messenger/v1/push/devices/status', [
+            'device_uuid' => $deviceUuid,
+        ])->assertOk()->assertJson(['enabled' => true]);
 
         $this->deleteJson('/api/messenger/v1/push/devices', [
             'device_uuid' => $deviceUuid,
