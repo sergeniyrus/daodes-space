@@ -2554,6 +2554,114 @@ export default function App() {
     }
   };
 
+  const handleSaveMessageToSaved = async (message: UiMessage) => {
+    if (!token || !user || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    if (message.view_once) {
+      setError('Одноразовые вложения нельзя сохранять или пересылать.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    let generatedSavedKey: Uint8Array | null = null;
+    let targetKeys: Map<number, Uint8Array> | null = null;
+    let plaintext: Uint8Array | null = null;
+    let encryptedTargetBytes: Uint8Array | null = null;
+    try {
+      let list = await getConversations(token);
+      let saved = list.find(item => item.type === 'saved');
+      if (!saved) {
+        const devicesByUser = await getDevicePublicKeys(token, [user.id]);
+        const ownDevices = (devicesByUser[String(user.id)] ?? []).filter(item => Boolean(item.public_key));
+        if (!ownDevices.length) throw new Error('Нет активных устройств для создания «Сохранённых сообщений».');
+        generatedSavedKey = createChatKey();
+        const encryptedDeviceKeys = ownDevices.map(device => ({
+          device_id: device.id,
+          ...encryptChatKeyForDevice(generatedSavedKey as Uint8Array, device.public_key, devicePrivateKey),
+        }));
+        await createSavedMessages(token, deviceId, encryptedDeviceKeys);
+        generatedSavedKey.fill(0);
+        generatedSavedKey = null;
+        list = await getConversations(token);
+        saved = list.find(item => item.type === 'saved');
+      }
+      if (!saved) throw new Error('Не удалось создать чат «Сохранённое».');
+
+      const keyData = await getChatKey(token, saved.id, deviceId);
+      targetKeys = decryptChatKeyEnvelopes(keyData.key_epochs, devicePrivateKey, accountSecret ?? undefined);
+      const targetEpoch = Number(keyData.key_epoch) || 1;
+      const targetKey = targetKeys.get(targetEpoch);
+      if (!targetKey) throw new Error('Не удалось получить ключ «Сохранённого» на этом устройстве.');
+
+      if (message.message_type === 'text') {
+        const encrypted = encryptMessagePayload(message.plaintext, targetKey, targetEpoch);
+        await sendEncryptedMessage(token, saved.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text');
+      } else if (message.voiceData && message.attachments?.[0]) {
+        const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+        if (!sourceKey) throw new Error('Ключ исходного голосового сообщения недоступен.');
+        const encryptedSource = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, message.attachments[0].id);
+        plaintext = decryptAttachmentBytes(encryptedSource, message.voiceData.audio_nonce, sourceKey);
+        encryptedSource.fill(0);
+        const encrypted = encryptAttachmentBytes(plaintext, targetKey);
+        encryptedTargetBytes = encrypted.encryptedBytes;
+        plaintext.fill(0);
+        plaintext = null;
+        const uploaded = await uploadEncryptedAttachment(token, saved.id, {
+          encryptedBytes: encryptedTargetBytes,
+          name: 'voice-message.m4a',
+          mediaType: 'audio',
+        });
+        const payload = JSON.stringify({
+          type: 'voice',
+          audio_nonce: encrypted.fileNonce,
+          duration: message.voiceData.duration,
+          mime_type: message.voiceData.mime_type,
+        });
+        const messageCipher = encryptMessagePayload(payload, targetKey, targetEpoch);
+        await sendEncryptedMessage(token, saved.id, messageCipher.message, messageCipher.nonce, messageCipher.keyEpoch, 'voice', [uploaded.upload_id]);
+      } else if (message.attachmentData && message.attachments?.[0]) {
+        const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+        if (!sourceKey) throw new Error('Ключ исходного вложения недоступен.');
+        const mediaType = message.attachmentData.media_type as 'image' | 'video' | 'audio' | 'file';
+        const encryptedSource = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, message.attachments[0].id);
+        plaintext = decryptAttachmentBytes(encryptedSource, message.attachmentData.file_nonce, sourceKey);
+        encryptedSource.fill(0);
+        const encrypted = encryptAttachmentBytes(plaintext, targetKey);
+        encryptedTargetBytes = encrypted.encryptedBytes;
+        plaintext.fill(0);
+        plaintext = null;
+        const uploaded = await uploadEncryptedAttachment(token, saved.id, {
+          encryptedBytes: encryptedTargetBytes,
+          name: message.attachmentData.file_name,
+          mediaType,
+        });
+        const payload = JSON.stringify({
+          type: 'attachment',
+          file_nonce: encrypted.fileNonce,
+          file_name: message.attachmentData.file_name,
+          media_type: mediaType,
+          mime_type: message.attachmentData.mime_type,
+        });
+        const messageCipher = encryptMessagePayload(payload, targetKey, targetEpoch);
+        const messageType = message.message_type === 'video_note' ? 'video_note' : mediaType === 'file' ? 'file' : 'media';
+        await sendEncryptedMessage(token, saved.id, messageCipher.message, messageCipher.nonce, messageCipher.keyEpoch, messageType, [uploaded.upload_id]);
+      } else {
+        throw new Error('Этот тип сообщения пока нельзя сохранить в «Избранное».');
+      }
+      setConversations(list);
+      await loadChatList(token);
+      setNotice('Сообщение сохранено в «Избранное».');
+      setMessageMenuFor(null);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить сообщение в «Избранное».');
+    } finally {
+      generatedSavedKey?.fill(0);
+      plaintext?.fill(0);
+      encryptedTargetBytes?.fill(0);
+      targetKeys?.forEach(key => key.fill(0));
+      setBusy(false);
+    }
+  };
+
   const handleOpenSavedMessages = async () => {
     if (!token || !user || !deviceId || !devicePrivateKey) return;
     setBusy(true);
@@ -4028,6 +4136,7 @@ export default function App() {
               {messageMenuFor ? (
                 <>
                   <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
+                  {allowForwardMessages && !messageMenuFor.view_once ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; void handleSaveMessageToSaved(target); }}><Text style={styles.messageActionIcon}>☆</Text><Text style={styles.messageActionText}>Сохранить в Избранное</Text></Pressable> : null}
                   {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
                   {allowCopyMessages ? <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable> : null}
                   {allowForwardMessages && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
