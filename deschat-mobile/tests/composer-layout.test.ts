@@ -20,9 +20,11 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(styles, /StatusBar\.currentHeight \?\? 24/);
+  assert.match(styles, /chatHeader: \{[^}]*minHeight: 47/);
 });
 
 test('Android conversation screen actively avoids the soft keyboard', () => {
-  assert.match(app, /if \(screen === 'conversation' && selectedConversation\) \{\s*return \(\s*<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}>/);
+  assert.match(app, /if \(screen === 'conversation' && selectedConversation\) \{\s*return \(\s*<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}>/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
 });
