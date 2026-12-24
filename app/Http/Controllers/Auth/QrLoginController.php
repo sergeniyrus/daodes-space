@@ -108,8 +108,8 @@ class QrLoginController extends Controller
     }
 
     /**
-     * Exchange a browser-approved mobile QR challenge for a short-lived,
-     * Sanctum token scoped to the DESChat API. The browser secret is never included in the QR.
+     * Exchange a browser-approved mobile QR challenge for a Sanctum token
+     * scoped to the DESChat API. The browser secret is never included in the QR.
      */
     public function completeMobileChallenge(Request $request, string $challenge): JsonResponse
     {
