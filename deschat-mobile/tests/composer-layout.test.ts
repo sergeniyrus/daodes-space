@@ -25,7 +25,7 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /applyDraftFormat\('bold'\)/);
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(theme, /compactAppBar:\s*44/);
 });
