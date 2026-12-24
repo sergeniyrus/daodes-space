@@ -55,7 +55,7 @@ export function translateScheduledStatus(value: string): string {
 }
 
 export function displayMessageText(plaintext: string, messageType: string): string {
-  if (messageType === 'media' || messageType === 'file') {
+  if (messageType === 'media' || messageType === 'file' || messageType === 'video_note') {
     try {
       const payload = JSON.parse(plaintext);
       if (payload?.type === 'attachment') return `📎 ${payload.file_name || 'Вложение'}`;
@@ -118,7 +118,7 @@ export function decodeMessageForDisplay(
             };
             plaintext = pollData.question;
           }
-        } else if (message.message_type === 'media' || message.message_type === 'file') {
+        } else if (message.message_type === 'media' || message.message_type === 'file' || message.message_type === 'video_note') {
           const payload = JSON.parse(plaintext);
           if (payload?.type === 'attachment' && payload.file_nonce) {
             attachmentData = {
