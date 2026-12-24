@@ -151,6 +151,10 @@ class QrLoginController extends Controller
                 return ['status' => 'expired'];
             }
 
+            // Create the API token in the same transaction as consuming the challenge.
+            // If token creation fails, the challenge remains approved and can be retried.
+            $token = $user->createToken('DAODES DESChat · QR', ['messenger:access']);
+
             DB::table('web_qr_login_challenges')
                 ->where('id', $challenge)
                 ->update([
@@ -159,7 +163,11 @@ class QrLoginController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            return ['status' => 'authenticated', 'user' => $user];
+            return [
+                'status' => 'authenticated',
+                'user' => $user,
+                'access_token' => $token->plainTextToken,
+            ];
         });
 
         if ($result['status'] === 'invalid') {
@@ -172,12 +180,11 @@ class QrLoginController extends Controller
 
         /** @var User $user */
         $user = $result['user'];
-        $token = $user->createToken('DAODES DESChat · QR', ['messenger:access']);
 
         return response()->json([
             'status' => 'authenticated',
             'token_type' => 'Bearer',
-            'access_token' => $token->plainTextToken,
+            'access_token' => $result['access_token'],
             'user' => [
                 'id' => (int) $user->id,
                 'name' => $user->name,
