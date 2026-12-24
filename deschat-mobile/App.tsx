@@ -296,6 +296,7 @@ export default function App() {
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
+  const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -770,6 +771,7 @@ export default function App() {
       setMessages(decoded);
       setMessageExpiry(0);
       setViewOnceAttachments(false);
+      setVideoNoteMode(false);
       messageSyncAt.current = new Date().toISOString();
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
@@ -1394,9 +1396,14 @@ export default function App() {
         mimeType.startsWith('image/') ? 'image'
           : mimeType.startsWith('video/') ? 'video'
             : mimeType.startsWith('audio/') ? 'audio' : 'file';
-      if (viewOnceAttachments && !['image', 'video'].includes(mediaType)) {
-        throw new Error('Просмотр один раз доступен только для изображения или видео.');
+      if (viewOnceAttachments && (!['image', 'video'].includes(mediaType) || videoNoteMode)) {
+        throw new Error('Просмотр один раз доступен только для обычного изображения или видео.');
       }
+      if (videoNoteMode && mediaType !== 'video') {
+        throw new Error('Для видео-кружка выберите видеофайл.');
+      }
+      const messageType: 'media' | 'file' | 'video_note' =
+        videoNoteMode ? 'video_note' : mediaType === 'file' ? 'file' : 'media';
 
       const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
         encryptedBytes: encryptedFile.encryptedBytes,
@@ -1417,7 +1424,7 @@ export default function App() {
         encryptedMessage.message,
         encryptedMessage.nonce,
         encryptedMessage.keyEpoch,
-        mediaType === 'file' ? 'file' : 'media',
+        messageType,
         [uploaded.upload_id],
         undefined,
         activeTopicId,
@@ -1425,6 +1432,7 @@ export default function App() {
         viewOnceAttachments,
       );
       setViewOnceAttachments(false);
+      setVideoNoteMode(false);
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
@@ -3488,12 +3496,21 @@ export default function App() {
           </Pressable>
           <Pressable
             style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
-            onPress={() => setViewOnceAttachments(value => !value)}
+            onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}
             disabled={busy || Boolean(editingMessage)}
             accessibilityRole="button"
             accessibilityLabel="Вложение для однократного просмотра"
           >
             <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]}
+            onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Отправить видео как кружок"
+          >
+            <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
           </Pressable>
           <TextInput
             value={draft}
