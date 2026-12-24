@@ -30,6 +30,7 @@ class MessengerPushDevice extends Model
         return [
             'user_id' => 'integer',
             'is_active' => 'boolean',
+            'push_token' => 'encrypted',
             'last_seen_at' => 'datetime',
         ];
     }
