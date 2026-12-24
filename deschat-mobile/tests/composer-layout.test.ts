@@ -12,6 +12,10 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(styles, /composer:\s*\{\s*flexDirection:\s*'column'/);
   assert.match(styles, /composerInputRow:\s*\{\s*flexDirection:\s*'row'/);
   assert.match(styles, /sendButton:\s*\{[^}]*flexShrink:\s*0/);
+  assert.match(app, /messageMenuButton/);
+  assert.match(app, /messageReplyPreview/);
+  assert.match(app, /FormattedMessage/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
 });
 
 test('Android conversation screen participates in keyboard resize', () => {
