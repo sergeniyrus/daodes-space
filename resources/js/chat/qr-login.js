@@ -13,7 +13,7 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
     if (!start || !panel || !box || !status) return;
 
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    let timer = null, challengeId = null, browserKey = null, qrKeys = null, deviceKeys = null, deviceId = null, retryAt = 0;
+    let timer = null, challengeId = null, browserKey = null, qrKeys = null, deviceKeys = null, deviceId = null, retryAt = 0, completedResult = null;
 
     const stop = () => { if (timer) clearTimeout(timer); timer = null; };
     const wipe = () => {
@@ -21,6 +21,7 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
         deviceKeys?.secretKey?.fill(0);
         qrKeys = null;
         deviceKeys = null;
+        completedResult = null;
     };
     const expired = text => {
         stop();
@@ -113,12 +114,16 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
 
     const finishLogin = async () => {
         try {
-            const result = await api(`/login/qr/${encodeURIComponent(challengeId)}/complete`, {
-                method: 'POST',
-                headers: { 'X-QR-Browser-Key': browserKey },
-                body: JSON.stringify({}),
-            });
-            if (result.status !== 'authenticated' || !result.redirect) throw new Error('Сервер не подтвердил QR-вход.');
+            let result = completedResult;
+            if (!result) {
+                result = await api(`/login/qr/${encodeURIComponent(challengeId)}/complete`, {
+                    method: 'POST',
+                    headers: { 'X-QR-Browser-Key': browserKey },
+                    body: JSON.stringify({}),
+                });
+                if (result.status !== 'authenticated' || !result.redirect) throw new Error('Сервер не подтвердил QR-вход.');
+                completedResult = result;
+            }
             status.textContent = 'Вход подтверждён. Регистрируем защищённое устройство браузера…';
             await enroll(result);
             stop();

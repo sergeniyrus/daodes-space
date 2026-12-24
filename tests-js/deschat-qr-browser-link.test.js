@@ -48,5 +48,7 @@ test('primary login QR provisions a separate browser device and transfers Seed v
     assert.match(source, /nacl\.secretbox\(deviceKeys\.secretKey/);
     assert.match(source, /storeDevicePrivateKey/);
     assert.match(source, /messengerDeviceId_/);
+    assert.match(source, /let result = completedResult/);
+    assert.match(source, /completedResult = result/);
     assert.doesNotMatch(source, /localStorage\.setItem\([^\n]*(?:mnemonic|passphrase|accountSecret)/i);
 });
