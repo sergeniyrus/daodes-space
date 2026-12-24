@@ -1,3 +1,5 @@
+import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';
+
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1').replace(/\/+$/, '');
 
 export type MessengerUser = {
@@ -476,30 +478,80 @@ export async function rotateChatKey(
   });
 }
 
+async function uploadEncryptedMultipart(
+  url: string,
+  token: string,
+  encryptedBytes: Uint8Array,
+  parameters: Record<string, string>,
+  deviceId?: string,
+): Promise<Record<string, unknown>> {
+  if (!encryptedBytes.byteLength) throw new Error('Зашифрованный файл пуст.');
+  const suffix = Math.random().toString(36).slice(2, 10);
+  const temporaryFile = new ExpoFile(Paths.cache, `deschat-upload-${Date.now()}-${suffix}.enc`);
+
+  try {
+    temporaryFile.create({ intermediates: true, overwrite: true });
+    await temporaryFile.write(encryptedBytes);
+    if (temporaryFile.size !== encryptedBytes.byteLength) {
+      throw new Error('Не удалось полностью записать зашифрованный файл во временное хранилище.');
+    }
+
+    const response = await temporaryFile.upload(url, {
+      uploadType: UploadType.MULTIPART,
+      fieldName: 'file',
+      mimeType: 'application/octet-stream',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {}),
+      },
+      parameters,
+    });
+
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(response.body) as Record<string, unknown>;
+    } catch {
+      // Preserve the HTTP status in the error below when the server did not return JSON.
+    }
+
+    if (response.status < 200 || response.status >= 300 || data.status !== 'success') {
+      const message = typeof data.message === 'string'
+        ? data.message
+        : `Ошибка нативной загрузки файла: HTTP ${response.status}`;
+      throw new Error(message);
+    }
+
+    return data;
+  } finally {
+    try {
+      temporaryFile.delete();
+    } catch {
+      // Temporary encrypted data is best-effort cleaned up on every exit path.
+    }
+  }
+}
+
 export async function uploadEncryptedAttachment(
   token: string,
   chatId: number,
   file: { encryptedBytes: Uint8Array; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
 ): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
-  const form = new FormData();
-  const encryptedBlob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', encryptedBlob, `${file.name}.enc`);
-  form.append('media_type', file.mediaType);
-  form.append('original_file_name', file.name);
-  form.append('encrypted', '1');
-
-  const response = await fetch(`${API_BASE}/conversations/${chatId}/attachments`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
+  const data = await uploadEncryptedMultipart(
+    `${API_BASE}/conversations/${chatId}/attachments`,
+    token,
+    file.encryptedBytes,
+    {
+      media_type: file.mediaType,
+      original_file_name: file.name,
+      encrypted: '1',
     },
-    body: form,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.status !== 'success' || !Number.isInteger(data.upload_id)) {
-    throw new Error(typeof data.message === 'string' ? data.message : `Ошибка загрузки вложения: HTTP ${response.status}`);
+  );
+
+  if (!Number.isInteger(data.upload_id)) {
+    throw new Error('Сервер не подтвердил сохранение вложения.');
   }
+
   return data as { status: string; upload_id: number; media_type: string; byte_size: number };
 }
 
@@ -963,33 +1015,39 @@ export async function uploadEncryptedStory(
     keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
   },
 ): Promise<{ status: string; story_id: number }> {
-  const form = new FormData();
-  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', blob, `${file.fileName}.enc`);
-  form.append('media_type', file.mediaType);
-  form.append('mime_type', file.mimeType);
-  form.append('file_nonce', file.fileNonce);
-  form.append('encrypted', '1');
-  form.append('expires_hours', String(file.expiresHours));
+  const maxEncryptedStoryBytes = 50 * 1024 * 1024;
+  if (file.encryptedBytes.byteLength > maxEncryptedStoryBytes) {
+    throw new Error('История после шифрования превышает лимит 50 МБ. Выберите файл меньшего размера.');
+  }
+  if (!file.keys.length) {
+    throw new Error('Нет активных устройств получателей с Seed v2. История не опубликована.');
+  }
+
+  const parameters: Record<string, string> = {
+    media_type: file.mediaType,
+    mime_type: file.mimeType,
+    file_nonce: file.fileNonce,
+    encrypted: '1',
+    expires_hours: String(file.expiresHours),
+  };
   file.keys.forEach((key, index) => {
-    form.append(`keys[${index}][device_id]`, key.device_id);
-    form.append(`keys[${index}][encrypted_key]`, key.encrypted_key);
-    form.append(`keys[${index}][nonce]`, key.nonce);
+    parameters[`keys[${index}][device_id]`] = key.device_id;
+    parameters[`keys[${index}][encrypted_key]`] = key.encrypted_key;
+    parameters[`keys[${index}][nonce]`] = key.nonce;
   });
 
-  const response = await fetch(`${API_BASE}/stories`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-      'X-DAODES-DEVICE-ID': deviceId,
-    },
-    body: form,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.status !== 'success' || !Number.isInteger(data.story_id)) {
-    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось опубликовать историю: HTTP ${response.status}`);
+  const data = await uploadEncryptedMultipart(
+    `${API_BASE}/stories`,
+    token,
+    file.encryptedBytes,
+    parameters,
+    deviceId,
+  );
+
+  if (!Number.isInteger(data.story_id)) {
+    throw new Error('Сервер не подтвердил публикацию истории.');
   }
+
   return data as { status: string; story_id: number };
 }
 
