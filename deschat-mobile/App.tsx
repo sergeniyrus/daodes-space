@@ -661,7 +661,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setBusy(true);
     try {
       if (deviceId) await unregisterMessengerPushDevice(token, deviceId);
-      await logout(token);
+    } catch {
+      // The authenticated logout endpoint also deactivates this device's push token.
+    }
+    try {
+      await logout(token, deviceId ?? undefined);
     } catch {
       // Local logout still completes when the network is unavailable.
     } finally {
