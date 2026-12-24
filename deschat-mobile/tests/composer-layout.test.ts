@@ -33,6 +33,7 @@ test('Android conversation resizes when the keyboard opens', () => {
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
+  assert.doesNotMatch(styles, /StatusBar\.currentHeight/);
 });
 
 
@@ -43,6 +44,7 @@ test('native encrypted uploads avoid React Native Blob/FormData file transport',
   assert.match(api, /uploadType:\s*UploadType\.MULTIPART/);
   assert.doesNotMatch(api, /new Blob\(\[file\.encryptedBytes/);
   assert.match(api, /keys\[\$\{index\}\]\[encrypted_key\]/);
+  assert.equal((api.match(/await uploadEncryptedMultipart\(/g) || []).length, 3);
 });
 
 test('camera capture waits for a ready preview and explicitly includes Android audio permission', () => {
@@ -52,6 +54,10 @@ test('camera capture waits for a ready preview and explicitly includes Android a
   assert.match(app, /!videoNoteCameraReady/);
   assert.match(config, /recordAudioAndroid/);
   assert.match(config, /microphonePermission/);
+  assert.match(app, /AudioModule\.requestRecordingPermissionsAsync\(\)/);
+  assert.match(app, /audioRecorder\.prepareToRecordAsync\(\)/);
+  assert.match(app, /audioRecorder\.record\(\)/);
+  assert.match(app, /await audioRecorder\.stop\(\)/);
 });
 
 test('Material 3 theme maps all DES color themes through one shared provider', () => {
