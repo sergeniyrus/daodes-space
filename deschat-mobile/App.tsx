@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Image,
   Platform,
   Pressable,
@@ -14,6 +15,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -30,8 +32,17 @@ import {
   createChatTopic,
   createMeeting,
   createGroupConversation,
+  createChannelConversation,
+  addChatParticipant,
+  removeChatParticipant,
+  updateChatParticipantRole,
+  updateChatMute,
+  updateChatModerationSettings,
+  updateChannelSettings,
+  blockContact,
   downloadEncryptedAttachment,
   declineContactRequest,
+  cancelContactRequest,
   getContacts,
   getDevicePublicKeys,
   createSeedChallenge,
@@ -44,6 +55,7 @@ import {
   getChatKey,
   getChatKeyRotationContext,
   getConversation,
+  getChatMentionUsers,
   getConversations,
   getChatFolders,
   getDevices,
@@ -90,6 +102,8 @@ import {
   setChatFavorite,
   moveChatToFolder,
   shareDeviceChatKeys,
+  shareStoryKeyToDevice,
+  shareChannelStoryKeyToDevice,
   sendEncryptedMessage,
   sendEncryptedPoll,
   pinMessage,
@@ -108,6 +122,7 @@ import {
   type ChatFolder,
   type ChatTopic,
   type MessengerContact,
+  type ChatMentionUser,
   type EncryptedMessage,
   type MessengerDevice,
   type DeviceRecoveryStatus,
@@ -137,10 +152,13 @@ import {
   openSeedChallenge,
 } from './src/crypto';
 import { deriveAccountSecret } from './src/seed';
-import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, type UiMessage } from './src/presentation';
+import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
+import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
+import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
+import NativeVoiceMessage from './src/components/NativeVoiceMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -183,6 +201,8 @@ export default function App() {
   const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(audioRecorder);
 
   useEffect(() => {
     let active = true;
@@ -222,10 +242,30 @@ export default function App() {
   const [contactQuery, setContactQuery] = useState('');
   const [chatSearch, setChatSearch] = useState('');
   const [groupMode, setGroupMode] = useState(false);
+  const [groupType, setGroupType] = useState<'group' | 'channel'>('group');
   const [groupName, setGroupName] = useState('');
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [directCallOpen, setDirectCallOpen] = useState(false);
+  const [messageSearch, setMessageSearch] = useState('');
+  const [participantQuery, setParticipantQuery] = useState('');
+  const [participantCandidates, setParticipantCandidates] = useState<MessengerContact[]>([]);
+  const [mutedUntil, setMutedUntil] = useState<string | null>(null);
+  const [allowCopyMessages, setAllowCopyMessages] = useState(true);
+  const [allowForwardMessages, setAllowForwardMessages] = useState(true);
+  const [allowAdminPhoto, setAllowAdminPhoto] = useState(false);
+  const [allowModeratorPhoto, setAllowModeratorPhoto] = useState(false);
+  const [allowAdminStories, setAllowAdminStories] = useState(false);
+  const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const messageSyncAt = useRef(new Date().toISOString());
+  const visibleMessages = useMemo(() => {
+    const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
+    return query
+      ? messages.filter(message => message.plaintext.toLocaleLowerCase('ru-RU').includes(query) || message.sender.name.toLocaleLowerCase('ru-RU').includes(query))
+      : messages;
+  }, [messages, messageSearch]);
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
@@ -252,6 +292,12 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
+  const [voiceRecordingActive, setVoiceRecordingActive] = useState(false);
+  const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
+  const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -282,6 +328,7 @@ export default function App() {
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
+  const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
@@ -708,10 +755,25 @@ export default function App() {
       setChatKeys(keys);
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
-      setSelectedConversation({ ...conversation, current_role: details.conversation.current_role });
+      setSelectedConversation({ ...conversation, ...details.conversation, current_role: details.conversation.current_role });
+      setMutedUntil(details.conversation.muted_until ?? null);
+      setAllowCopyMessages(details.conversation.allow_copy_messages ?? true);
+      setAllowForwardMessages(details.conversation.allow_forward_messages ?? true);
+      setAllowAdminPhoto(details.conversation.allow_admin_photo ?? false);
+      setAllowModeratorPhoto(details.conversation.allow_moderator_photo ?? false);
+      setAllowAdminStories(details.conversation.allow_admin_stories ?? false);
+      setAllowModeratorStories(details.conversation.allow_moderator_stories ?? false);
+      setChatInfoOpen(false);
+      setMessageSearch('');
       setTopics(details.conversation.topics || []);
+      setMentionQuery(null);
+      setMentionUsers(await getChatMentionUsers(token, conversation.id).catch(() => []));
       setActiveTopicId(null);
       setMessages(decoded);
+      setMessageExpiry(0);
+      setViewOnceAttachments(false);
+      setVideoNoteMode(false);
+      messageSyncAt.current = new Date().toISOString();
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
         catch { return null; }
@@ -760,13 +822,53 @@ export default function App() {
     }
   };
 
+  const handleSearchEntireHistory = async () => {
+    const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
+    if (!query || !token || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    setNotice('Ищем по всей истории чата…');
+    try {
+      let loaded = messages;
+      let beforeId = loaded.length ? loaded.reduce((minimum, message) => Math.min(minimum, message.id), Number.POSITIVE_INFINITY) : undefined;
+      let pages = 0;
+      while (beforeId) {
+        const older = await getMessages(token, selectedConversation.id, beforeId, activeTopicId);
+        if (!older.length) break;
+        const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        loaded = mergeMessagesPreservingHistory(loaded, decoded);
+        pages += 1;
+        const nextBeforeId = Math.min(...older.map(message => message.id));
+        if (older.length < 50 || !nextBeforeId || nextBeforeId >= beforeId) break;
+        beforeId = nextBeforeId;
+        if (pages % 5 === 0) setNotice('Просмотрено страниц истории: ' + pages + '…');
+      }
+      setMessages(previous => mergeMessagesPreservingHistory(previous, loaded));
+      const matches = loaded.filter(message =>
+        message.plaintext.toLocaleLowerCase('ru-RU').includes(query)
+        || message.sender.name.toLocaleLowerCase('ru-RU').includes(query),
+      ).length;
+      setNotice('Поиск завершён. Найдено совпадений: ' + matches + '. Загружено страниц: ' + pages + '.');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось выполнить поиск по истории.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const refreshMessages = async () => {
     if (!token || !selectedConversation) return;
     try {
-      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId);
+      const syncSince = messageSyncAt.current;
+      const requestStartedAt = new Date().toISOString();
+      const lastLoadedId = messages.at(-1)?.id;
+      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId, lastLoadedId, syncSince, syncSince);
+      messageSyncAt.current = requestStartedAt;
+      if (!encryptedMessages.length) return;
       const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-      setMessages(decoded);
-      const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
+      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
+      const mergedMessages = mergeMessagesPreservingHistory(messages, decoded);
+      const pollEntries = await Promise.all(mergedMessages.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
         catch { return null; }
       }));
@@ -775,7 +877,7 @@ export default function App() {
         pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
         return updated;
       });
-      const lastMessageId = encryptedMessages.at(-1)?.id;
+      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить сообщения.');
@@ -786,7 +888,7 @@ export default function App() {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
     const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
     return () => clearInterval(interval);
-  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId]);
+  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId, messages]);
 
   useEffect(() => {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
@@ -860,7 +962,7 @@ export default function App() {
     try {
       const older = await getMessages(token, selectedConversation.id, messages[0].id, activeTopicId);
       const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-      setMessages(previous => [...decoded, ...previous]);
+      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю.');
     } finally {
@@ -1295,6 +1397,14 @@ export default function App() {
         mimeType.startsWith('image/') ? 'image'
           : mimeType.startsWith('video/') ? 'video'
             : mimeType.startsWith('audio/') ? 'audio' : 'file';
+      if (viewOnceAttachments && (!['image', 'video'].includes(mediaType) || videoNoteMode)) {
+        throw new Error('Просмотр один раз доступен только для обычного изображения или видео.');
+      }
+      if (videoNoteMode && mediaType !== 'video') {
+        throw new Error('Для видео-кружка выберите видеофайл.');
+      }
+      const messageType: 'media' | 'file' | 'video_note' =
+        videoNoteMode ? 'video_note' : mediaType === 'file' ? 'file' : 'media';
 
       const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
         encryptedBytes: encryptedFile.encryptedBytes,
@@ -1315,17 +1425,117 @@ export default function App() {
         encryptedMessage.message,
         encryptedMessage.nonce,
         encryptedMessage.keyEpoch,
-        mediaType === 'file' ? 'file' : 'media',
+        messageType,
         [uploaded.upload_id],
         undefined,
         activeTopicId,
+        messageExpiry || undefined,
+        viewOnceAttachments,
       );
+      setViewOnceAttachments(false);
+      setVideoNoteMode(false);
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleVoiceRecording = async () => {
+    if (!token || (!recorderState.isRecording && rotationRequired)) return;
+
+    const isRecording = recorderState.isRecording || voiceRecordingActive;
+    if (!isRecording) {
+      if (!selectedConversation) return;
+      const chatKey = chatKeys.get(currentEpoch);
+      if (!chatKey) {
+        setError('Ключ чата недоступен. Запись не отправлена.');
+        return;
+      }
+      try {
+        const permission = await AudioModule.requestRecordingPermissionsAsync();
+        if (!permission.granted) throw new Error('Разрешите доступ к микрофону в настройках Android.');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+        voiceRecordingContext.current?.chatKey.fill(0);
+        voiceRecordingContext.current = {
+          chatId: selectedConversation.id,
+          keyEpoch: currentEpoch,
+          topicId: activeTopicId,
+          chatKey: chatKey.slice(),
+        };
+        await audioRecorder.prepareToRecordAsync();
+        audioRecorder.record();
+        setVoiceRecordingActive(true);
+        setError('');
+        setNotice('Идёт запись голосового сообщения. Нажмите ■ для завершения и отправки.');
+      } catch (exception) {
+        voiceRecordingContext.current?.chatKey.fill(0);
+        voiceRecordingContext.current = null;
+        setVoiceRecordingActive(false);
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать запись голосового сообщения.');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+      }
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    const context = voiceRecordingContext.current;
+    try {
+      if (!context) throw new Error('Не найден чат, в котором началась запись. Запись отменена.');
+      const recordingKey = context.chatKey;
+      const duration = Math.max(1, Math.round(audioRecorder.currentTime || recorderState.durationMillis / 1000));
+      await audioRecorder.stop();
+      const uri = audioRecorder.uri;
+      if (!uri) throw new Error('Запись не сохранилась. Повторите попытку.');
+      const response = await fetch(uri);
+      if (!response.ok) throw new Error('Не удалось прочитать записанное аудио.');
+      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const encryptedFile = encryptAttachmentBytes(originalBytes, recordingKey);
+      originalBytes.fill(0);
+
+      try {
+        const uploaded = await uploadEncryptedAttachment(token, context.chatId, {
+          encryptedBytes: encryptedFile.encryptedBytes,
+          name: 'voice-message.m4a',
+          mediaType: 'audio',
+        });
+        const payload = JSON.stringify({
+          type: 'voice',
+          audio_nonce: encryptedFile.fileNonce,
+          duration,
+          mime_type: 'audio/mp4',
+        });
+        const encryptedMessage = encryptMessagePayload(payload, recordingKey, context.keyEpoch);
+        await sendEncryptedMessage(
+          token,
+          context.chatId,
+          encryptedMessage.message,
+          encryptedMessage.nonce,
+          encryptedMessage.keyEpoch,
+          'voice',
+          [uploaded.upload_id],
+          undefined,
+          context.topicId,
+        );
+      } finally {
+        encryptedFile.encryptedBytes.fill(0);
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+      }
+
+      setNotice('Голосовое сообщение отправлено и зашифровано.');
+      if (selectedConversation?.id === context.chatId) await refreshMessages();
+      await loadChatList(token);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить голосовое сообщение.');
+    } finally {
+      context?.chatKey.fill(0);
+      voiceRecordingContext.current = null;
+      setVoiceRecordingActive(false);
+      setBusy(false);
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     }
   };
 
@@ -1344,7 +1554,14 @@ export default function App() {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
-        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId);
+        const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
+          && ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')
+          && /(?:^|\s)@all\b/i.test(draft.trim());
+        const mentionedNames = new Set([...draft.matchAll(/@([a-zA-Z0-9_]{2,32})/g)].map(match => match[1].toLowerCase()));
+        const mentionedUserIds = mentionUsers
+          .filter(item => item.nickname && mentionedNames.has(item.nickname.toLowerCase()))
+          .map(item => item.id);
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
       }
       setDraft('');
       setReplyingTo(null);
@@ -1596,6 +1813,141 @@ export default function App() {
     }
   };
 
+  const openChatInfo = async () => {
+    if (!token || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    try {
+      const details = await getConversation(token, selectedConversation.id);
+      setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      setMutedUntil(details.conversation.muted_until ?? null);
+      setAllowCopyMessages(details.conversation.allow_copy_messages ?? true);
+      setAllowForwardMessages(details.conversation.allow_forward_messages ?? true);
+      setAllowAdminPhoto(details.conversation.allow_admin_photo ?? false);
+      setAllowModeratorPhoto(details.conversation.allow_moderator_photo ?? false);
+      setAllowAdminStories(details.conversation.allow_admin_stories ?? false);
+      setAllowModeratorStories(details.conversation.allow_moderator_stories ?? false);
+      setParticipantCandidates([]);
+      setParticipantQuery('');
+      setChatInfoOpen(true);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить информацию о чате.');
+    } finally { setBusy(false); }
+  };
+
+  const searchChatParticipants = async () => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      const result = await getContacts(token, participantQuery.trim());
+      const current = new Set((selectedConversation?.participants || []).map(item => item.id));
+      setParticipantCandidates([...result.contacts, ...result.search_results]
+        .filter((item, index, list) => !current.has(item.id) && list.findIndex(other => other.id === item.id) === index));
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось найти участников.');
+    } finally { setBusy(false); }
+  };
+
+  const handleAddChatParticipant = async (contact: MessengerContact) => {
+    if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) { setError('Ключ чата недоступен.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const devicesByUser = await getDevicePublicKeys(token, [contact.id]);
+      const devices = (devicesByUser[String(contact.id)] || []).filter(device => Boolean(device.public_key));
+      if (!devices.length) throw new Error('У пользователя нет зарегистрированных Seed v2 устройств.');
+      const envelopes = devices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(chatKey, device.public_key, devicePrivateKey),
+      }));
+      await addChatParticipant(token, selectedConversation.id, contact.id, deviceId, envelopes);
+      const details = await getConversation(token, selectedConversation.id);
+      setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      setRotationRequired(Boolean(details.conversation.rotation_required));
+      setParticipantCandidates([]);
+      setParticipantQuery('');
+      await loadChatList(token);
+      setNotice(contact.name + ' добавлен(а) в чат.');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось добавить участника.');
+    } finally { setBusy(false); }
+  };
+
+  const handleRemoveChatParticipant = (participant: Conversation['participants'][number]) => {
+    if (!token || !selectedConversation) return;
+    Alert.alert('Удалить участника?', 'Для остальных участников будет обновлён ключ чата.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: () => {
+        void (async () => {
+          setBusy(true);
+          try {
+            await removeChatParticipant(token, selectedConversation.id, participant.id);
+            const details = await getConversation(token, selectedConversation.id);
+            setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+            setRotationRequired(Boolean(details.conversation.rotation_required));
+            await loadChatList(token);
+            if (details.conversation.rotation_required) await handleRotateChatKey();
+            setNotice(participant.name + ' удалён(а) из чата.');
+          } catch (exception) {
+            setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось удалить участника.');
+          } finally { setBusy(false); }
+        })();
+      } },
+    ]);
+  };
+
+  const handleChangeParticipantRole = (participant: Conversation['participants'][number]) => {
+    if (!token || !selectedConversation || selectedConversation.current_role !== 'owner') return;
+    const applyRole = async (role: 'admin' | 'moderator' | 'member') => {
+      try {
+        await updateChatParticipantRole(token, selectedConversation.id, participant.id, role);
+        const details = await getConversation(token, selectedConversation.id);
+        setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить роль.'); }
+    };
+    Alert.alert('Роль участника', participant.name, [
+      { text: 'Администратор', onPress: () => { void applyRole('admin'); } },
+      { text: 'Модератор', onPress: () => { void applyRole('moderator'); } },
+      { text: 'Участник', onPress: () => { void applyRole('member'); } },
+      { text: 'Отмена', style: 'cancel' },
+    ]);
+  };
+
+  const handleMuteChat = async (duration: number | null) => {
+    if (!token || !selectedConversation) return;
+    try {
+      const value = await updateChatMute(token, selectedConversation.id, duration);
+      setMutedUntil(value);
+      setSelectedConversation(previous => previous ? { ...previous, muted_until: value } : previous);
+      setNotice(value ? 'Уведомления отключены до ' + new Date(value).toLocaleString('ru-RU') : 'Уведомления включены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить уведомления.'); }
+  };
+
+  const handleSaveChatModerationSettings = async () => {
+    if (!token || !selectedConversation) return;
+    try {
+      await updateChatModerationSettings(token, selectedConversation.id, {
+        allow_copy_messages: allowCopyMessages, allow_forward_messages: allowForwardMessages,
+      });
+      setNotice('Права копирования и пересылки сохранены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить настройки.'); }
+  };
+
+  const handleSaveChannelSettings = async () => {
+    if (!token || !selectedConversation) return;
+    try {
+      await updateChannelSettings(token, selectedConversation.id, {
+        allow_admin_photo: allowAdminPhoto,
+        allow_moderator_photo: allowModeratorPhoto,
+        allow_admin_stories: allowAdminStories,
+        allow_moderator_stories: allowModeratorStories,
+      });
+      setNotice('Настройки канала сохранены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить настройки канала.'); }
+  };
+
   const openModeration = async () => {
     if (!token || !selectedConversation) return;
     if (!['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) {
@@ -1718,12 +2070,43 @@ export default function App() {
         prepared.push({ chatId: chat.id, encryptedDeviceKeys });
       }
 
+      const preparedStories: Array<{ storyId: number; encryptedKey: string; nonce: string }> = [];
+      const preparedChannelStories: Array<{ chatId: number; storyId: number; encryptedKey: string; nonce: string }> = [];
+
+      for (const story of await getStories(token, deviceId)) {
+        const envelope = await getStoryKey(token, deviceId, story.id);
+        const key = nacl.box.open(decodeBase64(envelope.encrypted_key), decodeBase64(envelope.nonce), decodeBase64(envelope.sender_public_key), devicePrivateKey);
+        if (!key) throw new Error('Не удалось расшифровать ключ истории «' + story.author_name + '». Передача отменена.');
+        try {
+          const wrapped = encryptChatKeyForDevice(key, target.public_key, devicePrivateKey);
+          preparedStories.push({ storyId: story.id, encryptedKey: wrapped.encrypted_key, nonce: wrapped.nonce });
+        } finally { key.fill(0); }
+      }
+
+      for (const channel of conversations.filter(item => item.type === 'channel')) {
+        for (const story of await getChannelStories(token, deviceId, channel.id)) {
+          const envelope = await getChannelStoryKey(token, deviceId, channel.id, story.id);
+          const key = nacl.box.open(decodeBase64(envelope.encrypted_key), decodeBase64(envelope.nonce), decodeBase64(envelope.sender_public_key), devicePrivateKey);
+          if (!key) throw new Error('Не удалось расшифровать ключ истории канала «' + channel.name + '». Передача отменена.');
+          try {
+            const wrapped = encryptChatKeyForDevice(key, target.public_key, devicePrivateKey);
+            preparedChannelStories.push({ chatId: channel.id, storyId: story.id, encryptedKey: wrapped.encrypted_key, nonce: wrapped.nonce });
+          } finally { key.fill(0); }
+        }
+      }
+
       let transferred = 0;
       for (const item of prepared) {
         await shareDeviceChatKeys(token, deviceId, target.id, item.chatId, item.encryptedDeviceKeys);
         transferred += 1;
       }
-      setNotice(`Ключи переданы для ${transferred} из ${prepared.length} чатов. На целевом устройстве обновите список диалогов.`);
+      for (const item of preparedStories) {
+        await shareStoryKeyToDevice(token, deviceId, item.storyId, target.device_uuid, item.encryptedKey, item.nonce);
+      }
+      for (const item of preparedChannelStories) {
+        await shareChannelStoryKeyToDevice(token, deviceId, item.chatId, item.storyId, target.device_uuid, item.encryptedKey, item.nonce);
+      }
+      setNotice('Переданы ключи ' + transferred + ' чатов, ' + preparedStories.length + ' историй и ' + preparedChannelStories.length + ' историй каналов. На целевом устройстве обновите списки.');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось передать ключи устройству.');
     } finally {
@@ -1906,7 +2289,8 @@ export default function App() {
         device_id: device.id,
         ...encryptChatKeyForDevice(chatKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
-      const chatId = await createGroupConversation(
+      const createConversation = groupType === 'channel' ? createChannelConversation : createGroupConversation;
+      const chatId = await createConversation(
         token,
         groupName.trim(),
         selectedGroupUserIds,
@@ -1920,6 +2304,7 @@ export default function App() {
       const created = updatedList.find(item => item.id === chatId);
       if (!created) throw new Error('Группа создана, но не появилась в списке.');
       setGroupMode(false);
+      setGroupType('group');
       setGroupName('');
       setSelectedGroupUserIds([]);
       setScreen('chats');
@@ -1969,36 +2354,41 @@ export default function App() {
 
   const handleBarcode = async ({ data }: { data: string }) => {
     if (scanLock.current || !token) return;
-    const match = data.match(/^https:\/\/daodes\.space\/login\/qr\/([0-9a-f-]{36})\/?$/i);
-    if (!match) {
-      setError('Это не QR-код входа DAODES. Наведите камеру на код с экрана компьютера.');
+
+    const challengeId = parseBrowserLoginQr(data);
+    if (!challengeId) {
+      setError('QR-код не распознан. Нужен HTTPS-код входа с daodes.space/login/qr/…');
       return;
     }
+
     scanLock.current = true;
     setBusy(true);
     setError('');
+    let openedConfirmation = false;
     try {
-      const details = await getQrLoginDetails(match[1], token);
-      setPendingChallenge(match[1]);
-      setPendingBrowserName(details.browser_name);
+      const details = await getQrLoginDetails(challengeId, token);
       if (!details.browser_public_key || !details.browser_device_id) {
-        throw new Error('Этот QR-код не содержит ключ нового устройства. Обновите страницу подключения в браузере.');
+        throw new Error('QR-код устарел или не содержит ключ нового браузера. Обновите код на компьютере.');
       }
       if (!user?.public_key || user.seed_version !== 2) {
         throw new Error('Для защищённого подключения браузера сначала настройте Seed v2.');
       }
+
+      setPendingChallenge(challengeId);
+      setPendingBrowserName(details.browser_name);
       setPendingExpiresAt(details.expires_at);
       setPendingBrowserPublicKey(details.browser_public_key);
       setPendingBrowserDeviceId(details.browser_device_id);
       setPendingQrApproved(false);
       setQrSeedMnemonic('');
       setQrSeedPassphrase('');
+      openedConfirmation = true;
       setScreen('confirmQr');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'QR-запрос недоступен.');
     } finally {
       setBusy(false);
-      scanLock.current = false;
+      if (!openedConfirmation) scanLock.current = false;
     }
   };
 
@@ -2079,6 +2469,7 @@ export default function App() {
       setPendingQrApproved(false);
       setQrSeedMnemonic('');
       setQrSeedPassphrase('');
+      scanLock.current = false;
       setScreen('chats');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.');
@@ -2134,7 +2525,7 @@ export default function App() {
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false); setQrSeedMnemonic(''); setQrSeedPassphrase(''); setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
+        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false); setQrSeedMnemonic(''); setQrSeedPassphrase(''); scanLock.current = false; setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
         <View style={styles.card}>
           <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
           <Text style={styles.heading}>Подтвердить вход?</Text>
@@ -2167,13 +2558,27 @@ export default function App() {
         <Text style={styles.muted}>Наведите камеру на QR-код на компьютере.</Text>
         {cameraPermission?.granted ? (
           <View style={styles.cameraFrame}>
-            <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={handleBarcode} />
+            <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={handleBarcode}
+            onCameraReady={() => setError('')}
+            onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+          />
             <View pointerEvents="none" style={styles.scanCorners} />
           </View>
         ) : (
           <View style={styles.card}>
             <Text style={styles.bodyText}>Для подтверждения входа нужен доступ к камере.</Text>
-            <Pressable style={styles.primaryButton} onPress={requestCameraPermission}><Text style={styles.primaryButtonText}>Разрешить камеру</Text></Pressable>
+            {cameraPermission?.canAskAgain === false ? (
+              <>
+                <Text style={styles.muted}>Разрешение камеры запрещено в настройках Android. Откройте настройки приложения и включите доступ к камере.</Text>
+                <Pressable style={styles.primaryButton} onPress={() => { void Linking.openSettings(); }}><Text style={styles.primaryButtonText}>Открыть настройки приложения</Text></Pressable>
+              </>
+            ) : (
+              <Pressable style={styles.primaryButton} onPress={() => { void requestCameraPermission(); }}><Text style={styles.primaryButtonText}>Разрешить камеру</Text></Pressable>
+            )}
           </View>
         )}
         {busy ? <ActivityIndicator color={colors.accent} /> : null}
@@ -2665,14 +3070,20 @@ export default function App() {
           <Pressable onPress={() => refreshContacts(contactQuery)}><Text style={styles.backText}>Обновить</Text></Pressable>
         </View>
         <View style={styles.groupToolbar}>
-          <Pressable onPress={() => { setGroupMode(!groupMode); setSelectedGroupUserIds([]); setError(''); }}><Text style={styles.backText}>{groupMode ? 'Отмена группы' : '＋ Новая группа'}</Text></Pressable>
+          <Pressable onPress={() => { setGroupMode(!groupMode); setGroupType('group'); setSelectedGroupUserIds([]); setError(''); }}>
+            <Text style={styles.backText}>{groupMode && groupType === 'group' ? 'Отмена' : '＋ Группа'}</Text>
+          </Pressable>
+          <Pressable onPress={() => { setGroupMode(true); setGroupType('channel'); setSelectedGroupUserIds([]); setError(''); }}>
+            <Text style={styles.backText}>{groupMode && groupType === 'channel' ? 'Канал выбран' : '＋ Канал'}</Text>
+          </Pressable>
           {groupMode ? <Text style={styles.muted}>Выбрано: {selectedGroupUserIds.length}</Text> : null}
         </View>
         {groupMode ? (
           <View style={styles.groupComposer}>
-            <TextInput value={groupName} onChangeText={setGroupName} placeholder="Название группы" placeholderTextColor={colors.muted} style={styles.searchInput} />
+            <Text style={styles.eyebrow}>{groupType === 'channel' ? 'НОВЫЙ ЗАЩИЩЁННЫЙ КАНАЛ' : 'НОВАЯ ЗАЩИЩЁННАЯ ГРУППА'}</Text>
+            <TextInput value={groupName} onChangeText={setGroupName} placeholder={groupType === 'channel' ? 'Название канала' : 'Название группы'} placeholderTextColor={colors.muted} style={styles.searchInput} />
             <Pressable style={styles.primaryButton} onPress={handleCreateGroup} disabled={busy || selectedGroupUserIds.length < 1 || !groupName.trim()}>
-              <Text style={styles.primaryButtonText}>Создать защищённую группу</Text>
+              <Text style={styles.primaryButtonText}>{groupType === 'channel' ? 'Создать защищённый канал' : 'Создать защищённую группу'}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -2692,6 +3103,31 @@ export default function App() {
               </View>
               <Pressable style={styles.smallAction} onPress={() => handleAcceptContactRequest(item.id)}><Text style={styles.smallActionText}>Принять</Text></Pressable>
               <Pressable style={styles.smallActionMuted} onPress={async () => { if (token) { await declineContactRequest(token, item.id); await refreshContacts(contactQuery); } }}><Text style={styles.smallActionText}>×</Text></Pressable>
+            </View>
+          ))}
+          {contacts?.outgoing_requests.length ? <Text style={styles.sectionLabel}>ОТПРАВЛЕННЫЕ ЗАЯВКИ</Text> : null}
+          {contacts?.outgoing_requests.map(item => (
+            <View key={item.id} style={styles.contactRow}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{item.name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{item.name}</Text>
+                <Text style={styles.muted}>{item.nickname ? '@' + item.nickname : 'Ожидает подтверждения'}</Text>
+                <Text style={styles.muted}>Отправлено {new Date(item.created_at).toLocaleDateString('ru-RU')}</Text>
+              </View>
+              <Pressable style={styles.smallActionMuted} disabled={busy} onPress={async () => {
+                if (!token) return;
+                setBusy(true);
+                setError('');
+                try {
+                  await cancelContactRequest(token, item.id);
+                  await refreshContacts(contactQuery);
+                  setNotice('Заявка пользователю ' + item.name + ' отозвана.');
+                } catch (exception) {
+                  setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отозвать заявку.');
+                } finally {
+                  setBusy(false);
+                }
+              }}><Text style={styles.smallActionText}>Отозвать</Text></Pressable>
             </View>
           ))}
           {contacts?.contacts.length ? <Text style={styles.sectionLabel}>МОИ КОНТАКТЫ</Text> : null}
@@ -2716,7 +3152,7 @@ export default function App() {
               <Pressable style={styles.smallAction} onPress={() => handleSendContactRequest(contact)}><Text style={styles.smallActionText}>Добавить</Text></Pressable>
             </View>
           ))}
-          {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
+          {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.outgoing_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
         </ScrollView>
         <MainTabBar
         screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
@@ -2740,13 +3176,21 @@ export default function App() {
           <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
           <View style={styles.headerActions}>
+            <Pressable onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}><Text style={styles.backText}>Инфо</Text></Pressable>
             {selectedConversation.type === 'channel' ? (
               <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
             ) : null}
             {selectedConversation.type === 'group' ? (
               <Pressable onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.backText}>Темы</Text></Pressable>
             ) : null}
-            <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
+            <Pressable onPress={() => {
+              if (selectedConversation.type === 'personal') {
+                if (!chatKeys.get(currentEpoch)) setError('Ключ текущего чата недоступен для защищённого звонка.');
+                else setDirectCallOpen(true);
+              } else {
+                void handleStartInstantCall();
+              }
+            }} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
             {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
               <Pressable onPress={openModeration}><Text style={styles.backText}>Жалобы</Text></Pressable>
             ) : null}
@@ -2758,6 +3202,76 @@ export default function App() {
             <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
+        {chatInfoOpen ? (
+          <View style={styles.meetingPanel}>
+            <Text style={styles.eyebrow}>УЧАСТНИКИ И НАСТРОЙКИ</Text>
+            {selectedConversation.participants.map(participant => (
+              <View key={participant.id} style={styles.contactRow}>
+                <View style={styles.conversationCopy}>
+                  <Text style={styles.conversationName}>{participant.name}</Text>
+                  <Text style={styles.muted}>{participant.nickname ? '@' + participant.nickname : ''} · {participant.role || 'Участник'}</Text>
+                </View>
+                {participant.id !== user?.id && ['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+                  <Pressable style={styles.smallActionMuted} onPress={() => handleRemoveChatParticipant(participant)} disabled={busy}><Text style={styles.smallActionText}>Удалить</Text></Pressable>
+                ) : null}
+                {participant.id !== user?.id && selectedConversation.current_role === 'owner' ? (
+                  <Pressable style={styles.smallAction} onPress={() => handleChangeParticipantRole(participant)} disabled={busy}><Text style={styles.smallActionText}>Роль</Text></Pressable>
+                ) : null}
+              </View>
+            ))}
+            {['group', 'channel'].includes(selectedConversation.type) && ['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+              <View style={styles.groupComposer}>
+                <Text style={styles.sectionLabel}>ДОБАВИТЬ УЧАСТНИКА</Text>
+                <View style={styles.searchRow}>
+                  <TextInput value={participantQuery} onChangeText={setParticipantQuery} placeholder="Имя или никнейм" placeholderTextColor={colors.muted} style={styles.searchInput} />
+                  <Pressable style={styles.searchButton} onPress={searchChatParticipants} disabled={busy}><Text style={styles.sendButtonText}>⌕</Text></Pressable>
+                </View>
+                {participantCandidates.map(contact => (
+                  <Pressable key={contact.id} style={styles.contactRow} onPress={() => handleAddChatParticipant(contact)} disabled={busy}>
+                    <Text style={styles.conversationName}>{contact.name}</Text><Text style={styles.backText}>Добавить ›</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <Text style={styles.sectionLabel}>УВЕДОМЛЕНИЯ</Text>
+            <View style={styles.topicChips}>
+              {[60, 480, 1440, 10080, 43200].map(duration => (
+                <Pressable key={duration} style={styles.folderChip} onPress={() => handleMuteChat(duration)} disabled={busy}>
+                  <Text style={styles.folderChipText}>{duration === 60 ? '1 час' : duration === 480 ? '8 часов' : duration === 1440 ? '1 день' : duration === 10080 ? '7 дней' : '30 дней'}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.folderChip} onPress={() => handleMuteChat(null)} disabled={busy}><Text style={styles.folderChipText}>Включить</Text></Pressable>
+            </View>
+            {mutedUntil ? <Text style={styles.muted}>Отключены до {new Date(mutedUntil).toLocaleString('ru-RU')}</Text> : <Text style={styles.muted}>Уведомления включены</Text>}
+            {selectedConversation.current_role === 'owner' && ['group', 'channel'].includes(selectedConversation.type) ? (
+              <View style={styles.pollComposer}>
+                <Text style={styles.sectionLabel}>ПРАВА УЧАСТНИКОВ</Text>
+                <Pressable onPress={() => setAllowCopyMessages(value => !value)}><Text style={styles.backText}>{allowCopyMessages ? '☑' : '□'} Разрешить копирование сообщений</Text></Pressable>
+                <Pressable onPress={() => setAllowForwardMessages(value => !value)}><Text style={styles.backText}>{allowForwardMessages ? '☑' : '□'} Разрешить пересылку сообщений</Text></Pressable>
+                <Pressable style={styles.primaryButton} onPress={handleSaveChatModerationSettings}><Text style={styles.primaryButtonText}>Сохранить права</Text></Pressable>
+              </View>
+            ) : null}
+            {selectedConversation.type === 'channel' && selectedConversation.current_role === 'owner' ? (
+              <View style={styles.pollComposer}>
+                <Text style={styles.sectionLabel}>НАСТРОЙКИ КАНАЛА</Text>
+                <Pressable onPress={() => setAllowAdminPhoto(value => !value)}><Text style={styles.backText}>{allowAdminPhoto ? '☑' : '□'} Администраторам менять фото</Text></Pressable>
+                <Pressable onPress={() => setAllowModeratorPhoto(value => !value)}><Text style={styles.backText}>{allowModeratorPhoto ? '☑' : '□'} Модераторам менять фото</Text></Pressable>
+                <Pressable onPress={() => setAllowAdminStories(value => !value)}><Text style={styles.backText}>{allowAdminStories ? '☑' : '□'} Администраторам публиковать истории</Text></Pressable>
+                <Pressable onPress={() => setAllowModeratorStories(value => !value)}><Text style={styles.backText}>{allowModeratorStories ? '☑' : '□'} Модераторам публиковать истории</Text></Pressable>
+                <Pressable style={styles.primaryButton} onPress={handleSaveChannelSettings}><Text style={styles.primaryButtonText}>Сохранить канал</Text></Pressable>
+              </View>
+            ) : null}
+            {selectedConversation.type === 'personal' ? (
+              <Pressable style={styles.smallActionMuted} onPress={() => {
+                const peer = selectedConversation.participants.find(participant => participant.id !== user?.id);
+                if (peer && token) Alert.alert('Заблокировать контакт?', peer.name + ' не сможет отправлять сообщения и звонить.', [
+                  { text: 'Отмена', style: 'cancel' },
+                  { text: 'Заблокировать', style: 'destructive', onPress: () => { void blockContact(token, peer.id).then(() => setNotice('Контакт заблокирован.')).catch(exception => setError(localizedError(String(exception)))); } },
+                ]);
+              }}><Text style={styles.smallActionText}>Заблокировать контакт</Text></Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {topicPanelOpen && selectedConversation.type === 'group' ? (
           <View style={styles.topicPanel}>
             <View style={styles.topicChips}>
@@ -2825,13 +3339,20 @@ export default function App() {
             </Pressable>
           </View>
         ) : null}
+        <View style={styles.searchRow}>
+          <TextInput value={messageSearch} onChangeText={setMessageSearch} placeholder="Поиск по загруженной истории" placeholderTextColor={colors.muted} style={styles.searchInput} autoCorrect={false} />
+          <Pressable style={styles.smallAction} onPress={handleSearchEntireHistory} disabled={busy || !messageSearch.trim()}>
+            <Text style={styles.smallActionText}>Вся история</Text>
+          </Pressable>
+          <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
+        </View>
         <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
           {messages.length >= 50 ? (
             <Pressable style={styles.loadOlderButton} onPress={loadOlderMessages} disabled={loadingOlder}>
               <Text style={styles.backText}>{loadingOlder ? 'Загружаем…' : 'Загрузить предыдущие сообщения'}</Text>
             </Pressable>
           ) : null}
-          {messages.map(message => (
+          {visibleMessages.map(message => (
             <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => {
               const ownMessage = message.sender.id === user?.id;
               const canModerate = ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '');
@@ -2855,11 +3376,24 @@ export default function App() {
               Alert.alert('Сообщение', 'Выберите действие', actions);
             }}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
-              {message.attachmentData ? (
+              {message.voiceData && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
+                <NativeVoiceMessage
+                  token={token || ''}
+                  chatId={selectedConversation.id}
+                  messageId={message.id}
+                  attachmentId={message.attachments[0].id}
+                  audioNonce={message.voiceData.audio_nonce}
+                  mimeType={message.voiceData.mime_type}
+                  duration={message.voiceData.duration}
+                  chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                />
+              ) : message.attachmentData ? (
                 <View style={styles.attachmentCard}>
                   <Text style={styles.messageText}>{message.plaintext}</Text>
                   <Text style={styles.muted}>{translateMediaType(message.attachmentData.media_type)} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
-                  <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy}><Text style={styles.backText}>Скачать и открыть</Text></Pressable>
+                  {message.view_once ? <Text style={styles.muted}>{message.attachments?.[0]?.viewed_by_me ? 'Однократный просмотр уже использован' : 'Можно открыть только один раз'}</Text> : null}
+                  {message.expires_at ? <Text style={styles.muted}>Удалится: {new Date(message.expires_at).toLocaleString('ru-RU')}</Text> : null}
+                  <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy || Boolean(message.view_once && message.attachments?.[0]?.viewed_by_me)}><Text style={styles.backText}>{message.view_once && message.attachments?.[0]?.viewed_by_me ? 'Просмотр завершён' : 'Скачать и открыть'}</Text></Pressable>
                 </View>
               ) : message.pollData ? (
                 <View style={styles.pollCard}>
@@ -2904,6 +3438,7 @@ export default function App() {
             </Pressable>
           ))}
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
+          {messages.length > 0 && visibleMessages.length === 0 ? <Text style={styles.muted}>Совпадений в загруженной истории нет. Загрузите предыдущие сообщения и повторите поиск.</Text> : null}
         </ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {schedulePanelOpen ? (
@@ -2949,13 +3484,91 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
+            <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
+          </Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
+          <Pressable
+            style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
+            onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Срок жизни сообщения"
+          >
+            <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
+            onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Вложение для однократного просмотра"
+          >
+            <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]}
+            onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Отправить видео как кружок"
+          >
+            <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
+          </Pressable>
+          <TextInput
+            value={draft}
+            onChangeText={value => {
+              setDraft(value);
+              const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
+              setMentionQuery(match ? match[1].toLowerCase() : null);
+            }}
+            placeholder="Сообщение…"
+            placeholderTextColor={colors.muted}
+            style={styles.composerInput}
+            multiline
+            accessibilityLabel="Текст сообщения"
+          />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
-      </KeyboardAvoidingView>
+        {mentionQuery !== null ? (
+          <View style={styles.pollComposer}>
+            {mentionUsers
+              .filter(item => item.nickname && item.nickname.toLowerCase().startsWith(mentionQuery))
+              .slice(0, 8)
+              .map(item => (
+                <Pressable
+                  key={item.id}
+                  style={styles.contactRow}
+                  onPress={() => {
+                    setDraft(previous => previous.replace(/(?:^|\s)@[a-zA-Z0-9_]{0,32}$/, match => {
+                      const prefix = match.match(/^\s/) ? ' ' : '';
+                      return prefix + '@' + item.nickname + ' ';
+                    }));
+                    setMentionQuery(null);
+                  }}
+                >
+                  <Text style={styles.conversationName}>{item.name}</Text>
+                  <Text style={styles.muted}>@{item.nickname}</Text>
+                </Pressable>
+              ))}
+            {!mentionUsers.some(item => item.nickname && item.nickname.toLowerCase().startsWith(mentionQuery)) ? (
+              <Text style={styles.muted}>Участники с таким никнеймом не найдены.</Text>
+            ) : null}
+          </View>
+        ) : null}
+            {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
+        <NativeDirectCallScreen
+          token={token || ''}
+          chatId={selectedConversation.id}
+          peerName={selectedConversation.participants.find(participant => participant.id !== user?.id)?.name || selectedConversation.name}
+          chatKey={chatKeys.get(currentEpoch) as Uint8Array}
+          visible={directCallOpen}
+          onClose={() => setDirectCallOpen(false)}
+        />
+      ) : null}
+</KeyboardAvoidingView>
     );
   }
 

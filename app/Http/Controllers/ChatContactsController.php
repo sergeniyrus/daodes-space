@@ -305,6 +305,26 @@ class ChatContactsController extends Controller
         return $this->contactResponse('Заявка отклонена.');
     }
 
+    public function cancelOutgoingRequest(int $contactRequest)
+    {
+        $request = DB::table('chat_contact_requests')
+            ->where('id', $contactRequest)
+            ->where('sender_id', Auth::id())
+            ->where('status', 'pending')
+            ->first();
+
+        abort_unless($request, 404);
+
+        DB::table('chat_contact_requests')
+            ->where('id', $request->id)
+            ->update([
+                'status' => 'cancelled',
+                'updated_at' => now(),
+            ]);
+
+        return $this->contactResponse('Заявка отозвана.');
+    }
+
     public function destroy(User $user)
     {
         $userId = (int) Auth::id();

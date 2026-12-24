@@ -206,6 +206,48 @@ class ChatStoriesController extends Controller
         ]);
     }
 
+    public function shareKeyToDevice(Request $request, int $story)
+    {
+        $sourceDevice = $this->currentDevice($request);
+        $validated = $request->validate([
+            'recipient_device_uuid' => 'required|uuid',
+            'encrypted_key' => 'required|string|max:255',
+            'nonce' => 'required|string|max:255',
+        ]);
+
+        $targetDevice = DB::table('chat_devices')
+            ->where('device_uuid', $validated['recipient_device_uuid'])
+            ->where('user_id', Auth::id())
+            ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
+            ->first();
+        abort_unless($targetDevice && $targetDevice->device_uuid !== $sourceDevice->device_uuid, 404);
+
+        $storyRecord = DB::table('chat_stories')->where('id', $story)->where('expires_at', '>', now())->first();
+        abort_unless($storyRecord, 404);
+        abort_if($this->isBlockedBetween((int) $storyRecord->user_id, (int) Auth::id()), 404);
+
+        $sourceHasKey = DB::table('chat_story_keys')
+            ->where('story_id', $story)->where('user_id', Auth::id())
+            ->where('recipient_device_uuid', $sourceDevice->device_uuid)->exists();
+        abort_unless($sourceHasKey, 404);
+
+        DB::table('chat_story_keys')->updateOrInsert(
+            ['story_id' => $story, 'recipient_device_uuid' => $targetDevice->device_uuid],
+            [
+                'user_id' => Auth::id(),
+                'sender_device_uuid' => $sourceDevice->device_uuid,
+                'encrypted_key' => $validated['encrypted_key'],
+                'nonce' => $validated['nonce'],
+                'sender_public_key' => $sourceDevice->public_key,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        return response()->json(['status' => 'success']);
+    }
+
     public function media(Request $request, int $story, IPFSService $ipfs)
     {
         $device = $this->currentDevice($request);

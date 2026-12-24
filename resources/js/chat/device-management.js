@@ -303,7 +303,7 @@ if (root) {
         }
 
         button.addEventListener('click', async () => {
-            if (!window.confirm(`Передать зашифрованные ключи чатов на устройство «${button.dataset.deviceName || 'DAODES Web'}»? Открытые ключи чатов останутся только в памяти этого браузера.`)) return;
+            if (!window.confirm(`Передать зашифрованные ключи чатов и историй на устройство «${button.dataset.deviceName || 'DAODES Web'}»? Открытые ключи чатов останутся только в памяти этого браузера.`)) return;
 
             button.disabled = true;
             let deviceContext = null;
@@ -379,10 +379,68 @@ if (root) {
                     }
                 }
 
+                let storiesTransferred = 0;
+                let channelStoriesTransferred = 0;
+                const shareStoryEnvelope = async (keyUrl, shareUrl) => {
+                    const envelope = await requestJson(keyUrl, { headers: deviceHeaders });
+                    const storyKey = nacl.box.open(
+                        b64ToU8(envelope.encrypted_key),
+                        b64ToU8(envelope.nonce),
+                        b64ToU8(envelope.sender_public_key),
+                        deviceContext.devicePrivateKey
+                    );
+                    if (!storyKey) throw new Error('Не удалось расшифровать ключ истории.');
+                    try {
+                        const nonce = nacl.randomBytes(nacl.box.nonceLength);
+                        const encrypted = nacl.box(storyKey, nonce, targetPublicKey, deviceContext.devicePrivateKey);
+                        if (!encrypted) throw new Error('Не удалось зашифровать ключ истории для нового устройства.');
+                        await requestJson(shareUrl, {
+                            method: 'POST',
+                            headers: deviceHeaders,
+                            body: JSON.stringify({
+                                recipient_device_uuid: targetUuid,
+                                encrypted_key: u8ToB64(encrypted),
+                                nonce: u8ToB64(nonce),
+                            }),
+                        });
+                    } finally {
+                        storyKey.fill(0);
+                    }
+                };
+
+                const stories = await requestJson('/api/messenger/v1/stories', { headers: deviceHeaders });
+                for (const story of (Array.isArray(stories) ? stories : [])) {
+                    try {
+                        await shareStoryEnvelope(`/api/messenger/v1/stories/${story.id}/key`, `/api/messenger/v1/stories/${story.id}/keys/share`);
+                        storiesTransferred++;
+                    } catch (error) {
+                        failures.push(`История ${story.id}: ${error.message}`);
+                    }
+                }
+
+                for (const channel of chats.filter(chat => chat.type === 'channel')) {
+                    try {
+                        const channelStories = await requestJson(`/api/messenger/v1/chats/${channel.id}/stories`, { headers: deviceHeaders });
+                        for (const story of (Array.isArray(channelStories) ? channelStories : [])) {
+                            try {
+                                await shareStoryEnvelope(
+                                    `/api/messenger/v1/chats/${channel.id}/stories/${story.id}/key`,
+                                    `/api/messenger/v1/chats/${channel.id}/stories/${story.id}/keys/share`
+                                );
+                                channelStoriesTransferred++;
+                            } catch (error) {
+                                failures.push(`История канала ${channel.id}/${story.id}: ${error.message}`);
+                            }
+                        }
+                    } catch (error) {
+                        failures.push(`Канал ${channel.name || channel.id}: ${error.message}`);
+                    }
+                }
+
                 if (status) {
                     status.textContent = failures.length
-                        ? `Передано чатов: ${transferred}. Ошибки: ${failures.join(' | ')}`
-                        : `Готово: ключи ${transferred} чатов переданы. На целевом устройстве обновите страницу чата.`;
+                        ? `Передано чатов: ${transferred}, историй: ${storiesTransferred}, историй каналов: ${channelStoriesTransferred}. Ошибки: ${failures.join(' | ')}`
+                        : `Готово: ключи ${transferred} чатов, ${storiesTransferred} историй и ${channelStoriesTransferred} историй каналов переданы. На целевом устройстве обновите списки.`;
                 }
             } catch (error) {
                 if (status) status.textContent = error.message || 'Не удалось передать ключи чатов.';

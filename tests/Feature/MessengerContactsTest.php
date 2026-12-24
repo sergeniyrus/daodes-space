@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class MessengerContactsTest extends TestCase
@@ -160,6 +161,96 @@ class MessengerContactsTest extends TestCase
         $this->actingAs($bob)
             ->withHeader('X-DAODES-DEVICE-ID', $bobDevice['device_id'])
             ->getJson("/stories/{$storyId}/key")
+            ->assertNotFound();
+    }
+
+    public function test_api_lists_outgoing_contact_requests_and_allows_only_sender_to_cancel(): void
+    {
+        $alice = $this->createUser();
+        $bob = $this->createUser();
+        $requestId = DB::table('chat_contact_requests')->insertGetId([
+            'sender_id' => $alice->id,
+            'recipient_id' => $bob->id,
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($alice, ['messenger:access']);
+        $this->getJson('/api/messenger/v1/contacts')
+            ->assertOk()
+            ->assertJsonPath('outgoing_requests.0.id', $requestId)
+            ->assertJsonPath('outgoing_requests.0.user_id', $bob->id)
+            ->assertJsonPath('outgoing_requests.0.name', $bob->name);
+
+        $this->deleteJson("/api/messenger/v1/contacts/requests/{$requestId}")
+            ->assertOk();
+
+        $this->assertDatabaseHas('chat_contact_requests', [
+            'id' => $requestId,
+            'status' => 'cancelled',
+        ]);
+
+        Sanctum::actingAs($bob, ['messenger:access']);
+        $this->deleteJson("/api/messenger/v1/contacts/requests/{$requestId}")
+            ->assertNotFound();
+    }
+
+    public function test_story_key_can_be_rewrapped_only_to_another_active_device_of_the_same_user(): void
+    {
+        $alice = $this->createUser();
+        $storyAuthor = $this->createUser();
+        $source = $this->createSeedV2Device($alice);
+        $target = $this->createSeedV2Device($alice);
+        $foreign = $this->createSeedV2Device($storyAuthor);
+
+        $storyId = DB::table('chat_stories')->insertGetId([
+            'user_id' => $storyAuthor->id,
+            'ipfs_cid' => 'bafy-story-device-transfer-test',
+            'media_type' => 'image',
+            'mime_type' => 'image/jpeg',
+            'file_nonce' => base64_encode(random_bytes(24)),
+            'expires_at' => now()->addHours(24),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('chat_story_keys')->insert([
+            'story_id' => $storyId,
+            'user_id' => $alice->id,
+            'recipient_device_uuid' => $source['device_id'],
+            'sender_device_uuid' => $foreign['device_id'],
+            'encrypted_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'sender_public_key' => $foreign['public_key'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($alice, ['messenger:access']);
+        $this->withHeader('X-DAODES-DEVICE-ID', $source['device_id'])
+            ->postJson("/api/messenger/v1/stories/{$storyId}/keys/share", [
+                'recipient_device_uuid' => $target['device_id'],
+                'encrypted_key' => base64_encode(random_bytes(48)),
+                'nonce' => base64_encode(random_bytes(24)),
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'success');
+
+        $this->assertDatabaseHas('chat_story_keys', [
+            'story_id' => $storyId,
+            'user_id' => $alice->id,
+            'recipient_device_uuid' => $target['device_id'],
+            'sender_device_uuid' => $source['device_id'],
+            'sender_public_key' => $source['public_key'],
+        ]);
+
+        $this->withHeader('X-DAODES-DEVICE-ID', $source['device_id'])
+            ->postJson("/api/messenger/v1/stories/{$storyId}/keys/share", [
+                'recipient_device_uuid' => $foreign['device_id'],
+                'encrypted_key' => base64_encode(random_bytes(48)),
+                'nonce' => base64_encode(random_bytes(24)),
+            ])
             ->assertNotFound();
     }
 

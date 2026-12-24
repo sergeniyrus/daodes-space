@@ -1,6 +1,11 @@
 import type { EncryptedMessage } from './api';
 
-export type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
+export type UiMessage = EncryptedMessage & {
+  plaintext: string;
+  pollData?: { question: string; options: Array<{ id: number; text: string }> };
+  attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string };
+  voiceData?: { audio_nonce: string; duration: number; mime_type: string };
+};
 
 export function localizedError(message: string): string {
   const value = message.trim();
@@ -50,7 +55,7 @@ export function translateScheduledStatus(value: string): string {
 }
 
 export function displayMessageText(plaintext: string, messageType: string): string {
-  if (messageType === 'media' || messageType === 'file') {
+  if (messageType === 'media' || messageType === 'file' || messageType === 'video_note') {
     try {
       const payload = JSON.parse(plaintext);
       if (payload?.type === 'attachment') return `📎 ${payload.file_name || 'Вложение'}`;
@@ -61,6 +66,20 @@ export function displayMessageText(plaintext: string, messageType: string): stri
   return plaintext;
 }
 
+export function mergeMessagesPreservingHistory(previous: UiMessage[], incoming: UiMessage[]): UiMessage[] {
+  const merged = new Map<number, UiMessage>();
+  previous.forEach(message => merged.set(message.id, message));
+  for (const message of incoming) {
+    const existing = merged.get(message.id);
+    if (message.activity_only && existing) {
+      merged.set(message.id, { ...existing, reactions: message.reactions ?? existing.reactions });
+    } else {
+      merged.set(message.id, message);
+    }
+  }
+  return [...merged.values()].sort((left, right) => left.id - right.id);
+}
+
 export function decodeMessageForDisplay(
   message: EncryptedMessage,
   keys: Map<number, Uint8Array>,
@@ -69,6 +88,7 @@ export function decodeMessageForDisplay(
   let plaintext = '';
   let pollData: UiMessage['pollData'];
   let attachmentData: UiMessage['attachmentData'];
+  let voiceData: UiMessage['voiceData'];
   if (!message.activity_only && message.message) {
     const key = keys.get(Number(message.key_epoch) || 1);
     if (!key) {
@@ -76,7 +96,17 @@ export function decodeMessageForDisplay(
     } else {
       try {
         plaintext = decrypt(message.message, key);
-        if (message.message_type === 'poll') {
+        if (message.message_type === 'voice') {
+          const payload = JSON.parse(plaintext);
+          if (payload?.type === 'voice' && payload.audio_nonce) {
+            voiceData = {
+              audio_nonce: String(payload.audio_nonce),
+              duration: Math.max(0, Number(payload.duration) || 0),
+              mime_type: String(payload.mime_type || 'audio/mp4'),
+            };
+            plaintext = 'Голосовое сообщение';
+          }
+        } else if (message.message_type === 'poll') {
           const payload = JSON.parse(plaintext);
           if (payload?.type === 'poll' && Array.isArray(payload.options)) {
             pollData = {
@@ -88,7 +118,7 @@ export function decodeMessageForDisplay(
             };
             plaintext = pollData.question;
           }
-        } else if (message.message_type === 'media' || message.message_type === 'file') {
+        } else if (message.message_type === 'media' || message.message_type === 'file' || message.message_type === 'video_note') {
           const payload = JSON.parse(plaintext);
           if (payload?.type === 'attachment' && payload.file_nonce) {
             attachmentData = {
@@ -107,6 +137,6 @@ export function decodeMessageForDisplay(
       }
     }
   }
-  return { ...message, plaintext, pollData, attachmentData };
+  return { ...message, plaintext, pollData, attachmentData, voiceData };
 }
 

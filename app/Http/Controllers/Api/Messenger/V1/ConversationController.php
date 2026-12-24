@@ -124,6 +124,12 @@ class ConversationController extends Controller
                 'name' => $chat->getChatNameForUser($userId),
                 'current_role' => $membership?->role ?? 'member',
                 'muted_until' => $membership?->muted_until,
+                'allow_copy_messages' => (bool) ($chat->allow_copy_messages ?? true),
+                'allow_forward_messages' => (bool) ($chat->allow_forward_messages ?? true),
+                'allow_admin_photo' => (bool) ($chat->allow_admin_photo ?? false),
+                'allow_moderator_photo' => (bool) ($chat->allow_moderator_photo ?? false),
+                'allow_admin_stories' => (bool) ($chat->allow_admin_stories ?? false),
+                'allow_moderator_stories' => (bool) ($chat->allow_moderator_stories ?? false),
                 'current_epoch' => (int) ($epoch?->current_epoch ?? 1),
                 'rotation_required' => (bool) ($epoch?->rotation_required ?? false),
                 'participants' => $chat->users->map(fn ($user) => [

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { VideoTrack, isTrackReference, useRoomContext, useTracks } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 
@@ -13,9 +13,10 @@ export function NativeCallRoomContent({
   styles: NativeCallStyles;
 }) {
   const room = useRoomContext();
-  const tracks = useTracks([Track.Source.Camera]);
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
   const [micEnabled, setMicEnabled] = useState(true);
   const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [screenShareEnabled, setScreenShareEnabled] = useState(false);
 
   const toggleMic = async () => {
     const next = !micEnabled;
@@ -27,6 +28,17 @@ export function NativeCallRoomContent({
     const next = !cameraEnabled;
     await room.localParticipant.setCameraEnabled(next);
     setCameraEnabled(next);
+  };
+
+  const toggleScreenShare = async () => {
+    if (Platform.OS !== 'android') return;
+    try {
+      const next = !screenShareEnabled;
+      await room.localParticipant.setScreenShareEnabled(next);
+      setScreenShareEnabled(next);
+    } catch (exception) {
+      Alert.alert('Демонстрация экрана', exception instanceof Error ? exception.message : 'Не удалось включить демонстрацию экрана.');
+    }
   };
 
   const leave = async () => {
@@ -53,6 +65,11 @@ export function NativeCallRoomContent({
         <Pressable style={styles.callControl} onPress={() => { void toggleCamera(); }}>
           <Text style={styles.callControlText}>{cameraEnabled ? 'Камера выкл.' : 'Камера вкл.'}</Text>
         </Pressable>
+        {Platform.OS === 'android' ? (
+          <Pressable style={styles.callControl} onPress={() => { void toggleScreenShare(); }}>
+            <Text style={styles.callControlText}>{screenShareEnabled ? 'Остановить экран' : 'Поделиться экраном'}</Text>
+          </Pressable>
+        ) : null}
         <Pressable style={styles.callHangup} onPress={() => { void leave(); }}>
           <Text style={styles.callHangupText}>Завершить</Text>
         </Pressable>

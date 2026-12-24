@@ -9,6 +9,7 @@ import {
   translateScheduledStatus,
   displayMessageText,
   decodeMessageForDisplay,
+  mergeMessagesPreservingHistory,
 } from '../src/presentation';
 import type { EncryptedMessage } from '../src/api';
 
@@ -44,4 +45,44 @@ test('message presentation never fabricates a missing historical key', () => {
   } as unknown as EncryptedMessage;
   const decoded = decodeMessageForDisplay(message, new Map(), (ciphertext) => ciphertext);
   assert.equal(decoded.plaintext, 'Ключ этой версии истории недоступен на устройстве.');
+});
+
+
+test('message polling appends new messages without dropping loaded history', () => {
+  const previous = [
+    { id: 1, plaintext: 'oldest', activity_only: false, reactions: [] },
+    { id: 2, plaintext: 'latest', activity_only: false, reactions: [] },
+  ] as any;
+  const incoming = [
+    { id: 2, plaintext: '', activity_only: true, reactions: [{ reaction: '❤️', count: 1, mine: false }] },
+    { id: 3, plaintext: 'new message', activity_only: false, reactions: [] },
+  ] as any;
+  const merged = mergeMessagesPreservingHistory(previous, incoming);
+  assert.deepEqual(merged.map(message => message.id), [1, 2, 3]);
+  assert.equal(merged[0].plaintext, 'oldest');
+  assert.equal(merged[1].plaintext, 'latest');
+  assert.equal(merged[1].reactions?.[0].reaction, '❤️');
+  assert.equal(merged[2].plaintext, 'new message');
+});
+
+
+test('voice message payload is decoded into playable metadata', () => {
+  const payload = JSON.stringify({
+    type: 'voice',
+    audio_nonce: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    duration: 12,
+    mime_type: 'audio/mp4',
+  });
+  const message = {
+    activity_only: false,
+    message: 'ciphertext',
+    key_epoch: 1,
+    message_type: 'voice',
+    attachments: [{ id: 44, media_type: 'audio', byte_size: 2048 }],
+  } as unknown as EncryptedMessage;
+  const decoded = decodeMessageForDisplay(message, new Map([[1, new Uint8Array(32)]]), () => payload);
+  assert.equal(decoded.plaintext, 'Голосовое сообщение');
+  assert.equal(decoded.voiceData?.duration, 12);
+  assert.equal(decoded.voiceData?.mime_type, 'audio/mp4');
+  assert.equal(decoded.voiceData?.audio_nonce, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
 });

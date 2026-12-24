@@ -426,6 +426,7 @@ class QrLoginController extends Controller
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
             return response()->json(array_merge([
                 'status' => 'authenticated',
+                'user_id' => (int) $user->id,
                 'redirect' => route('home'),
             ], $transferPayload));
         }
@@ -435,6 +436,7 @@ class QrLoginController extends Controller
 
         return response()->json(array_merge([
             'status' => 'authenticated',
+            'user_id' => (int) $user->id,
             'redirect' => route('auth.seed.setup'),
         ], $transferPayload));
     }

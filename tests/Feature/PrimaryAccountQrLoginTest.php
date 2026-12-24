@@ -27,8 +27,13 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertSee('name="remember"', false)
             ->assertSee('checked', false)
             ->assertSee('js/vendor/qrcode.min.js')
-            ->assertSee('completeResponse.status === 429', false)
-            ->assertSee('Retry-After', false);
+            ->assertSee('data-qr-protocol="seed-v2-device-v1"', false);
+        $script = file_get_contents(resource_path('js/chat/qr-login.js'));
+        $this->assertIsString($script);
+        $this->assertStringContainsString('error.status === 429', $script);
+        $this->assertStringContainsString('browser_public_key', $script);
+        $this->assertStringContainsString('browser_device_id', $script);
+        $this->assertStringContainsString('storeDevicePrivateKey', $script);
     }
 
     public function test_qr_challenge_is_created_and_bound_to_browser_secret(): void
@@ -58,6 +63,23 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->getJson(route('login.qr.status', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'pending');
+    }
+
+    public function test_primary_qr_challenge_accepts_a_browser_device_key_binding(): void
+    {
+        $keyPair = sodium_crypto_box_keypair();
+        $publicKey = base64_encode(sodium_crypto_box_publickey($keyPair));
+        $deviceId = (string) Str::uuid();
+
+        $response = $this->postJson(route('login.qr.create'), [
+            'browser_public_key' => $publicKey,
+            'browser_device_id' => $deviceId,
+        ])->assertOk();
+
+        $challenge = $response->json('challenge_id');
+        $this->assertSame($publicKey, $response->json('browser_public_key'));
+        $this->assertSame($deviceId, DB::table('web_qr_login_challenges')->where('id', $challenge)->value('browser_device_id'));
+        $this->assertSame($publicKey, DB::table('web_qr_login_challenges')->where('id', $challenge)->value('browser_public_key'));
     }
 
     public function test_qr_status_rejects_missing_or_invalid_browser_secret(): void
@@ -99,6 +121,7 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'authenticated')
+            ->assertJsonPath('user_id', $user->id)
             ->assertJsonPath('redirect', route('auth.seed.setup'));
 
         $this->assertAuthenticatedAs($user);

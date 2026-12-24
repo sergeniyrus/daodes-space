@@ -18,7 +18,7 @@ async function request<T>(
   path: string,
   options: {
     token?: string;
-    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;
     headers?: Record<string, string>;
   } = {},
@@ -194,6 +194,13 @@ export type Conversation = {
   is_favorite: boolean;
   folder_id: number | null;
   current_role?: string;
+  muted_until?: string | null;
+  allow_copy_messages?: boolean;
+  allow_forward_messages?: boolean;
+  allow_admin_photo?: boolean;
+  allow_moderator_photo?: boolean;
+  allow_admin_stories?: boolean;
+  allow_moderator_stories?: boolean;
   topics?: ChatTopic[];
   participants: Array<{ id: number; name: string; nickname: string | null; avatar_url: string | null; role: string | null }>;
   latest_message: { id: number; sender_id: number; sender_name: string | null; message_type: string; key_epoch: number; created_at: string } | null;
@@ -208,9 +215,11 @@ export type EncryptedMessage = {
   message_type: string;
   key_epoch: number;
   created_at: string;
+  expires_at?: string | null;
+  view_once?: boolean;
   reply_to_message_id: number | null;
   reactions?: Array<{ reaction: string; count: number; mine: boolean }>;
-  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number }>;
+  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number; view_once?: boolean; viewed_by_me?: boolean }>;
 };
 
 export async function getDevices(token: string): Promise<MessengerDevice[]> {
@@ -311,10 +320,16 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
   };
 }
 
-export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null): Promise<EncryptedMessage[]> {
-  const params = [beforeId ? `before_id=${beforeId}` : '', topicId ? `topic_id=${topicId}` : ''].filter(Boolean).join('&');
-  const suffix = params ? `?${params}` : '';
-  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages${suffix}`, { token });
+export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null, lastId?: number, editedSince?: string, activitySince?: string): Promise<EncryptedMessage[]> {
+  const params = [
+    beforeId ? 'before_id=' + beforeId : '',
+    topicId ? 'topic_id=' + topicId : '',
+    lastId ? 'last_id=' + lastId : '',
+    editedSince ? 'edited_since=' + encodeURIComponent(editedSince) : '',
+    activitySince ? 'activity_since=' + encodeURIComponent(activitySince) : '',
+  ].filter(Boolean).join('&');
+  const suffix = params ? '?' + params : '';
+  return request<EncryptedMessage[]>('/conversations/' + chatId + '/messages' + suffix, { token });
 }
 
 export async function sendEncryptedMessage(
@@ -327,6 +342,10 @@ export async function sendEncryptedMessage(
   attachmentUploadIds?: number[],
   replyToMessageId?: number,
   topicId?: number | null,
+  expiresIn?: 60 | 3600 | 86400 | 604800,
+  viewOnce = false,
+  mentionAll = false,
+  mentionedUserIds?: number[],
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -339,6 +358,10 @@ export async function sendEncryptedMessage(
       ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
       ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
       ...(topicId ? { topic_id: topicId } : {}),
+      ...(expiresIn ? { expires_in: expiresIn } : {}),
+      ...(viewOnce ? { view_once: true } : {}),
+      ...(mentionAll ? { mention_all: true } : {}),
+      ...(mentionedUserIds?.length ? { mentioned_user_ids: mentionedUserIds } : {}),
     },
   });
 }
@@ -384,6 +407,10 @@ export async function acceptContactRequest(token: string, requestId: number): Pr
 
 export async function declineContactRequest(token: string, requestId: number): Promise<void> {
   await request(`/contacts/requests/${requestId}/decline`, { method: 'POST', token, body: {} });
+}
+
+export async function cancelContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}`, { method: 'DELETE', token });
 }
 
 export type DevicePublicKey = {
@@ -585,6 +612,137 @@ export async function createGroupConversation(
     },
   });
   return data.chat_id;
+}
+
+export async function createChannelConversation(
+  token: string,
+  name: string,
+  userIds: number[],
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'channel',
+      name,
+      users: JSON.stringify(userIds),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
+
+export type ChatMentionUser = { id: number; name: string; nickname: string | null };
+export type ChatCall = {
+  id: number; chat_id: number; caller_id: number; callee_id: number;
+  call_type: 'audio' | 'video'; status: 'ringing' | 'accepted' | 'rejected' | 'ended' | 'missed';
+  is_caller: boolean; created_at: string;
+};
+
+export async function addChatParticipant(token: string, chatId: number, userId: number, deviceId: string, encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>): Promise<void> {
+  await request('/chats/' + chatId + '/participants', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { user_id: userId, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
+export async function removeChatParticipant(token: string, chatId: number, userId: number): Promise<void> {
+  await request('/chats/' + chatId + '/participants/' + userId, { method: 'DELETE', token });
+}
+export async function updateChatParticipantRole(token: string, chatId: number, userId: number, role: 'admin' | 'moderator' | 'member'): Promise<void> {
+  await request('/chats/' + chatId + '/participants/' + userId + '/role', { method: 'PATCH', token, body: { role } });
+}
+export async function updateChatMute(token: string, chatId: number, duration: number | null): Promise<string | null> {
+  const data = await request<{ muted_until: string | null }>('/chats/' + chatId + '/mute', { method: 'POST', token, body: { duration } });
+  return data.muted_until;
+}
+export async function getChatMentionUsers(token: string, chatId: number): Promise<ChatMentionUser[]> {
+  return request<ChatMentionUser[]>('/chats/' + chatId + '/mention-users', { token });
+}
+export async function updateChatModerationSettings(token: string, chatId: number, settings: { allow_copy_messages: boolean; allow_forward_messages: boolean }): Promise<void> {
+  await request('/chats/' + chatId + '/moderation-settings', { method: 'PUT', token, body: settings });
+}
+export async function updateChannelSettings(token: string, chatId: number, settings: { allow_admin_photo: boolean; allow_moderator_photo: boolean; allow_admin_stories: boolean; allow_moderator_stories: boolean }): Promise<void> {
+  await request('/chats/' + chatId + '/channel-settings', { method: 'PUT', token, body: settings });
+}
+export async function blockContact(token: string, userId: number): Promise<void> {
+  await request('/contacts/' + userId + '/block', { method: 'POST', token, body: {} });
+}
+export async function unblockContact(token: string, userId: number): Promise<void> {
+  await request('/contacts/' + userId + '/block', { method: 'DELETE', token });
+}
+export async function getChatCallIceServers(token: string, chatId: number): Promise<{ ice_servers: Array<{ urls: string | string[]; username?: string; credential?: string }>; turn_enabled: boolean }> {
+  return request('/chats/' + chatId + '/calls/ice-servers', { token });
+}
+export async function getActiveChatCall(token: string, chatId: number): Promise<{ call: ChatCall | null }> {
+  return request('/chats/' + chatId + '/calls/active', { token });
+}
+export async function startChatCall(token: string, chatId: number, callType: 'audio' | 'video', encryptedOffer: string): Promise<{ status: string; call: ChatCall }> {
+  return request('/chats/' + chatId + '/calls', { method: 'POST', token, body: { call_type: callType, encrypted_offer: encryptedOffer } });
+}
+export async function getChatCallSignals(token: string, callId: number, afterId = 0): Promise<{ status: string; signals: Array<{ id: number; sender_id: number; signal_type: string; encrypted_payload: string | null }> }> {
+  return request('/calls/' + callId + '/signals?after_id=' + afterId, { token });
+}
+export async function sendChatCallSignal(token: string, callId: number, signalType: 'answer' | 'ice' | 'reject' | 'end', encryptedPayload?: string): Promise<void> {
+  await request('/calls/' + callId + '/signals', { method: 'POST', token, body: { signal_type: signalType, encrypted_payload: encryptedPayload ?? null } });
+}
+export async function shareStoryKeyToDevice(token: string, sourceDeviceId: string, storyId: number, targetDeviceId: string, encryptedKey: string, nonce: string): Promise<void> {
+  await request('/stories/' + storyId + '/keys/share', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { recipient_device_uuid: targetDeviceId, encrypted_key: encryptedKey, nonce },
+  });
+}
+export async function shareChannelStoryKeyToDevice(token: string, sourceDeviceId: string, chatId: number, storyId: number, targetDeviceId: string, encryptedKey: string, nonce: string): Promise<void> {
+  await request('/chats/' + chatId + '/stories/' + storyId + '/keys/share', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { recipient_device_uuid: targetDeviceId, encrypted_key: encryptedKey, nonce },
+  });
+}
+
+export async function transcribeVoiceMessage(
+  token: string,
+  messageId: number,
+  fileUri: string,
+  fileName: string,
+  mimeType: string,
+): Promise<string> {
+  const form = new FormData();
+  form.append('audio', { uri: fileUri, name: fileName, type: mimeType } as unknown as Blob);
+  form.append('file_name', fileName);
+  const response = await fetch(`${API_BASE}/messages/${messageId}/transcribe`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.status !== 'success') {
+    throw new Error(typeof data.message === 'string' ? data.message : 'Не удалось распознать голосовое сообщение.');
+  }
+  return String(data.text || '').trim();
+}
+
+export async function getStoryViews(token: string, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+  return request('/stories/' + storyId + '/views', { token });
+}
+export async function deleteStory(token: string, storyId: number): Promise<void> {
+  await request('/stories/' + storyId, { method: 'DELETE', token });
+}
+export async function getChannelStoryViews(token: string, chatId: number, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+  return request('/chats/' + chatId + '/stories/' + storyId + '/views', { token });
+}
+export async function deleteChannelStory(token: string, chatId: number, storyId: number): Promise<void> {
+  await request('/chats/' + chatId + '/stories/' + storyId, { method: 'DELETE', token });
+}
+export async function updateScheduledMessage(token: string, chatId: number, scheduledId: number, payload: { message: string; nonce: string; key_epoch: number; scheduled_for: string }): Promise<void> {
+  await request('/chats/' + chatId + '/scheduled-messages/' + scheduledId, { method: 'PATCH', token, body: payload });
+}
+export async function reorderPinnedMessages(token: string, chatId: number, messageIds: number[]): Promise<void> {
+  await request('/conversations/' + chatId + '/pinned-messages/order', { method: 'PATCH', token, body: { message_ids: messageIds } });
 }
 
 export async function revokeDevice(
