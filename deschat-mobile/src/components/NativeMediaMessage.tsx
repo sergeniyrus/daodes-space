@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   fileName: { color: '#AAB5C8', fontSize: 11, marginTop: 4 },
   image: { width: 250, height: 250, borderRadius: 14, backgroundColor: '#10141D' },
   videoFrame: { width: 260, height: 190, borderRadius: 14, overflow: 'hidden', backgroundColor: '#050608' },
-  videoNoteFrame: { width: 220, height: 220, aspectRatio: 1, borderRadius: 110, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
+  videoNoteFrame: { width: 230, height: 230, aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
   videoNotePlayback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.12)' },
   videoNotePlaybackText: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', textShadowColor: '#000000', textShadowRadius: 8 },
   video: { width: '100%', height: '100%' },
