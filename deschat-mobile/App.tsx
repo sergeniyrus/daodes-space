@@ -1935,7 +1935,7 @@ export default function App() {
     }
   };
 
-  const handlePublishStoryMedia = async (uri: string, mimeType: string, fileName: string) => {
+  const handlePublishStoryMedia = async (uri: string, mimeType: string | null | undefined, fileName: string) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
