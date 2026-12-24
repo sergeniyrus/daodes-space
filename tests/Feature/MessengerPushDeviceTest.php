@@ -1,0 +1,112 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\SendMessengerMessagePush;
+use App\Models\User;
+use App\Services\FirebaseMessagingService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class MessengerPushDeviceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createActiveMessengerDevice(User $user, string $deviceUuid): void
+    {
+        DB::table('chat_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'device_name' => 'DESChat Android test',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_push_token_is_bound_to_an_active_messenger_device_and_can_be_revoked(): void
+    {
+        $user = User::factory()->create();
+        $deviceUuid = (string) \Illuminate\Support\Str::uuid();
+        $this->createActiveMessengerDevice($user, $deviceUuid);
+        Sanctum::actingAs($user, ['messenger:access']);
+
+        $token = 'fcm-test-token-' . bin2hex(random_bytes(8));
+        $this->postJson('/api/messenger/v1/push/devices', [
+            'device_uuid' => $deviceUuid,
+            'token' => $token,
+            'platform' => 'android',
+            'device_name' => 'DESChat Android test',
+        ])->assertCreated()->assertJson(['enabled' => true]);
+
+        $this->assertDatabaseHas('messenger_push_devices', [
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'token_hash' => hash('sha256', $token),
+            'is_active' => 1,
+        ]);
+
+        $this->deleteJson('/api/messenger/v1/push/devices', [
+            'device_uuid' => $deviceUuid,
+        ])->assertOk()->assertJson(['enabled' => false]);
+
+        $this->assertDatabaseHas('messenger_push_devices', [
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'is_active' => 0,
+        ]);
+    }
+
+    public function test_push_registration_rejects_a_missing_or_revoked_crypto_device(): void
+    {
+        $user = User::factory()->create();
+        $deviceUuid = (string) \Illuminate\Support\Str::uuid();
+        $this->createActiveMessengerDevice($user, $deviceUuid);
+        DB::table('chat_devices')->where('device_uuid', $deviceUuid)->update(['revoked_at' => now()]);
+        Sanctum::actingAs($user, ['messenger:access']);
+
+        $this->postJson('/api/messenger/v1/push/devices', [
+            'device_uuid' => $deviceUuid,
+            'token' => 'fcm-test-token',
+            'platform' => 'android',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseCount('messenger_push_devices', 0);
+    }
+
+    public function test_message_push_job_sends_only_opaque_event_identifiers(): void
+    {
+        $user = User::factory()->create();
+        $deviceUuid = (string) \Illuminate\Support\Str::uuid();
+        $this->createActiveMessengerDevice($user, $deviceUuid);
+        DB::table('messenger_push_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'token_hash' => hash('sha256', 'fcm-test-token'),
+            'push_token' => 'fcm-test-token',
+            'platform' => 'android',
+            'device_name' => 'DESChat Android test',
+            'is_active' => true,
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $messaging = $this->mock(FirebaseMessagingService::class);
+        $messaging->shouldReceive('isConfigured')->once()->andReturn(true);
+        $messaging->shouldReceive('sendDataOnly')->once()->with('fcm-test-token', [
+            'event' => 'message.created',
+            'chat_id' => '42',
+            'message_id' => '9001',
+            'sender_id' => '7',
+        ]);
+
+        (new SendMessengerMessagePush(42, 9001, 7, [$user->id]))->handle($messaging);
+    }
+}
