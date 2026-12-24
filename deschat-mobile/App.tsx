@@ -284,6 +284,7 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -1426,7 +1427,7 @@ export default function App() {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
-        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId);
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined);
       }
       setDraft('');
       setReplyingTo(null);
@@ -3331,6 +3332,15 @@ export default function App() {
           <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
+          <Pressable
+            style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
+            onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Срок жизни сообщения"
+          >
+            <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
+          </Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
