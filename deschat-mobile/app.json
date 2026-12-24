@@ -40,7 +40,8 @@
         "expo-audio",
         {
           "microphonePermission": "Разрешите DAODES DESChat записывать и отправлять зашифрованные голосовые сообщения.",
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": false,
+          "recordAudioAndroid": true
         }
       ],
       [
