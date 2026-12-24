@@ -128,11 +128,11 @@ export default function NativeVoiceMessage({
 
   return (
     <View style={{ gap: 6, paddingVertical: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Pressable
           onPress={() => { void play(); }}
           disabled={loading || transcribing}
-          style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: '#42D6C5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 }}
+          style={{ flex: 1, minWidth: 0, borderWidth: 1, borderColor: '#42D6C5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 }}
           accessibilityRole="button"
           accessibilityLabel={status.playing ? 'Приостановить голосовое сообщение' : 'Прослушать голосовое сообщение'}
         >
@@ -143,12 +143,12 @@ export default function NativeVoiceMessage({
         <Pressable
           onPress={() => { void transcribe(); }}
           disabled={loading || transcribing}
-          style={{ borderWidth: 1, borderColor: '#7D89A8', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 9 }}
+          style={{ width: 42, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#7D89A8', borderRadius: 12, paddingHorizontal: 5, paddingVertical: 7 }}
           accessibilityRole="button"
-          accessibilityLabel="Распознать голосовое сообщение как текст"
+          accessibilityLabel={transcriptVisible ? 'Скрыть расшифровку' : 'Преобразовать голосовое сообщение в текст'}
         >
           <Text style={{ color: '#AAB5D0', fontWeight: '600' }}>
-            {transcribing ? 'Распознаём…' : transcriptVisible ? 'Скрыть текст' : transcript ? 'Показать текст' : 'В текст'}
+            {transcribing ? '…' : transcriptVisible ? 'Aa−' : transcript ? 'Aa✓' : 'Aa'}
           </Text>
         </Pressable>
       </View>
