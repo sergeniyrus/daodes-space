@@ -8,7 +8,7 @@
 
 ## Changes in 1.0.5
 - Android window uses `softwareKeyboardLayoutMode: resize`; the chat's flex message list yields space to the keyboard while the composer stays in the resized window.
-- Each message has a visible three-dot action control and native action sheet: reply, edit own text, copy, pin/unpin, report, and delete when permitted.
+- Each message has a visible three-dot action control and native action sheet: reply, edit own text, copy, forward text into another chat, pin/unpin, report, and delete when permitted. Forwarding prepares the destination composer for review; the user confirms the actual send.
 - Reply bubbles show a distinct quoted preview with original author and text when the parent message is loaded; otherwise show a clear unavailable-parent label.
 - Composer formatting controls insert the exact web syntax: **bold**, *italic*, ~~strike~~, `code`, and `> quote`; normal-text action removes supported markup.
 - Message rendering mirrors web parser behavior for bold, italic, strike, inline code, links, mentions, and quote lines.
