@@ -4156,7 +4156,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               onCameraReady={() => setStoryCameraReady(true)}
               onMountError={({ message }) => { setStoryCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
-            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: Math.max(18, insets.bottom + 8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
               <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Pressable onPress={() => { void handleSetStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
@@ -4179,7 +4179,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               onCameraReady={() => setVideoNoteCameraReady(true)}
               onMountError={({ message }) => { setVideoNoteCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
-            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: Math.max(18, insets.bottom + 8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
               <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
                 <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
               </Pressable>
