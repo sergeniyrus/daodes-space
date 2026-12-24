@@ -33,6 +33,7 @@ export default defineConfig({
                 'resources/js/deschat-command-palette.js',
                 'resources/js/chat/device-keys.js',
                 'resources/js/chat/device-management.js',
+                'resources/js/chat/qr-login.js',
                 'resources/js/messenger-router.js',
                 'resources/js/category-modal.js',
                 'resources/js/category-submit.js',

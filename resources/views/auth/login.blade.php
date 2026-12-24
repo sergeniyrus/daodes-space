@@ -72,7 +72,7 @@ label{display:block;margin:10px 0 5px;color:#fff}
                 <button type="button" id="qr-login-start" class="qr-login-start">
                     <span aria-hidden="true">▦</span> Войти по QR-коду
                 </button>
-                <div id="qr-login-panel" class="qr-login-panel" hidden>
+                <div id="qr-login-panel" class="qr-login-panel" data-qr-protocol="seed-v2-device-v1" hidden>
                     <p class="qr-login-instruction">Откройте камеру телефона и отсканируйте код. Затем подтвердите вход на телефоне.</p>
                     <div id="qr-login-code" class="qr-login-code" aria-label="QR-код для входа"></div>
                     <p id="qr-login-message" class="qr-login-message" role="status" aria-live="polite"></p>
@@ -113,152 +113,8 @@ function togglePasswordVisibility() {
 }
 </script>
 
-<script>
-(() => {
-    const startButton = document.getElementById('qr-login-start');
-    const panel = document.getElementById('qr-login-panel');
-    const codeBox = document.getElementById('qr-login-code');
-    const message = document.getElementById('qr-login-message');
-    const retryButton = document.getElementById('qr-login-retry');
-    const rememberCheckbox = document.querySelector('input[name="remember"]');
-    if (!startButton || !panel) return;
-
-    const csrfToken = @json(csrf_token());
-    const createUrl = @json(route('login.qr.create'));
-    const statusUrlTemplate = @json(route('login.qr.status', ['challenge' => '__CHALLENGE__']));
-    const completeUrlTemplate = @json(route('login.qr.complete', ['challenge' => '__CHALLENGE__']));
-    let pollTimer = null;
-    let activeChallenge = null;
-    let activeBrowserKey = null;
-    let completeRetryAt = 0;
-
-    function stopPolling() {
-        if (pollTimer) window.clearTimeout(pollTimer);
-        pollTimer = null;
-    }
-
-    function showExpired(text) {
-        stopPolling();
-        message.textContent = text;
-        retryButton.hidden = false;
-    }
-
-    async function completeLogin() {
-        const completeUrl = completeUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
-        const completeResponse = await fetch(completeUrl, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-QR-Browser-Key': activeBrowserKey }
-        });
-        const completed = await completeResponse.json().catch(() => ({}));
-
-        if (completeResponse.ok && completed.redirect) {
-            stopPolling();
-            message.textContent = 'Вход выполнен. Перенаправляем…';
-            window.location.assign(completed.redirect);
-            return true;
-        }
-
-        if (completeResponse.status === 410) {
-            showExpired(completed.message || 'Срок действия QR-кода истёк. Создайте новый код.');
-            return true;
-        }
-
-        if (completeResponse.status === 429) {
-            const retryAfter = Number(completeResponse.headers.get('Retry-After'));
-            const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0
-                ? retryAfter * 1000
-                : 60000;
-            completeRetryAt = Date.now() + Math.min(Math.max(retryAfterMs, 5000), 120000);
-            const retrySeconds = Math.ceil((completeRetryAt - Date.now()) / 1000);
-            message.textContent = 'Сервер временно ограничил частоту запросов. Повторим завершение входа через ' + retrySeconds + ' сек.';
-            return false;
-        }
-
-        if (completeResponse.status === 419 || completeResponse.status === 401 || completeResponse.status === 403) {
-            showExpired((completed.message || 'Сервер отклонил завершение входа.') + ' Код ошибки: HTTP ' + completeResponse.status + '. Обновите страницу и создайте новый QR-код.');
-            return true;
-        }
-
-        throw new Error('Завершение входа временно недоступно (HTTP ' + completeResponse.status + '). Повторяем…');
-    }
-
-    async function pollStatus() {
-        if (!activeChallenge) return;
-        try {
-            const url = statusUrlTemplate.replace('__CHALLENGE__', encodeURIComponent(activeChallenge));
-            const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json', 'X-QR-Browser-Key': activeBrowserKey } });
-            if (!response.ok) throw new Error('Проверка статуса временно недоступна (HTTP ' + response.status + '). Повторяем…');
-            const data = await response.json();
-
-            if (data.status === 'approved' || data.status === 'consumed') {
-                if (Date.now() >= completeRetryAt) {
-                    message.textContent = data.status === 'approved'
-                        ? 'Вход подтверждён. Выполняем авторизацию…'
-                        : 'Завершаем подтверждённый вход…';
-                    if (await completeLogin()) return;
-                } else {
-                    const retrySeconds = Math.ceil((completeRetryAt - Date.now()) / 1000);
-                    message.textContent = 'Вход подтверждён. Ожидаем разрешения сервера на повторный запрос (' + retrySeconds + ' сек.)…';
-                }
-            } else if (data.status === 'expired') {
-                showExpired('Срок действия QR-кода истёк. Создайте новый код.');
-                return;
-            } else if (data.status !== 'pending') {
-                showExpired('Неизвестный статус QR-запроса. Создайте новый код.');
-                return;
-            }
-        } catch (error) {
-            message.textContent = (error.message || 'Временная ошибка соединения.') + ' Не закрывайте страницу, повторяем проверку…';
-        }
-
-        pollTimer = window.setTimeout(pollStatus, 1800);
-    }
-
-    async function createChallenge() {
-        stopPolling();
-        activeChallenge = null;
-        activeBrowserKey = null;
-        codeBox.innerHTML = '';
-        retryButton.hidden = true;
-        message.textContent = 'Создаём защищённый запрос…';
-        panel.hidden = false;
-
-        try {
-            const response = await fetch(createUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ remember: !!rememberCheckbox?.checked })
-            });
-            const data = await response.json();
-            if (!response.ok || !data.challenge_id || !data.confirm_url || !data.browser_key) {
-                throw new Error(data.message || 'Не удалось создать QR-код.');
-            }
-            if (typeof QRCode === 'undefined') {
-                throw new Error('Не загрузился генератор QR-кода. Обновите страницу.');
-            }
-
-            activeChallenge = data.challenge_id;
-            activeBrowserKey = data.browser_key;
-            new QRCode(codeBox, {
-                text: data.confirm_url,
-                width: 240,
-                height: 240,
-                colorDark: '#000000',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M
-            });
-            message.textContent = 'Ожидаем подтверждение с телефона… Код действует 2 минуты.';
-            pollStatus();
-        } catch (error) {
-            showExpired(error.message || 'Не удалось создать QR-код.');
-        }
-    }
-
-    startButton.addEventListener('click', createChallenge);
-    retryButton.addEventListener('click', createChallenge);
-    window.addEventListener('pagehide', stopPolling);
-})();
-</script>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/chat/qr-login.js')
+@endpush

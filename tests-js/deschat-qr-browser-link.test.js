@@ -39,3 +39,14 @@ test('QR browser enrollment uses authenticated web-session routes, not mobile-on
     assert.match(source, /requestJson\('\/messenger\/devices'/);
     assert.doesNotMatch(source, /requestJson\('\/messenger\/devices\/(?:seed-challenge|enroll)'/);
 });
+
+test('primary login QR provisions a separate browser device and transfers Seed v2 only encrypted', async () => {
+    const source = await readFile(new URL('../resources/js/chat/qr-login.js', import.meta.url), 'utf8');
+    assert.match(source, /browser_public_key/);
+    assert.match(source, /browser_device_id/);
+    assert.match(source, /nacl\.box\.open/);
+    assert.match(source, /nacl\.secretbox\(deviceKeys\.secretKey/);
+    assert.match(source, /storeDevicePrivateKey/);
+    assert.match(source, /messengerDeviceId_/);
+    assert.doesNotMatch(source, /localStorage\.setItem\([^\n]*(?:mnemonic|passphrase|accountSecret)/i);
+});

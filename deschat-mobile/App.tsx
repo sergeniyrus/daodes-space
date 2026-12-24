@@ -1970,17 +1970,25 @@ export default function App() {
 
   const handleBarcode = async ({ data }: { data: string }) => {
     if (scanLock.current || !token) return;
-    const match = data.match(/^https:\/\/daodes\.space\/login\/qr\/([0-9a-f-]{36})\/?$/i);
-    if (!match) {
-      setError('Это не QR-код входа DAODES. Наведите камеру на код с экрана компьютера.');
-      return;
-    }
-    scanLock.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const details = await getQrLoginDetails(match[1], token);
-      setPendingChallenge(match[1]);
+      let challengeId = '';
+      try {
+        const scannedUrl = new URL(data);
+        const allowedHost = ['daodes.space', 'www.daodes.space'].includes(scannedUrl.hostname.toLowerCase());
+        const match = scannedUrl.pathname.match(/^\/login\/qr\/([0-9a-f-]{36})\/?$/i);
+        if (allowedHost && ['https:', 'http:'].includes(scannedUrl.protocol) && match) challengeId = match[1];
+      } catch {
+        // Non-URL QR payloads are rejected below.
+      }
+      if (!challengeId) {
+        setError('Это не QR-код входа DAODES. Наведите камеру на код с экрана компьютера.');
+        return;
+      }
+      scanLock.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const details = await getQrLoginDetails(challengeId, token);
+        setPendingChallenge(challengeId);
       setPendingBrowserName(details.browser_name);
       if (!details.browser_public_key || !details.browser_device_id) {
         throw new Error('Этот QR-код не содержит ключ нового устройства. Обновите страницу подключения в браузере.');
