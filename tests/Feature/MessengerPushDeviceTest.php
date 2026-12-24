@@ -79,6 +79,35 @@ class MessengerPushDeviceTest extends TestCase
         $this->assertDatabaseCount('messenger_push_devices', 0);
     }
 
+    public function test_logout_deactivates_only_the_current_device_push_registration(): void
+    {
+        $user = User::factory()->create();
+        $deviceUuid = (string) \\Illuminate\\Support\\Str::uuid();
+        $this->createActiveMessengerDevice($user, $deviceUuid);
+        DB::table('messenger_push_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'token_hash' => hash('sha256', 'fcm-logout-token'),
+            'push_token' => 'fcm-logout-token',
+            'platform' => 'android',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->withToken($user->createToken('logout-test', ['messenger:access'])->plainTextToken)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->postJson('/api/messenger/v1/auth/logout')
+            ->assertOk()
+            ->assertJson(['status' => 'success']);
+
+        $this->assertDatabaseHas('messenger_push_devices', [
+            'user_id' => $user->id,
+            'device_uuid' => $deviceUuid,
+            'is_active' => 0,
+        ]);
+    }
+
     public function test_message_push_job_sends_only_opaque_event_identifiers(): void
     {
         $user = User::factory()->create();
