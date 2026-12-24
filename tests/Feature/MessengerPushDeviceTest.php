@@ -167,7 +167,7 @@ class MessengerPushDeviceTest extends TestCase
         $user = User::factory()->create();
         $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
-        DB::table('messenger_push_devices')->insert([
+        MessengerPushDevice::query()->create([
             'user_id' => $user->id,
             'device_uuid' => $deviceUuid,
             'token_hash' => hash('sha256', 'fcm-test-token'),
@@ -176,8 +176,6 @@ class MessengerPushDeviceTest extends TestCase
             'device_name' => 'DESChat Android test',
             'is_active' => true,
             'last_seen_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
 
         $messaging = $this->mock(FirebaseMessagingService::class);
