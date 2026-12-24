@@ -183,6 +183,13 @@ import {
 
 type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
+const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
+  { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
+  { label: 'Люди', emojis: ['👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🙏','💪','🦾','🫶','💅','👀','🧠','🫂'] },
+  { label: 'Животные', emojis: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦄','🐝','🦋','🐢','🐬','🐳','🦈','🦉','🦅','🐺','🦖','🐙'] },
+  { label: 'Еда', emojis: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🥕','🌽','🍞','🧀','🥚','🍔','🍟','🍕','🌭','🌮','🍜','🍣','🍰','🍩','☕','🧋'] },
+  { label: 'Предметы', emojis: ['⌚','📱','💻','⌨️','🖥️','📷','🎥','🎧','🎤','📚','✏️','📝','📌','🔑','🔒','💡','🔦','🧲','🧰','⚙️','💎','🎁','🎈','🎀','🏆','⚽','🎮','🚗','✈️','🚀','🏠','🌍','☀️','🌙'] },
+];
 registerGlobals();
 
 async function cleanupTemporaryPlaintextFiles() {
@@ -310,6 +317,11 @@ export default function App() {
   const [voiceRecordingActive, setVoiceRecordingActive] = useState(false);
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [emojiCategory, setEmojiCategory] = useState('Часто');
+  const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
+  const [videoNoteRecording, setVideoNoteRecording] = useState(false);
+  const videoNoteCameraRef = useRef<CameraView>(null);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -1468,6 +1480,105 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleOpenVideoNoteCamera = async () => {
+    if (!selectedConversation || !token || rotationRequired) return;
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) {
+        setError('Для записи видеокружка разрешите доступ к камере.');
+        return;
+      }
+    }
+    setError('');
+    setVideoNoteCameraOpen(true);
+  };
+
+  const handleSendVideoNoteFile = async (uri: string) => {
+    if (!token || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) throw new Error('Ключ чата недоступен. Видеокружок не отправлен.');
+    let originalBytes: Uint8Array | null = null;
+    let encryptedBytes: Uint8Array | null = null;
+    try {
+      const response = await fetch(uri);
+      if (!response.ok) throw new Error('Не удалось прочитать записанный видеокружок.');
+      originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('Видеокружок превышает 50 МБ.');
+      const encrypted = encryptAttachmentBytes(originalBytes, chatKey);
+      encryptedBytes = encrypted.encryptedBytes;
+      originalBytes.fill(0);
+      originalBytes = null;
+      const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
+        encryptedBytes,
+        name: 'video-note.mp4',
+        mediaType: 'video',
+      });
+      const payload = JSON.stringify({
+        type: 'attachment',
+        file_nonce: encrypted.fileNonce,
+        file_name: 'Видеокружок.mp4',
+        media_type: 'video',
+        mime_type: 'video/mp4',
+      });
+      const encryptedMessage = encryptMessagePayload(payload, chatKey, currentEpoch);
+      await sendEncryptedMessage(
+        token,
+        selectedConversation.id,
+        encryptedMessage.message,
+        encryptedMessage.nonce,
+        encryptedMessage.keyEpoch,
+        'video_note',
+        [uploaded.upload_id],
+        undefined,
+        activeTopicId,
+      );
+      setNotice('Видеокружок отправлен и зашифрован.');
+      await refreshMessages();
+      await loadChatList(token);
+    } finally {
+      originalBytes?.fill(0);
+      encryptedBytes?.fill(0);
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+    }
+  };
+
+  const handleVideoNoteRecordToggle = async () => {
+    if (videoNoteRecording) {
+      videoNoteCameraRef.current?.stopRecording();
+      return;
+    }
+    if (!videoNoteCameraRef.current) return;
+    setVideoNoteRecording(true);
+    setError('');
+    try {
+      const video = await videoNoteCameraRef.current.recordAsync({
+        maxDuration: 60,
+        maxFileSize: 50 * 1024 * 1024,
+      });
+      if (video?.uri) {
+        setBusy(true);
+        await handleSendVideoNoteFile(video.uri);
+        setVideoNoteCameraOpen(false);
+      }
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось записать или отправить видеокружок.');
+    } finally {
+      setVideoNoteRecording(false);
+      setBusy(false);
+    }
+  };
+
+  const insertComposerEmoji = (emoji: string) => {
+    const start = Math.max(0, Math.min(draftSelection.start, draft.length));
+    const end = Math.max(start, Math.min(draftSelection.end, draft.length));
+    const nextDraft = draft.slice(0, start) + emoji + draft.slice(end);
+    const cursor = start + emoji.length;
+    setDraft(nextDraft);
+    setDraftSelection({ start: cursor, end: cursor });
+    setEmojiPickerOpen(false);
+    requestAnimationFrame(() => composerInputRef.current?.focus());
   };
 
   const handleVoiceRecording = async () => {
@@ -3644,16 +3755,25 @@ export default function App() {
             <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
           </Pressable>
           <Pressable
-            style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]}
-            onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }}
-            disabled={busy || Boolean(editingMessage)}
+            style={styles.attachButton}
+            onPress={() => { void handleOpenVideoNoteCamera(); setViewOnceAttachments(false); setVideoNoteMode(false); }}
+            disabled={busy || Boolean(editingMessage) || rotationRequired}
             accessibilityRole="button"
-            accessibilityLabel="Отправить видео как кружок"
+            accessibilityLabel="Записать видеокружок"
           >
-            <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
+            <Text style={styles.attachButtonText}>◉</Text>
           </Pressable>
         </ScrollView>
         <View style={styles.composerInputRow}>
+          <Pressable
+            style={styles.attachButton}
+            onPress={() => { setEmojiPickerOpen(value => !value); setEmojiCategory('Часто'); }}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Открыть панель эмодзи"
+          >
+            <Text style={styles.attachButtonText}>☺</Text>
+          </Pressable>
           <TextInput
             ref={composerInputRef}
             value={draft}
@@ -3675,6 +3795,54 @@ export default function App() {
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
         </View>
+        <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
+            <View style={{ maxHeight: '48%', backgroundColor: '#111827', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, borderTopWidth: 1, borderColor: '#344258' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <Text style={{ color: '#F4F7FC', fontSize: 17, fontWeight: '700' }}>Эмодзи</Text>
+                <Pressable onPress={() => setEmojiPickerOpen(false)}><Text style={{ color: '#9BAAC2', fontSize: 24 }}>×</Text></Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+                {CHAT_EMOJI_GROUPS.map(group => (
+                  <Pressable key={group.label} onPress={() => setEmojiCategory(group.label)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: emojiCategory === group.label ? '#174C55' : '#202B3D' }}>
+                    <Text style={{ color: '#F4F7FC', fontSize: 12 }}>{group.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <ScrollView keyboardShouldPersistTaps="always">
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                  {(CHAT_EMOJI_GROUPS.find(group => group.label === emojiCategory)?.emojis ?? CHAT_EMOJI_GROUPS[0].emojis).map(emoji => (
+                    <Pressable key={emoji} onPress={() => insertComposerEmoji(emoji)} style={{ width: '12.5%', minHeight: 42, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 27 }}>{emoji}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={videoNoteCameraOpen} animationType="slide" onRequestClose={() => { if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording(); setVideoNoteCameraOpen(false); }}>
+          <View style={{ flex: 1, backgroundColor: '#080D16' }}>
+            <CameraView
+              ref={videoNoteCameraRef}
+              style={{ flex: 1 }}
+              facing="front"
+              mode="video"
+              videoQuality="480p"
+              onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+            />
+            <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Pressable onPress={() => { if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording(); setVideoNoteCameraOpen(false); }} disabled={busy}>
+                <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
+              </Pressable>
+              <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: videoNoteRecording ? 25 : 52, height: videoNoteRecording ? 25 : 52, borderRadius: videoNoteRecording ? 5 : 28, backgroundColor: videoNoteRecording ? '#FF5B67' : '#42D6C5' }} />
+              </Pressable>
+              <Text style={{ color: '#FFFFFF', fontSize: 13, width: 58, textAlign: 'right' }}>{videoNoteRecording ? 'Запись' : 'До 60 с'}</Text>
+            </View>
+          </View>
+        </Modal>
         {mentionQuery !== null ? (
           <View style={styles.pollComposer}>
             {mentionUsers
