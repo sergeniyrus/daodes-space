@@ -25,16 +25,18 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /applyDraftFormat\('bold'\)/);
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(theme, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
-  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(app, /behavior=\\{Platform\\.OS === 'ios' \\? 'padding' : 'height'\\}/);
+  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
   assert.doesNotMatch(app, /!keyboardVisible \? <ScrollView\s+horizontal\s+style=\{styles\.formatToolbar\}/);
   assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
+  assert.match(app, /screen !== 'conversation' \|\| !selectedConversation/);
+  assert.match(app, /composerInputRef\.current\?\.focus\(\)/);
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
@@ -109,6 +111,12 @@ test('video notes use a clip-capable Android surface and have an explicit playba
 });
 
 test('voice transcription stays inline with playback', () => {
+  assert.match(app, /audioRecorder\.prepareToRecordAsync\(\)/);
+  assert.match(app, /audioRecorder\.record\(\)/);
+  assert.match(app, /await audioRecorder\.stop\(\)/);
+  assert.match(api, /export async function transcribeVoiceMessage/);
+  assert.match(api, /fieldName: 'audio'/);
+  assert.match(voiceMessage, /transcribeVoiceMessage\(token, messageId/);
   assert.match(voiceMessage, /flexDirection: 'row', alignItems: 'center', gap: 8/);
   assert.match(voiceMessage, /width: 42, height: 40/);
   assert.doesNotMatch(voiceMessage, /flexWrap: 'wrap'/);
