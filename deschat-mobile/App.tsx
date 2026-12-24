@@ -2589,7 +2589,7 @@ export default function App() {
 
   if (screen === 'seedLogin') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
             <Text style={styles.backText}>‹ Способы входа</Text>
@@ -3484,6 +3484,13 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
+        <ScrollView
+          horizontal
+          style={styles.composerTools}
+          contentContainerStyle={styles.composerToolsContent}
+          keyboardShouldPersistTaps="always"
+          showsHorizontalScrollIndicator={false}
+        >
           <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
           <Pressable style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
             <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
@@ -3517,6 +3524,8 @@ export default function App() {
           >
             <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
           </Pressable>
+        </ScrollView>
+        <View style={styles.composerInputRow}>
           <TextInput
             value={draft}
             onChangeText={value => {
@@ -3531,6 +3540,7 @@ export default function App() {
             accessibilityLabel="Текст сообщения"
           />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+        </View>
         </View>
         {mentionQuery !== null ? (
           <View style={styles.pollComposer}>
