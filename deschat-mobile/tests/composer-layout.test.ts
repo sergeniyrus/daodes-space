@@ -9,6 +9,8 @@ const api = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
 const paperTheme = readFileSync(new URL('../src/paper-theme.ts', import.meta.url), 'utf8');
 const storyViewer = readFileSync(new URL('../src/components/StoryViewer.tsx', import.meta.url), 'utf8');
+const mediaMessage = readFileSync(new URL('../src/components/NativeMediaMessage.tsx', import.meta.url), 'utf8');
+const voiceMessage = readFileSync(new URL('../src/components/NativeVoiceMessage.tsx', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
   assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
@@ -23,15 +25,16 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /applyDraftFormat\('bold'\)/);
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(theme, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
-  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
-  assert.doesNotMatch(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
+  assert.match(app, /!keyboardVisible \? <ScrollView/);
+  assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
@@ -79,4 +82,25 @@ test('Material 3 theme maps all DES color themes through one shared provider', (
   assert.match(storyViewer, /useSafeAreaInsets\(\)/);
   assert.match(storyViewer, /top: insets\.top \+ 12/);
   assert.match(storyViewer, /bottom: insets\.bottom \+ 16/);
+});
+
+
+test('stories are grouped by author and viewer navigation stays inside the selected author queue', () => {
+  assert.match(app, /const storyGroups = useMemo\(\(\) =>/);
+  assert.match(app, /groups\.get\(story\.user_id\)/);
+  assert.match(app, /handleOpenStory\(nextStory, group\.stories\)/);
+  assert.match(app, /const list = storyViewerQueue\.length \? storyViewerQueue/);
+  assert.match(storyViewer, /progressSegments/);
+});
+
+test('video notes use a clip-capable Android surface and have an explicit playback action', () => {
+  assert.match(mediaMessage, /surfaceType=\{Platform\.OS === 'android' && videoNote \? 'textureView' : 'surfaceView'\}/);
+  assert.match(mediaMessage, /videoNotePlayback/);
+  assert.match(mediaMessage, /player\.play\(\)/);
+});
+
+test('voice transcription stays inline with playback', () => {
+  assert.match(voiceMessage, /flexDirection: 'row', alignItems: 'center', gap: 8/);
+  assert.match(voiceMessage, /width: 42, height: 40/);
+  assert.doesNotMatch(voiceMessage, /flexWrap: 'wrap'/);
 });
