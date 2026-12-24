@@ -163,6 +163,7 @@ import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
+import NativeMediaAttachment from './src/components/NativeMediaAttachment';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -1573,6 +1574,7 @@ export default function App() {
       if (video?.uri) {
         if (cancelVideoNoteRecording.current) {
           await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          setVideoNoteCameraOpen(false);
           return;
         }
         setBusy(true);
@@ -2012,6 +2014,7 @@ export default function App() {
       if (video?.uri) {
         if (cancelStoryCameraRecording.current) {
           await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          setStoryCameraOpen(false);
           return;
         }
         await handlePublishStoryMedia(video.uri, 'video/mp4', 'story.mp4');
@@ -3701,6 +3704,19 @@ export default function App() {
                   mimeType={message.voiceData.mime_type}
                   duration={message.voiceData.duration}
                   chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                />
+              ) : message.attachmentData && ['image', 'video'].includes(message.attachmentData.media_type) && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
+                <NativeMediaAttachment
+                  token={token || ''}
+                  chatId={selectedConversation.id}
+                  messageId={message.id}
+                  attachmentId={message.attachments[0].id}
+                  fileNonce={message.attachmentData.file_nonce}
+                  mimeType={message.attachmentData.mime_type}
+                  mediaType={message.attachmentData.media_type as 'image' | 'video'}
+                  fileName={message.attachmentData.file_name}
+                  chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                  videoNote={message.message_type === 'video_note'}
                 />
               ) : message.attachmentData ? (
                 <View style={styles.attachmentCard}>
