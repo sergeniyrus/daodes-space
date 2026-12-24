@@ -1,0 +1,16 @@
+PHPUnit 10.5.66 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.28
+Configuration: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/phpunit.xml
+
+
+
+
+
+
+
+..........                                                        10 / 10 (100%)
+
+Time: 00:00.499, Memory: 52.50 MB
+
+OK (10 tests, 81 assertions)
