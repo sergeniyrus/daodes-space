@@ -46,5 +46,8 @@
     "@types/react": "~19.2.3",
     "tsx": "^4.19.2",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "expo-asset": "$expo-asset"
   }
 }
