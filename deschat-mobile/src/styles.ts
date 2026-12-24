@@ -130,7 +130,7 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   sendButtonText: { color: colors.background, fontSize: 21 * textScale, fontWeight: '900' },
   qrLoginPanel: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 22, marginTop: 16 },
   qrCodeFrame: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 18, marginVertical: 22 },
-  qrUrl: { color: colors.cyan, fontSize: 10 * textScale, textAlign: 'center', marginTop: 6 },
+  qrUrl: { color: colors.accent, fontSize: 10 * textScale, textAlign: 'center', marginTop: 6 },
   scanScreen: { flex: 1, backgroundColor: colors.background, padding: 22, paddingTop: 58 },
   backButton: { alignSelf: 'flex-start', marginBottom: 18 },
   backText: { color: colors.accent, fontSize: 14 * textScale, fontWeight: '700' },
