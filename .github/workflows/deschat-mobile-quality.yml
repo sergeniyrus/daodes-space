@@ -6,6 +6,7 @@ on:
       - feature/deschat-reliability-foundation
       - feature/deschat-mainline-integration
       - fix/deschat-1.0.12-composer-stories-video
+      - fix/deschat-1.0.13-keyboard-voice-focus
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
