@@ -11,6 +11,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/deschat-stories-viewer-message-jump
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
