@@ -336,7 +336,7 @@ export default function App() {
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
   const draftContextKey = selectedConversation && user
-    ? `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}:${currentEpoch}`
+    ? `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`
     : null;
 
   useEffect(() => {
@@ -344,12 +344,12 @@ export default function App() {
       setDraftLoadedContext(null);
       return;
     }
-    const chatKey = chatKeys.get(currentEpoch);
-    if (!chatKey) return;
-    const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}:${currentEpoch}`;
+    const draftKey = devicePrivateKey;
+    if (!draftKey) return;
+    const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`;
     let active = true;
     setDraftLoadedContext(null);
-    void loadEncryptedDraft(user.id, selectedConversation.id, activeTopicId, chatKey).then(value => {
+    void loadEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftKey).then(value => {
       if (active) {
         setDraft(value);
         setDraftLoadedContext(contextKey);
@@ -357,9 +357,9 @@ export default function App() {
     });
     return () => {
       active = false;
-      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, chatKey);
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, draftKey);
     };
-  }, [screen, selectedConversation?.id, activeTopicId, currentEpoch, chatKeys, user?.id]);
+  }, [screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
 
   useEffect(() => {
     if (
@@ -369,13 +369,13 @@ export default function App() {
       || !draftContextKey
       || draftLoadedContext !== draftContextKey
     ) return;
-    const chatKey = chatKeys.get(currentEpoch);
-    if (!chatKey) return;
+    const draftKey = devicePrivateKey;
+    if (!draftKey) return;
     const timer = setTimeout(() => {
-      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, chatKey);
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, draftKey);
     }, 350);
     return () => clearTimeout(timer);
-  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, currentEpoch, chatKeys, user?.id]);
+  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
     const next = { ...themePreferences, ...patch };
