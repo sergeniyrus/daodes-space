@@ -138,7 +138,7 @@ import {
   openSeedChallenge,
 } from './src/crypto';
 import { deriveAccountSecret } from './src/seed';
-import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, type UiMessage } from './src/presentation';
+import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
@@ -227,6 +227,7 @@ export default function App() {
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const messageSyncAt = useRef(new Date().toISOString());
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
@@ -713,6 +714,7 @@ export default function App() {
       setTopics(details.conversation.topics || []);
       setActiveTopicId(null);
       setMessages(decoded);
+      messageSyncAt.current = new Date().toISOString();
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
         catch { return null; }
@@ -764,9 +766,13 @@ export default function App() {
   const refreshMessages = async () => {
     if (!token || !selectedConversation) return;
     try {
-      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId);
+      const syncSince = messageSyncAt.current;
+      const lastLoadedId = messages.at(-1)?.id;
+      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId, lastLoadedId, syncSince, syncSince);
+      messageSyncAt.current = new Date().toISOString();
+      if (!encryptedMessages.length) return;
       const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-      setMessages(decoded);
+      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
         catch { return null; }
@@ -776,7 +782,7 @@ export default function App() {
         pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
         return updated;
       });
-      const lastMessageId = encryptedMessages.at(-1)?.id;
+      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить сообщения.');
@@ -787,7 +793,7 @@ export default function App() {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
     const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
     return () => clearInterval(interval);
-  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId]);
+  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId, messages]);
 
   useEffect(() => {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
@@ -861,7 +867,7 @@ export default function App() {
     try {
       const older = await getMessages(token, selectedConversation.id, messages[0].id, activeTopicId);
       const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-      setMessages(previous => [...decoded, ...previous]);
+      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю.');
     } finally {

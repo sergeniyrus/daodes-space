@@ -311,10 +311,16 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
   };
 }
 
-export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null): Promise<EncryptedMessage[]> {
-  const params = [beforeId ? `before_id=${beforeId}` : '', topicId ? `topic_id=${topicId}` : ''].filter(Boolean).join('&');
-  const suffix = params ? `?${params}` : '';
-  return request<EncryptedMessage[]>(`/conversations/${chatId}/messages${suffix}`, { token });
+export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null, lastId?: number, editedSince?: string, activitySince?: string): Promise<EncryptedMessage[]> {
+  const params = [
+    beforeId ? 'before_id=' + beforeId : '',
+    topicId ? 'topic_id=' + topicId : '',
+    lastId ? 'last_id=' + lastId : '',
+    editedSince ? 'edited_since=' + encodeURIComponent(editedSince) : '',
+    activitySince ? 'activity_since=' + encodeURIComponent(activitySince) : '',
+  ].filter(Boolean).join('&');
+  const suffix = params ? '?' + params : '';
+  return request<EncryptedMessage[]>('/conversations/' + chatId + '/messages' + suffix, { token });
 }
 
 export async function sendEncryptedMessage(

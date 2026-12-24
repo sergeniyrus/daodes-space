@@ -61,6 +61,19 @@ export function displayMessageText(plaintext: string, messageType: string): stri
   return plaintext;
 }
 
+export function mergeMessagesPreservingHistory(previous: UiMessage[], incoming: UiMessage[]): UiMessage[] {
+  const merged = new Map(previous.map(message => [message.id, message]));
+  for (const message of incoming) {
+    const existing = merged.get(message.id);
+    if (message.activity_only && existing) {
+      merged.set(message.id, { ...existing, reactions: message.reactions ?? existing.reactions });
+    } else {
+      merged.set(message.id, message);
+    }
+  }
+  return [...merged.values()].sort((left, right) => left.id - right.id);
+}
+
 export function decodeMessageForDisplay(
   message: EncryptedMessage,
   keys: Map<number, Uint8Array>,
