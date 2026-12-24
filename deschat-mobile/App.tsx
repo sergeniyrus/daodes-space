@@ -2196,7 +2196,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const views = storyViewer?.source === 'channel' && selectedConversation
         ? await getChannelStoryViews(token, selectedConversation.id, story.id)
         : await getStoryViews(token, story.id);
-      const details = views.map(view => `${view.name} · ${new Date(view.viewed_at).toLocaleString('ru-RU')}`).join('\\n');
+      const details = views.map(view => `${view.name} · ${new Date(view.viewed_at).toLocaleString('ru-RU')}`).join('\n');
       Alert.alert(`Просмотры · ${views.length}`, details || 'Пока никто не посмотрел эту историю.');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить список просмотров.');
