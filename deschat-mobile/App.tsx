@@ -179,12 +179,13 @@ import {
 } from './src/storage';
 import {
   ACCENT_OPTIONS,
-  createDESPaperTheme,
   DEFAULT_THEME_PREFERENCES,
   resolveThemeColors,
   THEME_OPTIONS,
   type ThemePreferences,
 } from './src/theme';
+
+import { createDESPaperTheme } from './src/paper-theme';
 
 type AppContentProps = {
   themePreferences: ThemePreferences;
