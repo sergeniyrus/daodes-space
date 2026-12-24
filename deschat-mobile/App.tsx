@@ -795,6 +795,7 @@ export default function App() {
       setMentionQuery(null);
       setMentionUsers(await getChatMentionUsers(token, conversation.id).catch(() => []));
       setActiveTopicId(null);
+      scrollToLatestAfterUpdate.current = true;
       setMessages(decoded);
       setMessageExpiry(0);
       setViewOnceAttachments(false);
@@ -1618,6 +1619,7 @@ export default function App() {
           .map(item => item.id);
         await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
       }
+      scrollToLatestAfterUpdate.current = true;
       setDraft('');
       setReplyingTo(null);
       setEditingMessage(null);
@@ -3455,7 +3457,17 @@ export default function App() {
           </Pressable>
           <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
         </View>
-        <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
+        <ScrollView
+          ref={messagesScrollRef}
+          style={styles.messages}
+          contentContainerStyle={styles.messagesContent}
+          onContentSizeChange={() => {
+            if (scrollToLatestAfterUpdate.current) {
+              scrollToLatestAfterUpdate.current = false;
+              messagesScrollRef.current?.scrollToEnd({ animated: true });
+            }
+          }}
+        >
           {messages.length >= 50 ? (
             <Pressable style={styles.loadOlderButton} onPress={loadOlderMessages} disabled={loadingOlder}>
               <Text style={styles.backText}>{loadingOlder ? 'Загружаем…' : 'Загрузить предыдущие сообщения'}</Text>
