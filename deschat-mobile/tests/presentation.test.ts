@@ -10,6 +10,7 @@ import {
   displayMessageText,
   decodeMessageForDisplay,
   mergeMessagesPreservingHistory,
+  extractFirstHttpUrl,
 } from '../src/presentation';
 import type { EncryptedMessage } from '../src/api';
 
@@ -85,4 +86,11 @@ test('voice message payload is decoded into playable metadata', () => {
   assert.equal(decoded.voiceData?.duration, 12);
   assert.equal(decoded.voiceData?.mime_type, 'audio/mp4');
   assert.equal(decoded.voiceData?.audio_nonce, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+});
+
+
+test('link preview URL extraction ignores trailing punctuation and rejects non-URLs', () => {
+  assert.equal(extractFirstHttpUrl('Смотри: https://example.com/path?q=1).'), 'https://example.com/path?q=1');
+  assert.equal(extractFirstHttpUrl('Обычный текст без ссылки'), null);
+  assert.equal(extractFirstHttpUrl('javascript:alert(1)'), null);
 });
