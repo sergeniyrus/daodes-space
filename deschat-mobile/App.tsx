@@ -82,6 +82,8 @@ import {
   getStories,
   getStoryViews,
   deleteStory,
+  getChannelStoryViews,
+  deleteChannelStory,
   getChannelStories,
   getChannelStoryRecipientDevices,
   getChannelStoryKey,
@@ -2191,7 +2193,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const handleShowStoryViews = async (story: MessengerStory) => {
     if (!token) return;
     try {
-      const views = await getStoryViews(token, story.id);
+      const views = storyViewer?.source === 'channel' && selectedConversation
+        ? await getChannelStoryViews(token, selectedConversation.id, story.id)
+        : await getStoryViews(token, story.id);
       const details = views.map(view => `${view.name} · ${new Date(view.viewed_at).toLocaleString('ru-RU')}`).join('\\n');
       Alert.alert(`Просмотры · ${views.length}`, details || 'Пока никто не посмотрел эту историю.');
     } catch (exception) {
@@ -2206,8 +2210,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         void (async () => {
           if (!token) return;
           try {
-            await deleteStory(token, story.id);
-            setStories(previous => previous.filter(item => item.id !== story.id));
+            if (storyViewer?.source === 'channel' && selectedConversation) {
+              await deleteChannelStory(token, selectedConversation.id, story.id);
+              setChannelStories(previous => previous.filter(item => item.id !== story.id));
+            } else {
+              await deleteStory(token, story.id);
+              setStories(previous => previous.filter(item => item.id !== story.id));
+            }
             if (storyViewer?.story.id === story.id) closeStoryViewer();
             setNotice('История удалена.');
           } catch (exception) {
