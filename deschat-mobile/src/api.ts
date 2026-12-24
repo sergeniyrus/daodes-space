@@ -340,6 +340,7 @@ export async function sendEncryptedMessage(
   attachmentUploadIds?: number[],
   replyToMessageId?: number,
   topicId?: number | null,
+  expiresIn?: 60 | 3600 | 86400 | 604800,
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -352,6 +353,7 @@ export async function sendEncryptedMessage(
       ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
       ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
       ...(topicId ? { topic_id: topicId } : {}),
+      ...(expiresIn ? { expires_in: expiresIn } : {}),
     },
   });
 }
