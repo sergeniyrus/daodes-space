@@ -760,20 +760,33 @@ export async function transcribeVoiceMessage(
   fileName: string,
   mimeType: string,
 ): Promise<string> {
-  const form = new FormData();
-  form.append('audio', { uri: fileUri, name: fileName, type: mimeType } as unknown as Blob);
-  form.append('file_name', fileName);
-  const response = await fetch(`${API_BASE}/messages/${messageId}/transcribe`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
+  const localAudioFile = new ExpoFile(fileUri);
+  if (!localAudioFile.exists || !localAudioFile.size) {
+    throw new Error('Локальный аудиофайл для распознавания не найден.');
+  }
+
+  const response = await localAudioFile.upload(
+    `${API_BASE}/messages/${messageId}/transcribe`,
+    {
+      uploadType: UploadType.MULTIPART,
+      fieldName: 'audio',
+      mimeType,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      parameters: { file_name: fileName },
     },
-    body: form,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.status !== 'success') {
-    throw new Error(typeof data.message === 'string' ? data.message : 'Не удалось распознать голосовое сообщение.');
+  );
+
+  let data: Record<string, unknown> = {};
+  try {
+    data = JSON.parse(response.body) as Record<string, unknown>;
+  } catch {
+    // Preserve the HTTP status in the error below.
+  }
+  if (response.status < 200 || response.status >= 300 || data.status !== 'success') {
+    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось распознать голосовое сообщение: HTTP ${response.status}`);
   }
   return String(data.text || '').trim();
 }
