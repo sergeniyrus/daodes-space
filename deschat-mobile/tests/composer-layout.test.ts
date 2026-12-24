@@ -22,6 +22,7 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
 });
 
-test('Android conversation screen participates in keyboard resize', () => {
-  assert.match(app, /<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}>/);
+test('Android conversation screen actively avoids the soft keyboard', () => {
+  assert.match(app, /if \(screen === 'conversation' && selectedConversation\) \{\s*return \(\s*<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}>/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
 });
