@@ -18,7 +18,7 @@ async function request<T>(
   path: string,
   options: {
     token?: string;
-    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;
     headers?: Record<string, string>;
   } = {},
@@ -194,6 +194,13 @@ export type Conversation = {
   is_favorite: boolean;
   folder_id: number | null;
   current_role?: string;
+  muted_until?: string | null;
+  allow_copy_messages?: boolean;
+  allow_forward_messages?: boolean;
+  allow_admin_photo?: boolean;
+  allow_moderator_photo?: boolean;
+  allow_admin_stories?: boolean;
+  allow_moderator_stories?: boolean;
   topics?: ChatTopic[];
   participants: Array<{ id: number; name: string; nickname: string | null; avatar_url: string | null; role: string | null }>;
   latest_message: { id: number; sender_id: number; sender_name: string | null; message_type: string; key_epoch: number; created_at: string } | null;
@@ -595,6 +602,81 @@ export async function createGroupConversation(
     },
   });
   return data.chat_id;
+}
+
+export type ChatMentionUser = { id: number; name: string; nickname: string | null };
+export type ChatCall = {
+  id: number; chat_id: number; caller_id: number; callee_id: number;
+  call_type: 'audio' | 'video'; status: 'ringing' | 'accepted' | 'rejected' | 'ended' | 'missed';
+  is_caller: boolean; created_at: string;
+};
+
+export async function addChatParticipant(token: string, chatId: number, userId: number, deviceId: string, encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>): Promise<void> {
+  await request('/chats/' + chatId + '/participants', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': deviceId },
+    body: { user_id: userId, encrypted_device_keys: encryptedDeviceKeys },
+  });
+}
+export async function removeChatParticipant(token: string, chatId: number, userId: number): Promise<void> {
+  await request('/chats/' + chatId + '/participants/' + userId, { method: 'DELETE', token });
+}
+export async function updateChatParticipantRole(token: string, chatId: number, userId: number, role: 'admin' | 'moderator' | 'member'): Promise<void> {
+  await request('/chats/' + chatId + '/participants/' + userId + '/role', { method: 'PATCH', token, body: { role } });
+}
+export async function updateChatMute(token: string, chatId: number, duration: number | null): Promise<string | null> {
+  const data = await request<{ muted_until: string | null }>('/chats/' + chatId + '/mute', { method: 'POST', token, body: { duration } });
+  return data.muted_until;
+}
+export async function getChatMentionUsers(token: string, chatId: number): Promise<ChatMentionUser[]> {
+  return request<ChatMentionUser[]>('/chats/' + chatId + '/mention-users', { token });
+}
+export async function updateChatModerationSettings(token: string, chatId: number, settings: { allow_copy_messages: boolean; allow_forward_messages: boolean }): Promise<void> {
+  await request('/chats/' + chatId + '/moderation-settings', { method: 'PUT', token, body: settings });
+}
+export async function updateChannelSettings(token: string, chatId: number, settings: { allow_admin_photo: boolean; allow_moderator_photo: boolean; allow_admin_stories: boolean; allow_moderator_stories: boolean }): Promise<void> {
+  await request('/chats/' + chatId + '/channel-settings', { method: 'PUT', token, body: settings });
+}
+export async function blockContact(token: string, userId: number): Promise<void> {
+  await request('/contacts/' + userId + '/block', { method: 'POST', token, body: {} });
+}
+export async function unblockContact(token: string, userId: number): Promise<void> {
+  await request('/contacts/' + userId + '/block', { method: 'DELETE', token });
+}
+export async function getChatCallIceServers(token: string, chatId: number): Promise<{ ice_servers: Array<{ urls: string | string[]; username?: string; credential?: string }>; turn_enabled: boolean }> {
+  return request('/chats/' + chatId + '/calls/ice-servers', { token });
+}
+export async function getActiveChatCall(token: string, chatId: number): Promise<{ call: ChatCall | null }> {
+  return request('/chats/' + chatId + '/calls/active', { token });
+}
+export async function startChatCall(token: string, chatId: number, callType: 'audio' | 'video', encryptedOffer: string): Promise<{ status: string; call: ChatCall }> {
+  return request('/chats/' + chatId + '/calls', { method: 'POST', token, body: { call_type: callType, encrypted_offer: encryptedOffer } });
+}
+export async function getChatCallSignals(token: string, callId: number, afterId = 0): Promise<{ status: string; signals: Array<{ id: number; sender_id: number; signal_type: string; encrypted_payload: string | null }> }> {
+  return request('/calls/' + callId + '/signals?after_id=' + afterId, { token });
+}
+export async function sendChatCallSignal(token: string, callId: number, signalType: 'answer' | 'ice' | 'reject' | 'end', encryptedPayload?: string): Promise<void> {
+  await request('/calls/' + callId + '/signals', { method: 'POST', token, body: { signal_type: signalType, encrypted_payload: encryptedPayload ?? null } });
+}
+export async function getStoryViews(token: string, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+  return request('/stories/' + storyId + '/views', { token });
+}
+export async function deleteStory(token: string, storyId: number): Promise<void> {
+  await request('/stories/' + storyId, { method: 'DELETE', token });
+}
+export async function getChannelStoryViews(token: string, chatId: number, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+  return request('/chats/' + chatId + '/stories/' + storyId + '/views', { token });
+}
+export async function deleteChannelStory(token: string, chatId: number, storyId: number): Promise<void> {
+  await request('/chats/' + chatId + '/stories/' + storyId, { method: 'DELETE', token });
+}
+export async function updateScheduledMessage(token: string, chatId: number, scheduledId: number, payload: { message: string; nonce: string; key_epoch: number; scheduled_for: string }): Promise<void> {
+  await request('/chats/' + chatId + '/scheduled-messages/' + scheduledId, { method: 'PATCH', token, body: payload });
+}
+export async function transcribeVoiceMessage(token: string, messageId: number): Promise<{ transcript: string }> {
+  return request('/messages/' + messageId + '/transcribe', { method: 'POST', token, body: {} });
+}
+export async function reorderPinnedMessages(token: string, chatId: number, messageIds: number[]): Promise<void> {
+  await request('/conversations/' + chatId + '/pinned-messages/order', { method: 'PATCH', token, body: { message_ids: messageIds } });
 }
 
 export async function revokeDevice(

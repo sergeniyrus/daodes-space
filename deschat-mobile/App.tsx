@@ -30,6 +30,13 @@ import {
   createChatTopic,
   createMeeting,
   createGroupConversation,
+  addChatParticipant,
+  removeChatParticipant,
+  updateChatParticipantRole,
+  updateChatMute,
+  updateChatModerationSettings,
+  updateChannelSettings,
+  blockContact,
   downloadEncryptedAttachment,
   declineContactRequest,
   cancelContactRequest,
@@ -226,8 +233,25 @@ export default function App() {
   const [groupName, setGroupName] = useState('');
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [messageSearch, setMessageSearch] = useState('');
+  const [participantQuery, setParticipantQuery] = useState('');
+  const [participantCandidates, setParticipantCandidates] = useState<MessengerContact[]>([]);
+  const [mutedUntil, setMutedUntil] = useState<string | null>(null);
+  const [allowCopyMessages, setAllowCopyMessages] = useState(true);
+  const [allowForwardMessages, setAllowForwardMessages] = useState(true);
+  const [allowAdminPhoto, setAllowAdminPhoto] = useState(false);
+  const [allowModeratorPhoto, setAllowModeratorPhoto] = useState(false);
+  const [allowAdminStories, setAllowAdminStories] = useState(false);
+  const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const messageSyncAt = useRef(new Date().toISOString());
+  const visibleMessages = useMemo(() => {
+    const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
+    return query
+      ? messages.filter(message => message.plaintext.toLocaleLowerCase('ru-RU').includes(query) || message.sender.name.toLocaleLowerCase('ru-RU').includes(query))
+      : messages;
+  }, [messages, messageSearch]);
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
@@ -711,6 +735,15 @@ export default function App() {
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
       setSelectedConversation({ ...conversation, ...details.conversation, current_role: details.conversation.current_role });
+      setMutedUntil(details.conversation.muted_until ?? null);
+      setAllowCopyMessages(details.conversation.allow_copy_messages ?? true);
+      setAllowForwardMessages(details.conversation.allow_forward_messages ?? true);
+      setAllowAdminPhoto(details.conversation.allow_admin_photo ?? false);
+      setAllowModeratorPhoto(details.conversation.allow_moderator_photo ?? false);
+      setAllowAdminStories(details.conversation.allow_admin_stories ?? false);
+      setAllowModeratorStories(details.conversation.allow_moderator_stories ?? false);
+      setChatInfoOpen(false);
+      setMessageSearch('');
       setTopics(details.conversation.topics || []);
       setActiveTopicId(null);
       setMessages(decoded);
@@ -1602,6 +1635,141 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
+  };
+
+  const openChatInfo = async () => {
+    if (!token || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    try {
+      const details = await getConversation(token, selectedConversation.id);
+      setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      setMutedUntil(details.conversation.muted_until ?? null);
+      setAllowCopyMessages(details.conversation.allow_copy_messages ?? true);
+      setAllowForwardMessages(details.conversation.allow_forward_messages ?? true);
+      setAllowAdminPhoto(details.conversation.allow_admin_photo ?? false);
+      setAllowModeratorPhoto(details.conversation.allow_moderator_photo ?? false);
+      setAllowAdminStories(details.conversation.allow_admin_stories ?? false);
+      setAllowModeratorStories(details.conversation.allow_moderator_stories ?? false);
+      setParticipantCandidates([]);
+      setParticipantQuery('');
+      setChatInfoOpen(true);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить информацию о чате.');
+    } finally { setBusy(false); }
+  };
+
+  const searchChatParticipants = async () => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      const result = await getContacts(token, participantQuery.trim());
+      const current = new Set((selectedConversation?.participants || []).map(item => item.id));
+      setParticipantCandidates([...result.contacts, ...result.search_results]
+        .filter((item, index, list) => !current.has(item.id) && list.findIndex(other => other.id === item.id) === index));
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось найти участников.');
+    } finally { setBusy(false); }
+  };
+
+  const handleAddChatParticipant = async (contact: MessengerContact) => {
+    if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) { setError('Ключ чата недоступен.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const devicesByUser = await getDevicePublicKeys(token, [contact.id]);
+      const devices = (devicesByUser[String(contact.id)] || []).filter(device => Boolean(device.public_key));
+      if (!devices.length) throw new Error('У пользователя нет зарегистрированных Seed v2 устройств.');
+      const envelopes = devices.map(device => ({
+        device_id: device.id,
+        ...encryptChatKeyForDevice(chatKey, device.public_key, devicePrivateKey),
+      }));
+      await addChatParticipant(token, selectedConversation.id, contact.id, deviceId, envelopes);
+      const details = await getConversation(token, selectedConversation.id);
+      setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      setRotationRequired(Boolean(details.conversation.rotation_required));
+      setParticipantCandidates([]);
+      setParticipantQuery('');
+      await loadChatList(token);
+      setNotice(contact.name + ' добавлен(а) в чат.');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось добавить участника.');
+    } finally { setBusy(false); }
+  };
+
+  const handleRemoveChatParticipant = (participant: Conversation['participants'][number]) => {
+    if (!token || !selectedConversation) return;
+    Alert.alert('Удалить участника?', 'Для остальных участников будет обновлён ключ чата.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: () => {
+        void (async () => {
+          setBusy(true);
+          try {
+            await removeChatParticipant(token, selectedConversation.id, participant.id);
+            const details = await getConversation(token, selectedConversation.id);
+            setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+            setRotationRequired(Boolean(details.conversation.rotation_required));
+            await loadChatList(token);
+            if (details.conversation.rotation_required) await handleRotateChatKey();
+            setNotice(participant.name + ' удалён(а) из чата.');
+          } catch (exception) {
+            setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось удалить участника.');
+          } finally { setBusy(false); }
+        })();
+      } },
+    ]);
+  };
+
+  const handleChangeParticipantRole = (participant: Conversation['participants'][number]) => {
+    if (!token || !selectedConversation || selectedConversation.current_role !== 'owner') return;
+    const applyRole = async (role: 'admin' | 'moderator' | 'member') => {
+      try {
+        await updateChatParticipantRole(token, selectedConversation.id, participant.id, role);
+        const details = await getConversation(token, selectedConversation.id);
+        setSelectedConversation(previous => previous ? { ...previous, ...details.conversation } : previous);
+      } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить роль.'); }
+    };
+    Alert.alert('Роль участника', participant.name, [
+      { text: 'Администратор', onPress: () => { void applyRole('admin'); } },
+      { text: 'Модератор', onPress: () => { void applyRole('moderator'); } },
+      { text: 'Участник', onPress: () => { void applyRole('member'); } },
+      { text: 'Отмена', style: 'cancel' },
+    ]);
+  };
+
+  const handleMuteChat = async (duration: number | null) => {
+    if (!token || !selectedConversation) return;
+    try {
+      const value = await updateChatMute(token, selectedConversation.id, duration);
+      setMutedUntil(value);
+      setSelectedConversation(previous => previous ? { ...previous, muted_until: value } : previous);
+      setNotice(value ? 'Уведомления отключены до ' + new Date(value).toLocaleString('ru-RU') : 'Уведомления включены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить уведомления.'); }
+  };
+
+  const handleSaveChatModerationSettings = async () => {
+    if (!token || !selectedConversation) return;
+    try {
+      await updateChatModerationSettings(token, selectedConversation.id, {
+        allow_copy_messages: allowCopyMessages, allow_forward_messages: allowForwardMessages,
+      });
+      setNotice('Права копирования и пересылки сохранены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить настройки.'); }
+  };
+
+  const handleSaveChannelSettings = async () => {
+    if (!token || !selectedConversation) return;
+    try {
+      await updateChannelSettings(token, selectedConversation.id, {
+        allow_admin_photo: allowAdminPhoto,
+        allow_moderator_photo: allowModeratorPhoto,
+        allow_admin_stories: allowAdminStories,
+        allow_moderator_stories: allowModeratorStories,
+      });
+      setNotice('Настройки канала сохранены.');
+    } catch (exception) { setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить настройки канала.'); }
   };
 
   const openModeration = async () => {
@@ -2781,6 +2949,7 @@ export default function App() {
           <Pressable onPress={() => { setScreen('chats'); setSelectedConversation(null); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>{selectedConversation.name}</Text>
           <View style={styles.headerActions}>
+            <Pressable onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}><Text style={styles.backText}>Инфо</Text></Pressable>
             {selectedConversation.type === 'channel' ? (
               <Pressable onPress={openChannelStories}><Text style={styles.backText}>Истории канала</Text></Pressable>
             ) : null}
@@ -2799,6 +2968,76 @@ export default function App() {
             <Pressable onPress={refreshMessages}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
+        {chatInfoOpen ? (
+          <View style={styles.meetingPanel}>
+            <Text style={styles.eyebrow}>УЧАСТНИКИ И НАСТРОЙКИ</Text>
+            {selectedConversation.participants.map(participant => (
+              <View key={participant.id} style={styles.contactRow}>
+                <View style={styles.conversationCopy}>
+                  <Text style={styles.conversationName}>{participant.name}</Text>
+                  <Text style={styles.muted}>{participant.nickname ? '@' + participant.nickname : ''} · {participant.role || 'Участник'}</Text>
+                </View>
+                {participant.id !== user?.id && ['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+                  <Pressable style={styles.smallActionMuted} onPress={() => handleRemoveChatParticipant(participant)} disabled={busy}><Text style={styles.smallActionText}>Удалить</Text></Pressable>
+                ) : null}
+                {participant.id !== user?.id && selectedConversation.current_role === 'owner' ? (
+                  <Pressable style={styles.smallAction} onPress={() => handleChangeParticipantRole(participant)} disabled={busy}><Text style={styles.smallActionText}>Роль</Text></Pressable>
+                ) : null}
+              </View>
+            ))}
+            {['group', 'channel'].includes(selectedConversation.type) && ['owner', 'admin'].includes(selectedConversation.current_role || '') ? (
+              <View style={styles.groupComposer}>
+                <Text style={styles.sectionLabel}>ДОБАВИТЬ УЧАСТНИКА</Text>
+                <View style={styles.searchRow}>
+                  <TextInput value={participantQuery} onChangeText={setParticipantQuery} placeholder="Имя или никнейм" placeholderTextColor={colors.muted} style={styles.searchInput} />
+                  <Pressable style={styles.searchButton} onPress={searchChatParticipants} disabled={busy}><Text style={styles.sendButtonText}>⌕</Text></Pressable>
+                </View>
+                {participantCandidates.map(contact => (
+                  <Pressable key={contact.id} style={styles.contactRow} onPress={() => handleAddChatParticipant(contact)} disabled={busy}>
+                    <Text style={styles.conversationName}>{contact.name}</Text><Text style={styles.backText}>Добавить ›</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <Text style={styles.sectionLabel}>УВЕДОМЛЕНИЯ</Text>
+            <View style={styles.topicChips}>
+              {[60, 480, 1440, 10080, 43200].map(duration => (
+                <Pressable key={duration} style={styles.folderChip} onPress={() => handleMuteChat(duration)} disabled={busy}>
+                  <Text style={styles.folderChipText}>{duration === 60 ? '1 час' : duration === 480 ? '8 часов' : duration === 1440 ? '1 день' : duration === 10080 ? '7 дней' : '30 дней'}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.folderChip} onPress={() => handleMuteChat(null)} disabled={busy}><Text style={styles.folderChipText}>Включить</Text></Pressable>
+            </View>
+            {mutedUntil ? <Text style={styles.muted}>Отключены до {new Date(mutedUntil).toLocaleString('ru-RU')}</Text> : <Text style={styles.muted}>Уведомления включены</Text>}
+            {selectedConversation.current_role === 'owner' && ['group', 'channel'].includes(selectedConversation.type) ? (
+              <View style={styles.pollComposer}>
+                <Text style={styles.sectionLabel}>ПРАВА УЧАСТНИКОВ</Text>
+                <Pressable onPress={() => setAllowCopyMessages(value => !value)}><Text style={styles.backText}>{allowCopyMessages ? '☑' : '□'} Разрешить копирование сообщений</Text></Pressable>
+                <Pressable onPress={() => setAllowForwardMessages(value => !value)}><Text style={styles.backText}>{allowForwardMessages ? '☑' : '□'} Разрешить пересылку сообщений</Text></Pressable>
+                <Pressable style={styles.primaryButton} onPress={handleSaveChatModerationSettings}><Text style={styles.primaryButtonText}>Сохранить права</Text></Pressable>
+              </View>
+            ) : null}
+            {selectedConversation.type === 'channel' && selectedConversation.current_role === 'owner' ? (
+              <View style={styles.pollComposer}>
+                <Text style={styles.sectionLabel}>НАСТРОЙКИ КАНАЛА</Text>
+                <Pressable onPress={() => setAllowAdminPhoto(value => !value)}><Text style={styles.backText}>{allowAdminPhoto ? '☑' : '□'} Администраторам менять фото</Text></Pressable>
+                <Pressable onPress={() => setAllowModeratorPhoto(value => !value)}><Text style={styles.backText}>{allowModeratorPhoto ? '☑' : '□'} Модераторам менять фото</Text></Pressable>
+                <Pressable onPress={() => setAllowAdminStories(value => !value)}><Text style={styles.backText}>{allowAdminStories ? '☑' : '□'} Администраторам публиковать истории</Text></Pressable>
+                <Pressable onPress={() => setAllowModeratorStories(value => !value)}><Text style={styles.backText}>{allowModeratorStories ? '☑' : '□'} Модераторам публиковать истории</Text></Pressable>
+                <Pressable style={styles.primaryButton} onPress={handleSaveChannelSettings}><Text style={styles.primaryButtonText}>Сохранить канал</Text></Pressable>
+              </View>
+            ) : null}
+            {selectedConversation.type === 'personal' ? (
+              <Pressable style={styles.smallActionMuted} onPress={() => {
+                const peer = selectedConversation.participants.find(participant => participant.id !== user?.id);
+                if (peer && token) Alert.alert('Заблокировать контакт?', peer.name + ' не сможет отправлять сообщения и звонить.', [
+                  { text: 'Отмена', style: 'cancel' },
+                  { text: 'Заблокировать', style: 'destructive', onPress: () => { void blockContact(token, peer.id).then(() => setNotice('Контакт заблокирован.')).catch(exception => setError(localizedError(String(exception)))); } },
+                ]);
+              }}><Text style={styles.smallActionText}>Заблокировать контакт</Text></Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {topicPanelOpen && selectedConversation.type === 'group' ? (
           <View style={styles.topicPanel}>
             <View style={styles.topicChips}>
@@ -2866,13 +3105,17 @@ export default function App() {
             </Pressable>
           </View>
         ) : null}
+        <View style={styles.searchRow}>
+          <TextInput value={messageSearch} onChangeText={setMessageSearch} placeholder="Поиск по загруженной истории" placeholderTextColor={colors.muted} style={styles.searchInput} autoCorrect={false} />
+          <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
+        </View>
         <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
           {messages.length >= 50 ? (
             <Pressable style={styles.loadOlderButton} onPress={loadOlderMessages} disabled={loadingOlder}>
               <Text style={styles.backText}>{loadingOlder ? 'Загружаем…' : 'Загрузить предыдущие сообщения'}</Text>
             </Pressable>
           ) : null}
-          {messages.map(message => (
+          {visibleMessages.map(message => (
             <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => {
               const ownMessage = message.sender.id === user?.id;
               const canModerate = ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '');
@@ -2945,6 +3188,7 @@ export default function App() {
             </Pressable>
           ))}
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
+          {messages.length > 0 && visibleMessages.length === 0 ? <Text style={styles.muted}>Совпадений в загруженной истории нет. Загрузите предыдущие сообщения и повторите поиск.</Text> : null}
         </ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {schedulePanelOpen ? (
