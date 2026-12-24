@@ -125,6 +125,8 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   messageActionItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 8 },
   messageActionIcon: { color: colors.accent, width: 24, fontSize: 19 * textScale, textAlign: 'center' },
   messageActionText: { color: colors.text, fontSize: 14 * textScale, fontWeight: '700' },
+  forwardTargets: { maxHeight: 360, marginTop: 10 },
+  forwardTarget: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   messageActionCancel: { marginTop: 10, minHeight: 46, borderRadius: 14, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   messageActionCancelText: { color: colors.accent, fontSize: 14 * textScale, fontWeight: '900' },
   messageBubble: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 20, borderBottomLeftRadius: 7, paddingHorizontal: 15, paddingVertical: 12, shadowColor: '#000000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
