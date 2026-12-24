@@ -6,6 +6,7 @@ on:
       - main
       - feature/messenger-ux-refresh
       - feature/deschat-reliability-foundation
+      - feature/deschat-mobile-qr-login
     paths:
       - 'app/Http/Controllers/Chat*.php'
       - 'app/Http/Controllers/MessageController.php'
@@ -77,6 +78,7 @@ jobs:
           php -l tests/Feature/MessengerDeviceEnrollmentTest.php
           php -l tests/Feature/MessengerApiAuthenticationTest.php
           php -l tests/Feature/MessengerSeedLoginTest.php
+          php -l tests/Feature/PrimaryAccountQrLoginTest.php
           php -l routes/web.php
           php -l routes/api.php
           php -l config/broadcasting.php
@@ -126,6 +128,13 @@ jobs:
           mkdir -p build/test-reports
           set -o pipefail
           php artisan test --filter=Messenger --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
+
+      - name: Primary account QR login lifecycle tests
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/PrimaryAccountQrLoginTest.php 2>&1 | tee -a build/test-reports/messenger-tests.log
 
       - name: Upload sanitized messenger test log
         if: always()
