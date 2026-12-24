@@ -43,6 +43,7 @@ test('native encrypted uploads avoid React Native Blob/FormData file transport',
   assert.match(api, /temporaryFile\.upload\(url,\s*\{/);
   assert.match(api, /uploadType:\s*UploadType\.MULTIPART/);
   assert.doesNotMatch(api, /new Blob\(\[file\.encryptedBytes/);
+  assert.doesNotMatch(api, /new FormData\(/);
   assert.match(api, /keys\[\$\{index\}\]\[encrypted_key\]/);
   assert.equal((api.match(/await uploadEncryptedMultipart\(/g) || []).length, 3);
 });
