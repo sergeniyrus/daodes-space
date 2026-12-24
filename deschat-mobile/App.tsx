@@ -1929,10 +1929,10 @@ export default function App() {
         transferred += 1;
       }
       for (const item of preparedStories) {
-        await shareStoryKeyToDevice(token, deviceId, item.storyId, target.id, item.encryptedKey, item.nonce);
+        await shareStoryKeyToDevice(token, deviceId, item.storyId, target.device_uuid, item.encryptedKey, item.nonce);
       }
       for (const item of preparedChannelStories) {
-        await shareChannelStoryKeyToDevice(token, deviceId, item.chatId, item.storyId, target.id, item.encryptedKey, item.nonce);
+        await shareChannelStoryKeyToDevice(token, deviceId, item.chatId, item.storyId, target.device_uuid, item.encryptedKey, item.nonce);
       }
       setNotice('Переданы ключи ' + transferred + ' чатов, ' + preparedStories.length + ' историй и ' + preparedChannelStories.length + ' историй каналов. На целевом устройстве обновите списки.');
     } catch (exception) {
