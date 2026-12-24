@@ -2674,24 +2674,6 @@ export default function App() {
             </Pressable>
           </View>
         </ScrollView>
-              <Modal transparent animationType="fade" visible={Boolean(messageMenuFor)} onRequestClose={() => setMessageMenuFor(null)}>
-          <Pressable style={styles.messageMenuBackdrop} onPress={() => setMessageMenuFor(null)}>
-            <View style={styles.messageActionSheet}>
-              <Text style={styles.messageActionTitle}>Действия с сообщением</Text>
-              {messageMenuFor ? (
-                <>
-                  <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
-                  {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
-                  <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable>
-                  <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable>
-                  {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Пожаловаться', 'Выберите причину жалобы', [{ text: 'Спам', onPress: () => { void handleReportMessage(target, 'spam'); } }, { text: 'Оскорбления', onPress: () => { void handleReportMessage(target, 'abuse'); } }, { text: 'Травля', onPress: () => { void handleReportMessage(target, 'harassment'); } }, { text: 'Мошенничество', onPress: () => { void handleReportMessage(target, 'scam'); } }, { text: 'Неприемлемое', onPress: () => { void handleReportMessage(target, 'inappropriate'); } }, { text: 'Другое', onPress: () => { void handleReportMessage(target, 'other'); } }, { text: 'Отмена', style: 'cancel' }]); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
-                  {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
-                </>
-              ) : null}
-              <Pressable style={styles.messageActionCancel} onPress={() => setMessageMenuFor(null)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
-            </View>
-          </Pressable>
-        </Modal>
 </KeyboardAvoidingView>
     );
   }
@@ -3662,6 +3644,24 @@ export default function App() {
           onClose={() => setDirectCallOpen(false)}
         />
       ) : null}
+              <Modal transparent animationType="fade" visible={Boolean(messageMenuFor)} onRequestClose={() => setMessageMenuFor(null)}>
+          <Pressable style={styles.messageMenuBackdrop} onPress={() => setMessageMenuFor(null)}>
+            <View style={styles.messageActionSheet}>
+              <Text style={styles.messageActionTitle}>Действия с сообщением</Text>
+              {messageMenuFor ? (
+                <>
+                  <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
+                  {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
+                  <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable>
+                  <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable>
+                  {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Пожаловаться', 'Выберите причину жалобы', [{ text: 'Спам', onPress: () => { void handleReportMessage(target, 'spam'); } }, { text: 'Оскорбления', onPress: () => { void handleReportMessage(target, 'abuse'); } }, { text: 'Травля', onPress: () => { void handleReportMessage(target, 'harassment'); } }, { text: 'Мошенничество', onPress: () => { void handleReportMessage(target, 'scam'); } }, { text: 'Неприемлемое', onPress: () => { void handleReportMessage(target, 'inappropriate'); } }, { text: 'Другое', onPress: () => { void handleReportMessage(target, 'other'); } }, { text: 'Отмена', style: 'cancel' }]); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
+                  {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
+                </>
+              ) : null}
+              <Pressable style={styles.messageActionCancel} onPress={() => setMessageMenuFor(null)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
+            </View>
+          </Pressable>
+        </Modal>
 </KeyboardAvoidingView>
     );
   }
