@@ -24,7 +24,7 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
-  assert.match(styles, /compactAppBar:\s*44/);
+  assert.match(theme, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
