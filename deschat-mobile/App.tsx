@@ -3249,7 +3249,17 @@ export default function App() {
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
-      </KeyboardAvoidingView>
+            {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
+        <NativeDirectCallScreen
+          token={token || ''}
+          chatId={selectedConversation.id}
+          peerName={selectedConversation.participants.find(participant => participant.id !== user?.id)?.name || selectedConversation.name}
+          chatKey={chatKeys.get(currentEpoch) as Uint8Array}
+          visible={directCallOpen}
+          onClose={() => setDirectCallOpen(false)}
+        />
+      ) : null}
+</KeyboardAvoidingView>
     );
   }
 
@@ -3370,16 +3380,6 @@ export default function App() {
             <Text style={styles.authHint}>После создания аккаунта приложение предложит сохранить 24 слова Seed v2 и секретную фразу. Без них восстановить ключи будет невозможно.</Text>
           </View>
         </ScrollView>
-      {selectedConversation!.type === 'personal' && chatKeys.get(currentEpoch) ? (
-        <NativeDirectCallScreen
-          token={token || ''}
-          chatId={selectedConversation!.id}
-          peerName={selectedConversation!.participants.find(participant => participant.id !== user?.id)?.name || selectedConversation!.name}
-          chatKey={chatKeys.get(currentEpoch) as Uint8Array}
-          visible={directCallOpen}
-          onClose={() => setDirectCallOpen(false)}
-        />
-      ) : null}
       </KeyboardAvoidingView>
     );
   }
