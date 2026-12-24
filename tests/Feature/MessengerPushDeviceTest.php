@@ -85,7 +85,7 @@ class MessengerPushDeviceTest extends TestCase
     public function test_logout_deactivates_only_the_current_device_push_registration(): void
     {
         $user = User::factory()->create();
-        $deviceUuid = (string) \\Illuminate\\Support\\Str::uuid();
+        $deviceUuid = (string) \Illuminate\Support\Str::uuid();
         $this->createActiveMessengerDevice($user, $deviceUuid);
         DB::table('messenger_push_devices')->insert([
             'user_id' => $user->id,
