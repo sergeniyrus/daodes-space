@@ -15,7 +15,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
@@ -371,6 +371,7 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
@@ -1511,6 +1512,13 @@ export default function App() {
         return;
       }
     }
+    if (!cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для видеокружка нужен доступ к микрофону, чтобы записать звук.');
+        return;
+      }
+    }
     setError('');
     cancelVideoNoteRecording.current = false;
     setVideoNoteCameraOpen(true);
@@ -1991,6 +1999,17 @@ export default function App() {
     cancelStoryCameraRecording.current = false;
     setStoryCameraMode('picture');
     setStoryCameraOpen(true);
+  };
+
+  const handleSetStoryCameraMode = async (mode: 'picture' | 'video') => {
+    if (mode === 'video' && !cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для видеозаписи истории нужен доступ к микрофону.');
+        return;
+      }
+    }
+    setStoryCameraMode(mode);
   };
 
   const cancelStoryCamera = () => {
@@ -4070,8 +4089,8 @@ export default function App() {
             <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Pressable onPress={() => { if (!storyCameraRecording) setStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
-                <Pressable onPress={() => { if (!storyCameraRecording) setStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
+                <Pressable onPress={() => { void handleSetStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
+                <Pressable onPress={() => { void handleSetStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
               </View>
               <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: storyCameraRecording ? 24 : 46, height: storyCameraRecording ? 24 : 46, borderRadius: storyCameraRecording ? 5 : 24, backgroundColor: storyCameraRecording ? '#FF5B67' : '#42D6C5' }} />
