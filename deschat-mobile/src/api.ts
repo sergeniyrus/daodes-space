@@ -791,13 +791,13 @@ export async function transcribeVoiceMessage(
   return String(data.text || '').trim();
 }
 
-export async function getStoryViews(token: string, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+export async function getStoryViews(token: string, storyId: number): Promise<Array<{ id: number; name: string; avatar_url: string | null; viewed_at: string }>> {
   return request('/stories/' + storyId + '/views', { token });
 }
 export async function deleteStory(token: string, storyId: number): Promise<void> {
   await request('/stories/' + storyId, { method: 'DELETE', token });
 }
-export async function getChannelStoryViews(token: string, chatId: number, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
+export async function getChannelStoryViews(token: string, chatId: number, storyId: number): Promise<Array<{ id: number; name: string; viewed_at: string }>> {
   return request('/chats/' + chatId + '/stories/' + storyId + '/views', { token });
 }
 export async function deleteChannelStory(token: string, chatId: number, storyId: number): Promise<void> {

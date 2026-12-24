@@ -44,7 +44,7 @@ function InlineVideo({ uri, videoNote }: { uri: string; videoNote: boolean }) {
         nativeControls={!videoNote}
       />
       {videoNote ? (
-        <Pressable style={styles.videoNotePlayback} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={playing ? 'Приостановить видеокружок' : 'Воспроизвести видеокружок'}>
+        <Pressable style={styles.videoNotePlayback} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={playing ? 'Приостановить видеосообщение' : 'Воспроизвести видеосообщение'}>
           <Text style={styles.videoNotePlaybackText}>{playing ? 'Ⅱ' : '▶'}</Text>
         </Pressable>
       ) : null}
@@ -115,7 +115,7 @@ export default function NativeMediaMessage({
     <View style={styles.root}>
       {!uri ? (
         <Pressable onPress={() => { void open(); }} disabled={loading} style={styles.openButton}>
-          <Text style={styles.openText}>{loading ? 'Загружаем и расшифровываем…' : mediaType === 'image' ? 'Показать изображение' : mediaType === 'video' ? (videoNote ? '▶ Видеокружок' : '▶ Воспроизвести видео') : 'Открыть файл'}</Text>
+          <Text style={styles.openText}>{loading ? 'Загружаем и расшифровываем…' : mediaType === 'image' ? 'Показать изображение' : mediaType === 'video' ? (videoNote ? '▶ Видеосообщение' : '▶ Воспроизвести видео') : 'Открыть файл'}</Text>
           <Text style={styles.fileName} numberOfLines={1}>{fileName}</Text>
         </Pressable>
       ) : mediaType === 'image' ? (
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   fileName: { color: '#AAB5C8', fontSize: 11, marginTop: 4 },
   image: { width: 250, height: 250, borderRadius: 14, backgroundColor: '#10141D' },
   videoFrame: { width: 260, height: 190, borderRadius: 14, overflow: 'hidden', backgroundColor: '#050608' },
-  videoNoteFrame: { width: 220, height: 220, aspectRatio: 1, borderRadius: 110, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
+  videoNoteFrame: { width: 230, height: 230, aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
   videoNotePlayback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.12)' },
   videoNotePlaybackText: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', textShadowColor: '#000000', textShadowRadius: 8 },
   video: { width: '100%', height: '100%' },

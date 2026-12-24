@@ -25,15 +25,15 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /applyDraftFormat\('bold'\)/);
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(theme, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
-  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
-  assert.match(app, /!keyboardVisible \? <ScrollView/);
+  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
+  assert.doesNotMatch(app, /!keyboardVisible \? <ScrollView\s+horizontal\s+style=\{styles\.formatToolbar\}/);
   assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
@@ -91,12 +91,21 @@ test('stories are grouped by author and viewer navigation stays inside the selec
   assert.match(app, /handleOpenStory\(nextStory, group\.stories\)/);
   assert.match(app, /const list = storyViewerQueue\.length \? storyViewerQueue/);
   assert.match(storyViewer, /progressSegments/);
+  assert.match(storyViewer, /onShowViews/);
+  assert.match(storyViewer, /onDelete/);
+  assert.match(storyViewer, /\['❤️', '🔥', '😂', '😮', '👏', '😢'\]/);
+  assert.match(app, /getStoryViews\(token, story\.id\)/);
+  assert.match(app, /deleteStory\(token, story\.id\)/);
 });
 
 test('video notes use a clip-capable Android surface and have an explicit playback action', () => {
   assert.match(mediaMessage, /surfaceType=\{Platform\.OS === 'android' && videoNote \? 'textureView' : 'surfaceView'\}/);
   assert.match(mediaMessage, /videoNotePlayback/);
   assert.match(mediaMessage, /player\.play\(\)/);
+  assert.match(mediaMessage, /borderRadius: 16/);
+  assert.doesNotMatch(mediaMessage, /borderRadius: 110/);
+  assert.match(app, /facing=\{videoNoteCameraFacing\}/);
+  assert.match(app, /setVideoNoteCameraFacing/);
 });
 
 test('voice transcription stays inline with playback', () => {
