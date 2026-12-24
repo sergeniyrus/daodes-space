@@ -838,9 +838,10 @@ export default function App() {
     if (!token || !selectedConversation) return;
     try {
       const syncSince = messageSyncAt.current;
+      const requestStartedAt = new Date().toISOString();
       const lastLoadedId = messages.at(-1)?.id;
       const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId, lastLoadedId, syncSince, syncSince);
-      messageSyncAt.current = new Date().toISOString();
+      messageSyncAt.current = requestStartedAt;
       if (!encryptedMessages.length) return;
       const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
       setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
