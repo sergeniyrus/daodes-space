@@ -56,8 +56,9 @@ All components must define normal, pressed, focused, disabled, loading, and erro
 - Android conversation screen: `android.softwareKeyboardLayoutMode = "resize"` is the sole keyboard-resize mechanism. Do not also apply Android `KeyboardAvoidingView` height/padding to the conversation root.
 - iOS may use `KeyboardAvoidingView` with padding, with safe-area offsets accounted for exactly once.
 - Do not add a second keyboard-height listener or manual bottom translation to compensate for an already resized window.
-- Authentication screens may keep their own keyboard strategy; do not change them as a side effect of the conversation fix.
+- All Android `KeyboardAvoidingView` instances leave `behavior` undefined and rely on the same native `adjustResize` strategy; iOS retains padding.
 - Composer, send button, and final message row must remain visible above the keyboard in portrait and landscape, with gesture/navigation bars and safe areas accounted for.
+- Full-screen camera and emoji modals must apply their own safe-area insets because native modals are outside the root screen view.
 
 DESChat 1.0.10 uses one root `SafeAreaProvider` / `SafeAreaView` and removes the hardcoded status-bar top inset from the shared container. Android uses the native `adjustResize` mechanism only; iOS retains `KeyboardAvoidingView` padding. This is a code-level decision, not proof of device acceptance. Physical-device checks remain mandatory.
 
@@ -72,10 +73,11 @@ DESChat 1.0.10 uses one root `SafeAreaProvider` / `SafeAreaView` and removes the
 ## Acceptance checklist
 
 - [ ] No Telegram/Element source code or restricted assets copied into the product.
-- [ ] Dependency licenses and SDK compatibility reviewed.
+- [x] React Native Paper MIT license and SDK 57 / React Native 0.86 compatibility reviewed.
+- [ ] Remaining dependency licenses and complete device compatibility reviewed.
 - [ ] One source of truth for colors, typography, spacing, shape, and elevation.
-- [ ] Safe-area insets applied once per edge.
-- [ ] Exactly one Android keyboard-resize mechanism on conversation screen.
+- [x] Root safe-area insets applied once per edge; camera controls and emoji panel use modal-specific insets.
+- [x] Exactly one Android keyboard-resize mechanism across Android screens.
 - [ ] Composer and send control remain visible with keyboard open, including landscape.
 - [ ] Security states distinguish encrypted, unverified, blocked, and device/session problems in plain language.
-- [ ] Existing API routes, encryption formats, and key handling remain unchanged by UI migration.
+- [x] Existing API routes, encryption formats, and key handling remain unchanged by UI migration.
