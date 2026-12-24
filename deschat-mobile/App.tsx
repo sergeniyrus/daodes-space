@@ -2259,8 +2259,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         if (storyViewer.source === 'channel') void handleChannelStoryReaction(storyViewer.story, reaction);
         else void handleStoryReaction(storyViewer.story, reaction);
       }}
-      onShowViews={() => { if (storyViewer?.story.is_own) void handleShowStoryViews(storyViewer.story); }}
-      onDelete={() => { if (storyViewer?.story.is_own) handleDeleteStory(storyViewer.story); }}
+      onShowViews={() => { if (storyViewer?.story.is_own || storyViewer?.story.can_manage) void handleShowStoryViews(storyViewer.story); }}
+      onDelete={() => { if (storyViewer?.story.is_own || storyViewer?.story.can_manage) handleDeleteStory(storyViewer.story); }}
       hasPrevious={storyViewerIndex > 0}
       hasNext={storyViewerIndex >= 0 && storyViewerIndex < storyViewerList.length - 1}
       progressCount={storyViewerList.length}
