@@ -3668,7 +3668,9 @@ export default function App() {
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      // Android uses the single native adjustResize mechanism configured in app.json.
+      // Applying KeyboardAvoidingView height here would resize the same window twice.
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
