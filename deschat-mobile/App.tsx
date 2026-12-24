@@ -1878,6 +1878,22 @@ export default function App() {
     }
   };
 
+  const closeStoryViewer = () => {
+    const current = storyViewer;
+    setStoryViewer(null);
+    if (current?.uri) void FileSystem.deleteAsync(current.uri, { idempotent: true }).catch(() => undefined);
+  };
+
+  const navigateStoryViewer = (direction: -1 | 1) => {
+    if (!storyViewer) return;
+    const list = storyViewer.source === 'channel' ? channelStories : stories;
+    const index = list.findIndex(item => item.id === storyViewer.story.id);
+    const target = list[index + direction];
+    if (!target) return;
+    if (storyViewer.source === 'channel') void handleOpenChannelStory(target);
+    else void handleOpenStory(target);
+  };
+
   const openChatInfo = async () => {
     if (!token || !selectedConversation) return;
     setBusy(true);
