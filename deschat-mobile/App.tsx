@@ -3507,53 +3507,41 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
-            <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
-          </Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
-          <Pressable
-            style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
-            onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Срок жизни сообщения"
-          >
-            <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
-            onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Вложение для однократного просмотра"
-          >
-            <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]}
-            onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Отправить видео как кружок"
-          >
-            <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
-          </Pressable>
-          <TextInput
-            value={draft}
-            onChangeText={value => {
-              setDraft(value);
-              const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
-              setMentionQuery(match ? match[1].toLowerCase() : null);
-            }}
-            placeholder="Сообщение…"
-            placeholderTextColor={colors.muted}
-            style={styles.composerInput}
-            multiline
-            accessibilityLabel="Текст сообщения"
-          />
-          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.composerActions}>
+            <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
+            <Pressable style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
+              <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
+            </Pressable>
+            <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
+            <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
+            <Pressable style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]} onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)} disabled={busy || Boolean(editingMessage)} accessibilityRole="button" accessibilityLabel="Срок жизни сообщения">
+              <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
+            </Pressable>
+            <Pressable style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]} onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }} disabled={busy || Boolean(editingMessage)} accessibilityRole="button" accessibilityLabel="Вложение для однократного просмотра">
+              <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
+            </Pressable>
+            <Pressable style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]} onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }} disabled={busy || Boolean(editingMessage)} accessibilityRole="button" accessibilityLabel="Отправить видео как кружок">
+              <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
+            </Pressable>
+          </ScrollView>
+          <View style={styles.composerInputRow}>
+            <TextInput
+              value={draft}
+              onChangeText={value => {
+                setDraft(value);
+                const match = value.match(/(?:^|\\s)@([a-zA-Z0-9_]{0,32})$/);
+                setMentionQuery(match ? match[1].toLowerCase() : null);
+              }}
+              placeholder="Сообщение…"
+              placeholderTextColor={colors.muted}
+              style={styles.composerInput}
+              multiline
+              accessibilityLabel="Текст сообщения"
+              returnKeyType="default"
+              blurOnSubmit={false}
+            />
+            <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          </View>
         </View>
         {mentionQuery !== null ? (
           <View style={styles.pollComposer}>
