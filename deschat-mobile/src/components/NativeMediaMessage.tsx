@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -20,12 +20,34 @@ type Props = {
 };
 
 function InlineVideo({ uri, videoNote }: { uri: string; videoNote: boolean }) {
+  const [playing, setPlaying] = useState(false);
   const player = useVideoPlayer(uri, instance => {
     instance.loop = false;
+    instance.muted = false;
   });
+  const togglePlayback = () => {
+    if (playing) {
+      player.pause();
+      setPlaying(false);
+    } else {
+      player.play();
+      setPlaying(true);
+    }
+  };
   return (
     <View style={videoNote ? styles.videoNoteFrame : styles.videoFrame}>
-      <VideoView player={player} style={styles.video} contentFit="contain" nativeControls />
+      <VideoView
+        player={player}
+        style={styles.video}
+        contentFit={videoNote ? 'cover' : 'contain'}
+        surfaceType={Platform.OS === 'android' && videoNote ? 'textureView' : 'surfaceView'}
+        nativeControls={!videoNote}
+      />
+      {videoNote ? (
+        <Pressable style={styles.videoNotePlayback} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={playing ? 'Приостановить видеокружок' : 'Воспроизвести видеокружок'}>
+          <Text style={styles.videoNotePlaybackText}>{playing ? 'Ⅱ' : '▶'}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -116,7 +138,9 @@ const styles = StyleSheet.create({
   fileName: { color: '#AAB5C8', fontSize: 11, marginTop: 4 },
   image: { width: 250, height: 250, borderRadius: 14, backgroundColor: '#10141D' },
   videoFrame: { width: 260, height: 190, borderRadius: 14, overflow: 'hidden', backgroundColor: '#050608' },
-  videoNoteFrame: { width: 220, height: 220, borderRadius: 110, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start' },
+  videoNoteFrame: { width: 220, height: 220, aspectRatio: 1, borderRadius: 110, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
+  videoNotePlayback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.12)' },
+  videoNotePlaybackText: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', textShadowColor: '#000000', textShadowRadius: 8 },
   video: { width: '100%', height: '100%' },
   error: { color: '#FF8B8B', fontSize: 11 },
 });
