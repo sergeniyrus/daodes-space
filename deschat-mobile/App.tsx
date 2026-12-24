@@ -20,6 +20,7 @@ import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
+import QRCode from 'react-native-qrcode-svg';
 import {
   acceptContactRequest,
   approveQrLogin,
@@ -35,6 +36,8 @@ import {
   getDevicePublicKeys,
   createSeedChallenge,
   createSeedLoginChallenge,
+  createMobileQrChallenge,
+  completeMobileQrChallenge,
   completeSeedLogin,
   createSeedMigrationChallenge,
   enrollDevice,
@@ -109,6 +112,7 @@ import {
   type MessengerDevice,
   type DeviceRecoveryStatus,
   type MessengerUser,
+  type MobileQrChallenge,
   type MessengerNotification,
   type MessengerStory,
   type MessengerMeeting,
@@ -155,7 +159,7 @@ import {
   type ThemePreferences,
 } from './src/theme';
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 registerGlobals();
 
@@ -265,6 +269,7 @@ export default function App() {
   const [backupConfirmed, setBackupConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [mobileQr, setMobileQr] = useState<MobileQrChallenge | null>(null);
   const [pendingChallenge, setPendingChallenge] = useState<string | null>(null);
   const [pendingBrowserName, setPendingBrowserName] = useState('');
   const [pendingExpiresAt, setPendingExpiresAt] = useState('');
@@ -354,6 +359,61 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (screen !== 'qrLogin' || !mobileQr) return;
+    let active = true;
+    let checking = false;
+
+    const poll = async () => {
+      if (!active || checking) return;
+      checking = true;
+      try {
+        const result = await completeMobileQrChallenge(mobileQr.challenge_id, mobileQr.browser_key);
+        if (!active || result.status === 'pending') return;
+        if (result.status === 'expired') {
+          setMobileQr(null);
+          setScreen('login');
+          setError('Срок действия QR-кода истёк. Создайте новый запрос.');
+          return;
+        }
+
+        setBusy(true);
+        await saveAccessToken(result.access_token);
+        setMobileQr(null);
+        await activateSession(result.access_token, result.user);
+      } catch (exception) {
+        if (active) {
+          setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось проверить QR-вход.');
+        }
+      } finally {
+        checking = false;
+        if (active) setBusy(false);
+      }
+    };
+
+    void poll();
+    const interval = setInterval(() => { void poll(); }, 2500);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [screen, mobileQr]);
+
+  const handleStartMobileQrLogin = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const challenge = await createMobileQrChallenge();
+      setMobileQr(challenge);
+      setScreen('qrLogin');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать QR-запрос.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleLogin = async () => {
     setError('');
@@ -2045,6 +2105,28 @@ export default function App() {
     );
   }
 
+  if (screen === 'qrLogin' && mobileQr) {
+    return (
+      <View style={styles.scanScreen}>
+        <Pressable onPress={() => { setMobileQr(null); setScreen('login'); setError(''); }} style={styles.backButton}>
+          <Text style={styles.backText}>‹ Назад ко входу</Text>
+        </Pressable>
+        <View style={styles.qrLoginPanel}>
+          <Text style={styles.eyebrow}>БЕЗОПАСНЫЙ ВХОД ПО QR</Text>
+          <Text style={styles.heading}>Подтвердите вход</Text>
+          <Text style={styles.bodyText}>Откройте DAODES в браузере на устройстве, где вы уже вошли в аккаунт. Отсканируйте код и подтвердите вход именно в мобильное приложение.</Text>
+          <View style={styles.qrCodeFrame}>
+            <QRCode value={mobileQr.confirm_url} size={224} backgroundColor="#FFFFFF" color="#0B0C18" />
+          </View>
+          <Text style={styles.qrUrl} selectable>{mobileQr.confirm_url}</Text>
+          <Text style={styles.authHint}>Одноразовый запрос действует 2 минуты. Не подтверждайте QR-код, который вы не создавали.</Text>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      </View>
+    );
+  }
+
   if (busy && !user && screen === 'login') {
     return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подготавливаем защищённое подключение…</Text></View>;
   }
@@ -3018,6 +3100,9 @@ export default function App() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable style={[styles.secondaryButton, busy || !username.trim() || !password ? styles.disabledButton : null]} onPress={handleLogin} disabled={busy || !username.trim() || !password}>
             {busy ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.secondaryButtonText}>Войти по логину и паролю</Text>}
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={handleStartMobileQrLogin} disabled={busy}>
+            <Text style={styles.secondaryButtonText}>Войти через QR-код</Text>
           </Pressable>
         </View>
         <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
