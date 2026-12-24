@@ -35,8 +35,10 @@ test('Android conversation resizes when the keyboard opens', () => {
   assert.match(config, /softwareKeyboardLayoutMode.*pan/);
   assert.doesNotMatch(app, /!keyboardVisible \? <ScrollView\s+horizontal\s+style=\{styles\.formatToolbar\}/);
   assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
-  assert.match(app, /screen !== 'conversation' \|\| !selectedConversation/);
-  assert.match(app, /composerInputRef\.current\?\.focus\(\)/);
+  assert.doesNotMatch(app, /const focusTimer = setTimeout\(\(\) => composerInputRef\.current\?\.focus\(\)/);
+  assert.match(app, /scrollToLatestAfterUpdate\.current = true;[\s\S]*?setMessages\(decoded\)/);
+  assert.match(app, /messagesScrollRef\.current\?\.scrollToEnd\(\{ animated: true \}\)/);
+  assert.match(app, /onFocus=\{\(\) => \{ setKeyboardVisible\(true\); setEmojiPickerOpen\(false\); \}\}/);
   assert.match(app, /accessibilityLabel=\{recorderState\.isRecording \|\| voiceRecordingActive \? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'\}/);
   assert.match(app, /onPress=\{\(\) => \{ void handleVoiceRecording\(\); \}\}/);
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
