@@ -6,13 +6,22 @@ export function localizedError(message: string): string {
   const value = message.trim();
   if (!value) return 'Не удалось выполнить операцию. Повторите попытку.';
   if (/[А-Яа-яЁё]/.test(value)) return value;
+
   const normalized = value.toLowerCase();
-  if (normalized.includes('network request failed') || normalized.includes('network error')) return 'Нет соединения с сервером. Проверьте интернет и повторите попытку.';
+  if (
+    normalized.includes('network request failed')
+    || normalized.includes('network error')
+    || normalized.includes('failed to fetch')
+    || normalized.includes('internet connection')
+  ) return 'Нет соединения с сервером. Проверьте интернет и повторите попытку.';
   if (normalized.includes('timeout') || normalized.includes('timed out')) return 'Сервер долго не отвечает. Повторите попытку позже.';
   if (normalized.includes('unauthorized') || normalized.includes('unauthenticated')) return 'Сеанс завершён. Войдите в аккаунт снова.';
   if (normalized.includes('forbidden') || normalized.includes('permission')) return 'Недостаточно прав для выполнения этого действия.';
   if (normalized.includes('not found')) return 'Запрошенные данные не найдены.';
-  return 'Не удалось выполнить операцию. Проверьте подключение и повторите попытку.';
+
+  // Do not hide API validation/authentication failures behind a misleading
+  // "check your connection" message. Keep the server's actual response visible.
+  return value;
 }
 
 export function translateMediaType(value: string): string {
