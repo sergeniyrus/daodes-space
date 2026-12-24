@@ -238,6 +238,12 @@ class PrimaryAccountQrLoginTest extends TestCase
 
         $accessToken = $completed->json('access_token');
         $this->assertNotEmpty($accessToken);
+
+        // The browser approval above authenticates the web guard in this test
+        // process. Clear that simulated browser session before testing the
+        // separate mobile client's bearer-token request.
+        $this->app['auth']->forgetGuards();
+
         $this->withToken($accessToken)
             ->getJson('/api/messenger/v1/me')
             ->assertOk()
