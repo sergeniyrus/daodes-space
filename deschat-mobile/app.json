@@ -2,7 +2,7 @@
   "expo": {
     "name": "DAODES DESChat",
     "slug": "daodes-chat",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "daodeschat",
@@ -10,7 +10,7 @@
     "android": {
       "package": "space.daodes.chat",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/DESChat-logo.png",
         "backgroundColor": "#10131C"
@@ -31,7 +31,9 @@
         "expo-camera",
         {
           "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
-          "barcodeScannerEnabled": true
+          "barcodeScannerEnabled": true,
+          "microphonePermission": "Разрешите DAODES DESChat записывать видеоистории и видеосообщения со звуком.",
+          "recordAudioAndroid": true
         }
       ],
       [
