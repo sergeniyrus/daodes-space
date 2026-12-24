@@ -72,6 +72,7 @@ class QrLoginController extends Controller
             'browserName' => $record->browser_name ?: 'Неизвестный браузер',
             'userName' => auth()->user()->name,
             'expiresAt' => $record->expires_at,
+            'isMobileLogin' => str_contains((string) $record->browser_name, 'мобильное приложение'),
         ]);
     }
 
