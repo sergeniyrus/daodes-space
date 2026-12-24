@@ -4494,7 +4494,7 @@ export default function App() {
           <AppContent
             themePreferences={themePreferences}
             setThemePreferences={setThemePreferences}
-            systemColorScheme={systemColorScheme}
+            systemColorScheme={systemColorScheme === 'light' ? 'light' : systemColorScheme === 'dark' ? 'dark' : null}
           />
         </SafeAreaView>
       </PaperProvider>
