@@ -215,9 +215,11 @@ export type EncryptedMessage = {
   message_type: string;
   key_epoch: number;
   created_at: string;
+  expires_at?: string | null;
+  view_once?: boolean;
   reply_to_message_id: number | null;
   reactions?: Array<{ reaction: string; count: number; mine: boolean }>;
-  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number }>;
+  attachments?: Array<{ id: number; media_type: string; byte_size: number; position?: number; view_once?: boolean; viewed_by_me?: boolean }>;
 };
 
 export async function getDevices(token: string): Promise<MessengerDevice[]> {
