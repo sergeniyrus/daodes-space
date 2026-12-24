@@ -210,6 +210,11 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::post('/auth/logout', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'logout'])
             ->name('auth.logout');
 
+        // DESChat Android FCM tokens are bound to an active cryptographic device.
+        Route::post('/push/devices/status', [\App\Http\Controllers\Api\Messenger\V1\PushDeviceController::class, 'status'])->middleware('throttle:30,1')->name('push.devices.status');
+        Route::post('/push/devices', [\App\Http\Controllers\Api\Messenger\V1\PushDeviceController::class, 'store'])->middleware('throttle:10,1')->name('push.devices.store');
+        Route::delete('/push/devices', [\App\Http\Controllers\Api\Messenger\V1\PushDeviceController::class, 'destroy'])->middleware('throttle:20,1')->name('push.devices.destroy');
+
         // Full DESChat API surface (kept separate from the customer mobile API).
         // Seed v2, device enrollment and recovery.
         Route::get('/devices', [\App\Http\Controllers\Api\Messenger\V1\DeviceController::class, 'index'])->middleware('throttle:30,1')->name('devices.index');
@@ -278,7 +283,11 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::post('/conversations/{chat}/read-receipts', [\App\Http\Controllers\MessageController::class, 'readReceipts'])->whereNumber('chat')->name('messages.read-receipts');
         Route::post('/conversations/{chat}/attachments', [\App\Http\Controllers\MessageController::class, 'uploadAttachment'])->whereNumber('chat')->middleware('throttle:20,1')->name('attachments.upload');
         Route::get('/conversations/{chat}/messages/{message}/attachments/{attachment}', [\App\Http\Controllers\MessageController::class, 'downloadAttachment'])->whereNumber('chat')->whereNumber('message')->whereNumber('attachment')->name('attachments.download');
-        Route::post('/messages/{message}/transcribe', [\App\Http\Controllers\MessageController::class, 'transcribeVoice'])->whereNumber('message')->middleware('throttle:10,1')->name('messages.transcribe');
+        Route::post('/messages/{message}/transcribe', [\App\Http\Controllers\MessageController::class, 'transcribeVoice'])
+            ->whereNumber('message')
+            ->withoutMiddleware('throttle:api')
+            ->middleware('throttle:transcription')
+            ->name('messages.transcribe');
         Route::get('/messages/{message}/poll-results', [\App\Http\Controllers\MessageController::class, 'pollResults'])->whereNumber('message')->name('polls.results');
         Route::post('/messages/{message}/poll-votes', [\App\Http\Controllers\MessageController::class, 'votePoll'])->whereNumber('message')->name('polls.vote');
         Route::post('/messages/{message}/poll-close', [\App\Http\Controllers\MessageController::class, 'closePoll'])->whereNumber('message')->name('polls.close');

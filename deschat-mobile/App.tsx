@@ -18,6 +18,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import * as Notifications from 'expo-notifications';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
@@ -71,6 +72,8 @@ import {
   getDevices,
   getDeviceRecoveryStatus,
   getMe,
+  registerMessengerPushDevice,
+  unregisterMessengerPushDevice,
   getMessages,
   getMeetings,
   getModerationReports,
@@ -168,6 +171,7 @@ import {
 import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
+import { addMessengerPushTokenListener, getMessengerDevicePushToken } from './src/push';
 import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import StoryViewer from './src/components/StoryViewer';
@@ -408,6 +412,36 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   useEffect(() => {
+    if (screen !== 'chats' || !token || !deviceId || Platform.OS !== 'android') return;
+    let active = true;
+
+    const registerToken = async (pushToken: string) => {
+      if (!active) return;
+      try {
+        await registerMessengerPushDevice(token, deviceId, pushToken, 'DAODES DESChat · Android');
+      } catch (exception) {
+        if (active) console.warn('DESChat push registration failed:', exception instanceof Error ? exception.message : 'unknown error');
+      }
+    };
+
+    void getMessengerDevicePushToken().then(pushToken => {
+      if (pushToken) return registerToken(pushToken);
+      return undefined;
+    }).catch(exception => {
+      if (active) console.warn('DESChat push setup failed:', exception instanceof Error ? exception.message : 'unknown error');
+    });
+
+    const tokenListener = addMessengerPushTokenListener(pushToken => {
+      void registerToken(pushToken);
+    });
+
+    return () => {
+      active = false;
+      tokenListener.remove();
+    };
+  }, [screen, token, deviceId]);
+
+  useEffect(() => {
     if (screen !== 'chats' || !token || !deviceId) return;
     let active = true;
     void getStories(token, deviceId).then(result => {
@@ -626,7 +660,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (!token) return;
     setBusy(true);
     try {
-      await logout(token);
+      if (deviceId) await unregisterMessengerPushDevice(token, deviceId);
+    } catch {
+      // The authenticated logout endpoint also deactivates this device's push token.
+    }
+    try {
+      await logout(token, deviceId ?? undefined);
     } catch {
       // Local logout still completes when the network is unavailable.
     } finally {
@@ -909,6 +948,44 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!token || screen !== 'chats') return;
+    let active = true;
+
+    const openFromNotification = async (response: Notifications.NotificationResponse) => {
+      const data = response.notification.request.content.data as { chat_id?: string | number };
+      const chatId = Number(data.chat_id);
+      if (!Number.isInteger(chatId) || chatId <= 0) return;
+
+      try {
+        let conversation = conversations.find(item => item.id === chatId);
+        if (!conversation) {
+          const latest = await getConversations(token);
+          if (!active) return;
+          setConversations(latest);
+          conversation = latest.find(item => item.id === chatId);
+        }
+        if (active && conversation) await openConversation(conversation);
+      } catch (exception) {
+        if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть чат из уведомления.');
+      } finally {
+        await Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+      }
+    };
+
+    void Notifications.getLastNotificationResponseAsync().then(response => {
+      if (active && response) void openFromNotification(response);
+    });
+    const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
+      void openFromNotification(response);
+    });
+
+    return () => {
+      active = false;
+      responseListener.remove();
+    };
+  }, [screen, token, conversations]);
 
   const refreshRecoveryStatus = async () => {
     if (!token || !deviceId) return;

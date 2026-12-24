@@ -46,3 +46,5 @@ public/img/svg
 
 # Temporary AI patch files
 /storage/ai_patch_*
+# Firebase Android client config (public identifiers, kept local per environment)
+deschat-mobile/google-services.json

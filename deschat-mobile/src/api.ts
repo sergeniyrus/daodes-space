@@ -102,15 +102,42 @@ export async function completeMobileQrChallenge(
   });
 }
 
+export async function registerMessengerPushDevice(
+  token: string,
+  deviceUuid: string,
+  pushToken: string,
+  deviceName: string,
+): Promise<void> {
+  await request('/push/devices', {
+    method: 'POST',
+    token,
+    body: {
+      device_uuid: deviceUuid,
+      token: pushToken,
+      platform: 'android',
+      device_name: deviceName,
+    },
+  });
+}
+
+export async function unregisterMessengerPushDevice(token: string, deviceUuid: string): Promise<void> {
+  await request('/push/devices', {
+    method: 'DELETE',
+    token,
+    body: { device_uuid: deviceUuid },
+  });
+}
+
 export async function getMe(token: string): Promise<MessengerUser> {
   const data = await request<{ user: MessengerUser }>('/me', { token });
   return data.user;
 }
 
-export async function logout(token: string): Promise<void> {
+export async function logout(token: string, deviceId?: string): Promise<void> {
   await request<{ status: string }>('/auth/logout', {
     method: 'POST',
     token,
+    headers: deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {},
   });
 }
 
