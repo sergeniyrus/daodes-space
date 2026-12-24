@@ -1,6 +1,11 @@
 import type { EncryptedMessage } from './api';
 
-export type UiMessage = EncryptedMessage & { plaintext: string; pollData?: { question: string; options: Array<{ id: number; text: string }> }; attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string } };
+export type UiMessage = EncryptedMessage & {
+  plaintext: string;
+  pollData?: { question: string; options: Array<{ id: number; text: string }> };
+  attachmentData?: { file_nonce: string; file_name: string; media_type: string; mime_type: string };
+  voiceData?: { audio_nonce: string; duration: number; mime_type: string };
+};
 
 export function localizedError(message: string): string {
   const value = message.trim();
@@ -83,6 +88,7 @@ export function decodeMessageForDisplay(
   let plaintext = '';
   let pollData: UiMessage['pollData'];
   let attachmentData: UiMessage['attachmentData'];
+  let voiceData: UiMessage['voiceData'];
   if (!message.activity_only && message.message) {
     const key = keys.get(Number(message.key_epoch) || 1);
     if (!key) {
@@ -90,7 +96,17 @@ export function decodeMessageForDisplay(
     } else {
       try {
         plaintext = decrypt(message.message, key);
-        if (message.message_type === 'poll') {
+        if (message.message_type === 'voice') {
+          const payload = JSON.parse(plaintext);
+          if (payload?.type === 'voice' && payload.audio_nonce) {
+            voiceData = {
+              audio_nonce: String(payload.audio_nonce),
+              duration: Math.max(0, Number(payload.duration) || 0),
+              mime_type: String(payload.mime_type || 'audio/mp4'),
+            };
+            plaintext = 'Голосовое сообщение';
+          }
+        } else if (message.message_type === 'poll') {
           const payload = JSON.parse(plaintext);
           if (payload?.type === 'poll' && Array.isArray(payload.options)) {
             pollData = {
@@ -121,6 +137,6 @@ export function decodeMessageForDisplay(
       }
     }
   }
-  return { ...message, plaintext, pollData, attachmentData };
+  return { ...message, plaintext, pollData, attachmentData, voiceData };
 }
 
