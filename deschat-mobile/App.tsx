@@ -2218,6 +2218,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       }}
       hasPrevious={storyViewerIndex > 0}
       hasNext={storyViewerIndex >= 0 && storyViewerIndex < storyViewerList.length - 1}
+      progressCount={storyViewerList.length}
+      progressIndex={storyViewerIndex}
     />
   );
 
