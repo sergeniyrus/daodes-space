@@ -2587,7 +2587,14 @@ export default function App() {
       if (!saved) throw new Error('Не удалось создать чат «Сохранённое».');
 
       const keyData = await getChatKey(token, saved.id, deviceId);
-      targetKeys = decryptChatKeyEnvelopes(keyData.key_epochs, devicePrivateKey, accountSecret ?? undefined);
+      const savedEpochs = keyData.key_epochs.length ? keyData.key_epochs : [{
+        key_epoch: keyData.key_epoch,
+        encrypted_key: keyData.encrypted_key,
+        nonce: keyData.nonce,
+        initiator_public_key: keyData.initiator_public_key,
+        key_scope: keyData.key_scope,
+      }];
+      targetKeys = decryptChatKeyEnvelopes(savedEpochs, devicePrivateKey, accountSecret ?? undefined);
       const targetEpoch = Number(keyData.key_epoch) || 1;
       const targetKey = targetKeys.get(targetEpoch);
       if (!targetKey) throw new Error('Не удалось получить ключ «Сохранённого» на этом устройстве.');
