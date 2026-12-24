@@ -71,6 +71,8 @@ import {
   getDevices,
   getDeviceRecoveryStatus,
   getMe,
+  registerMessengerPushDevice,
+  unregisterMessengerPushDevice,
   getMessages,
   getMeetings,
   getModerationReports,
@@ -168,6 +170,7 @@ import {
 import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
+import { addMessengerPushTokenListener, getMessengerDevicePushToken } from './src/push';
 import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import StoryViewer from './src/components/StoryViewer';
@@ -408,6 +411,36 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   useEffect(() => {
+    if (screen !== 'chats' || !token || !deviceId || Platform.OS !== 'android') return;
+    let active = true;
+
+    const registerToken = async (pushToken: string) => {
+      if (!active) return;
+      try {
+        await registerMessengerPushDevice(token, deviceId, pushToken, 'DAODES DESChat · Android');
+      } catch (exception) {
+        if (active) console.warn('DESChat push registration failed:', exception instanceof Error ? exception.message : 'unknown error');
+      }
+    };
+
+    void getMessengerDevicePushToken().then(pushToken => {
+      if (pushToken) return registerToken(pushToken);
+      return undefined;
+    }).catch(exception => {
+      if (active) console.warn('DESChat push setup failed:', exception instanceof Error ? exception.message : 'unknown error');
+    });
+
+    const tokenListener = addMessengerPushTokenListener(pushToken => {
+      void registerToken(pushToken);
+    });
+
+    return () => {
+      active = false;
+      tokenListener.remove();
+    };
+  }, [screen, token, deviceId]);
+
+  useEffect(() => {
     if (screen !== 'chats' || !token || !deviceId) return;
     let active = true;
     void getStories(token, deviceId).then(result => {
@@ -626,6 +659,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (!token) return;
     setBusy(true);
     try {
+      if (deviceId) await unregisterMessengerPushDevice(token, deviceId);
       await logout(token);
     } catch {
       // Local logout still completes when the network is unavailable.
