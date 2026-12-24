@@ -1,0 +1,58 @@
+=== Mobile TypeScript ===
+
+> deschat-mobile@1.0.0 typecheck
+> tsc --noEmit
+
+RESULT=0
+=== Mobile crypto tests ===
+
+> deschat-mobile@1.0.0 test:crypto
+> tsx --test tests/*.test.ts
+
+✔ web and native LiveKit clients encode the same 32-byte chat key as a PBKDF2 string (0.724006ms)
+✔ localizedError maps common transport and authorization failures (1.040454ms)
+✔ media and moderation labels stay localized (0.272108ms)
+✔ displayMessageText preserves ordinary text and labels attachment payloads (0.143509ms)
+✔ message presentation never fabricates a missing historical key (0.175089ms)
+✔ BIP-39 PBKDF2 matches the published TREZOR seed vector (20.261136ms)
+✔ DAODES Seed v2 derives the same account key for the same recovery material (33.683862ms)
+✔ DAODES Seed v2 enforces six distinct BIP-39 recovery words (0.403308ms)
+✔ QR Seed v2 transfer is decryptable only by the browser ephemeral key (5.47523ms)
+✔ DESChat default theme is Midnight with the DAODES Cyan accent (0.723816ms)
+✔ System theme follows the platform color scheme (0.096939ms)
+✔ all supported accent palettes resolve to a visible accent (0.306218ms)
+✔ invalid saved preferences fall back to safe defaults (0.627827ms)
+✔ density and text-size scales are stable (0.13646ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 180.874601
+RESULT=0
+=== QR lifecycle tests ===
+
+
+
+
+
+
+
+   WARN  Tests\Feature\PrimaryAccountQrLoginTest
+  ! primary login page offers qr sign in → file_get_contents(/home/serg… 0.26s  
+  ! qr challenge is created and bound to browser secret → file_get_cont… 0.03s  
+  ! qr status rejects missing or invalid browser secret → file_get_cont… 0.03s  
+  ! authenticated user can approve and complete qr login only once → fi… 0.04s  
+  ! primary qr login respects disabled remember preference → file_get_c… 0.03s  
+  ! expired qr challenge cannot be confirmed → file_get_contents(/home/… 0.03s  
+  ! approved qr challenge transitions to expired after deadline → file_… 0.03s  
+  ! mobile qr challenge is created and bound to mobile browser secret →… 0.02s  
+  ! mobile qr login requires approval and issues a single messenger tok… 0.03s  
+  ! mobile qr login rejects invalid browser secret and expired challeng… 0.02s  
+
+  Tests:    10 warnings (81 assertions)
+  Duration: 0.54s
+
+RESULT=0
