@@ -3389,28 +3389,7 @@ export default function App() {
             </Pressable>
           ) : null}
           {visibleMessages.map(message => (
-            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => {
-              const ownMessage = message.sender.id === user?.id;
-              const canModerate = ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '');
-              const actions: Array<{ text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }> = [
-                { text: 'Ответить', onPress: () => { setEditingMessage(null); setReplyingTo(message); } },
-              ];
-              if (ownMessage && message.message) actions.push({ text: 'Редактировать', onPress: () => handleEditMessage(message) });
-              if (ownMessage || canModerate) actions.push({ text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(message); } });
-              if (!ownMessage && ['group', 'channel'].includes(selectedConversation.type)) {
-                actions.push({ text: 'Пожаловаться', style: 'destructive', onPress: () => Alert.alert('Отправить жалобу?', 'Расшифрованный текст этого сообщения будет передан модераторам чата.', [
-                  { text: 'Спам', onPress: () => { void handleReportMessage(message, 'spam'); } },
-                  { text: 'Оскорбления', onPress: () => { void handleReportMessage(message, 'abuse'); } },
-                  { text: 'Домогательства', onPress: () => { void handleReportMessage(message, 'harassment'); } },
-                  { text: 'Мошенничество', onPress: () => { void handleReportMessage(message, 'scam'); } },
-                  { text: 'Неприемлемое', onPress: () => { void handleReportMessage(message, 'inappropriate'); } },
-                  { text: 'Другое', onPress: () => { void handleReportMessage(message, 'other'); } },
-                  { text: 'Отмена', style: 'cancel' },
-                ]) });
-              }
-              actions.push({ text: 'Отмена', style: 'cancel' });
-              Alert.alert('Сообщение', 'Выберите действие', actions);
-            }}>
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => setMessageMenuFor(message)}>
               {message.reply_to_message_id ? (() => {
                 const parent = messages.find(item => item.id === message.reply_to_message_id);
                 return (
