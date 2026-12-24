@@ -28,5 +28,11 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        // Keep explicit voice transcription independent from chat polling limits.
+        RateLimiter::for('transcription', function (Request $request) {
+            return Limit::perMinute(20)
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 }
