@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   image: { width: 250, height: 250, borderRadius: 14, backgroundColor: '#10141D' },
   videoFrame: { width: 260, height: 190, borderRadius: 14, overflow: 'hidden', backgroundColor: '#050608' },
   videoNoteFrame: { width: 220, height: 220, aspectRatio: 1, borderRadius: 110, overflow: 'hidden', backgroundColor: '#050608', alignSelf: 'flex-start', position: 'relative' },
-  videoNotePlayback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.12)' },
+  videoNotePlayback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.12)' },
   videoNotePlaybackText: { color: '#FFFFFF', fontSize: 34, fontWeight: '900', textShadowColor: '#000000', textShadowRadius: 8 },
   video: { width: '100%', height: '100%' },
   error: { color: '#FF8B8B', fontSize: 11 },
