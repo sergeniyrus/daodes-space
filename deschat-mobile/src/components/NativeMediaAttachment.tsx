@@ -2,9 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, Text, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as FileSystem from 'expo-file-system/legacy';
-import nacl from 'tweetnacl';
 import { downloadEncryptedAttachment } from '../api';
-import { decodeBase64, encodeBase64, decryptAttachmentBytes } from '../crypto';
+import { encodeBase64, decryptAttachmentBytes } from '../crypto';
 
 type Props = {
   token: string;
