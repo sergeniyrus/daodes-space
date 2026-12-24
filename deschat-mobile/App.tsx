@@ -32,6 +32,7 @@ import {
   createGroupConversation,
   downloadEncryptedAttachment,
   declineContactRequest,
+  cancelContactRequest,
   getContacts,
   getDevicePublicKeys,
   createSeedChallenge,
@@ -708,7 +709,7 @@ export default function App() {
       setChatKeys(keys);
       setCurrentEpoch(epoch);
       setRotationRequired(Boolean(details.conversation.rotation_required));
-      setSelectedConversation({ ...conversation, current_role: details.conversation.current_role });
+      setSelectedConversation({ ...conversation, ...details.conversation, current_role: details.conversation.current_role });
       setTopics(details.conversation.topics || []);
       setActiveTopicId(null);
       setMessages(decoded);
@@ -2694,6 +2695,31 @@ export default function App() {
               <Pressable style={styles.smallActionMuted} onPress={async () => { if (token) { await declineContactRequest(token, item.id); await refreshContacts(contactQuery); } }}><Text style={styles.smallActionText}>×</Text></Pressable>
             </View>
           ))}
+          {contacts?.outgoing_requests.length ? <Text style={styles.sectionLabel}>ОТПРАВЛЕННЫЕ ЗАЯВКИ</Text> : null}
+          {contacts?.outgoing_requests.map(item => (
+            <View key={item.id} style={styles.contactRow}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{item.name.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.conversationCopy}>
+                <Text style={styles.conversationName}>{item.name}</Text>
+                <Text style={styles.muted}>{item.nickname ? '@' + item.nickname : 'Ожидает подтверждения'}</Text>
+                <Text style={styles.muted}>Отправлено {new Date(item.created_at).toLocaleDateString('ru-RU')}</Text>
+              </View>
+              <Pressable style={styles.smallActionMuted} disabled={busy} onPress={async () => {
+                if (!token) return;
+                setBusy(true);
+                setError('');
+                try {
+                  await cancelContactRequest(token, item.id);
+                  await refreshContacts(contactQuery);
+                  setNotice('Заявка пользователю ' + item.name + ' отозвана.');
+                } catch (exception) {
+                  setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отозвать заявку.');
+                } finally {
+                  setBusy(false);
+                }
+              }}><Text style={styles.smallActionText}>Отозвать</Text></Pressable>
+            </View>
+          ))}
           {contacts?.contacts.length ? <Text style={styles.sectionLabel}>МОИ КОНТАКТЫ</Text> : null}
           {contacts?.contacts.map(contact => (
             <Pressable key={contact.id} style={styles.contactRow} onPress={() => groupMode ? toggleGroupUser(contact.id) : openContactConversation(contact)}>
@@ -2716,7 +2742,7 @@ export default function App() {
               <Pressable style={styles.smallAction} onPress={() => handleSendContactRequest(contact)}><Text style={styles.smallActionText}>Добавить</Text></Pressable>
             </View>
           ))}
-          {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
+          {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.outgoing_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
         </ScrollView>
         <MainTabBar
         screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}

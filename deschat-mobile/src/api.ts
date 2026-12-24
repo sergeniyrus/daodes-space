@@ -386,6 +386,10 @@ export async function declineContactRequest(token: string, requestId: number): P
   await request(`/contacts/requests/${requestId}/decline`, { method: 'POST', token, body: {} });
 }
 
+export async function cancelContactRequest(token: string, requestId: number): Promise<void> {
+  await request(`/contacts/requests/${requestId}`, { method: 'DELETE', token });
+}
+
 export type DevicePublicKey = {
   id: number;
   user_id: number;

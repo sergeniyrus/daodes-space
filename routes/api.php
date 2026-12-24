@@ -242,6 +242,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::post('/contacts/{user}/requests', [\App\Http\Controllers\ChatContactsController::class, 'sendRequest'])->name('contacts.requests.store');
         Route::post('/contacts/requests/{contactRequest}/accept', [\App\Http\Controllers\ChatContactsController::class, 'acceptRequest'])->whereNumber('contactRequest')->name('contacts.requests.accept');
         Route::post('/contacts/requests/{contactRequest}/decline', [\App\Http\Controllers\ChatContactsController::class, 'declineRequest'])->whereNumber('contactRequest')->name('contacts.requests.decline');
+        Route::delete('/contacts/requests/{contactRequest}', [\App\Http\Controllers\ChatContactsController::class, 'cancelOutgoingRequest'])->whereNumber('contactRequest')->name('contacts.requests.cancel');
         Route::delete('/contacts/{user}', [\App\Http\Controllers\ChatContactsController::class, 'destroy'])->name('contacts.destroy');
         Route::post('/contacts/{user}/block', [\App\Http\Controllers\ChatContactsController::class, 'block'])->name('contacts.block');
         Route::delete('/contacts/{user}/block', [\App\Http\Controllers\ChatContactsController::class, 'unblock'])->name('contacts.unblock');

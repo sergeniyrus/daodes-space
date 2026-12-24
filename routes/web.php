@@ -589,6 +589,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/contacts/{user}/requests', [ChatContactsController::class, 'sendRequest'])->name('contacts.requests.store');
     Route::post('/contacts/requests/{contactRequest}/accept', [ChatContactsController::class, 'acceptRequest'])->name('contacts.requests.accept');
     Route::post('/contacts/requests/{contactRequest}/decline', [ChatContactsController::class, 'declineRequest'])->name('contacts.requests.decline');
+    Route::delete('/contacts/requests/{contactRequest}', [ChatContactsController::class, 'cancelOutgoingRequest'])->whereNumber('contactRequest')->name('contacts.requests.cancel');
     Route::delete('/contacts/{user}', [ChatContactsController::class, 'destroy'])->name('contacts.destroy');
     Route::post('/contacts/{user}/block', [ChatContactsController::class, 'block'])->name('contacts.block');
     Route::delete('/contacts/{user}/block', [ChatContactsController::class, 'unblock'])->name('contacts.unblock');

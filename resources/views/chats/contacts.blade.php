@@ -165,6 +165,13 @@
                         <strong>{{ $item->name }}</strong>
                         <small>{{ $item->nickname ? '@' . $item->nickname : 'Ожидает подтверждения' }}</small>
                     </div>
+                    <div class="daodes-contact-actions">
+                        <form method="POST" action="{{ route('contacts.requests.cancel', $item->id) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="danger">Отозвать</button>
+                        </form>
+                    </div>
                 </article>
             @empty
                 <p class="daodes-contact-empty">Нет ожидающих заявок.</p>

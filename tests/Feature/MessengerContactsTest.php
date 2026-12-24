@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class MessengerContactsTest extends TestCase
@@ -160,6 +161,38 @@ class MessengerContactsTest extends TestCase
         $this->actingAs($bob)
             ->withHeader('X-DAODES-DEVICE-ID', $bobDevice['device_id'])
             ->getJson("/stories/{$storyId}/key")
+            ->assertNotFound();
+    }
+
+    public function test_api_lists_outgoing_contact_requests_and_allows_only_sender_to_cancel(): void
+    {
+        $alice = $this->createUser();
+        $bob = $this->createUser();
+        $requestId = DB::table('chat_contact_requests')->insertGetId([
+            'sender_id' => $alice->id,
+            'recipient_id' => $bob->id,
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($alice, ['messenger:access']);
+        $this->getJson('/api/messenger/v1/contacts')
+            ->assertOk()
+            ->assertJsonPath('outgoing_requests.0.id', $requestId)
+            ->assertJsonPath('outgoing_requests.0.user_id', $bob->id)
+            ->assertJsonPath('outgoing_requests.0.name', $bob->name);
+
+        $this->deleteJson("/api/messenger/v1/contacts/requests/{$requestId}")
+            ->assertOk();
+
+        $this->assertDatabaseHas('chat_contact_requests', [
+            'id' => $requestId,
+            'status' => 'cancelled',
+        ]);
+
+        Sanctum::actingAs($bob, ['messenger:access']);
+        $this->deleteJson("/api/messenger/v1/contacts/requests/{$requestId}")
             ->assertNotFound();
     }
 
