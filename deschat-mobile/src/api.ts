@@ -341,6 +341,7 @@ export async function sendEncryptedMessage(
   replyToMessageId?: number,
   topicId?: number | null,
   expiresIn?: 60 | 3600 | 86400 | 604800,
+  viewOnce = false,
 ): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
   return request(`/conversations/${chatId}/messages`, {
     method: 'POST',
@@ -354,6 +355,7 @@ export async function sendEncryptedMessage(
       ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
       ...(topicId ? { topic_id: topicId } : {}),
       ...(expiresIn ? { expires_in: expiresIn } : {}),
+      ...(viewOnce ? { view_once: true } : {}),
     },
   });
 }
