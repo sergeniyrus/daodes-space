@@ -163,7 +163,7 @@ import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
-import NativeMediaAttachment from './src/components/NativeMediaAttachment';
+import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -3720,7 +3720,7 @@ export default function App() {
                   chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
                 />
               ) : message.attachmentData && ['image', 'video'].includes(message.attachmentData.media_type) && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
-                <NativeMediaAttachment
+                <NativeMediaMessage
                   token={token || ''}
                   chatId={selectedConversation.id}
                   messageId={message.id}
