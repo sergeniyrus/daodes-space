@@ -155,6 +155,7 @@ import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { parseBrowserLoginQr } from './src/qr';
+import { loadEncryptedDraft, saveEncryptedDraft } from './src/drafts';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
@@ -292,6 +293,7 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftLoadedContext, setDraftLoadedContext] = useState<string | null>(null);
   const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
@@ -329,8 +331,51 @@ export default function App() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
+  const draftContextKey = selectedConversation && user
+    ? `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}:${currentEpoch}`
+    : null;
+
+  useEffect(() => {
+    if (screen !== 'conversation' || !selectedConversation || !user?.id) {
+      setDraftLoadedContext(null);
+      return;
+    }
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) return;
+    const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}:${currentEpoch}`;
+    let active = true;
+    setDraftLoadedContext(null);
+    void loadEncryptedDraft(user.id, selectedConversation.id, activeTopicId, chatKey).then(value => {
+      if (active) {
+        setDraft(value);
+        setDraftLoadedContext(contextKey);
+      }
+    });
+    return () => {
+      active = false;
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, chatKey);
+    };
+  }, [screen, selectedConversation?.id, activeTopicId, currentEpoch, chatKeys, user?.id]);
+
+  useEffect(() => {
+    if (
+      screen !== 'conversation'
+      || !selectedConversation
+      || !user?.id
+      || !draftContextKey
+      || draftLoadedContext !== draftContextKey
+    ) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) return;
+    const timer = setTimeout(() => {
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, chatKey);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, currentEpoch, chatKeys, user?.id]);
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
     const next = { ...themePreferences, ...patch };
