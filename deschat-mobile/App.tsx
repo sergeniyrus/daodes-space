@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
   useColorScheme,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -27,6 +28,8 @@ import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
 import { IconButton, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardChatScrollView, KeyboardProvider, KeyboardStickyView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
+import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
@@ -309,7 +312,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [allowAdminStories, setAllowAdminStories] = useState(false);
   const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
-  const messagesScrollRef = useRef<ScrollView>(null);
+  const messagesScrollRef = useRef<KeyboardChatScrollViewRef>(null);
+  const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
   const visibleMessages = useMemo(() => {
@@ -3746,8 +3750,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      // Android adjustPan + KeyboardAvoidingView height keeps the composer above the keyboard.
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={styles.container}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
@@ -3928,8 +3931,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           </Pressable>
           <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
         </View>
-        <ScrollView
+        <KeyboardChatScrollView
           ref={messagesScrollRef}
+          keyboardLiftBehavior="whenAtEnd"
+          offset={Math.max(0, insets.bottom - 4)}
+          extraContentPadding={composerExtraContentPadding}
           style={styles.messages}
           contentContainerStyle={styles.messagesContent}
           onContentSizeChange={() => {
@@ -4035,7 +4041,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           ))}
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
           {messages.length > 0 && visibleMessages.length === 0 ? <Text style={styles.muted}>Совпадений в загруженной истории нет. Загрузите предыдущие сообщения и повторите поиск.</Text> : null}
-        </ScrollView>
+        </KeyboardChatScrollView>
+        <KeyboardStickyView offset={{ opened: Math.max(0, insets.bottom - 4) }}>
+          <View style={{ backgroundColor: colors.background, flexShrink: 0 }}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {schedulePanelOpen ? (
           <View style={styles.pollComposer}>
@@ -4167,6 +4175,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             placeholder="Сообщение…"
             placeholderTextColor={colors.muted}
             style={styles.composerInput}
+            onLayout={(event: LayoutChangeEvent) => {
+              composerExtraContentPadding.value = withTiming(Math.max(event.nativeEvent.layout.height - 46, 0), { duration: 180 });
+            }}
             multiline
             blurOnSubmit={false}
             returnKeyType="default"
@@ -4294,7 +4305,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             ) : null}
           </View>
         ) : null}
-            {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
+          </View>
+        </KeyboardStickyView>
+        {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
         <NativeDirectCallScreen
           token={token || ''}
           chatId={selectedConversation.id}
@@ -4368,7 +4381,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             </View>
           </Pressable>
         </Modal>
-</KeyboardAvoidingView>
+</View>
     );
   }
 
@@ -4569,6 +4582,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
       <PaperProvider theme={paperTheme}>
         <SafeAreaView
           edges={['top', 'right', 'bottom', 'left']}
@@ -4581,6 +4595,7 @@ export default function App() {
           />
         </SafeAreaView>
       </PaperProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
