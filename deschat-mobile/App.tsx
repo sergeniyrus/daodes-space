@@ -2637,7 +2637,7 @@ export default function App() {
 
   if (screen === 'seedLogin') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
             <Text style={styles.backText}>‹ Способы входа</Text>
@@ -3219,7 +3219,7 @@ export default function App() {
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
