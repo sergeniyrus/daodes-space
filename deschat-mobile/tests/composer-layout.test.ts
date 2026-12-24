@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8');
+
+test('mobile chat composer keeps tools separate from the message input row', () => {
+  assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
+  assert.match(app, /<View style=\{styles\.composerInputRow\}>\s*<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?<\/TextInput>\s*<Pressable style=\{styles\.sendButton\}/);
+  assert.match(styles, /composer:\s*\{\s*flexDirection:\s*'column'/);
+  assert.match(styles, /composerInputRow:\s*\{\s*flexDirection:\s*'row'/);
+  assert.match(styles, /sendButton:\s*\{[^}]*flexShrink:\s*0/);
+});
+
+test('Android conversation screen participates in keyboard resize', () => {
+  assert.match(app, /<KeyboardAvoidingView style=\{styles\.container\} behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}>/);
+});
