@@ -14,6 +14,8 @@ type Props = {
   onReact: () => void;
   hasPrevious: boolean;
   hasNext: boolean;
+  progressCount: number;
+  progressIndex: number;
 };
 
 function StoryVideo({ uri }: { uri: string }) {
@@ -25,7 +27,7 @@ function StoryVideo({ uri }: { uri: string }) {
 }
 
 export default function StoryViewer({
-  story, uri, visible, onClose, onPrevious, onNext, onReact, hasPrevious, hasNext,
+  story, uri, visible, onClose, onPrevious, onNext, onReact, hasPrevious, hasNext, progressCount, progressIndex,
 }: Props) {
   const insets = useSafeAreaInsets();
   return (
@@ -38,7 +40,13 @@ export default function StoryViewer({
             : <Image source={{ uri }} style={styles.media} resizeMode="contain" />
         ) : null}
         <View style={[styles.top, { top: insets.top + 12 }]}>
-          <View style={styles.progress}><View style={styles.progressFill} /></View>
+          <View style={styles.progressSegments}>
+            {Array.from({ length: Math.max(1, progressCount) }, (_, index) => (
+              <View key={index} style={styles.progressTrack}>
+                <View style={[styles.progressFill, index <= progressIndex ? styles.progressComplete : null]} />
+              </View>
+            ))}
+          </View>
           <View style={styles.header}>
             <View style={styles.identity}>
               <Text style={styles.name} numberOfLines={1}>{story?.publisher_name || story?.author_name || 'История'}</Text>
@@ -66,8 +74,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#050608', justifyContent: 'center' },
   media: { width: '100%', height: '100%' },
   top: { position: 'absolute', left: 14, right: 14 },
-  progress: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden', marginBottom: 13 },
-  progressFill: { width: '100%', height: 3, backgroundColor: '#D6B56D' },
+  progressSegments: { flexDirection: 'row', gap: 3, marginBottom: 13 },
+  progressTrack: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
+  progressFill: { height: 3, backgroundColor: '#D6B56D' },
+  progressComplete: { width: '100%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   identity: { flex: 1 },
   name: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
