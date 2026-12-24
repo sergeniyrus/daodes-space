@@ -196,6 +196,14 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
+async function writeEncryptedUploadFile(bytes: Uint8Array, name: string): Promise<string> {
+  if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище для загрузки файла.');
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'attachment';
+  const uri = `${FileSystem.cacheDirectory}deschat-encrypted-upload-${Date.now()}-${safeName}`;
+  await FileSystem.writeAsStringAsync(uri, encodeBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
+  return uri;
+}
+
 export default function App() {
   const systemColorScheme = useColorScheme();
   const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
@@ -1372,6 +1380,8 @@ export default function App() {
       setError('Ключ чата недоступен. Загрузка остановлена.');
       return;
     }
+    let encryptedUploadUri: string | null = null;
+    let encryptedUploadBytes: Uint8Array | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: '*/*',
@@ -1390,6 +1400,7 @@ export default function App() {
       if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
       const originalBytes = new Uint8Array(await response.arrayBuffer());
       const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      encryptedUploadBytes = encryptedFile.encryptedBytes;
       originalBytes.fill(0);
 
       const mimeType = asset.mimeType || 'application/octet-stream';
@@ -1406,8 +1417,9 @@ export default function App() {
       const messageType: 'media' | 'file' | 'video_note' =
         videoNoteMode ? 'video_note' : mediaType === 'file' ? 'file' : 'media';
 
+      encryptedUploadUri = await writeEncryptedUploadFile(encryptedFile.encryptedBytes, asset.name || 'attachment');
       const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
-        encryptedBytes: encryptedFile.encryptedBytes,
+        fileUri: encryptedUploadUri,
         name: asset.name || 'attachment',
         mediaType,
       });
@@ -1439,6 +1451,8 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
+      encryptedUploadBytes?.fill(0);
+      if (encryptedUploadUri) await FileSystem.deleteAsync(encryptedUploadUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -1496,9 +1510,11 @@ export default function App() {
       const encryptedFile = encryptAttachmentBytes(originalBytes, recordingKey);
       originalBytes.fill(0);
 
+      let encryptedUploadUri: string | null = null;
       try {
+        encryptedUploadUri = await writeEncryptedUploadFile(encryptedFile.encryptedBytes, 'voice-message.m4a');
         const uploaded = await uploadEncryptedAttachment(token, context.chatId, {
-          encryptedBytes: encryptedFile.encryptedBytes,
+          fileUri: encryptedUploadUri,
           name: 'voice-message.m4a',
           mediaType: 'audio',
         });
@@ -1522,6 +1538,7 @@ export default function App() {
         );
       } finally {
         encryptedFile.encryptedBytes.fill(0);
+        if (encryptedUploadUri) await FileSystem.deleteAsync(encryptedUploadUri, { idempotent: true }).catch(() => {});
         await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
       }
 
@@ -1646,6 +1663,7 @@ export default function App() {
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
+    let encryptedUploadUri: string | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'video/*'], copyToCacheDirectory: true, multiple: false });
       if (selection.canceled || !selection.assets?.length) return;
@@ -1670,8 +1688,9 @@ export default function App() {
         device_id: device.device_id,
         ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
+      encryptedUploadUri = await writeEncryptedUploadFile(encryptedMedia.encryptedBytes, asset.name || 'channel-story');
       await uploadEncryptedChannelStory(token, deviceId, selectedConversation.id, {
-        encryptedBytes: encryptedMedia.encryptedBytes,
+        fileUri: encryptedUploadUri,
         fileName: asset.name || 'channel-story',
         mediaType,
         mimeType,
@@ -1691,6 +1710,7 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось опубликовать историю канала.');
     } finally {
+      if (encryptedUploadUri) await FileSystem.deleteAsync(encryptedUploadUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -1710,6 +1730,7 @@ export default function App() {
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
+    let encryptedUploadUri: string | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: ['image/*', 'video/*'],
@@ -1738,8 +1759,9 @@ export default function App() {
         device_id: device.device_id,
         ...encryptChatKeyForDevice(storyKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
+      encryptedUploadUri = await writeEncryptedUploadFile(encryptedMedia.encryptedBytes, asset.name || 'story');
       await uploadEncryptedStory(token, deviceId, {
-        encryptedBytes: encryptedMedia.encryptedBytes,
+        fileUri: encryptedUploadUri,
         fileName: asset.name || 'story',
         mediaType,
         mimeType,
@@ -1759,6 +1781,7 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать историю.');
     } finally {
+      if (encryptedUploadUri) await FileSystem.deleteAsync(encryptedUploadUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
