@@ -1,0 +1,900 @@
+=== Messenger feature tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\MessengerApiAuthenticationTest
+  ✓ primary account can login and use a scoped messenger token           0.25s  
+  ✓ authenticated messenger app can approve primary account web qr logi… 0.03s  
+  ✓ qr web login preserves existing device encryption keys               0.02s  
+  ✓ messenger conversation api returns only member chats                 0.04s  
+  ✓ native client can migrate a legacy account to seed v2                0.02s  
+  ✓ native device can enroll and recover its encrypted backup with seed… 0.02s  
+  ✓ native client can create a personal chat with per device envelopes   0.02s  
+  ✓ messenger recovery inventory is read only and contains no key mater… 0.02s  
+  ✓ messenger notifications endpoint returns json for native clients     0.02s  
+  ✓ messenger login rejects invalid password without issuing token       0.02s  
+  ✓ messenger api rejects tokens without messenger ability               0.02s  
+
+   PASS  Tests\Feature\MessengerCallPushNotificationsTest
+  ✓ user can register check and disable call push device                 0.03s  
+  ✓ user cannot disable another users call push device                   0.02s  
+  ✓ starting a call queues push only for the callee devices              0.03s  
+
+   PASS  Tests\Feature\MessengerCallsTest
+  ✓ only personal chat members can start a call                          0.03s  
+  ✓ personal chat members receive short lived turn credentials           0.02s  
+  ✓ non members cannot fetch turn credentials                            0.02s  
+  ✓ group chats cannot start calls                                       0.02s  
+
+   PASS  Tests\Feature\MessengerChannelStoriesTest
+  ✓ only channel owner can change role permissions                       0.02s  
+  ✓ moderator can publish encrypted channel story only after owner gran… 0.04s  
+
+   PASS  Tests\Feature\MessengerChatKeyRotationTest
+  ✓ rotation context returns only active chat devices                    0.03s  
+  ✓ rotation publishes a complete new epoch and preserves history        0.02s  
+  ✓ rotation rejects a partial active device set                         0.02s  
+  ✓ rotation rejects a stale epoch without writing envelopes             0.02s  
+  ✓ non member cannot rotate chat keys                                   0.02s  
+
+   PASS  Tests\Feature\MessengerChatMuteTest
+  ✓ member can mute and unmute chat for themselves                       0.02s  
+  ✓ non member cannot mute chat and invalid duration is rejected         0.02s  
+
+   PASS  Tests\Feature\MessengerChatSecurityTest
+  ✓ non member cannot fetch chat key even if a key row exists            0.02s  
+  ✓ chat creation rejects encryption keys for non participants           0.02s  
+  ✓ personal chat creation stores device keys for every active device    0.03s  
+  ✓ device can fetch only its own chat key envelope                      0.02s  
+  ✓ legacy chat key remains available during device migration            0.02s  
+  ✓ revoked device cannot fetch its chat key envelope                    0.02s  
+  ✓ create or open sends new personal chat through browser key setup     0.02s  
+  ✓ contact block prevents new messages and attachment uploads in perso… 0.03s  
+  ✓ my key returns the current epoch without overwriting historical env… 0.02s  
+  ✓ new messages are blocked until device revocation rotation finishes   0.02s  
+  ✓ rotated legacy chat returns account envelope for old history and de… 0.02s  
+  ✓ recovery inventory reports missing envelopes without exposing or mu… 0.02s  
+
+   FAIL  Tests\Feature\MessengerContactsTest
+  ⨯ user can send and accept contact request                             0.04s  
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\MessengerContactsTest > user can send and accept co…   
+  Expected response status code [200] but received 500.
+Failed asserting that 500 is identical to 200.
+
+The following exception occurred during the last request:
+
+Illuminate\Foundation\ViteManifestNotFoundException: Vite manifest not found at: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/public/build/manifest.json in /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Vite.php:934
+Stack trace:
+#0 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Vite.php(384): Illuminate\Foundation\Vite->manifest()
+#1 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/storage/framework/views/12c2c4d60850749a4ae189a27ce6aa58.php(65): Illuminate\Foundation\Vite->__invoke()
+#2 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('...')
+#3 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate\Filesystem\Filesystem::{closure:Illuminate\Filesystem\Filesystem::getRequire():120}()
+#4 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(58): Illuminate\Filesystem\Filesystem->getRequire()
+#5 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(75): Illuminate\View\Engines\PhpEngine->evaluatePath()
+#6 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(209): Illuminate\View\Engines\CompilerEngine->get()
+#7 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(192): Illuminate\View\View->getContents()
+#8 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(161): Illuminate\View\View->renderContents()
+#9 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/storage/framework/views/2a1788262f2d68d647fe80280cbf1ee3.php(198): Illuminate\View\View->render()
+#10 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('...')
+#11 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate\Filesystem\Filesystem::{closure:Illuminate\Filesystem\Filesystem::getRequire():120}()
+#12 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(58): Illuminate\Filesystem\Filesystem->getRequire()
+#13 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(75): Illuminate\View\Engines\PhpEngine->evaluatePath()
+#14 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(209): Illuminate\View\Engines\CompilerEngine->get()
+#15 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(192): Illuminate\View\View->getContents()
+#16 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(161): Illuminate\View\View->renderContents()
+#17 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(79): Illuminate\View\View->render()
+#18 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(35): Illuminate\Http\Response->setContent()
+#19 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(920): Illuminate\Http\Response->__construct()
+#20 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(887): Illuminate\Routing\Router::toResponse()
+#21 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Routing\Router->prepareResponse()
+#22 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():807}()
+#23 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/CheckCookieConsent.php(22): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#24 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\CheckCookieConsent->handle()
+#25 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/SetLocale.php(59): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#26 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\SetLocale->handle()
+#27 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#28 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#29 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#30 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#31 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(51): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#32 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Routing\Middleware\SubstituteBindings->handle()
+#33 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(64): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#34 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Auth\Middleware\Authenticate->handle()
+#35 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#36 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#37 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#38 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\View\Middleware\ShareErrorsFromSession->handle()
+#39 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(121): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#40 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(64): Illuminate\Session\Middleware\StartSession->handleStatefulRequest()
+#41 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Session\Middleware\StartSession->handle()
+#42 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(37): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#43 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse->handle()
+#44 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(75): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#45 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\EncryptCookies->handle()
+#46 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#47 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Pipeline\Pipeline->then()
+#48 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(786): Illuminate\Routing\Router->runRouteWithinStack()
+#49 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(750): Illuminate\Routing\Router->runRoute()
+#50 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(739): Illuminate\Routing\Router->dispatchToRoute()
+#51 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(201): Illuminate\Routing\Router->dispatch()
+#52 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():198}()
+#53 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#54 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#55 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull->handle()
+#56 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#57 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#58 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\TrimStrings->handle()
+#59 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#60 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#61 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(110): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#62 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance->handle()
+#63 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#64 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#65 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#66 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\TrustProxies->handle()
+#67 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#68 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#69 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#70 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(176): Illuminate\Pipeline\Pipeline->then()
+#71 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(145): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#72 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(607): Illuminate\Foundation\Http\Kernel->handle()
+#73 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(368): Illuminate\Foundation\Testing\TestCase->call()
+#74 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests/Feature/MessengerContactsTest.php(50): Illuminate\Foundation\Testing\TestCase->get()
+#75 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(1548): Tests\Feature\MessengerContactsTest->test_user_can_send_and_accept_contact_request()
+#76 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(686): PHPUnit\Framework\TestCase->runTest()
+#77 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestRunner.php(106): PHPUnit\Framework\TestCase->runBare()
+#78 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(516): PHPUnit\Framework\TestRunner->run()
+#79 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestCase->run()
+#80 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#81 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#82 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#83 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/Application.php(204): PHPUnit\TextUI\TestRunner->run()
+#84 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#85 {main}
+
+Next Illuminate\View\ViewException: Vite manifest not found at: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/public/build/manifest.json (View: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/resources/views/template.blade.php) in /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Vite.php:934
+Stack trace:
+#0 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(60): Illuminate\View\Engines\CompilerEngine->handleViewException()
+#1 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(75): Illuminate\View\Engines\PhpEngine->evaluatePath()
+#2 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(209): Illuminate\View\Engines\CompilerEngine->get()
+#3 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(192): Illuminate\View\View->getContents()
+#4 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(161): Illuminate\View\View->renderContents()
+#5 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/storage/framework/views/2a1788262f2d68d647fe80280cbf1ee3.php(198): Illuminate\View\View->render()
+#6 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('...')
+#7 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate\Filesystem\Filesystem::{closure:Illuminate\Filesystem\Filesystem::getRequire():120}()
+#8 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(58): Illuminate\Filesystem\Filesystem->getRequire()
+#9 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(75): Illuminate\View\Engines\PhpEngine->evaluatePath()
+#10 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(209): Illuminate\View\Engines\CompilerEngine->get()
+#11 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(192): Illuminate\View\View->getContents()
+#12 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(161): Illuminate\View\View->renderContents()
+#13 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(79): Illuminate\View\View->render()
+#14 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(35): Illuminate\Http\Response->setContent()
+#15 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(920): Illuminate\Http\Response->__construct()
+#16 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(887): Illuminate\Routing\Router::toResponse()
+#17 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Routing\Router->prepareResponse()
+#18 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():807}()
+#19 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/CheckCookieConsent.php(22): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#20 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\CheckCookieConsent->handle()
+#21 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/SetLocale.php(59): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#22 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\SetLocale->handle()
+#23 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#24 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#25 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#26 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#27 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(51): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#28 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Routing\Middleware\SubstituteBindings->handle()
+#29 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(64): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#30 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Auth\Middleware\Authenticate->handle()
+#31 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#32 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#33 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#34 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\View\Middleware\ShareErrorsFromSession->handle()
+#35 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(121): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#36 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(64): Illuminate\Session\Middleware\StartSession->handleStatefulRequest()
+#37 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Session\Middleware\StartSession->handle()
+#38 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(37): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#39 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse->handle()
+#40 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(75): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#41 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\EncryptCookies->handle()
+#42 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#43 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Pipeline\Pipeline->then()
+#44 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(786): Illuminate\Routing\Router->runRouteWithinStack()
+#45 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(750): Illuminate\Routing\Router->runRoute()
+#46 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(739): Illuminate\Routing\Router->dispatchToRoute()
+#47 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(201): Illuminate\Routing\Router->dispatch()
+#48 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():198}()
+#49 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#50 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#51 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull->handle()
+#52 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#53 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#54 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\TrimStrings->handle()
+#55 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#56 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#57 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(110): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#58 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance->handle()
+#59 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#60 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#61 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#62 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\TrustProxies->handle()
+#63 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#64 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#65 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#66 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(176): Illuminate\Pipeline\Pipeline->then()
+#67 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(145): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#68 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(607): Illuminate\Foundation\Http\Kernel->handle()
+#69 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(368): Illuminate\Foundation\Testing\TestCase->call()
+#70 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests/Feature/MessengerContactsTest.php(50): Illuminate\Foundation\Testing\TestCase->get()
+#71 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(1548): Tests\Feature\MessengerContactsTest->test_user_can_send_and_accept_contact_request()
+#72 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(686): PHPUnit\Framework\TestCase->runTest()
+#73 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestRunner.php(106): PHPUnit\Framework\TestCase->runBare()
+#74 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(516): PHPUnit\Framework\TestRunner->run()
+#75 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestCase->run()
+#76 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#77 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#78 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#79 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/Application.php(204): PHPUnit\TextUI\TestRunner->run()
+#80 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#81 {main}
+
+Next Illuminate\View\ViewException: Vite manifest not found at: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/public/build/manifest.json (View: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/resources/views/template.blade.php) (View: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/resources/views/template.blade.php) in /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Vite.php:934
+Stack trace:
+#0 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(60): Illuminate\View\Engines\CompilerEngine->handleViewException()
+#1 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(75): Illuminate\View\Engines\PhpEngine->evaluatePath()
+#2 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(209): Illuminate\View\Engines\CompilerEngine->get()
+#3 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(192): Illuminate\View\View->getContents()
+#4 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/View.php(161): Illuminate\View\View->renderContents()
+#5 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(79): Illuminate\View\View->render()
+#6 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Response.php(35): Illuminate\Http\Response->setContent()
+#7 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(920): Illuminate\Http\Response->__construct()
+#8 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(887): Illuminate\Routing\Router::toResponse()
+#9 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Routing\Router->prepareResponse()
+#10 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():807}()
+#11 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/CheckCookieConsent.php(22): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#12 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\CheckCookieConsent->handle()
+#13 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/app/Http/Middleware/SetLocale.php(59): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#14 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): App\Http\Middleware\SetLocale->handle()
+#15 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#16 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#17 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#18 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#19 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(51): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#20 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Routing\Middleware\SubstituteBindings->handle()
+#21 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(64): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#22 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Auth\Middleware\Authenticate->handle()
+#23 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(88): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#24 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\VerifyCsrfToken->handle()
+#25 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#26 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\View\Middleware\ShareErrorsFromSession->handle()
+#27 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(121): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#28 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(64): Illuminate\Session\Middleware\StartSession->handleStatefulRequest()
+#29 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Session\Middleware\StartSession->handle()
+#30 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(37): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#31 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse->handle()
+#32 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(75): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#33 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Cookie\Middleware\EncryptCookies->handle()
+#34 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#35 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(807): Illuminate\Pipeline\Pipeline->then()
+#36 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(786): Illuminate\Routing\Router->runRouteWithinStack()
+#37 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(750): Illuminate\Routing\Router->runRoute()
+#38 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Routing/Router.php(739): Illuminate\Routing\Router->dispatchToRoute()
+#39 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(201): Illuminate\Routing\Router->dispatch()
+#40 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(170): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():198}()
+#41 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():168}()
+#42 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#43 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull->handle()
+#44 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#45 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#46 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\TrimStrings->handle()
+#47 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#48 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#49 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(110): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#50 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance->handle()
+#51 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#52 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\HandleCors->handle()
+#53 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#54 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Http\Middleware\TrustProxies->handle()
+#55 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#56 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(209): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#57 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(127): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():184}:185}()
+#58 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(176): Illuminate\Pipeline\Pipeline->then()
+#59 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(145): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#60 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(607): Illuminate\Foundation\Http\Kernel->handle()
+#61 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(368): Illuminate\Foundation\Testing\TestCase->call()
+#62 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests/Feature/MessengerContactsTest.php(50): Illuminate\Foundation\Testing\TestCase->get()
+#63 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(1548): Tests\Feature\MessengerContactsTest->test_user_can_send_and_accept_contact_request()
+#64 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(686): PHPUnit\Framework\TestCase->runTest()
+#65 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestRunner.php(106): PHPUnit\Framework\TestCase->runBare()
+#66 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestCase.php(516): PHPUnit\Framework\TestRunner->run()
+#67 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestCase->run()
+#68 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#69 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/Framework/TestSuite.php(374): PHPUnit\Framework\TestSuite->run()
+#70 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#71 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/src/TextUI/Application.php(204): PHPUnit\TextUI\TestRunner->run()
+#72 /home/sergeniyrus/builds/daodes-space-deschat-qr-login/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#73 {main}
+
+----------------------------------------------------------------------------------
+
+Vite manifest not found at: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/public/build/manifest.json (View: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/resources/views/template.blade.php) (View: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/resources/views/template.blade.php)
+
+  at tests/Feature/MessengerContactsTest.php:51
+     47▕         ]);
+     48▕ 
+     49▕         $this->actingAs($alice)
+     50▕             ->get('/contacts')
+  ➜  51▕             ->assertOk()
+     52▕             ->assertSee($bob->name);
+     53▕     }
+     54▕ 
+     55▕     public function test_contacts_page_stays_on_the_main_application_host(): void
+
+
+  Tests:    1 failed, 39 passed, [2m58 pending[22m (223 assertions)
+  Duration: 1.28s
+
+FAIL: Messenger feature tests (exit 1)
+=== Primary QR login tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\PrimaryAccountQrLoginTest
+  ✓ primary login page offers qr sign in                                 0.24s  
+  ✓ qr challenge is created and bound to browser secret                  0.03s  
+  ✓ qr status rejects missing or invalid browser secret                  0.02s  
+  ✓ authenticated user can approve and complete qr login only once       0.04s  
+  ✓ primary qr login respects disabled remember preference               0.02s  
+  ✓ expired qr challenge cannot be confirmed                             0.03s  
+  ✓ approved qr challenge transitions to expired after deadline          0.02s  
+  ✓ mobile qr challenge is created and bound to mobile browser secret    0.02s  
+  ✓ mobile qr login requires approval and issues a single messenger tok… 0.04s  
+  ✓ mobile qr login rejects invalid browser secret and expired challeng… 0.02s  
+
+  Tests:    10 passed (85 assertions)
+  Duration: 0.50s
+
+PASS: Primary QR login tests
+=== Messenger API routes ===
+
+  POST      api/messenger/v1/auth/login ..... api.messenger.v1.auth.login › Api\Messenger\V1\AuthController@login
+  POST      api/messenger/v1/auth/logout .. api.messenger.v1.auth.logout › Api\Messenger\V1\AuthController@logout
+  POST      api/messenger/v1/auth/qr/mobile api.messenger.v1.auth.qr.mobile.create › Auth\QrLoginController@crea…
+  POST      api/messenger/v1/auth/qr/mobile/{challenge}/complete api.messenger.v1.auth.qr.mobile.complete › Auth…
+  GET|HEAD  api/messenger/v1/auth/qr/{challenge} api.messenger.v1.auth.qr.details › Auth\QrLoginController@detai…
+  POST      api/messenger/v1/auth/qr/{challenge}/approve api.messenger.v1.auth.qr.approve › Auth\QrLoginControll…
+  POST      api/messenger/v1/auth/register api.messenger.v1.auth.register › Api\Messenger\V1\AuthController@regi…
+  POST      api/messenger/v1/auth/seed/challenge api.messenger.v1.auth.seed.challenge › Api\Messenger\V1\AuthCon…
+  POST      api/messenger/v1/auth/seed/login api.messenger.v1.auth.seed.login › Api\Messenger\V1\AuthController@…
+  POST      api/messenger/v1/broadcasting/auth api.messenger.v1.broadcasting.auth › Api\Messenger\V1\RealtimeCon…
+  GET|HEAD  api/messenger/v1/calls/{call}/signals ... api.messenger.v1.calls.signals › ChatCallController@signals
+  POST      api/messenger/v1/calls/{call}/signals ..... api.messenger.v1.calls.signal › ChatCallController@signal
+  POST      api/messenger/v1/chat-call-push/devices api.messenger.v1.call-push.store › ChatCallPushDeviceControl…
+  DELETE    api/messenger/v1/chat-call-push/devices api.messenger.v1.call-push.destroy › ChatCallPushDeviceContr…
+  POST      api/messenger/v1/chat-call-push/devices/status api.messenger.v1.call-push.status › ChatCallPushDevic…
+  GET|HEAD  api/messenger/v1/chat-folders ............... api.messenger.v1.folders.index › ChatController@folders
+  POST      api/messenger/v1/chat-folders ......... api.messenger.v1.folders.create › ChatController@createFolder
+  PATCH     api/messenger/v1/chat-folders/{folderId} api.messenger.v1.folders.rename › ChatController@renameFold…
+  DELETE    api/messenger/v1/chat-folders/{folderId} api.messenger.v1.folders.delete › ChatController@deleteFold…
+  POST      api/messenger/v1/chats .......................... api.messenger.v1.chats.store › ChatController@store
+  POST      api/messenger/v1/chats/create-or-open/{userId} api.messenger.v1.chats.create-or-open › ChatControlle…
+  POST      api/messenger/v1/chats/create-with-user/{userId} api.messenger.v1.chats.create-with-user › ChatContr…
+  POST      api/messenger/v1/chats/saved ...... api.messenger.v1.chats.saved › ChatController@createSavedMessages
+  POST      api/messenger/v1/chats/{chat}/calls ......... api.messenger.v1.calls.start › ChatCallController@start
+  GET|HEAD  api/messenger/v1/chats/{chat}/calls/active api.messenger.v1.calls.active › ChatCallController@active
+  GET|HEAD  api/messenger/v1/chats/{chat}/calls/ice-servers api.messenger.v1.calls.ice › ChatCallController@iceS…
+  POST      api/messenger/v1/chats/{chat}/channel-photo api.messenger.v1.channel.photo › ChatChannelSettingsCont…
+  PUT       api/messenger/v1/chats/{chat}/channel-settings api.messenger.v1.channel.settings › ChatChannelSettin…
+  PATCH     api/messenger/v1/chats/{chat}/favorite api.messenger.v1.chats.favorite › ChatController@updateFavori…
+  PATCH     api/messenger/v1/chats/{chat}/folder api.messenger.v1.chats.folder › ChatController@updateChatFolder
+  POST      api/messenger/v1/chats/{chat}/keys/rotate api.messenger.v1.keys.rotate › ChatKeyEpochController@rota…
+  GET|HEAD  api/messenger/v1/chats/{chat}/keys/rotation-context api.messenger.v1.keys.rotation-context › ChatKey…
+  GET|HEAD  api/messenger/v1/chats/{chat}/meetings api.messenger.v1.meetings.index › ChatMeetingController@index
+  POST      api/messenger/v1/chats/{chat}/meetings api.messenger.v1.meetings.store › ChatMeetingController@store
+  GET|HEAD  api/messenger/v1/chats/{chat}/mention-users api.messenger.v1.chats.mention-users › ChatController@me…
+  POST      api/messenger/v1/chats/{chat}/messages/{message}/reports api.messenger.v1.moderation.reports.store  …
+  GET|HEAD  api/messenger/v1/chats/{chat}/moderation api.messenger.v1.moderation.index › ChatModerationControlle…
+  PUT       api/messenger/v1/chats/{chat}/moderation-settings api.messenger.v1.moderation.settings › ChatChannel…
+  PATCH     api/messenger/v1/chats/{chat}/moderation/reports/{report} api.messenger.v1.moderation.reports.update…
+  POST      api/messenger/v1/chats/{chat}/mute .......... api.messenger.v1.chats.mute › ChatController@updateMute
+  POST      api/messenger/v1/chats/{chat}/participants api.messenger.v1.chats.participants.add › ChatController@…
+  DELETE    api/messenger/v1/chats/{chat}/participants/{user} api.messenger.v1.chats.participants.remove › ChatC…
+  PATCH     api/messenger/v1/chats/{chat}/participants/{user}/role api.messenger.v1.chats.participants.role › Ch…
+  GET|HEAD  api/messenger/v1/chats/{chat}/scheduled-messages api.messenger.v1.scheduled.index › ChatScheduledMes…
+  POST      api/messenger/v1/chats/{chat}/scheduled-messages api.messenger.v1.scheduled.store › ChatScheduledMes…
+  PATCH     api/messenger/v1/chats/{chat}/scheduled-messages/{scheduledMessage} api.messenger.v1.scheduled.updat…
+  DELETE    api/messenger/v1/chats/{chat}/scheduled-messages/{scheduledMessage} api.messenger.v1.scheduled.destr…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories api.messenger.v1.channel-stories.index › ChatChannelStoriesCon…
+  POST      api/messenger/v1/chats/{chat}/stories api.messenger.v1.channel-stories.store › ChatChannelStoriesCon…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/contacts api.messenger.v1.channel-stories.contacts › ChatChann…
+  DELETE    api/messenger/v1/chats/{chat}/stories/{story} api.messenger.v1.channel-stories.destroy › ChatChannel…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/key api.messenger.v1.channel-stories.key › ChatChannel…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/media api.messenger.v1.channel-stories.media › ChatCha…
+  POST      api/messenger/v1/chats/{chat}/stories/{story}/reactions api.messenger.v1.channel-stories.reactions  …
+  POST      api/messenger/v1/chats/{chat}/stories/{story}/view api.messenger.v1.channel-stories.view › ChatChann…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/views api.messenger.v1.channel-stories.views › ChatCha…
+  POST      api/messenger/v1/chats/{chat}/topics api.messenger.v1.chats.topics.store › ChatController@createTopic
+  GET|HEAD  api/messenger/v1/contacts ......... api.messenger.v1.contacts.index › ChatContactsController@indexApi
+  POST      api/messenger/v1/contacts/requests/{contactRequest}/accept api.messenger.v1.contacts.requests.accept…
+  POST      api/messenger/v1/contacts/requests/{contactRequest}/decline api.messenger.v1.contacts.requests.decli…
+  DELETE    api/messenger/v1/contacts/{user} . api.messenger.v1.contacts.destroy › ChatContactsController@destroy
+  POST      api/messenger/v1/contacts/{user}/block api.messenger.v1.contacts.block › ChatContactsController@block
+  DELETE    api/messenger/v1/contacts/{user}/block api.messenger.v1.contacts.unblock › ChatContactsController@un…
+  POST      api/messenger/v1/contacts/{user}/requests api.messenger.v1.contacts.requests.store › ChatContactsCon…
+  GET|HEAD  api/messenger/v1/conversations api.messenger.v1.conversations.index › Api\Messenger\V1\ConversationC…
+  GET|HEAD  api/messenger/v1/conversations/{chat} api.messenger.v1.conversations.show › Api\Messenger\V1\Convers…
+  POST      api/messenger/v1/conversations/{chat}/attachments api.messenger.v1.attachments.upload › MessageContr…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/key . api.messenger.v1.conversations.key › ChatController@myKey
+  GET|HEAD  api/messenger/v1/conversations/{chat}/message-ids api.messenger.v1.messages.ids › MessageController@…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/messages api.messenger.v1.conversations.messages.index › Messa…
+  POST      api/messenger/v1/conversations/{chat}/messages api.messenger.v1.conversations.messages.store › Messa…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/messages/{message}/attachments/{attachment} api.messenger.v1.a…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/pinned-messages api.messenger.v1.messages.pinned › MessageCont…
+  PATCH     api/messenger/v1/conversations/{chat}/pinned-messages/order api.messenger.v1.messages.pinned.order  …
+  POST      api/messenger/v1/conversations/{chat}/read api.messenger.v1.conversations.read › MessageController@m…
+  POST      api/messenger/v1/conversations/{chat}/read-receipts api.messenger.v1.messages.read-receipts › Messag…
+  GET|HEAD  api/messenger/v1/devices ... api.messenger.v1.devices.index › Api\Messenger\V1\DeviceController@index
+  POST      api/messenger/v1/devices/enroll api.messenger.v1.devices.enroll › Api\Messenger\V1\DeviceController@…
+  GET|HEAD  api/messenger/v1/devices/recovery-status api.messenger.v1.devices.recovery-status › ChatDeviceContro…
+  GET|HEAD  api/messenger/v1/devices/rotation-pending api.messenger.v1.devices.rotation-pending › ChatDeviceCont…
+  POST      api/messenger/v1/devices/seed-challenge api.messenger.v1.devices.seed-challenge › Api\Messenger\V1\D…
+  POST      api/messenger/v1/devices/seed-migrate api.messenger.v1.devices.seed-migrate › Api\Messenger\V1\Devic…
+  POST      api/messenger/v1/devices/seed-migration-challenge api.messenger.v1.devices.seed-migration-challenge …
+  GET|HEAD  api/messenger/v1/devices/shareable-chats api.messenger.v1.devices.shareable-chats › ChatDeviceContro…
+  POST      api/messenger/v1/devices/{deviceUuid}/recovery-backup api.messenger.v1.devices.recovery-backup › Api…
+  DELETE    api/messenger/v1/devices/{device} api.messenger.v1.devices.revoke › Api\Messenger\V1\DeviceControlle…
+  POST      api/messenger/v1/devices/{device}/chat-keys api.messenger.v1.devices.share-keys › ChatDeviceControll…
+  GET|HEAD  api/messenger/v1/health ..................................................... api.messenger.v1.health
+  GET|HEAD  api/messenger/v1/me ........................ api.messenger.v1.me › Api\Messenger\V1\AuthController@me
+  DELETE    api/messenger/v1/meetings/{meeting} api.messenger.v1.meetings.destroy › ChatMeetingController@destroy
+  POST      api/messenger/v1/meetings/{meeting}/livekit-token api.messenger.v1.meetings.livekit-token › ChatGrou…
+  POST      api/messenger/v1/meetings/{meeting}/response api.messenger.v1.meetings.respond › ChatMeetingControll…
+  PATCH     api/messenger/v1/messages/{message} ..... api.messenger.v1.messages.update › MessageController@update
+  DELETE    api/messenger/v1/messages/{message} ... api.messenger.v1.messages.destroy › MessageController@destroy
+  POST      api/messenger/v1/messages/{message}/pin ....... api.messenger.v1.messages.pin › MessageController@pin
+  DELETE    api/messenger/v1/messages/{message}/pin ... api.messenger.v1.messages.unpin › MessageController@unpin
+  POST      api/messenger/v1/messages/{message}/poll-close api.messenger.v1.polls.close › MessageController@clos…
+  GET|HEAD  api/messenger/v1/messages/{message}/poll-results api.messenger.v1.polls.results › MessageController@…
+  POST      api/messenger/v1/messages/{message}/poll-votes api.messenger.v1.polls.vote › MessageController@voteP…
+  POST      api/messenger/v1/messages/{message}/reactions api.messenger.v1.messages.reactions › MessageControlle…
+  GET|HEAD  api/messenger/v1/messages/{message}/reply-info api.messenger.v1.messages.reply-info › MessageControl…
+  POST      api/messenger/v1/messages/{message}/transcribe api.messenger.v1.messages.transcribe › MessageControl…
+  GET|HEAD  api/messenger/v1/notifications api.messenger.v1.notifications.index › ChatController@notificationsApi
+  POST      api/messenger/v1/notifications/{notification}/mark-as-read api.messenger.v1.notifications.read › Cha…
+  GET|HEAD  api/messenger/v1/realtime/config api.messenger.v1.realtime.config › Api\Messenger\V1\RealtimeControl…
+  GET|HEAD  api/messenger/v1/stories ............... api.messenger.v1.stories.index › ChatStoriesController@index
+  POST      api/messenger/v1/stories ............... api.messenger.v1.stories.store › ChatStoriesController@store
+  GET|HEAD  api/messenger/v1/stories/contacts api.messenger.v1.stories.contacts › ChatStoriesController@contacts
+  DELETE    api/messenger/v1/stories/{story} ... api.messenger.v1.stories.destroy › ChatStoriesController@destroy
+  GET|HEAD  api/messenger/v1/stories/{story}/key ....... api.messenger.v1.stories.key › ChatStoriesController@key
+  GET|HEAD  api/messenger/v1/stories/{story}/media . api.messenger.v1.stories.media › ChatStoriesController@media
+  POST      api/messenger/v1/stories/{story}/reactions api.messenger.v1.stories.reactions › ChatStoriesControlle…
+  POST      api/messenger/v1/stories/{story}/view .... api.messenger.v1.stories.view › ChatStoriesController@view
+  GET|HEAD  api/messenger/v1/stories/{story}/views . api.messenger.v1.stories.views › ChatStoriesController@views
+  POST      api/messenger/v1/users/device-public-keys api.messenger.v1.keys.devices › UserKeyController@getDevic…
+  POST      api/messenger/v1/users/public-keys .. api.messenger.v1.keys.account › UserKeyController@getPublicKeys
+
+                                                                                             Showing [116] routes
+
+PASS: Messenger API routes
+=== DESChat TypeScript ===
+
+> deschat-mobile@1.0.0 typecheck
+> tsc --noEmit
+
+PASS: DESChat TypeScript
+=== DESChat crypto ===
+
+> deschat-mobile@1.0.0 test:crypto
+> tsx --test tests/*.test.ts
+
+✔ web and native LiveKit clients encode the same 32-byte chat key as a PBKDF2 string (0.664226ms)
+✔ localizedError maps common transport and authorization failures (1.023764ms)
+✔ media and moderation labels stay localized (0.217599ms)
+✔ displayMessageText preserves ordinary text and labels attachment payloads (0.149789ms)
+✔ message presentation never fabricates a missing historical key (0.186519ms)
+✔ BIP-39 PBKDF2 matches the published TREZOR seed vector (19.699845ms)
+✔ DAODES Seed v2 derives the same account key for the same recovery material (33.118882ms)
+✔ DAODES Seed v2 enforces six distinct BIP-39 recovery words (0.276038ms)
+✔ QR Seed v2 transfer is decryptable only by the browser ephemeral key (5.426848ms)
+✔ DESChat default theme is Midnight with the DAODES Cyan accent (0.702416ms)
+✔ System theme follows the platform color scheme (0.12908ms)
+✔ all supported accent palettes resolve to a visible accent (0.298688ms)
+✔ invalid saved preferences fall back to safe defaults (0.604246ms)
+✔ density and text-size scales are stable (0.120709ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 181.561583
+PASS: DESChat crypto
+=== DAODES Seed crypto ===
+
+> test:seed-crypto
+> node --test tests-js/*.test.js
+
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'tweetnacl' imported from /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests-js/deschat-qr-browser-link.test.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.23.0
+✖ tests-js/deschat-qr-browser-link.test.js (33.878057ms)
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'tweetnacl' imported from /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests-js/device-key-recovery.test.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.23.0
+✖ tests-js/device-key-recovery.test.js (28.668316ms)
+✔ device private key is encrypted with a non-extractable local CryptoKey (8.423363ms)
+✔ device key ciphertext is bound to account, device id, and public key (0.907705ms)
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'tweetnacl' imported from /home/sergeniyrus/builds/daodes-space-deschat-qr-login/tests-js/seed-v2.test.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.23.0
+✖ tests-js/seed-v2.test.js (32.004536ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 63.339118
+
+✖ failing tests:
+
+test at tests-js/deschat-qr-browser-link.test.js:1:1
+✖ tests-js/deschat-qr-browser-link.test.js (33.878057ms)
+  'test failed'
+
+test at tests-js/device-key-recovery.test.js:1:1
+✖ tests-js/device-key-recovery.test.js (28.668316ms)
+  'test failed'
+
+test at tests-js/seed-v2.test.js:1:1
+✖ tests-js/seed-v2.test.js (32.004536ms)
+  'test failed'
+FAIL: DAODES Seed crypto (exit 1)
+=== Frontend production build ===
+
+> build
+> vite build
+
+sh: 1: vite: not found
+FAIL: Frontend production build (exit 127)
+
+===== FINAL RESULT =====
+SOME CHECKS FAILED
+=== Root npm dependencies ===
+
+added 522 packages in 5s
+npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   @firebase/util@1.15.3 (postinstall: node ./postinstall.js)
+npm warn install-scripts   esbuild@0.28.1 (postinstall: node install.js)
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+PASS: Root npm dependencies
+=== Frontend production build ===
+
+> build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+
+/img/main/bg01.webp referenced in /img/main/bg01.webp didn't resolve at build time, it will remain unchanged to be resolved at runtime
+✓ 978 modules transformed.
+Generated an empty chunk: "app".
+rendering chunks...
+computing gzip size...
+public/build/manifest.json                                    8.09 kB │ gzip:   1.28 kB
+public/build/assets/livekit-client.e2ee.worker-C1iS_M5G.js  101.76 kB
+public/build/assets/ckeditor-CEFHnKnh.css                     1.18 kB │ gzip:   0.33 kB
+public/build/assets/category-CfveIvuN.css                     1.78 kB │ gzip:   0.67 kB
+public/build/assets/tasks-ZOfwAkkJ.css                        2.10 kB │ gzip:   0.73 kB
+public/build/assets/chat_index-aoyrFhx7.css                   2.70 kB │ gzip:   0.82 kB
+public/build/assets/menu-BjsCbtRn.css                         3.37 kB │ gzip:   1.06 kB
+public/build/assets/wallet-BUf4fdR5.css                       3.39 kB │ gzip:   1.07 kB
+public/build/assets/offers-BWv6hEi6.css                       5.96 kB │ gzip:   1.44 kB
+public/build/assets/page-hFu6OwsU.css                         6.25 kB │ gzip:   1.56 kB
+public/build/assets/organizations-C2Ey7iPm.css               12.19 kB │ gzip:   2.50 kB
+public/build/assets/main-DBZbybCa.css                        29.85 kB │ gzip:   5.63 kB
+public/build/assets/chat_show-DusJmaUD.css                   30.24 kB │ gzip:   5.85 kB
+public/build/assets/deschat-standalone-B9dO-vb1.css          33.37 kB │ gzip:   5.54 kB
+public/build/assets/messenger-design-system-thZlTHdv.css     43.81 kB │ gzip:   6.85 kB
+public/build/assets/ckeditor-config-Bt6TTBol.css            293.43 kB │ gzip:  43.63 kB
+public/build/assets/app-l0sNRNKZ.js                           0.00 kB │ gzip:   0.02 kB
+public/build/assets/ckeditor-DmegEwhi.js                      0.09 kB │ gzip:   0.10 kB
+public/build/assets/ckeditor-init-CKyX5YNz.js                 0.13 kB │ gzip:   0.12 kB
+public/build/assets/bt_top-DGp7lctT.js                        0.22 kB │ gzip:   0.16 kB
+public/build/assets/category-modal-CN4l8ooh.js                0.48 kB │ gzip:   0.21 kB
+public/build/assets/form-validation-dqCiOS3k.js               0.82 kB │ gzip:   0.43 kB
+public/build/assets/category-submit-Ds52wDIn.js               0.92 kB │ gzip:   0.54 kB
+public/build/assets/password-recovery-0cSDLumV.js             1.82 kB │ gzip:   0.97 kB
+public/build/assets/cropper-init-L59C4oql.js                  1.83 kB │ gzip:   0.84 kB
+public/build/assets/seed-registration-axTRmNVL.js             3.30 kB │ gzip:   1.51 kB
+public/build/assets/device-key-storage-C_50V0e9.js            3.61 kB │ gzip:   1.38 kB
+public/build/assets/image-uploader-bwIsr0NY.js                3.90 kB │ gzip:   1.58 kB
+public/build/assets/deschat-command-palette-BrxhhUQf.js       4.50 kB │ gzip:   1.82 kB
+public/build/assets/messenger-router-Busqf2aC.js              4.56 kB │ gzip:   2.03 kB
+public/build/assets/device-keys-CeIxVli8.js                   5.86 kB │ gzip:   2.41 kB
+public/build/assets/chat_index-qxdKffJy.js                    7.37 kB │ gzip:   2.37 kB
+public/build/assets/messenger-theme-BUNyb4U-.js               8.15 kB │ gzip:   2.96 kB
+public/build/assets/seed-setup-C2q5LPjZ.js                    9.02 kB │ gzip:   3.62 kB
+public/build/assets/device-management-CM5Q79Jx.js            38.46 kB │ gzip:  14.53 kB
+public/build/assets/seed-v2-BSf65GYM.js                      54.20 kB │ gzip:  20.59 kB
+public/build/assets/pusher-C6BXZkOw.js                       71.71 kB │ gzip:  22.48 kB
+public/build/assets/index-DagnW0Vv.js                       737.01 kB │ gzip: 196.57 kB
+public/build/assets/ckeditor-config-BPh_m6Wd.js             905.62 kB │ gzip: 241.07 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.63s
+PASS: Frontend production build
+=== DAODES Seed crypto ===
+
+> test:seed-crypto
+> node --test tests-js/*.test.js
+
+✔ QR Seed v2 transfer and browser device backup stay encrypted client-side (15.416521ms)
+✔ QR browser enrollment uses authenticated web-session routes, not mobile-only API routes (3.60206ms)
+✔ Seed v2 backup restores the original device private key and public identity (10.448642ms)
+✔ device backup rejects a wrong account recovery key (1.540341ms)
+✔ device backup rejects a different device identity before decrypting (1.015504ms)
+✔ device backup rejects a public key that does not match the decrypted private key (1.840389ms)
+✔ device private key is encrypted with a non-extractable local CryptoKey (7.055138ms)
+✔ device key ciphertext is bound to account, device id, and public key (1.233692ms)
+✔ BIP-39 256-bit zero entropy produces the standard 24-word vector (6.275763ms)
+✔ BIP-39 rejects wrong checksum and unknown words (0.679586ms)
+✔ BIP-39 PBKDF2 seed matches the published TREZOR vector (2.326347ms)
+✔ recovery passphrase requires six distinct words from the BIP-39 list (0.393238ms)
+✔ generated recovery passphrase contains six distinct words selected from the BIP-39 list (0.304319ms)
+✔ DAODES account key derivation is deterministic and passphrase-sensitive (13.504943ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 80.608749
+PASS: DAODES Seed crypto
+=== Messenger feature tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\MessengerApiAuthenticationTest
+  ✓ primary account can login and use a scoped messenger token           0.26s  
+  ✓ authenticated messenger app can approve primary account web qr logi… 0.03s  
+  ✓ qr web login preserves existing device encryption keys               0.02s  
+  ✓ messenger conversation api returns only member chats                 0.04s  
+  ✓ native client can migrate a legacy account to seed v2                0.02s  
+  ✓ native device can enroll and recover its encrypted backup with seed… 0.02s  
+  ✓ native client can create a personal chat with per device envelopes   0.02s  
+  ✓ messenger recovery inventory is read only and contains no key mater… 0.02s  
+  ✓ messenger notifications endpoint returns json for native clients     0.02s  
+  ✓ messenger login rejects invalid password without issuing token       0.02s  
+  ✓ messenger api rejects tokens without messenger ability               0.02s  
+
+   PASS  Tests\Feature\MessengerCallPushNotificationsTest
+  ✓ user can register check and disable call push device                 0.03s  
+  ✓ user cannot disable another users call push device                   0.02s  
+  ✓ starting a call queues push only for the callee devices              0.02s  
+
+   PASS  Tests\Feature\MessengerCallsTest
+  ✓ only personal chat members can start a call                          0.03s  
+  ✓ personal chat members receive short lived turn credentials           0.02s  
+  ✓ non members cannot fetch turn credentials                            0.02s  
+  ✓ group chats cannot start calls                                       0.02s  
+
+   PASS  Tests\Feature\MessengerChannelStoriesTest
+  ✓ only channel owner can change role permissions                       0.02s  
+  ✓ moderator can publish encrypted channel story only after owner gran… 0.03s  
+
+   PASS  Tests\Feature\MessengerChatKeyRotationTest
+  ✓ rotation context returns only active chat devices                    0.02s  
+  ✓ rotation publishes a complete new epoch and preserves history        0.02s  
+  ✓ rotation rejects a partial active device set                         0.02s  
+  ✓ rotation rejects a stale epoch without writing envelopes             0.02s  
+  ✓ non member cannot rotate chat keys                                   0.02s  
+
+   PASS  Tests\Feature\MessengerChatMuteTest
+  ✓ member can mute and unmute chat for themselves                       0.02s  
+  ✓ non member cannot mute chat and invalid duration is rejected         0.02s  
+
+   PASS  Tests\Feature\MessengerChatSecurityTest
+  ✓ non member cannot fetch chat key even if a key row exists            0.02s  
+  ✓ chat creation rejects encryption keys for non participants           0.02s  
+  ✓ personal chat creation stores device keys for every active device    0.02s  
+  ✓ device can fetch only its own chat key envelope                      0.02s  
+  ✓ legacy chat key remains available during device migration            0.02s  
+  ✓ revoked device cannot fetch its chat key envelope                    0.02s  
+  ✓ create or open sends new personal chat through browser key setup     0.03s  
+  ✓ contact block prevents new messages and attachment uploads in perso… 0.02s  
+  ✓ my key returns the current epoch without overwriting historical env… 0.02s  
+  ✓ new messages are blocked until device revocation rotation finishes   0.02s  
+  ✓ rotated legacy chat returns account envelope for old history and de… 0.02s  
+  ✓ recovery inventory reports missing envelopes without exposing or mu… 0.02s  
+
+   PASS  Tests\Feature\MessengerContactsTest
+  ✓ user can send and accept contact request                             0.03s  
+  ✓ contacts page stays on the main application host                     0.02s  
+  ✓ reciprocal request automatically confirms the contact                0.02s  
+  ✓ blocking removes contact and prevents existing story access          0.03s  
+
+   PASS  Tests\Feature\MessengerDeviceEnrollmentTest
+  ✓ device enrollment requires recent seed verification                  0.02s  
+  ✓ verified user can register device with encrypted private key backup  0.02s  
+  ✓ seed verified owner can fetch only their active device recovery bac… 0.03s  
+  ✓ recovery backup requires recent seed verification                    0.02s  
+  ✓ device listing is account scoped and never returns private key back… 0.02s  
+  ✓ expired seed verification cannot register a device                   0.02s  
+  ✓ revoked device uuid cannot be reenrolled                             0.02s  
+  ✓ revocation requires fresh account key proof                          0.02s  
+  ✓ revocation is account scoped and removes device envelopes            0.03s  
+  ✓ revoked device is hidden from active device public key lookup        0.02s  
+  ✓ pending rotation list is limited to the current users chats          0.02s  
+
+   PASS  Tests\Feature\MessengerExpiringMessagesTest
+  ✓ expired messages are deleted and unreferenced ipfs content is unpin… 0.02s  
+  ✓ expired message is not returned by chat history endpoint             0.02s  
+
+   PASS  Tests\Feature\MessengerGroupCallsTest
+  ✓ accepted group meeting participant receives a short lived room toke… 0.02s  
+  ✓ pending invitation cannot get group call token                       0.02s  
+  ✓ personal chat meeting cannot use group call token                    0.02s  
+  ✓ group call token is unavailable when livekit is not configured       0.02s  
+  ✓ removed chat member cannot get group call token                      0.02s  
+
+   PASS  Tests\Feature\MessengerGroupRolesAndMentionsTest
+  ✓ owner can assign and revoke group moderator role                     0.03s  
+  ✓ admin cannot assign roles or change another admin                    0.02s  
+  ✓ owner role cannot be changed or assigned by request                  0.02s  
+  ✓ regular member cannot send all member mention                        0.02s  
+  ✓ all member mention is not available in personal chats                0.02s  
+  ✓ removing a participant requires key rotation before more messages    0.02s  
+
+   PASS  Tests\Feature\MessengerMeetingRemindersTest
+  ✓ accepted participant receives one queued reminder within fifteen mi… 0.03s  
+  ✓ pending invitation does not receive meeting reminder                 0.02s  
+
+   PASS  Tests\Feature\MessengerMeetingsTest
+  ✓ chat member can schedule meeting for chat participants               0.03s  
+  ✓ member can change rsvp to maybe and counts are returned              0.02s  
+  ✓ non participant cannot change meeting rsvp                           0.03s  
+
+   PASS  Tests\Feature\MessengerPinnedMessagesTest
+  ✓ moderator can pin and unpin message                                  0.02s  
+  ✓ regular member cannot pin message and non member cannot list pins    0.03s  
+  ✓ moderator can reorder pinned messages                                0.03s  
+
+   PASS  Tests\Feature\MessengerPollsTest
+  ✓ open poll records voter and returns public voter name                0.02s  
+  ✓ anonymous poll never stores or returns voter identity                0.02s  
+  ✓ multiple choice poll accepts more than one option                    0.02s  
+  ✓ vote rejects option outside poll option count                        0.02s  
+  ✓ non member cannot vote and closed poll rejects votes                 0.03s  
+
+   PASS  Tests\Feature\MessengerReadReceiptsTest
+  ✓ member can mark incoming messages read and sender can fetch receipt… 0.02s  
+  ✓ non member cannot mark messages as read                              0.02s  
+
+   PASS  Tests\Feature\MessengerSavedMessagesTest
+  ✓ user can create and reopen private saved messages chat               0.03s  
+  ✓ saved messages requires an authenticated user with a public key      0.02s  
+
+   PASS  Tests\Feature\MessengerScheduledMessagesTest
+  ✓ member can schedule and cancel an encrypted message                  0.02s  
+  ✓ sender can edit a pending scheduled message                          0.03s  
+  ✓ sender cannot edit another users scheduled message                   0.02s  
+  ✓ scheduling is blocked during rotation and new schedules use current… 0.02s  
+  ✓ non member cannot schedule messages                                  0.02s  
+
+   PASS  Tests\Feature\MessengerSeedLoginTest
+  ✓ seed v2 owner can sign in without sending recovery material          0.02s  
+  ✓ seed v2 login challenge is one time and cannot be replayed           0.02s  
+  ✓ seed login does not disclose unknown public keys                     0.02s  
+
+   PASS  Tests\Feature\MessengerStoriesTest
+  ✓ story is shared only with direct contact devices that have key enve… 0.03s  
+  ✓ story views are recorded once and only for recipient devices         0.03s  
+  ✓ story owner can delete story and unpin encrypted media               0.03s  
+  ✓ story upload requires an envelope for every active seed v2 contact…  0.03s  
+
+   PASS  Tests\Feature\MessengerViewOnceTest
+  ✓ view once media can be opened once per participant                   0.03s  
+
+   PASS  Tests\Feature\PrimaryAccountQrLoginTest
+  ✓ mobile qr login requires approval and issues a single messenger tok… 0.04s  
+
+  Tests:    98 passed (510 assertions)
+  Duration: 2.59s
+
+PASS: Messenger feature tests
+=== Primary QR login tests ===
+
+
+
+
+
+
+
+   PASS  Tests\Feature\PrimaryAccountQrLoginTest
+  ✓ primary login page offers qr sign in                                 0.24s  
+  ✓ qr challenge is created and bound to browser secret                  0.03s  
+  ✓ qr status rejects missing or invalid browser secret                  0.02s  
+  ✓ authenticated user can approve and complete qr login only once       0.03s  
+  ✓ primary qr login respects disabled remember preference               0.02s  
+  ✓ expired qr challenge cannot be confirmed                             0.03s  
+  ✓ approved qr challenge transitions to expired after deadline          0.02s  
+  ✓ mobile qr challenge is created and bound to mobile browser secret    0.02s  
+  ✓ mobile qr login requires approval and issues a single messenger tok… 0.03s  
+  ✓ mobile qr login rejects invalid browser secret and expired challeng… 0.02s  
+
+  Tests:    10 passed (85 assertions)
+  Duration: 0.49s
+
+PASS: Primary QR login tests
+===== FINAL RESULT =====
+ALL CHECKS PASSED

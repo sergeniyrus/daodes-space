@@ -5,10 +5,38 @@ on:
     branches:
       - main
       - feature/messenger-ux-refresh
+      - feature/deschat-reliability-foundation
+      - feature/deschat-mobile-qr-login
+    paths:
+      - 'app/Http/Controllers/Chat*.php'
+      - 'app/Http/Controllers/MessageController.php'
+      - 'app/Http/Controllers/UserKeyController.php'
+      - 'app/Http/Controllers/Auth/QrLoginController.php'
+      - 'app/Http/Controllers/Api/Messenger/**'
+      - 'app/Http/Middleware/EnsureMessengerApiAbility.php'
+      - 'app/Models/Chat.php'
+      - 'app/Models/User.php'
+      - 'resources/js/chat/**'
+      - 'resources/js/seed-setup.js'
+      - 'routes/api.php'
+      - 'routes/web.php'
+      - 'tests/Feature/Messenger*.php'
+      - 'tests/Feature/PrimaryAccountQrLoginTest.php'
+      - '.env.testing'
+      - 'phpunit.xml'
+      - 'tests/TestCase.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'deschat-mobile/**'
+      - '.github/workflows/messenger-quality.yml'
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: messenger-quality-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   messenger-quality:
@@ -30,6 +58,15 @@ jobs:
       - name: PHP syntax checks
         run: |
           php -l app/Http/Controllers/ChatController.php
+          php -l app/Http/Controllers/ChatContactsController.php
+          php -l app/Http/Controllers/ChatKeyEpochController.php
+          php -l app/Http/Controllers/ChatDeviceController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/AuthController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/RealtimeController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/ConversationController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/DeviceController.php
+          php -l app/Http/Controllers/Auth/QrLoginController.php
+          php -l app/Http/Middleware/EnsureMessengerApiAbility.php
           php -l app/Http/Controllers/MessageController.php
           php -l app/Http/Controllers/ChatCallController.php
           php -l app/Http/Controllers/ChatGroupCallController.php
@@ -40,12 +77,22 @@ jobs:
           php -l app/Http/Controllers/ChatChannelSettingsController.php
           php -l app/Http/Controllers/ChatScheduledMessageController.php
           php -l app/Models/Message.php
+          php -l app/Models/Chat.php
           php -l app/Services/IPFSService.php
           php -l database/migrations/2026_11_25_000002_create_chat_message_reports_table.php
           php -l database/migrations/2026_11_25_000001_create_story_reactions_tables.php
           php -l tests/Feature/MessengerChatSecurityTest.php
+          php -l tests/Feature/MessengerDeviceEnrollmentTest.php
+          php -l tests/Feature/MessengerApiAuthenticationTest.php
+          php -l tests/Feature/MessengerSeedLoginTest.php
+          php -l tests/Feature/PrimaryAccountQrLoginTest.php
           php -l routes/web.php
+          php -l routes/api.php
+          php -l config/broadcasting.php
           php -l routes/channels.php
+
+      - name: Verify versioned Messenger routes
+        run: php artisan route:list --path=api/messenger/v1 --except-vendor > /dev/null
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -56,12 +103,22 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Install DESChat mobile dependencies
+        run: npm ci --prefix deschat-mobile
+
+      - name: DESChat mobile TypeScript checks
+        run: npm run typecheck --prefix deschat-mobile
+
+      - name: DESChat mobile cryptography tests
+        run: npm run test:crypto --prefix deschat-mobile
+
       - name: DAODES Seed v2 cryptography tests
         run: npm run test:seed-crypto
 
       - name: JavaScript syntax checks
         run: |
           node --check resources/js/chat/index.js
+          node --check resources/js/seed-setup.js
           node --check resources/js/chat/sender.js
           node --check resources/js/chat/polling.js
           node --check resources/js/chat/file-validation.js
@@ -83,4 +140,22 @@ jobs:
       - name: Messenger feature tests
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-        run: php artisan test --filter=Messenger --stop-on-failure
+        run: |
+          mkdir -p build/test-reports
+          set -o pipefail
+          php artisan test --filter=Messenger --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
+
+      - name: Primary account QR login lifecycle tests
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/PrimaryAccountQrLoginTest.php 2>&1 | tee -a build/test-reports/messenger-tests.log
+
+      - name: Upload sanitized messenger test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: messenger-test-report-${{ github.run_id }}
+          path: build/test-reports/messenger-tests.log
+          if-no-files-found: ignore

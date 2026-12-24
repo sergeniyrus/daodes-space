@@ -1,0 +1,48 @@
+{
+  "name": "deschat-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "prebuild:android": "expo prebuild --platform android",
+    "doctor": "npx expo-doctor",
+    "typecheck": "tsc --noEmit",
+    "test:crypto": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@config-plugins/react-native-webrtc": "^15.0.2",
+    "@livekit/react-native": "3.0.0",
+    "@livekit/react-native-expo-plugin": "1.0.3",
+    "@livekit/react-native-webrtc": "144.2.0",
+    "@noble/hashes": "^1.8.0",
+    "@react-native-community/netinfo": "12.0.1",
+    "@scure/bip39": "^1.5.4",
+    "base64-js": "^1.5.1",
+    "expo": "~57.0.23",
+    "expo-build-properties": "~57.0.4",
+    "expo-camera": "~57.0.6",
+    "expo-crypto": "~57.0.4",
+    "expo-document-picker": "~57.0.3",
+    "expo-file-system": "~57.0.4",
+    "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.4",
+    "expo-system-ui": "~57.0.4",
+    "fast-text-encoding": "^1.0.6",
+    "livekit-client": "^2.26.3",
+    "pusher-js": "^8.4.0",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-qrcode-svg": "^6.3.15",
+    "react-native-svg": "15.15.4",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "~19.2.3",
+    "tsx": "^4.19.2",
+    "typescript": "~6.0.3"
+  }
+}

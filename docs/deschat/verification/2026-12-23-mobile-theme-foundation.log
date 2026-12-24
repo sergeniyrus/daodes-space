@@ -1,0 +1,75 @@
+DESChat mobile UX foundation — verification log
+Date: 2026-12-23
+Repository: sergeniyrus/daodes-space
+Branch: feature/deschat-reliability-foundation
+Commit under test: fc4a1a69ddab1649e11e41b4510719abc3863d93
+GitHub Actions run: 51276474866
+Run URL: https://github.com/sergeniyrus/daodes-space/actions/runs/51276474866
+
+[PASS] TypeScript checks (tsc --noEmit)
+[PASS] Seed v2 and LiveKit crypto compatibility test suite, including new theme tests
+[PASS] Expo configuration validation
+[PASS] Expo package-version diagnostics
+[PASS] Expo dependency diagnostics (Expo Doctor)
+[PASS] Java 21 setup
+[PASS] Android SDK setup
+[PASS] Expo Android native project generation (expo prebuild)
+
+[RUNNING] Standalone Android APK build (assembleDebug + assembleRelease)
+APK artifact has not been published yet. Do not install or distribute this build until the Android build succeeds and the backend API branch is integrated with current main.
+
+Notes:
+- Initial TypeScript run found that React Native ColorSchemeName also includes "unspecified". The theme resolver was corrected to handle it; the current run's TypeScript checks pass.
+- No crypto, account identity, device key, message payload, or server route was changed in this UI foundation increment.
+- This is a development verification record, not a release approval.
+
+
+Follow-up build attempt:
+- The initial standalone build completed Expo prebuild and all native compilation stages but failed at `:app:mergeExtDexRelease` because D8 exhausted the default Java heap (OutOfMemoryError: Java heap space).
+- CI was updated to use a 4 GiB Gradle heap and at most two workers.
+- The rebased PR #184 reruns the standalone release build with this setting. Final result is pending; this log does not claim APK success.
+
+
+Final integrated verification — PR #184
+Date: 2026-12-23
+Branch: feature/deschat-mainline-integration
+Commit: 1ed49fccdbbb8cf63fb2ebd5a8e26b6faa95220b
+DESChat GitHub Actions run: 51279139005
+Run URL: https://github.com/sergeniyrus/daodes-space/actions/runs/51279139005
+
+[PASS] TypeScript checks
+[PASS] Seed v2 crypto compatibility tests
+[PASS] Expo configuration and dependency diagnostics
+[PASS] Expo Doctor
+[PASS] Android native project generation
+[PASS] Android standalone debug and release APK build
+[PASS] APK and sanitized test log uploaded as workflow artifacts
+[PASS] Messenger quality checks
+[PASS] DAODES Mobile API checks
+[PASS] DAODES verified CI
+[PASS] Employee mobile checks
+[PASS] DAODES TV4 menu checks
+[PASS] Online orders quality checks
+
+Android build:
+- Gradle: BUILD SUCCESSFUL in 13m 6s; 1212 actionable tasks.
+- Build command uses -Xmx4g and --max-workers=2; the previous D8 heap exhaustion is resolved in this CI run.
+- Artifact: deschat-android-debug (contains debug and release APKs), ID 17641041145.
+- Release APK: release/app-release.apk; 143,951,257 bytes.
+- Release APK SHA-256: 103c738b1875f2009db7c82d210feadca824a1fd08f212cf6d2ba8b975895e56.
+- Verified assets/index.android.bundle is embedded; this APK does not require Metro.
+- APK contains arm64-v8a, armeabi-v7a, x86 and x86_64 native libraries.
+- Artifact retention expires 2027-01-06.
+
+Limitations:
+- CI success and APK packaging do not constitute two-device end-to-end acceptance.
+- Existing monolithic App.tsx and the documented partial/missing screens/features remain follow-up work.
+- Do not merge this Draft PR or distribute as production until physical-device acceptance, signing/release configuration review, and remaining feature/security checks are complete.
+
+
+Post-build review findings:
+- Expo Doctor reports 21/21 checks passed and `expo install --check` reports dependencies up to date.
+- Expo prebuild emits a non-fatal warning: `userInterfaceStyle` requires `expo-system-ui`. The app currently builds, but this config warning should be resolved by adding the SDK 57-compatible expo-system-ui package and rerunning prebuild/CI.
+- `deschat-mobile/package-lock.json` is not committed in the integration branch. CI currently uses `npm install`, so dependency resolution is not fully reproducible. Add and commit the npm lockfile, then prefer `npm ci` in CI.
+- The release APK includes four Android ABIs and is 143,951,257 bytes. Consider a separate arm64-v8a distribution build after checking the actual device fleet; retain a universal build for compatibility if needed.
+- The APK artifact is CI-signed and is not approved as an update over an existing installation. Do not uninstall or overwrite a device that contains the user's existing DESChat identity/keys. First establish a stable release signing key and test upgrade-signature compatibility on a disposable test profile.

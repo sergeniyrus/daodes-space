@@ -1,0 +1,62 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { VideoTrack, isTrackReference, useRoomContext, useTracks } from '@livekit/react-native';
+import { Track } from 'livekit-client';
+
+type NativeCallStyles = Record<string, any>;
+
+export function NativeCallRoomContent({
+  onLeave,
+  styles,
+}: {
+  onLeave: () => void;
+  styles: NativeCallStyles;
+}) {
+  const room = useRoomContext();
+  const tracks = useTracks([Track.Source.Camera]);
+  const [micEnabled, setMicEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
+
+  const toggleMic = async () => {
+    const next = !micEnabled;
+    await room.localParticipant.setMicrophoneEnabled(next);
+    setMicEnabled(next);
+  };
+
+  const toggleCamera = async () => {
+    const next = !cameraEnabled;
+    await room.localParticipant.setCameraEnabled(next);
+    setCameraEnabled(next);
+  };
+
+  const leave = async () => {
+    await room.disconnect();
+    onLeave();
+  };
+
+  return (
+    <View style={styles.callContent}>
+      <ScrollView contentContainerStyle={styles.callTracks}>
+        {tracks.map((track, index) => isTrackReference(track) ? (
+          <VideoTrack key={track.participant.sid + '-' + index} trackRef={track} style={styles.callVideo} />
+        ) : (
+          <View key={'placeholder-' + index} style={styles.callPlaceholder}>
+            <Text style={styles.muted}>Ожидаем видео участников…</Text>
+          </View>
+        ))}
+        {!tracks.length ? <Text style={styles.muted}>Вы подключены. Ожидаем участников…</Text> : null}
+      </ScrollView>
+      <View style={styles.callControls}>
+        <Pressable style={styles.callControl} onPress={() => { void toggleMic(); }}>
+          <Text style={styles.callControlText}>{micEnabled ? 'Микрофон выкл.' : 'Микрофон вкл.'}</Text>
+        </Pressable>
+        <Pressable style={styles.callControl} onPress={() => { void toggleCamera(); }}>
+          <Text style={styles.callControlText}>{cameraEnabled ? 'Камера выкл.' : 'Камера вкл.'}</Text>
+        </Pressable>
+        <Pressable style={styles.callHangup} onPress={() => { void leave(); }}>
+          <Text style={styles.callHangupText}>Завершить</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}

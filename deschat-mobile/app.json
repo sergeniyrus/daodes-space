@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "DAODES DESChat",
+    "slug": "daodes-chat",
+    "version": "1.0.2",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "daodeschat",
+    "icon": "./assets/DESChat-logo.png",
+    "android": {
+      "package": "space.daodes.chat",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/DESChat-logo.png",
+        "backgroundColor": "#10131C"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
+          "barcodeScannerEnabled": true
+        }
+      ],
+      "@livekit/react-native-expo-plugin",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Разрешите DAODES DESChat использовать камеру во время защищённых видеозвонков.",
+          "microphonePermission": "Разрешите DAODES DESChat использовать микрофон во время защищённых аудио- и видеозвонков."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://daodes.space/api/messenger/v1"
+    },
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Камера используется для защищённых видеозвонков DAODES DESChat.",
+        "NSMicrophoneUsageDescription": "Микрофон используется для защищённых аудио- и видеозвонков DAODES DESChat."
+      }
+    }
+  }
+}

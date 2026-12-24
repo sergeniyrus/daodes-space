@@ -1,6 +1,8 @@
+import QRCode from 'qrcode';
 import nacl from 'tweetnacl';
 import { ensureCurrentDevice, verifyAccountKeyPossession, unlockAccountPrivateKey } from './device-keys.js';
 import { b64ToU8, u8ToB64 } from './utils.js';
+import { storeDevicePrivateKey } from './device-key-storage.js';
 
 const root = document.querySelector('[data-messenger-devices]');
 if (root) {
@@ -27,6 +29,167 @@ if (root) {
         return data;
     };
 
+    const qrLogin = root.querySelector('[data-qr-device-login]');
+    if (qrLogin) {
+        const createButton = qrLogin.querySelector('[data-qr-create]');
+        const refreshButton = qrLogin.querySelector('[data-qr-refresh]');
+        const panel = qrLogin.querySelector('[data-qr-panel]');
+        const canvas = qrLogin.querySelector('[data-qr-canvas]');
+        const qrStatus = qrLogin.querySelector('[data-qr-status]');
+        let pollTimer = null;
+        let polling = false;
+
+        const stopQrPolling = () => {
+            if (pollTimer) window.clearTimeout(pollTimer);
+            pollTimer = null;
+            polling = false;
+        };
+
+        const enrollQrBrowserDevice = async (result, browserDeviceId, qrPair, browserDevicePair) => {
+            if (!result.encrypted_account_secret || !result.account_secret_nonce || !result.browser_public_key) {
+                throw new Error('Сервер не вернул зашифрованный Seed v2. Создайте новый QR-код.');
+            }
+
+            if (result.browser_device_id !== browserDeviceId || result.browser_public_key !== u8ToB64(qrPair.publicKey)) {
+                throw new Error('Параметры QR-подключения не совпадают. Создайте новый QR-код.');
+            }
+
+            const profileKeyData = await requestJson('/profile/public-key');
+            const accountPublicKey = typeof profileKeyData === 'string'
+                ? profileKeyData
+                : (profileKeyData.public_key || profileKeyData.publicKey);
+            if (!accountPublicKey) throw new Error('Не найден публичный ключ Seed v2 аккаунта.');
+
+            const browserSecret = nacl.box.open(
+                b64ToU8(result.encrypted_account_secret),
+                b64ToU8(result.account_secret_nonce),
+                b64ToU8(accountPublicKey),
+                qrPair.secretKey
+            );
+            if (!browserSecret || browserSecret.length !== nacl.box.secretKeyLength) {
+                throw new Error('Не удалось расшифровать Seed v2 этим браузером. Создайте новый QR-код.');
+            }
+
+            try {
+                const devicePublicKey = u8ToB64(browserDevicePair.publicKey);
+                const seedChallenge = await requestJson('/setup-keys/challenge', {
+                    method: 'POST',
+                    body: JSON.stringify({ public_key: accountPublicKey }),
+                });
+                const proof = nacl.box.open(
+                    b64ToU8(seedChallenge.encrypted_challenge),
+                    b64ToU8(seedChallenge.nonce),
+                    b64ToU8(seedChallenge.server_public_key),
+                    browserSecret
+                );
+                if (!proof) {
+                    throw new Error('Seed v2 не прошёл проверку владения аккаунтом.');
+                }
+
+                await requestJson('/setup-keys/verify', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        public_key: accountPublicKey,
+                        challenge_response: u8ToB64(proof),
+                    }),
+                });
+
+                const backupNonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+                const encryptedBackup = nacl.secretbox(browserDevicePair.secretKey, backupNonce, browserSecret);
+                if (!encryptedBackup) {
+                    throw new Error('Не удалось создать резервную копию ключа браузера.');
+                }
+
+                await storeDevicePrivateKey(userId, browserDeviceId, browserDevicePair.secretKey, devicePublicKey);
+                await requestJson('/messenger/devices', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        device_id: browserDeviceId,
+                        device_name: 'DAODES DESChat · Browser',
+                        public_key: devicePublicKey,
+                        encrypted_private_key: u8ToB64(encryptedBackup),
+                        nonce: u8ToB64(backupNonce),
+                    }),
+                });
+
+                localStorage.setItem(`messengerDeviceId_${userId}`, browserDeviceId);
+                browserDevicePair.secretKey.fill(0);
+                proof.fill(0);
+            } finally {
+                browserSecret.fill(0);
+            }
+        };
+
+        const createQrLogin = async () => {
+            stopQrPolling();
+            createButton.disabled = true;
+            if (refreshButton) refreshButton.disabled = true;
+            if (qrStatus) qrStatus.textContent = 'Создаём защищённый запрос…';
+            panel.hidden = false;
+            panel.style.display = 'flex';
+            let qrPair = null;
+            let browserDevicePair = null;
+            try {
+                qrPair = nacl.box.keyPair();
+                browserDevicePair = nacl.box.keyPair();
+                const browserDeviceId = crypto.randomUUID();
+                const challenge = await requestJson('/login/qr', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        remember: true,
+                        browser_public_key: u8ToB64(qrPair.publicKey),
+                        browser_device_id: browserDeviceId,
+                    }),
+                });
+                const qrUrl = `https://daodes.space/login/qr/${challenge.challenge_id}`;
+                await QRCode.toCanvas(canvas, qrUrl, { width: 240, margin: 2, errorCorrectionLevel: 'M' });
+                if (qrStatus) qrStatus.textContent = 'Отсканируйте код в DESChat. После подтверждения браузер получит отдельный ключ устройства. Код действует 2 минуты.';
+                polling = true;
+                let enrolled = false;
+                const checkStatus = async () => {
+                    if (!polling) return;
+                    try {
+                        const state = await requestJson(`/login/qr/${challenge.challenge_id}/status`, { headers: { 'X-QR-Browser-Key': challenge.browser_key } });
+                        if (state.status === 'approved' || (state.status === 'consumed' && !enrolled)) {
+                            if (qrStatus) qrStatus.textContent = 'Подтверждение получено. Регистрируем защищённое устройство…';
+                            const result = await requestJson(`/login/qr/${challenge.challenge_id}/complete`, {
+                                method: 'POST',
+                                headers: { 'X-QR-Browser-Key': challenge.browser_key },
+                                body: JSON.stringify({}),
+                            });
+                            await enrollQrBrowserDevice(result, browserDeviceId, qrPair, browserDevicePair);
+                            enrolled = true;
+                            stopQrPolling();
+                            qrPair.secretKey.fill(0);
+                            if (qrStatus) qrStatus.textContent = 'Браузер зарегистрирован. Перенаправляем…';
+                            window.location.assign(result.redirect || '/');
+                            return;
+                        }
+                        if (state.status === 'expired') {
+                            stopQrPolling();
+                            if (qrStatus) qrStatus.textContent = 'Срок действия QR-кода истёк. Нажмите «Обновить QR».';
+                            return;
+                        }
+                        pollTimer = window.setTimeout(checkStatus, 1500);
+                    } catch (error) {
+                        if (qrStatus) qrStatus.textContent = error.message || 'Не удалось завершить подключение. Повторяем попытку…';
+                        pollTimer = window.setTimeout(checkStatus, 2000);
+                    }
+                };
+                pollTimer = window.setTimeout(checkStatus, 1000);
+            } catch (error) {
+                qrPair?.secretKey.fill(0);
+                browserDevicePair?.secretKey.fill(0);
+                if (qrStatus) qrStatus.textContent = error.message || 'Не удалось создать QR-код.';
+            } finally {
+                createButton.disabled = false;
+                if (refreshButton) refreshButton.disabled = false;
+            }
+        };
+        createButton?.addEventListener('click', createQrLogin);
+        refreshButton?.addEventListener('click', createQrLogin);
+        window.addEventListener('pagehide', stopQrPolling, { once: true });
+    }
     const rotateChatKeys = async (chatId, deviceContext) => {
         const deviceHeaders = { 'X-DAODES-DEVICE-ID': deviceContext.deviceId };
         const keyData = await requestJson(`/chats/${chatId}/my-key`, { headers: deviceHeaders });

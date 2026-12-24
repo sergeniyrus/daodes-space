@@ -29,10 +29,6 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::post('login/qr', [QrLoginController::class, 'create'])
-        ->middleware('throttle:10,1')
-        ->name('login.qr.create');
-
     Route::get('forgot-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'show'])
                 ->name('password.request');
 
@@ -51,6 +47,10 @@ Route::middleware('guest')->group(function () {
                 ->middleware('throttle:5,1')
                 ->name('partner.password.update');
 });
+
+Route::post('login/qr', [QrLoginController::class, 'create'])
+    ->middleware('throttle:10,1')
+    ->name('login.qr.create');
 
 Route::get('login/qr/{challenge}/status', [QrLoginController::class, 'status'])
     ->whereUuid('challenge')

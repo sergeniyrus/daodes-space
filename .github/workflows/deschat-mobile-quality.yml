@@ -1,0 +1,145 @@
+name: DESChat mobile quality checks
+
+on:
+  push:
+    branches:
+      - feature/deschat-reliability-foundation
+      - feature/deschat-mainline-integration
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-mobile-quality.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-mobile-quality.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deschat-mobile-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deschat-mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deschat-mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Upload generated npm lockfile for reproducible install
+        uses: actions/upload-artifact@v4
+        with:
+          name: deschat-mobile-package-lock
+          path: deschat-mobile/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Initialize sanitized test log
+        run: touch deschat-mobile-quality.log
+
+      - name: TypeScript checks
+        run: |
+          set -o pipefail
+          npx tsc --noEmit 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Seed v2 crypto compatibility tests
+        run: |
+          set -o pipefail
+          npm run test:crypto 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Validate Expo configuration
+        run: |
+          set -o pipefail
+          npx expo config --type public 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Expo package version diagnostics
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx expo install --check 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Expo dependency diagnostics
+        run: |
+          set -o pipefail
+          npx expo-doctor --verbose 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Generate Android native project
+        run: |
+          set -o pipefail
+          npx expo prebuild --platform android --non-interactive 2>&1 | tee -a deschat-mobile-quality.log
+
+      - name: Build standalone Android APK
+        run: |
+          set -o pipefail
+          cd android && ./gradlew assembleDebug assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a ../deschat-mobile-quality.log
+
+      - name: Verify standalone APK identity, signature and embedded bundle
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          EXPECTED_PACKAGE="space.daodes.chat"
+          for VARIANT in debug release; do
+            APK="android/app/build/outputs/apk/${VARIANT}/app-${VARIANT}.apk"
+            test -s "$APK"
+            PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            if [ "$PACKAGE" != "$EXPECTED_PACKAGE" ]; then
+              echo "ERROR: ${VARIANT} APK package is '$PACKAGE', expected '$EXPECTED_PACKAGE'" | tee -a deschat-mobile-quality.log
+              exit 1
+            fi
+            "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a deschat-mobile-quality.log
+            if [ "$VARIANT" = "release" ]; then
+              if ! unzip -l "$APK" | grep -q 'assets/index.android.bundle'; then
+                echo "ERROR: Release APK has no embedded React Native bundle" | tee -a deschat-mobile-quality.log
+                exit 1
+              fi
+              echo "VERIFIED release bundle: assets/index.android.bundle" | tee -a deschat-mobile-quality.log
+            else
+              echo "INFO: Debug APK bundle is supplied by the development workflow; embedded bundle check is release-only" | tee -a deschat-mobile-quality.log
+            fi
+            echo "VERIFIED ${VARIANT}: package=${PACKAGE}" | tee -a deschat-mobile-quality.log
+            sha256sum "$APK" | tee -a deschat-mobile-quality.log
+            "$AAPT" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | tee -a deschat-mobile-quality.log
+          done
+
+      - name: Upload DESChat standalone APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: deschat-android-apks
+          path: |
+            deschat-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            deschat-mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload sanitized DESChat mobile test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deschat-mobile-quality-log
+          path: deschat-mobile/deschat-mobile-quality.log
+          if-no-files-found: warn
+          retention-days: 14

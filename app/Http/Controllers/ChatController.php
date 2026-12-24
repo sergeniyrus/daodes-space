@@ -126,6 +126,27 @@ class ChatController extends Controller
      * Ключ чата шифруется браузером публичным ключом самого пользователя.
      */
 
+    public function folders()
+    {
+        $folders = DB::table('chat_folders')
+            ->where('user_id', Auth::id())
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($folder) => [
+                'id' => (int) $folder->id,
+                'name' => (string) $folder->name,
+                'position' => (int) $folder->position,
+                'chats_count' => DB::table('chat_user')
+                    ->where('user_id', Auth::id())
+                    ->where('folder_id', $folder->id)
+                    ->count(),
+            ])
+            ->values();
+
+        return response()->json($folders);
+    }
+
     public function createFolder(Request $request)
     {
         $validated = $request->validate([
@@ -252,12 +273,14 @@ class ChatController extends Controller
             ->where('user_id', $user->id)
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         abort_unless($senderDevice, 403, 'Устройство не зарегистрировано.');
 
         $devices = DB::table('chat_devices')
             ->where('user_id', $user->id)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'public_key']);
         $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         $submitted = collect($validated['encrypted_device_keys'])
@@ -436,6 +459,7 @@ class ChatController extends Controller
         $activeDevices = DB::table('chat_devices')
             ->whereIn('user_id', $participantIds)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'user_id', 'public_key']);
         $activeDeviceIds = $activeDevices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
 
@@ -458,6 +482,7 @@ class ChatController extends Controller
             ->where('user_id', $initiatorId)
             ->where('device_uuid', $validated['sender_device_id'])
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         if (!$senderDevice || !$activeDeviceIds->contains((int) $senderDevice->id)) {
             return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
@@ -497,6 +522,13 @@ class ChatController extends Controller
 
             return $chat;
         });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'chat_id' => (int) $chat->id,
+            ], 201);
+        }
 
         return redirect()->route('chats.show', $chat->id);
     }
@@ -583,6 +615,49 @@ class ChatController extends Controller
             'sidebarChats',
             'sidebarUnread'
         ));
+    }
+
+    public function notificationsApi()
+    {
+        $user = Auth::user();
+        $notifications = $user->notifications()
+            ->where('is_read', false)
+            ->with('message.chat', 'message.sender')
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'unread_count' => $notifications->count(),
+            'notifications' => $notifications->map(function ($notification) {
+                $message = $notification->message;
+                $chat = $message?->chat;
+
+                return [
+                    'id' => (int) $notification->id,
+                    'message_id' => $message?->id ? (int) $message->id : null,
+                    'chat_id' => $chat?->id ? (int) $chat->id : null,
+                    'chat_name' => $chat ? $chat->getChatNameForUser((int) Auth::id()) : null,
+                    'sender_name' => $message?->sender?->name,
+                    'created_at' => $notification->created_at,
+                ];
+            })->values(),
+        ]);
+    }
+
+    public function markAsReadApi(int $notificationId)
+    {
+        $notification = Auth::user()->notifications()->findOrFail($notificationId);
+        $chatId = (int) ($notification->message?->chat_id ?? 0);
+        $userId = (int) Auth::id();
+        $notification->delete();
+
+        if ($chatId > 0) {
+            $this->broadcastUnreadCountForUser($userId, $chatId);
+        }
+
+        return response()->json(['status' => 'success']);
     }
 
     public function notifications()
@@ -825,6 +900,7 @@ class ChatController extends Controller
             ->where('user_id', Auth::id())
             ->where('device_uuid', $senderDeviceUuid)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->first();
         if (!$senderDevice) {
             return response()->json(['status' => 'error', 'message' => 'Текущее устройство не зарегистрировано.'], 403);
@@ -839,6 +915,7 @@ class ChatController extends Controller
         $devices = DB::table('chat_devices')
             ->where('user_id', $userId)
             ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
             ->get(['id', 'public_key']);
         $expectedIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         $submitted = collect($validated['encrypted_device_keys'])
