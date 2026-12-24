@@ -84,7 +84,7 @@ export type MobileQrLoginResponse = {
   user: MessengerUser;
 };
 
-export type MobileQrPollResponse = MobileQrLoginResponse | { status: 'pending' | 'expired' };
+export type MobileQrPollResponse = MobileQrLoginResponse | { status: 'pending' } | { status: 'expired' };
 
 export async function createMobileQrChallenge(): Promise<MobileQrChallenge> {
   return request<MobileQrChallenge>('/auth/qr/mobile', { method: 'POST' });
