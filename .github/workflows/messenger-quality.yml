@@ -22,6 +22,11 @@ on:
       - 'routes/web.php'
       - 'tests/Feature/Messenger*.php'
       - 'tests/Feature/PrimaryAccountQrLoginTest.php'
+      - '.env.testing'
+      - 'phpunit.xml'
+      - 'tests/TestCase.php'
+      - 'composer.json'
+      - 'composer.lock'
       - 'deschat-mobile/**'
       - '.github/workflows/messenger-quality.yml'
   pull_request:
