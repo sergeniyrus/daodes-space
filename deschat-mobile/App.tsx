@@ -4,6 +4,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
+  Keyboard,
   Modal,
   Image,
   Platform,
@@ -271,6 +272,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
+  const storyGroups = useMemo(() => {
+    const groups = new Map<number, MessengerStory[]>();
+    for (const story of stories) {
+      const group = groups.get(story.user_id) ?? [];
+      group.push(story);
+      groups.set(story.user_id, group);
+    }
+    return Array.from(groups.entries()).map(([userId, items]) => ({ userId, stories: items }));
+  }, [stories]);
+  const [storyViewerQueue, setStoryViewerQueue] = useState<MessengerStory[]>([]);
   const [storyViewer, setStoryViewer] = useState<{ story: MessengerStory; uri: string; mimeType: string; source: 'personal' | 'channel' } | null>(null);
   const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
   const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
@@ -341,6 +352,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('Часто');
   const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
   const [videoNoteCameraReady, setVideoNoteCameraReady] = useState(false);
@@ -399,6 +411,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     });
     return () => { active = false; };
   }, [screen, token, deviceId]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
@@ -1826,7 +1844,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
-  const handleOpenChannelStory = async (story: MessengerStory) => {
+  const handleOpenChannelStory = async (story: MessengerStory, queue: MessengerStory[] = channelStories) => {
     if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
     setBusy(true);
     setError('');
@@ -1857,6 +1875,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const previousViewer = storyViewer;
       const viewedStory = { ...story, viewed: true };
       setChannelStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewerQueue(queue);
       setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'channel' });
       if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
@@ -2109,7 +2128,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
-  const handleOpenStory = async (story: MessengerStory) => {
+  const handleOpenStory = async (story: MessengerStory, queue: MessengerStory[] = stories) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     setBusy(true);
     setError('');
@@ -2142,6 +2161,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const previousViewer = storyViewer;
       const viewedStory = { ...story, viewed: true };
       setStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewerQueue(queue);
       setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'personal' });
       if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
@@ -2167,20 +2187,21 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const closeStoryViewer = () => {
     const current = storyViewer;
     setStoryViewer(null);
+    setStoryViewerQueue([]);
     if (current?.uri) void FileSystem.deleteAsync(current.uri, { idempotent: true }).catch(() => undefined);
   };
 
   const navigateStoryViewer = (direction: -1 | 1) => {
     if (!storyViewer) return;
-    const list = storyViewer.source === 'channel' ? channelStories : stories;
+    const list = storyViewerQueue.length ? storyViewerQueue : (storyViewer.source === 'channel' ? channelStories : stories);
     const index = list.findIndex(item => item.id === storyViewer.story.id);
     const target = list[index + direction];
     if (!target) return;
-    if (storyViewer.source === 'channel') void handleOpenChannelStory(target);
-    else void handleOpenStory(target);
+    if (storyViewer.source === 'channel') void handleOpenChannelStory(target, list);
+    else void handleOpenStory(target, list);
   };
 
-  const storyViewerList = storyViewer?.source === 'channel' ? channelStories : stories;
+  const storyViewerList = storyViewerQueue.length ? storyViewerQueue : (storyViewer?.source === 'channel' ? channelStories : stories);
   const storyViewerIndex = storyViewer ? storyViewerList.findIndex(item => item.id === storyViewer.story.id) : -1;
   const storyViewerElement = (
     <StoryViewer
@@ -3678,9 +3699,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      // Android uses the single native adjustResize mechanism configured in app.json.
-      // Applying KeyboardAvoidingView height here would resize the same window twice.
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      // Android uses adjustPan; KeyboardAvoidingView owns the single keyboard offset.
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
@@ -4013,7 +4033,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           </View>
         ) : null}
         <View style={styles.composer}>
-        <ScrollView
+        {!keyboardVisible ? <ScrollView
           horizontal
           style={styles.formatToolbar}
           contentContainerStyle={styles.formatToolbarContent}
@@ -4026,8 +4046,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
-        </ScrollView>
-        <ScrollView
+        </ScrollView> : null}
+        {!keyboardVisible ? <ScrollView
           horizontal
           style={styles.composerTools}
           contentContainerStyle={styles.composerToolsContent}
@@ -4067,7 +4087,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           >
             <Text style={styles.attachButtonText}>◉</Text>
           </Pressable>
-        </ScrollView>
+        </ScrollView> : null}
         <View style={styles.composerInputRow}>
           <IconButton
             icon={() => <Text style={styles.attachButtonText}>😀</Text>}
@@ -4093,7 +4113,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             value={draft}
             selection={draftSelection}
             onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
-            onFocus={() => setEmojiPickerOpen(false)}
+            onFocus={() => { setKeyboardVisible(true); setEmojiPickerOpen(false); }}
+            onBlur={() => setKeyboardVisible(false)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
@@ -4317,14 +4338,19 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <View style={styles.storyRingOwn}><Text style={styles.storyPlus}>＋</Text></View>
             <Text style={styles.storyBubbleName} numberOfLines={1}>Моя история</Text>
           </Pressable>
-          {stories.map(story => (
-            <Pressable key={story.id} style={styles.storyBubble} onPress={() => handleOpenStory(story)} disabled={busy}>
-              <View style={[styles.storyRing, story.viewed ? styles.storyRingViewed : null]}>
-                <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
-              </View>
-              <Text style={styles.storyBubbleName} numberOfLines={1}>{story.is_own ? 'Вы' : story.author_name}</Text>
-            </Pressable>
-          ))}
+          {storyGroups.map(group => {
+            const first = group.stories[0];
+            const viewed = group.stories.every(item => item.viewed);
+            const nextStory = group.stories.find(item => !item.viewed) ?? first;
+            return (
+              <Pressable key={group.userId} style={styles.storyBubble} onPress={() => { void handleOpenStory(nextStory, group.stories); }} disabled={busy}>
+                <View style={[styles.storyRing, viewed ? styles.storyRingViewed : null]}>
+                  <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{first.author_name.slice(0, 1).toUpperCase()}</Text></View>
+                </View>
+                <Text style={styles.storyBubbleName} numberOfLines={1}>{first.is_own ? 'Вы' : first.author_name}</Text>
+              </Pressable>
+            );
+          })}
           {!stories.length ? <Pressable style={styles.storyBubble} onPress={openStories}><View style={styles.storyRingViewed}><View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>◌</Text></View></View><Text style={styles.storyBubbleName}>Все истории</Text></Pressable> : null}
         </ScrollView>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
