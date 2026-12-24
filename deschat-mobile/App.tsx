@@ -31,6 +31,7 @@ import {
   createChatTopic,
   createMeeting,
   createGroupConversation,
+  createChannelConversation,
   addChatParticipant,
   removeChatParticipant,
   updateChatParticipantRole,
@@ -235,6 +236,7 @@ export default function App() {
   const [contactQuery, setContactQuery] = useState('');
   const [chatSearch, setChatSearch] = useState('');
   const [groupMode, setGroupMode] = useState(false);
+  const [groupType, setGroupType] = useState<'group' | 'channel'>('group');
   const [groupName, setGroupName] = useState('');
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
@@ -2164,7 +2166,8 @@ export default function App() {
         device_id: device.id,
         ...encryptChatKeyForDevice(chatKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
-      const chatId = await createGroupConversation(
+      const createConversation = groupType === 'channel' ? createChannelConversation : createGroupConversation;
+      const chatId = await createConversation(
         token,
         groupName.trim(),
         selectedGroupUserIds,
@@ -2178,6 +2181,7 @@ export default function App() {
       const created = updatedList.find(item => item.id === chatId);
       if (!created) throw new Error('Группа создана, но не появилась в списке.');
       setGroupMode(false);
+      setGroupType('group');
       setGroupName('');
       setSelectedGroupUserIds([]);
       setScreen('chats');
@@ -2943,14 +2947,20 @@ export default function App() {
           <Pressable onPress={() => refreshContacts(contactQuery)}><Text style={styles.backText}>Обновить</Text></Pressable>
         </View>
         <View style={styles.groupToolbar}>
-          <Pressable onPress={() => { setGroupMode(!groupMode); setSelectedGroupUserIds([]); setError(''); }}><Text style={styles.backText}>{groupMode ? 'Отмена группы' : '＋ Новая группа'}</Text></Pressable>
+          <Pressable onPress={() => { setGroupMode(!groupMode); setGroupType('group'); setSelectedGroupUserIds([]); setError(''); }}>
+            <Text style={styles.backText}>{groupMode && groupType === 'group' ? 'Отмена' : '＋ Группа'}</Text>
+          </Pressable>
+          <Pressable onPress={() => { setGroupMode(true); setGroupType('channel'); setSelectedGroupUserIds([]); setError(''); }}>
+            <Text style={styles.backText}>{groupMode && groupType === 'channel' ? 'Канал выбран' : '＋ Канал'}</Text>
+          </Pressable>
           {groupMode ? <Text style={styles.muted}>Выбрано: {selectedGroupUserIds.length}</Text> : null}
         </View>
         {groupMode ? (
           <View style={styles.groupComposer}>
-            <TextInput value={groupName} onChangeText={setGroupName} placeholder="Название группы" placeholderTextColor={colors.muted} style={styles.searchInput} />
+            <Text style={styles.eyebrow}>{groupType === 'channel' ? 'НОВЫЙ ЗАЩИЩЁННЫЙ КАНАЛ' : 'НОВАЯ ЗАЩИЩЁННАЯ ГРУППА'}</Text>
+            <TextInput value={groupName} onChangeText={setGroupName} placeholder={groupType === 'channel' ? 'Название канала' : 'Название группы'} placeholderTextColor={colors.muted} style={styles.searchInput} />
             <Pressable style={styles.primaryButton} onPress={handleCreateGroup} disabled={busy || selectedGroupUserIds.length < 1 || !groupName.trim()}>
-              <Text style={styles.primaryButtonText}>Создать защищённую группу</Text>
+              <Text style={styles.primaryButtonText}>{groupType === 'channel' ? 'Создать защищённый канал' : 'Создать защищённую группу'}</Text>
             </Pressable>
           </View>
         ) : null}
