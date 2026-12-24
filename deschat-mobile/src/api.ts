@@ -610,6 +610,27 @@ export async function createGroupConversation(
   return data.chat_id;
 }
 
+export async function createChannelConversation(
+  token: string,
+  name: string,
+  userIds: number[],
+  deviceId: string,
+  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+): Promise<number> {
+  const data = await request<{ status: string; chat_id: number }>('/chats', {
+    method: 'POST',
+    token,
+    body: {
+      chat_type: 'channel',
+      name,
+      users: JSON.stringify(userIds),
+      sender_device_id: deviceId,
+      encrypted_device_keys: encryptedDeviceKeys,
+    },
+  });
+  return data.chat_id;
+}
+
 export type ChatMentionUser = { id: number; name: string; nickname: string | null };
 export type ChatCall = {
   id: number; chat_id: number; caller_id: number; callee_id: number;
