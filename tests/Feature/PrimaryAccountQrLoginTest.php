@@ -193,6 +193,89 @@ class PrimaryAccountQrLoginTest extends TestCase
         ]);
     }
 
+    public function test_mobile_qr_challenge_is_created_and_bound_to_mobile_browser_secret(): void
+    {
+        $response = $this->postJson('/api/messenger/v1/auth/qr/mobile')->assertOk();
+        $challenge = $response->json('challenge_id');
+        $browserKey = $response->json('browser_key');
+
+        $this->assertSame('pending', $response->json('status'));
+        $this->assertSame(64, strlen($browserKey));
+        $this->assertSame(
+            route('login.qr.confirm', ['challenge' => $challenge]),
+            $response->json('confirm_url')
+        );
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'browser_secret_hash' => hash('sha256', $browserKey),
+            'browser_name' => 'DAODES DESChat · мобильное приложение',
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_mobile_qr_login_requires_approval_and_issues_a_single_messenger_token(): void
+    {
+        $created = $this->postJson('/api/messenger/v1/auth/qr/mobile')->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+        $user = $this->createUser();
+
+        $this->actingAs($user)
+            ->get(route('login.qr.confirm', ['challenge' => $challenge]))
+            ->assertOk()
+            ->assertSee('разрешаете приложению DAODES DESChat войти')
+            ->assertDontSee('в браузере на компьютере');
+
+        $this->actingAs($user)
+            ->post(route('login.qr.approve', ['challenge' => $challenge]))
+            ->assertRedirect(route('home'));
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson("/api/messenger/v1/auth/qr/mobile/{$challenge}/complete")
+            ->assertOk()
+            ->assertJsonPath('status', 'authenticated')
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'approved_user_id' => $user->id,
+            'status' => 'consumed',
+        ]);
+        $this->assertSame(1, $user->tokens()->where('name', 'DAODES DESChat · QR')->count());
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson("/api/messenger/v1/auth/qr/mobile/{$challenge}/complete")
+            ->assertOk()
+            ->assertJsonPath('status', 'expired');
+
+        $this->assertSame(1, $user->fresh()->tokens()->where('name', 'DAODES DESChat · QR')->count());
+    }
+
+    public function test_mobile_qr_login_rejects_invalid_browser_secret_and_expired_challenge(): void
+    {
+        $created = $this->postJson('/api/messenger/v1/auth/qr/mobile')->assertOk();
+        $challenge = $created->json('challenge_id');
+        $browserKey = $created->json('browser_key');
+
+        $this->withHeader('X-QR-Browser-Key', str_repeat('x', 64))
+            ->postJson("/api/messenger/v1/auth/qr/mobile/{$challenge}/complete")
+            ->assertNotFound();
+
+        DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->update(['expires_at' => now()->subSecond()]);
+
+        $this->withHeader('X-QR-Browser-Key', $browserKey)
+            ->postJson("/api/messenger/v1/auth/qr/mobile/{$challenge}/complete")
+            ->assertOk()
+            ->assertJsonPath('status', 'expired');
+
+        $this->assertDatabaseHas('web_qr_login_challenges', [
+            'id' => $challenge,
+            'status' => 'expired',
+        ]);
+    }
+
     private function createUser(): User
     {
         $user = new User();
