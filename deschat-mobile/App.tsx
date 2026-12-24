@@ -149,6 +149,7 @@ import { localizedError, translateMediaType, translateReportReason, translateRep
 import { generateNewSeed } from './src/seed-generation';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
+import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -234,6 +235,7 @@ export default function App() {
   const [selectedGroupUserIds, setSelectedGroupUserIds] = useState<number[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [directCallOpen, setDirectCallOpen] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [participantQuery, setParticipantQuery] = useState('');
   const [participantCandidates, setParticipantCandidates] = useState<MessengerContact[]>([]);
@@ -2956,7 +2958,14 @@ export default function App() {
             {selectedConversation.type === 'group' ? (
               <Pressable onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.backText}>Темы</Text></Pressable>
             ) : null}
-            <Pressable onPress={handleStartInstantCall} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
+            <Pressable onPress={() => {
+              if (selectedConversation.type === 'personal') {
+                if (!chatKeys.get(currentEpoch)) setError('Ключ текущего чата недоступен для защищённого звонка.');
+                else setDirectCallOpen(true);
+              } else {
+                void handleStartInstantCall();
+              }
+            }} disabled={busy}><Text style={styles.backText}>Звонок</Text></Pressable>
             {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
               <Pressable onPress={openModeration}><Text style={styles.backText}>Жалобы</Text></Pressable>
             ) : null}
@@ -3361,6 +3370,16 @@ export default function App() {
             <Text style={styles.authHint}>После создания аккаунта приложение предложит сохранить 24 слова Seed v2 и секретную фразу. Без них восстановить ключи будет невозможно.</Text>
           </View>
         </ScrollView>
+      {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
+        <NativeDirectCallScreen
+          token={token || ''}
+          chatId={selectedConversation.id}
+          peerName={selectedConversation.participants.find(participant => participant.id !== user?.id)?.name || selectedConversation.name}
+          chatKey={chatKeys.get(currentEpoch) as Uint8Array}
+          visible={directCallOpen}
+          onClose={() => setDirectCallOpen(false)}
+        />
+      ) : null}
       </KeyboardAvoidingView>
     );
   }
