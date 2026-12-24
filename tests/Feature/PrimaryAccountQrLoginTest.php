@@ -27,8 +27,13 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->assertSee('name="remember"', false)
             ->assertSee('checked', false)
             ->assertSee('js/vendor/qrcode.min.js')
-            ->assertSee('completeResponse.status === 429', false)
-            ->assertSee('Retry-After', false);
+            ->assertSee('data-qr-protocol="seed-v2-device-v1"', false);
+        $script = file_get_contents(resource_path('js/chat/qr-login.js'));
+        $this->assertIsString($script);
+        $this->assertStringContainsString('error.status === 429', $script);
+        $this->assertStringContainsString('browser_public_key', $script);
+        $this->assertStringContainsString('browser_device_id', $script);
+        $this->assertStringContainsString('storeDevicePrivateKey', $script);
     }
 
     public function test_qr_challenge_is_created_and_bound_to_browser_secret(): void
@@ -116,6 +121,7 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->postJson(route('login.qr.complete', ['challenge' => $challenge]))
             ->assertOk()
             ->assertJsonPath('status', 'authenticated')
+            ->assertJsonPath('user_id', $user->id)
             ->assertJsonPath('redirect', route('auth.seed.setup'));
 
         $this->assertAuthenticatedAs($user);
