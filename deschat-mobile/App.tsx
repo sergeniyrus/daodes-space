@@ -1664,6 +1664,7 @@ export default function App() {
     setError('');
     let storyKey: Uint8Array | null = null;
     let plaintext: Uint8Array | null = null;
+    let createdFileUri: string | null = null;
     try {
       const envelope = await getChannelStoryKey(token, deviceId, selectedConversation.id, story.id);
       const openedKey = nacl.box.open(
@@ -1680,15 +1681,19 @@ export default function App() {
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
       const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-channel-story-${story.id}-${Date.now()}.${extension}`;
+      createdFileUri = fileUri;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), { encoding: FileSystem.EncodingType.Base64 });
       plaintext.fill(0);
       plaintext = null;
       await markChannelStoryViewed(token, deviceId, selectedConversation.id, story.id);
-      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
-      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История канала · ${story.publisher_name || story.author_name}` });
+      const previousViewer = storyViewer;
+      const viewedStory = { ...story, viewed: true };
+      setChannelStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'channel' });
+      if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
       plaintext?.fill(0);
+      if (createdFileUri) void FileSystem.deleteAsync(createdFileUri, { idempotent: true }).catch(() => undefined);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю канала.');
     } finally {
       storyKey?.fill(0);
@@ -1824,6 +1829,7 @@ export default function App() {
     setError('');
     let storyKey: Uint8Array | null = null;
     let plaintext: Uint8Array | null = null;
+    let createdFileUri: string | null = null;
     try {
       const envelope = await getStoryKey(token, deviceId, story.id);
       const openedKey = nacl.box.open(
@@ -1840,17 +1846,21 @@ export default function App() {
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
       const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-story-${story.id}-${Date.now()}.${extension}`;
+      createdFileUri = fileUri;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), {
         encoding: FileSystem.EncodingType.Base64,
       });
       plaintext.fill(0);
       plaintext = null;
       await markStoryViewed(token, deviceId, story.id);
-      setStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
-      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История · ${story.author_name}` });
+      const previousViewer = storyViewer;
+      const viewedStory = { ...story, viewed: true };
+      setStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'personal' });
+      if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
       plaintext?.fill(0);
+      if (createdFileUri) void FileSystem.deleteAsync(createdFileUri, { idempotent: true }).catch(() => undefined);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю.');
     } finally {
       storyKey?.fill(0);
