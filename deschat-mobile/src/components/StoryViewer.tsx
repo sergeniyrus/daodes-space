@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import type { MessengerStory } from '../api';
 
@@ -26,6 +27,7 @@ function StoryVideo({ uri }: { uri: string }) {
 export default function StoryViewer({
   story, uri, visible, onClose, onPrevious, onNext, onReact, hasPrevious, hasNext,
 }: Props) {
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
@@ -35,7 +37,7 @@ export default function StoryViewer({
             ? <StoryVideo key={uri} uri={uri} />
             : <Image source={{ uri }} style={styles.media} resizeMode="contain" />
         ) : null}
-        <View style={styles.top}>
+        <View style={[styles.top, { top: insets.top + 12 }]}>
           <View style={styles.progress}><View style={styles.progressFill} /></View>
           <View style={styles.header}>
             <View style={styles.identity}>
@@ -49,7 +51,7 @@ export default function StoryViewer({
           <Pressable style={styles.navHalf} onPress={onPrevious} disabled={!hasPrevious} accessibilityLabel="Предыдущая история" />
           <Pressable style={styles.navHalf} onPress={onNext} disabled={!hasNext} accessibilityLabel="Следующая история" />
         </View>
-        <View style={styles.bottom}>
+        <View style={[styles.bottom, { bottom: insets.bottom + 16 }]}>
           {story && !story.is_own ? (
             <Pressable style={styles.reaction} onPress={onReact}><Text style={styles.reactionText}>{story.my_reaction === '❤️' ? '♥ Отправлено' : '♡ Нравится'}</Text></Pressable>
           ) : <View />}
@@ -63,7 +65,7 @@ export default function StoryViewer({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#050608', justifyContent: 'center' },
   media: { width: '100%', height: '100%' },
-  top: { position: 'absolute', top: Platform.OS === 'android' ? 28 : 52, left: 14, right: 14 },
+  top: { position: 'absolute', left: 14, right: 14 },
   progress: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden', marginBottom: 13 },
   progressFill: { width: '100%', height: 3, backgroundColor: '#D6B56D' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -74,7 +76,7 @@ const styles = StyleSheet.create({
   closeText: { color: '#FFFFFF', fontSize: 30, lineHeight: 34 },
   navigation: { position: 'absolute', top: '20%', bottom: '20%', left: 0, right: 0, flexDirection: 'row' },
   navHalf: { flex: 1 },
-  bottom: { position: 'absolute', bottom: Platform.OS === 'android' ? 26 : 42, left: 18, right: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bottom: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reaction: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 11, backgroundColor: 'rgba(0,0,0,0.42)' },
   reactionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   counter: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
