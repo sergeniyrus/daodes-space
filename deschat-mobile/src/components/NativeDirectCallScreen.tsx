@@ -63,11 +63,16 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const [videoCall, setVideoCall] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [working, setWorking] = useState(false);
 
   const callRef = useRef<ChatCall | null>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const screenSenderRef = useRef<any>(null);
+  const cameraTrackRef = useRef<any>(null);
   const lastSignalId = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLocalCandidates = useRef<SignalPayload[]>([]);
@@ -102,6 +107,15 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       peer.close();
       peerRef.current = null;
     }
+    const screen = screenStreamRef.current;
+    if (screen) {
+      screen.getTracks().forEach(track => { track.onended = null; track.stop(); });
+      screenStreamRef.current = null;
+    }
+    screenSenderRef.current = null;
+    cameraTrackRef.current = null;
+    setScreenStream(null);
+    setScreenSharing(false);
     const stream = localRef.current;
     if (stream) {
       stream.getTracks().forEach(track => track.stop());
@@ -316,6 +330,65 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     };
   }, [chatId, closeMedia, finish, processSignals, token]);
 
+  const stopScreenShare = useCallback(async () => {
+    const sender = screenSenderRef.current;
+    const cameraTrack = cameraTrackRef.current;
+    if (sender && cameraTrack) {
+      try { await sender.replaceTrack(cameraTrack); } catch { /* call may already be closing */ }
+    }
+    const stream = screenStreamRef.current;
+    if (stream) {
+      stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
+    }
+    screenStreamRef.current = null;
+    screenSenderRef.current = null;
+    cameraTrackRef.current = null;
+    setScreenStream(null);
+    setScreenSharing(false);
+  }, []);
+
+  const startScreenShare = useCallback(async () => {
+    if (Platform.OS !== 'android' || !videoCall) return;
+    const peer = peerRef.current;
+    if (!peer) throw new Error('Сначала установите видеосоединение.');
+    const sender = peer.getSenders().find(item => item.track?.kind === 'video');
+    if (!sender?.track) throw new Error('Для демонстрации экрана начните видеозвонок с включённой камерой.');
+    const stream = await mediaDevices.getDisplayMedia();
+    const track = stream.getVideoTracks()[0];
+    if (!track) {
+      stream.getTracks().forEach(item => item.stop());
+      throw new Error('Система не предоставила видеопоток экрана.');
+    }
+    cameraTrackRef.current = sender.track;
+    screenSenderRef.current = sender;
+    screenStreamRef.current = stream;
+    try {
+      await sender.replaceTrack(track);
+    } catch (error) {
+      screenStreamRef.current = null;
+      screenSenderRef.current = null;
+      cameraTrackRef.current = null;
+      stream.getTracks().forEach(item => { item.onended = null; item.stop(); });
+      throw error;
+    }
+    setScreenStream(stream);
+    setScreenSharing(true);
+    track.onended = () => { void stopScreenShare(); };
+  }, [stopScreenShare, videoCall]);
+
+  const toggleScreenShare = async () => {
+    if (screenSharing) {
+      await stopScreenShare();
+      return;
+    }
+    try {
+      await startScreenShare();
+    } catch (exception) {
+      setStatus(exception instanceof Error ? exception.message : 'Не удалось начать демонстрацию экрана.');
+      Alert.alert('Демонстрация экрана', exception instanceof Error ? exception.message : 'Не удалось начать демонстрацию экрана.');
+    }
+  };
+
   const toggleMicrophone = () => {
     const tracks = localRef.current?.getAudioTracks() || [];
     if (!tracks.length) return;
@@ -342,7 +415,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           <Text style={styles.title}>{incoming ? (videoCall ? 'Входящий видеозвонок' : 'Входящий аудиозвонок') : videoCall ? 'Видеозвонок' : 'Аудиозвонок'}</Text>
           <Text style={styles.status}>{peerName} · {status}</Text>
           {remoteStream && videoCall ? <RTCView streamURL={remoteStream.toURL()} style={styles.video} objectFit="cover" /> : null}
-          {localStream && videoCall ? <RTCView streamURL={localStream.toURL()} style={styles.localVideo} objectFit="cover" mirror /> : null}
+          {screenStream ? <RTCView streamURL={screenStream.toURL()} style={styles.localVideo} objectFit="cover" /> : localStream && videoCall ? <RTCView streamURL={localStream.toURL()} style={styles.localVideo} objectFit="cover" mirror /> : null}
           {working ? <ActivityIndicator color="#8db7ff" /> : null}
           {!call ? (
             <View style={styles.row}>
@@ -359,6 +432,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             <View style={styles.row}>
               <Pressable style={styles.mutedButton} onPress={toggleMicrophone}><Text style={styles.buttonText}>{microphoneEnabled ? 'Выключить микрофон' : 'Включить микрофон'}</Text></Pressable>
               {videoCall ? <Pressable style={styles.mutedButton} onPress={toggleCamera}><Text style={styles.buttonText}>{cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}</Text></Pressable> : null}
+              {Platform.OS === 'android' && videoCall ? <Pressable style={styles.mutedButton} onPress={() => { void toggleScreenShare(); }}><Text style={styles.buttonText}>{screenSharing ? 'Остановить экран' : 'Поделиться экраном'}</Text></Pressable> : null}
               <Pressable style={styles.dangerButton} onPress={() => { void end(false); }}><Text style={styles.buttonText}>Завершить звонок</Text></Pressable>
             </View>
           )}
