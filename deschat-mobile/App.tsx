@@ -3245,7 +3245,9 @@ export default function App() {
                 <View style={styles.attachmentCard}>
                   <Text style={styles.messageText}>{message.plaintext}</Text>
                   <Text style={styles.muted}>{translateMediaType(message.attachmentData.media_type)} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
-                  <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy}><Text style={styles.backText}>Скачать и открыть</Text></Pressable>
+                  {message.view_once ? <Text style={styles.muted}>{message.attachments?.[0]?.viewed_by_me ? 'Однократный просмотр уже использован' : 'Можно открыть только один раз'}</Text> : null}
+                  {message.expires_at ? <Text style={styles.muted}>Удалится: {new Date(message.expires_at).toLocaleString('ru-RU')}</Text> : null}
+                  <Pressable onPress={() => handleDownloadAttachment(message)} disabled={busy || Boolean(message.view_once && message.attachments?.[0]?.viewed_by_me)}><Text style={styles.backText}>{message.view_once && message.attachments?.[0]?.viewed_by_me ? 'Просмотр завершён' : 'Скачать и открыть'}</Text></Pressable>
                 </View>
               ) : message.pollData ? (
                 <View style={styles.pollCard}>
