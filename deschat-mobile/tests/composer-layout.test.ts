@@ -69,4 +69,7 @@ test('Material 3 theme maps all DES color themes through one shared provider', (
   assert.match(theme, /DES_SPACING/);
   assert.match(theme, /DES_RADIUS/);
   assert.match(theme, /DES_LAYOUT/);
+  assert.match(theme, /DES_TYPE/);
+  assert.match(theme, /DES_ELEVATION/);
+  assert.match(theme, /DES_MOTION/);
 });
