@@ -1761,7 +1761,9 @@ export default function App() {
     if (!token || !deviceId || !selectedConversation) return;
     try {
       await reactToChannelStory(token, deviceId, selectedConversation.id, story.id, reaction);
-      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
+      const nextReaction = story.my_reaction === reaction ? null : reaction;
+      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: nextReaction } : item));
+      setStoryViewer(previous => previous?.story.id === story.id ? { ...previous, story: { ...previous.story, my_reaction: nextReaction } } : previous);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
