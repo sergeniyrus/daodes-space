@@ -800,6 +800,40 @@ export default function App() {
     }
   };
 
+  const handleSearchEntireHistory = async () => {
+    const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
+    if (!query || !token || !selectedConversation) return;
+    setBusy(true);
+    setError('');
+    setNotice('Ищем по всей истории чата…');
+    try {
+      let loaded = messages;
+      let beforeId = loaded.length ? loaded.reduce((minimum, message) => Math.min(minimum, message.id), Number.POSITIVE_INFINITY) : undefined;
+      let pages = 0;
+      while (beforeId) {
+        const older = await getMessages(token, selectedConversation.id, beforeId, activeTopicId);
+        if (!older.length) break;
+        const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        loaded = mergeMessagesPreservingHistory(loaded, decoded);
+        pages += 1;
+        const nextBeforeId = Math.min(...older.map(message => message.id));
+        if (older.length < 50 || !nextBeforeId || nextBeforeId >= beforeId) break;
+        beforeId = nextBeforeId;
+        if (pages % 5 === 0) setNotice('Просмотрено страниц истории: ' + pages + '…');
+      }
+      setMessages(previous => mergeMessagesPreservingHistory(previous, loaded));
+      const matches = loaded.filter(message =>
+        message.plaintext.toLocaleLowerCase('ru-RU').includes(query)
+        || message.sender.name.toLocaleLowerCase('ru-RU').includes(query),
+      ).length;
+      setNotice('Поиск завершён. Найдено совпадений: ' + matches + '. Загружено страниц: ' + pages + '.');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось выполнить поиск по истории.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const refreshMessages = async () => {
     if (!token || !selectedConversation) return;
     try {
@@ -3149,6 +3183,9 @@ export default function App() {
         ) : null}
         <View style={styles.searchRow}>
           <TextInput value={messageSearch} onChangeText={setMessageSearch} placeholder="Поиск по загруженной истории" placeholderTextColor={colors.muted} style={styles.searchInput} autoCorrect={false} />
+          <Pressable style={styles.smallAction} onPress={handleSearchEntireHistory} disabled={busy || !messageSearch.trim()}>
+            <Text style={styles.smallActionText}>Вся история</Text>
+          </Pressable>
           <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
         </View>
         <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
