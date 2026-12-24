@@ -1894,6 +1894,26 @@ export default function App() {
     else void handleOpenStory(target);
   };
 
+  const storyViewerList = storyViewer?.source === 'channel' ? channelStories : stories;
+  const storyViewerIndex = storyViewer ? storyViewerList.findIndex(item => item.id === storyViewer.story.id) : -1;
+  const storyViewerElement = (
+    <StoryViewer
+      story={storyViewer?.story ?? null}
+      uri={storyViewer?.uri ?? null}
+      visible={Boolean(storyViewer)}
+      onClose={closeStoryViewer}
+      onPrevious={() => navigateStoryViewer(-1)}
+      onNext={() => navigateStoryViewer(1)}
+      onReact={() => {
+        if (!storyViewer) return;
+        if (storyViewer.source === 'channel') void handleChannelStoryReaction(storyViewer.story, '❤️');
+        else void handleStoryReaction(storyViewer.story, '❤️');
+      }}
+      hasPrevious={storyViewerIndex > 0}
+      hasNext={storyViewerIndex >= 0 && storyViewerIndex < storyViewerList.length - 1}
+    />
+  );
+
   const openChatInfo = async () => {
     if (!token || !selectedConversation) return;
     setBusy(true);
@@ -2858,6 +2878,7 @@ export default function App() {
           ))}
           {!channelStories.length ? <Text style={styles.muted}>Историй канала пока нет.</Text> : null}
         </ScrollView>
+        {storyViewerElement}
       </View>
     );
   }
@@ -2890,6 +2911,7 @@ export default function App() {
           ))}
           {!stories.length ? <Text style={styles.muted}>Активных историй пока нет.</Text> : null}
         </ScrollView>
+        {storyViewerElement}
         <MainTabBar
         screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
@@ -3841,6 +3863,7 @@ export default function App() {
           else setScreen(target);
         }}
       />
+        {storyViewerElement}
       </View>
     );
   }
