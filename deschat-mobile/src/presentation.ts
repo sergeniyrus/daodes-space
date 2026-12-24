@@ -140,3 +140,11 @@ export function decodeMessageForDisplay(
   return { ...message, plaintext, pollData, attachmentData, voiceData };
 }
 
+
+
+export function extractFirstHttpUrl(text: string): string | null {
+  const match = text.match(/https?:\\/\\/[^\\s<>"'`]+/i);
+  if (!match) return null;
+  const url = match[0].replace(/[),.!?;:]+$/, '');
+  return /^https?:\\/\\//i.test(url) ? url : null;
+}
