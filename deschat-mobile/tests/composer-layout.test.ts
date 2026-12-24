@@ -8,7 +8,7 @@ const config = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
   assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
-  assert.match(app, /<View style=\{styles\.composerInputRow\}>\s*<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>\s*<Pressable style=\{styles\.sendButton\}/);
+  assert.match(app, /<View style=\{styles\.composerInputRow\}>[\s\S]*?accessibilityLabel="Открыть панель эмодзи"[\s\S]*?<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>\s*<Pressable style=\{styles\.sendButton\}/);
   assert.match(styles, /composer:\s*\{\s*flexDirection:\s*'column'/);
   assert.match(styles, /composerInputRow:\s*\{\s*flexDirection:\s*'row'/);
   assert.match(styles, /sendButton:\s*\{[^}]*flexShrink:\s*0/);
@@ -25,7 +25,7 @@ test('mobile chat composer keeps tools separate from the message input row', () 
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
-  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
