@@ -152,7 +152,7 @@ import {
   openSeedChallenge,
 } from './src/crypto';
 import { deriveAccountSecret } from './src/seed';
-import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
+import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, extractFirstHttpUrl, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { parseBrowserLoginQr } from './src/qr';
 import { loadEncryptedDraft, saveEncryptedDraft } from './src/drafts';
@@ -160,6 +160,7 @@ import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
+import NativeLinkPreview from './src/components/NativeLinkPreview';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -3462,6 +3463,12 @@ export default function App() {
               ) : (
                 <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
               )}
+              {(() => {
+                const linkUrl = extractFirstHttpUrl(message.plaintext);
+                return linkUrl && !message.activity_only && !message.attachmentData && !message.pollData && !message.voiceData
+                  ? <NativeLinkPreview token={token || ''} url={linkUrl} />
+                  : null;
+              })()}
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
                 {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(message.id)) ? (
