@@ -80,7 +80,7 @@ export const DES_MOTION = {
   slow: 320,
 } as const;
 
-export function createDESPaperTheme(colors: ThemeColors, dark: boolexport const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
+export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   theme: 'midnight',
   accent: 'cyan',
   density: 'standard',
