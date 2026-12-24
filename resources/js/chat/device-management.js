@@ -408,10 +408,10 @@ if (root) {
                     }
                 };
 
-                const stories = await requestJson('/stories', { headers: deviceHeaders });
+                const stories = await requestJson('/api/messenger/v1/stories', { headers: deviceHeaders });
                 for (const story of (Array.isArray(stories) ? stories : [])) {
                     try {
-                        await shareStoryEnvelope(`/stories/${story.id}/key`, `/stories/${story.id}/keys/share`);
+                        await shareStoryEnvelope(`/api/messenger/v1/stories/${story.id}/key`, `/api/messenger/v1/stories/${story.id}/keys/share`);
                         storiesTransferred++;
                     } catch (error) {
                         failures.push(`История ${story.id}: ${error.message}`);
@@ -420,12 +420,12 @@ if (root) {
 
                 for (const channel of chats.filter(chat => chat.type === 'channel')) {
                     try {
-                        const channelStories = await requestJson(`/chats/${channel.id}/stories`, { headers: deviceHeaders });
+                        const channelStories = await requestJson(`/api/messenger/v1/chats/${channel.id}/stories`, { headers: deviceHeaders });
                         for (const story of (Array.isArray(channelStories) ? channelStories : [])) {
                             try {
                                 await shareStoryEnvelope(
-                                    `/chats/${channel.id}/stories/${story.id}/key`,
-                                    `/chats/${channel.id}/stories/${story.id}/keys/share`
+                                    `/api/messenger/v1/chats/${channel.id}/stories/${story.id}/key`,
+                                    `/api/messenger/v1/chats/${channel.id}/stories/${story.id}/keys/share`
                                 );
                                 channelStoriesTransferred++;
                             } catch (error) {
