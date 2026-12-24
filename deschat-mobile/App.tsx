@@ -345,6 +345,7 @@ export default function App() {
       setDraftLoadedContext(null);
       return;
     }
+    if (!devicePrivateKey) return;
     const draftKey = devicePrivateKey.slice();
     const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`;
     let active = true;
@@ -370,6 +371,7 @@ export default function App() {
       || !draftContextKey
       || draftLoadedContext !== draftContextKey
     ) return;
+    if (!devicePrivateKey || editingMessage) return;
     const draftKey = devicePrivateKey.slice();
     let saveStarted = false;
     const timer = setTimeout(() => {
@@ -381,7 +383,7 @@ export default function App() {
       clearTimeout(timer);
       if (!saveStarted) draftKey.fill(0);
     };
-  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
+  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, devicePrivateKey, editingMessage, user?.id]);
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
     const next = { ...themePreferences, ...patch };
