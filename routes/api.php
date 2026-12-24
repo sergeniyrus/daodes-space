@@ -190,6 +190,11 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         ->middleware('throttle:3,60')->name('auth.register');
     Route::post('/auth/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'login'])
         ->middleware('throttle:10,1')->name('auth.login');
+    Route::post('/auth/qr/mobile', [\App\Http\Controllers\Auth\QrLoginController::class, 'createMobileChallenge'])
+        ->middleware('throttle:5,1')->name('auth.qr.mobile.create');
+    Route::post('/auth/qr/mobile/{challenge}/complete', [\App\Http\Controllers\Auth\QrLoginController::class, 'completeMobileChallenge'])
+        ->whereUuid('challenge')->middleware('throttle:30,1')->name('auth.qr.mobile.complete');
+
     Route::post('/auth/seed/challenge', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'seedChallenge'])
         ->middleware('throttle:10,1')->name('auth.seed.challenge');
     Route::post('/auth/seed/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'seedLogin'])
