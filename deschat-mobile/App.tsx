@@ -25,7 +25,7 @@ import { File as ExpoFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
 import { IconButton, PaperProvider } from 'react-native-paper';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
@@ -239,6 +239,7 @@ async function cleanupTemporaryPlaintextFiles() {
 }
 
 function AppContent({ themePreferences, setThemePreferences, systemColorScheme }: AppContentProps) {
+  const insets = useSafeAreaInsets();
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -4120,7 +4121,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
             <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
-            <View style={{ maxHeight: '48%', backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, borderTopWidth: 1, borderColor: colors.borderStrong }}>
+            <View style={{ maxHeight: '48%', backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, paddingBottom: Math.max(14, insets.bottom), borderTopWidth: 1, borderColor: colors.borderStrong }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700' }}>Эмодзи</Text>
                 <Pressable onPress={() => setEmojiPickerOpen(false)}><Text style={{ color: colors.muted, fontSize: 24 }}>×</Text></Pressable>
@@ -4155,8 +4156,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               onCameraReady={() => setStoryCameraReady(true)}
               onMountError={({ message }) => { setStoryCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
-            <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: Math.max(18, insets.bottom + 8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+              <Pressable onPress={cancelStoryCamera disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Pressable onPress={() => { void handleSetStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
                 <Pressable onPress={() => { void handleSetStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
@@ -4164,7 +4165,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy || !storyCameraReady} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: storyCameraRecording ? 24 : 46, height: storyCameraRecording ? 24 : 46, borderRadius: storyCameraRecording ? 5 : 24, backgroundColor: storyCameraRecording ? '#FF5B67' : '#42D6C5' }} />
               </Pressable>
-            </View>
+            </SafeAreaView>
           </View>
         </Modal>
         <Modal visible={videoNoteCameraOpen} animationType="slide" onRequestClose={cancelVideoNoteCapture}>
@@ -4178,15 +4179,15 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               onCameraReady={() => setVideoNoteCameraReady(true)}
               onMountError={({ message }) => { setVideoNoteCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
-            <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: Math.max(18, insets.bottom + 8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+              <Pressable onPress={cancelVideoNoteCapture disabled={busy}>
                 <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
               </Pressable>
               <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy || !videoNoteCameraReady} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: videoNoteRecording ? 25 : 52, height: videoNoteRecording ? 25 : 52, borderRadius: videoNoteRecording ? 5 : 28, backgroundColor: videoNoteRecording ? '#FF5B67' : '#42D6C5' }} />
               </Pressable>
               <Text style={{ color: '#FFFFFF', fontSize: 13, width: 58, textAlign: 'right' }}>{videoNoteRecording ? 'Запись' : 'До 60 с'}</Text>
-            </View>
+            </SafeAreaView>
           </View>
         </Modal>
         {mentionQuery !== null ? (
