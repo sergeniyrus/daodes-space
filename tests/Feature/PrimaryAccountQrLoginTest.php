@@ -230,11 +230,19 @@ class PrimaryAccountQrLoginTest extends TestCase
             ->post(route('login.qr.approve', ['challenge' => $challenge]))
             ->assertRedirect(route('home'));
 
-        $this->withHeader('X-QR-Browser-Key', $browserKey)
+        $completed = $this->withHeader('X-QR-Browser-Key', $browserKey)
             ->postJson("/api/messenger/v1/auth/qr/mobile/{$challenge}/complete")
             ->assertOk()
             ->assertJsonPath('status', 'authenticated')
             ->assertJsonPath('user.id', $user->id);
+
+        $accessToken = $completed->json('access_token');
+        $this->assertNotEmpty($accessToken);
+        $this->withToken($accessToken)
+            ->getJson('/api/messenger/v1/me')
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id)
+            ->assertJsonPath('user.name', $user->name);
 
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
