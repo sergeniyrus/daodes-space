@@ -60,6 +60,28 @@ export const DES_LAYOUT = {
   composerMaxHeight: 112,
 } as const;
 
+export const DES_TYPE = {
+  labelSmall: 10,
+  bodySmall: 12,
+  body: 14,
+  titleSmall: 16,
+  title: 20,
+  headline: 24,
+} as const;
+
+export const DES_ELEVATION = {
+  flat: 0,
+  card: 2,
+  floating: 6,
+  modal: 10,
+} as const;
+
+export const DES_MOTION = {
+  fast: 120,
+  standard: 200,
+  slow: 320,
+} as const;
+
 export function createDESPaperTheme(colors: ThemeColors, dark: boolean) {
   const base = dark ? MD3DarkTheme : MD3LightTheme;
   return {
