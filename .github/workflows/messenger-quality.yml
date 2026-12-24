@@ -21,6 +21,7 @@ on:
       - 'routes/api.php'
       - 'routes/web.php'
       - 'tests/Feature/Messenger*.php'
+      - 'deschat-mobile/**'
       - '.github/workflows/messenger-quality.yml'
   pull_request:
     branches:
@@ -95,6 +96,15 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Install DESChat mobile dependencies
+        run: npm ci --prefix deschat-mobile
+
+      - name: DESChat mobile TypeScript checks
+        run: npm run typecheck --prefix deschat-mobile
+
+      - name: DESChat mobile cryptography tests
+        run: npm run test:crypto --prefix deschat-mobile
 
       - name: DAODES Seed v2 cryptography tests
         run: npm run test:seed-crypto
