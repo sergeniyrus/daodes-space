@@ -285,6 +285,7 @@ export default function App() {
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
+  const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -1378,6 +1379,9 @@ export default function App() {
         mimeType.startsWith('image/') ? 'image'
           : mimeType.startsWith('video/') ? 'video'
             : mimeType.startsWith('audio/') ? 'audio' : 'file';
+      if (viewOnceAttachments && !['image', 'video'].includes(mediaType)) {
+        throw new Error('Просмотр один раз доступен только для изображения или видео.');
+      }
 
       const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
         encryptedBytes: encryptedFile.encryptedBytes,
@@ -1402,7 +1406,10 @@ export default function App() {
         [uploaded.upload_id],
         undefined,
         activeTopicId,
+        undefined,
+        viewOnceAttachments,
       );
+      setViewOnceAttachments(false);
       await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
@@ -3340,6 +3347,15 @@ export default function App() {
             accessibilityLabel="Срок жизни сообщения"
           >
             <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
+            onPress={() => setViewOnceAttachments(value => !value)}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityRole="button"
+            accessibilityLabel="Вложение для однократного просмотра"
+          >
+            <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
           </Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
