@@ -15,6 +15,10 @@ on:
       - 'app/Http/Controllers/UserKeyController.php'
       - 'app/Http/Controllers/Auth/QrLoginController.php'
       - 'app/Http/Controllers/Api/Messenger/**'
+      - 'app/Jobs/SendMessengerMessagePush.php'
+      - 'app/Models/MessengerPushDevice.php'
+      - 'app/Services/FirebaseMessagingService.php'
+      - 'database/migrations/2026_12_25_000001_create_messenger_push_devices_table.php'
       - 'app/Http/Middleware/EnsureMessengerApiAbility.php'
       - 'app/Models/Chat.php'
       - 'app/Models/User.php'
@@ -67,6 +71,12 @@ jobs:
           php -l app/Http/Controllers/Api/Messenger/V1/RealtimeController.php
           php -l app/Http/Controllers/Api/Messenger/V1/ConversationController.php
           php -l app/Http/Controllers/Api/Messenger/V1/DeviceController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/PushDeviceController.php
+          php -l app/Jobs/SendMessengerMessagePush.php
+          php -l app/Models/MessengerPushDevice.php
+          php -l app/Services/FirebaseMessagingService.php
+          php -l database/migrations/2026_12_25_000001_create_messenger_push_devices_table.php
+          php -l tests/Feature/MessengerPushDeviceTest.php
           php -l app/Http/Controllers/Auth/QrLoginController.php
           php -l app/Http/Middleware/EnsureMessengerApiAbility.php
           php -l app/Http/Controllers/MessageController.php
