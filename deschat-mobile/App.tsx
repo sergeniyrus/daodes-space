@@ -1556,10 +1556,10 @@ export default function App() {
     let nextStart = start;
     let nextEnd = start;
     if (format === 'quote') {
-      replacement = (selected || 'Текст цитаты').split('\\n').map(line => line.startsWith('> ') ? line : '> ' + line).join('\\n');
+      replacement = (selected || 'Текст цитаты').split('\n').map(line => line.startsWith('> ') ? line : '> ' + line).join('\n');
       nextEnd = start + replacement.length;
     } else if (format === 'normal') {
-      replacement = selected.replace(/^>\\s?/gm, '').replace(/\\*\\*(.*?)\\*\\*/g, '$1').replace(/~~(.*?)~~/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/(^|[^*])\\*([^*]+)\\*(?!\\*)/g, '$1$2');
+      replacement = selected.replace(/^>\s?/gm, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/~~(.*?)~~/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1$2');
       nextEnd = start + replacement.length;
     } else {
       const pair = wrappers[format];
