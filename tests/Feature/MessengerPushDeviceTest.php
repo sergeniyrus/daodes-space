@@ -108,6 +108,50 @@ class MessengerPushDeviceTest extends TestCase
         ]);
     }
 
+    public function test_fcm_data_only_message_has_no_notification_or_plaintext_fields(): void
+    {
+        $key = openssl_pkey_new([
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+            'private_key_bits' => 2048,
+        ]);
+        $this->assertNotFalse($key);
+        $privateKey = '';
+        $this->assertTrue(openssl_pkey_export($key, $privateKey));
+
+        config([
+            'services.firebase.project_id' => 'deschat-test',
+            'services.firebase.client_email' => 'deschat-test@example.iam.gserviceaccount.com',
+            'services.firebase.private_key' => $privateKey,
+            'services.firebase.token_uri' => 'https://oauth2.googleapis.com/token',
+        ]);
+        Cache::forget('firebase_fcm_access_token_' . hash('sha256', 'deschat-test@example.iam.gserviceaccount.com'));
+        Http::fake(function (ClientRequest $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'test-access-token', 'expires_in' => 3600], 200);
+            }
+            return Http::response([], 200);
+        });
+
+        app(FirebaseMessagingService::class)->sendDataOnly('fcm-test-token', [
+            'event' => 'message.created',
+            'chat_id' => '42',
+            'message_id' => '9001',
+            'sender_id' => '7',
+        ]);
+
+        Http::assertSent(function (ClientRequest $request): bool {
+            if (!str_contains($request->url(), 'messages:send')) return false;
+            $message = $request->data()['message'] ?? [];
+            return !array_key_exists('notification', $message)
+                && ($message['data'] ?? []) === [
+                    'event' => 'message.created',
+                    'chat_id' => '42',
+                    'message_id' => '9001',
+                    'sender_id' => '7',
+                ];
+        });
+    }
+
     public function test_message_push_job_sends_only_opaque_event_identifiers(): void
     {
         $user = User::factory()->create();
