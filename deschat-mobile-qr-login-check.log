@@ -1,0 +1,383 @@
+=== Composer install ===
+Installing dependencies from lock file (including require-dev)
+Verifying lock file contents can be installed on current platform.
+Package operations: 145 installs, 0 updates, 0 removals
+  - Installing voku/portable-ascii (2.1.1): Extracting archive
+  - Installing symfony/polyfill-php80 (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-mbstring (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-ctype (v1.37.0): Extracting archive
+  - Installing phpoption/phpoption (1.10.0): Extracting archive
+  - Installing graham-campbell/result-type (v1.2.0): Extracting archive
+  - Installing vlucas/phpdotenv (v5.7.0): Extracting archive
+  - Installing symfony/css-selector (v8.1.6): Extracting archive
+  - Installing tijsverkoyen/css-to-inline-styles (v2.4.0): Extracting archive
+  - Installing symfony/deprecation-contracts (v3.7.1): Extracting archive
+  - Installing symfony/var-dumper (v7.4.18): Extracting archive
+  - Installing symfony/polyfill-uuid (v1.43.0): Extracting archive
+  - Installing symfony/uid (v7.4.20): Extracting archive
+  - Installing symfony/routing (v7.4.20): Extracting archive
+  - Installing symfony/process (v7.4.19): Extracting archive
+  - Installing symfony/polyfill-php83 (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-intl-normalizer (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-intl-idn (v1.43.0): Extracting archive
+  - Installing symfony/mime (v7.4.19): Extracting archive
+  - Installing psr/container (2.0.2): Extracting archive
+  - Installing symfony/service-contracts (v3.7.3): Extracting archive
+  - Installing psr/event-dispatcher (1.0.0): Extracting archive
+  - Installing symfony/event-dispatcher-contracts (v3.7.1): Extracting archive
+  - Installing symfony/event-dispatcher (v8.1.5): Extracting archive
+  - Installing psr/log (3.0.2): Extracting archive
+  - Installing doctrine/lexer (3.0.3): Extracting archive
+  - Installing egulias/email-validator (4.0.4): Extracting archive
+  - Installing symfony/mailer (v7.4.19): Extracting archive
+  - Installing symfony/http-foundation (v7.4.20): Extracting archive
+  - Installing symfony/polyfill-php85 (v1.43.0): Extracting archive
+  - Installing symfony/error-handler (v7.4.20): Extracting archive
+  - Installing symfony/http-kernel (v7.4.20): Extracting archive
+  - Installing symfony/finder (v7.4.20): Extracting archive
+  - Installing symfony/polyfill-intl-grapheme (v1.43.0): Extracting archive
+  - Installing symfony/string (v8.1.7): Extracting archive
+  - Installing symfony/console (v7.4.20): Extracting archive
+  - Installing ramsey/collection (2.1.1): Extracting archive
+  - Installing brick/math (0.14.8): Extracting archive
+  - Installing ramsey/uuid (4.9.4): Extracting archive
+  - Installing psr/simple-cache (3.0.0): Extracting archive
+  - Installing nunomaduro/termwind (v2.4.0): Extracting archive
+  - Installing symfony/translation-contracts (v3.7.1): Extracting archive
+  - Installing symfony/translation (v8.1.5): Extracting archive
+  - Installing psr/clock (1.0.0): Extracting archive
+  - Installing symfony/clock (v8.1.0): Extracting archive
+  - Installing carbonphp/carbon-doctrine-types (3.2.1): Extracting archive
+  - Installing nesbot/carbon (3.14.2): Extracting archive
+  - Installing monolog/monolog (3.12.1): Extracting archive
+  - Installing psr/http-message (2.0): Extracting archive
+  - Installing psr/http-factory (1.1.0): Extracting archive
+  - Installing league/uri-interfaces (7.8.1): Extracting archive
+  - Installing league/uri (7.8.1): Extracting archive
+  - Installing league/mime-type-detection (1.17.0): Extracting archive
+  - Installing league/flysystem-local (3.35.3): Extracting archive
+  - Installing league/flysystem (3.36.0): Extracting archive
+  - Installing nette/utils (v4.1.5): Extracting archive
+  - Installing nette/schema (v1.3.6): Extracting archive
+  - Installing dflydev/dot-access-data (v3.0.3): Extracting archive
+  - Installing league/config (v1.2.0): Extracting archive
+  - Installing league/commonmark (2.10.3): Extracting archive
+  - Installing laravel/serializable-closure (v2.1.0): Extracting archive
+  - Installing laravel/prompts (v0.3.25): Extracting archive
+  - Installing guzzlehttp/uri-template (v1.0.11): Extracting archive
+  - Installing psr/http-client (1.0.3): Extracting archive
+  - Installing ralouphie/getallheaders (3.0.3): Extracting archive
+  - Installing guzzlehttp/psr7 (2.13.1): Extracting archive
+  - Installing guzzlehttp/promises (2.5.3): Extracting archive
+  - Installing guzzlehttp/guzzle (7.15.5): Extracting archive
+  - Installing fruitcake/php-cors (v1.4.0): Extracting archive
+  - Installing dragonmantank/cron-expression (v3.6.0): Extracting archive
+  - Installing doctrine/inflector (2.1.0): Extracting archive
+  - Installing laravel/framework (v11.57.0): Extracting archive
+  - Installing composer/pcre (3.4.0): Extracting archive
+  - Installing composer/class-map-generator (1.8.0): Extracting archive
+  - Installing barryvdh/reflection-docblock (v2.4.1): Extracting archive
+  - Installing barryvdh/laravel-ide-helper (v3.7.0): Extracting archive
+  - Installing cloutier/php-ipfs-api (0.0.6): Extracting archive
+  - Installing clue/redis-protocol (v0.3.2): Extracting archive
+  - Installing paragonie/random_compat (v9.99.100): Extracting archive
+  - Installing defuse/php-encryption (v2.4.0): Extracting archive
+  - Installing masterminds/html5 (2.11.0): Extracting archive
+  - Installing sabberworm/php-css-parser (v9.5.0): Extracting archive
+  - Installing dompdf/php-svg-lib (1.0.2): Extracting archive
+  - Installing dompdf/php-font-lib (1.0.2): Extracting archive
+  - Installing dompdf/dompdf (v3.1.6): Extracting archive
+  - Installing fakerphp/faker (v1.24.1): Extracting archive
+  - Installing league/event (3.0.3): Extracting archive
+  - Installing irazasyed/telegram-bot-sdk (v3.16.0): Extracting archive
+  - Installing laravel/pail (v1.2.7): Extracting archive
+  - Installing laravel/pint (v1.32.1): Extracting archive
+  - Installing react/event-loop (v1.6.0): Extracting archive
+  - Installing evenement/evenement (v3.0.2): Extracting archive
+  - Installing react/stream (v1.4.0): Extracting archive
+  - Installing react/promise (v3.3.0): Extracting archive
+  - Installing react/cache (v1.2.0): Extracting archive
+  - Installing react/dns (v1.14.0): Extracting archive
+  - Installing react/socket (v1.17.0): Extracting archive
+  - Installing react/promise-timer (v1.11.0): Extracting archive
+  - Installing ratchet/rfc6455 (v0.4.1): Extracting archive
+  - Installing pusher/pusher-php-server (7.3.0): Extracting archive
+  - Installing clue/redis-react (v2.8.0): Extracting archive
+  - Installing laravel/reverb (v1.13.0): Extracting archive
+  - Installing symfony/yaml (v8.1.8): Extracting archive
+  - Installing laravel/sail (v1.68.0): Extracting archive
+  - Installing laravel/sanctum (v4.3.3): Extracting archive
+  - Installing nikic/php-parser (v5.9.0): Extracting archive
+  - Installing psy/psysh (v0.12.24): Extracting archive
+  - Installing laravel/tinker (v2.11.1): Extracting archive
+  - Installing markbaker/matrix (3.0.1): Extracting archive
+  - Installing markbaker/complex (3.0.2): Extracting archive
+  - Installing maennchen/zipstream-php (3.2.2): Extracting archive
+  - Installing ezyang/htmlpurifier (v4.19.1): Extracting archive
+  - Installing phpoffice/phpspreadsheet (1.30.7): Extracting archive
+  - Installing composer/semver (3.5.1): Extracting archive
+  - Installing maatwebsite/excel (3.1.70): Extracting archive
+  - Installing hamcrest/hamcrest-php (v3.0.0): Extracting archive
+  - Installing mockery/mockery (1.6.15): Extracting archive
+  - Installing filp/whoops (2.18.6): Extracting archive
+  - Installing nunomaduro/collision (v8.5.0): Extracting archive
+  - Installing sebastian/version (4.0.1): Extracting archive
+  - Installing sebastian/type (4.0.0): Extracting archive
+  - Installing sebastian/recursion-context (5.0.2): Extracting archive
+  - Installing sebastian/object-reflector (3.0.0): Extracting archive
+  - Installing sebastian/object-enumerator (5.0.0): Extracting archive
+  - Installing sebastian/global-state (6.0.2): Extracting archive
+  - Installing sebastian/exporter (5.1.4): Extracting archive
+  - Installing sebastian/environment (6.1.0): Extracting archive
+  - Installing sebastian/diff (5.1.1): Extracting archive
+  - Installing sebastian/comparator (5.0.5): Extracting archive
+  - Installing sebastian/code-unit (2.0.0): Extracting archive
+  - Installing sebastian/cli-parser (2.0.1): Extracting archive
+  - Installing phpunit/php-timer (6.0.0): Extracting archive
+  - Installing phpunit/php-text-template (3.0.1): Extracting archive
+  - Installing phpunit/php-invoker (4.0.0): Extracting archive
+  - Installing phpunit/php-file-iterator (4.1.0): Extracting archive
+  - Installing theseer/tokenizer (1.3.1): Extracting archive
+  - Installing sebastian/lines-of-code (2.0.2): Extracting archive
+  - Installing sebastian/complexity (3.2.0): Extracting archive
+  - Installing sebastian/code-unit-reverse-lookup (3.0.0): Extracting archive
+  - Installing phpunit/php-code-coverage (10.1.16): Extracting archive
+  - Installing phar-io/version (3.2.1): Extracting archive
+  - Installing phar-io/manifest (2.0.4): Extracting archive
+  - Installing myclabs/deep-copy (1.14.0): Extracting archive
+  - Installing phpunit/phpunit (10.5.66): Extracting archive
+  - Installing torann/geoip (3.0.10): Extracting archive
+Generating optimized autoload files
+> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+> @php artisan package:discover --ansi
+
+  [37;44m INFO [39;49m Discovering packages.  
+
+  barryvdh/laravel-ide-helper [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  irazasyed/telegram-bot-sdk [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/pail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/reverb [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/sail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/sanctum [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  maatwebsite/excel [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/collision [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  torann/geoip [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+
+94 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+RESULT=0
+=== Mobile npm install ===
+npm warn ERESOLVE overriding peer dependency
+npm warn deprecated fontfaceobserver@2.3.0: No longer maintained. All modern browsers support the CSS Font Loading API (document.fonts and FontFace); use that instead.
+npm warn deprecated text-encoding@0.7.0: no longer maintained
+
+added 688 packages in 1m
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+RESULT=0
+=== PHP controller ===
+No syntax errors detected in app/Http/Controllers/Auth/QrLoginController.php
+RESULT=0
+=== PHP routes ===
+No syntax errors detected in routes/api.php
+RESULT=0
+=== PHP QR tests syntax ===
+No syntax errors detected in tests/Feature/PrimaryAccountQrLoginTest.php
+RESULT=0
+=== Messenger routes ===
+
+  POST      api/messenger/v1/auth/login ..... api.messenger.v1.auth.login › Api\Messenger\V1\AuthController@login
+  POST      api/messenger/v1/auth/logout .. api.messenger.v1.auth.logout › Api\Messenger\V1\AuthController@logout
+  POST      api/messenger/v1/auth/qr/mobile api.messenger.v1.auth.qr.mobile.create › Auth\QrLoginController@crea…
+  POST      api/messenger/v1/auth/qr/mobile/{challenge}/complete api.messenger.v1.auth.qr.mobile.complete › Auth…
+  GET|HEAD  api/messenger/v1/auth/qr/{challenge} api.messenger.v1.auth.qr.details › Auth\QrLoginController@detai…
+  POST      api/messenger/v1/auth/qr/{challenge}/approve api.messenger.v1.auth.qr.approve › Auth\QrLoginControll…
+  POST      api/messenger/v1/auth/register api.messenger.v1.auth.register › Api\Messenger\V1\AuthController@regi…
+  POST      api/messenger/v1/auth/seed/challenge api.messenger.v1.auth.seed.challenge › Api\Messenger\V1\AuthCon…
+  POST      api/messenger/v1/auth/seed/login api.messenger.v1.auth.seed.login › Api\Messenger\V1\AuthController@…
+  POST      api/messenger/v1/broadcasting/auth api.messenger.v1.broadcasting.auth › Api\Messenger\V1\RealtimeCon…
+  GET|HEAD  api/messenger/v1/calls/{call}/signals ... api.messenger.v1.calls.signals › ChatCallController@signals
+  POST      api/messenger/v1/calls/{call}/signals ..... api.messenger.v1.calls.signal › ChatCallController@signal
+  POST      api/messenger/v1/chat-call-push/devices api.messenger.v1.call-push.store › ChatCallPushDeviceControl…
+  DELETE    api/messenger/v1/chat-call-push/devices api.messenger.v1.call-push.destroy › ChatCallPushDeviceContr…
+  POST      api/messenger/v1/chat-call-push/devices/status api.messenger.v1.call-push.status › ChatCallPushDevic…
+  GET|HEAD  api/messenger/v1/chat-folders ............... api.messenger.v1.folders.index › ChatController@folders
+  POST      api/messenger/v1/chat-folders ......... api.messenger.v1.folders.create › ChatController@createFolder
+  PATCH     api/messenger/v1/chat-folders/{folderId} api.messenger.v1.folders.rename › ChatController@renameFold…
+  DELETE    api/messenger/v1/chat-folders/{folderId} api.messenger.v1.folders.delete › ChatController@deleteFold…
+  POST      api/messenger/v1/chats .......................... api.messenger.v1.chats.store › ChatController@store
+  POST      api/messenger/v1/chats/create-or-open/{userId} api.messenger.v1.chats.create-or-open › ChatControlle…
+  POST      api/messenger/v1/chats/create-with-user/{userId} api.messenger.v1.chats.create-with-user › ChatContr…
+  POST      api/messenger/v1/chats/saved ...... api.messenger.v1.chats.saved › ChatController@createSavedMessages
+  POST      api/messenger/v1/chats/{chat}/calls ......... api.messenger.v1.calls.start › ChatCallController@start
+  GET|HEAD  api/messenger/v1/chats/{chat}/calls/active api.messenger.v1.calls.active › ChatCallController@active
+  GET|HEAD  api/messenger/v1/chats/{chat}/calls/ice-servers api.messenger.v1.calls.ice › ChatCallController@iceS…
+  POST      api/messenger/v1/chats/{chat}/channel-photo api.messenger.v1.channel.photo › ChatChannelSettingsCont…
+  PUT       api/messenger/v1/chats/{chat}/channel-settings api.messenger.v1.channel.settings › ChatChannelSettin…
+  PATCH     api/messenger/v1/chats/{chat}/favorite api.messenger.v1.chats.favorite › ChatController@updateFavori…
+  PATCH     api/messenger/v1/chats/{chat}/folder api.messenger.v1.chats.folder › ChatController@updateChatFolder
+  POST      api/messenger/v1/chats/{chat}/keys/rotate api.messenger.v1.keys.rotate › ChatKeyEpochController@rota…
+  GET|HEAD  api/messenger/v1/chats/{chat}/keys/rotation-context api.messenger.v1.keys.rotation-context › ChatKey…
+  GET|HEAD  api/messenger/v1/chats/{chat}/meetings api.messenger.v1.meetings.index › ChatMeetingController@index
+  POST      api/messenger/v1/chats/{chat}/meetings api.messenger.v1.meetings.store › ChatMeetingController@store
+  GET|HEAD  api/messenger/v1/chats/{chat}/mention-users api.messenger.v1.chats.mention-users › ChatController@me…
+  POST      api/messenger/v1/chats/{chat}/messages/{message}/reports api.messenger.v1.moderation.reports.store  …
+  GET|HEAD  api/messenger/v1/chats/{chat}/moderation api.messenger.v1.moderation.index › ChatModerationControlle…
+  PUT       api/messenger/v1/chats/{chat}/moderation-settings api.messenger.v1.moderation.settings › ChatChannel…
+  PATCH     api/messenger/v1/chats/{chat}/moderation/reports/{report} api.messenger.v1.moderation.reports.update…
+  POST      api/messenger/v1/chats/{chat}/mute .......... api.messenger.v1.chats.mute › ChatController@updateMute
+  POST      api/messenger/v1/chats/{chat}/participants api.messenger.v1.chats.participants.add › ChatController@…
+  DELETE    api/messenger/v1/chats/{chat}/participants/{user} api.messenger.v1.chats.participants.remove › ChatC…
+  PATCH     api/messenger/v1/chats/{chat}/participants/{user}/role api.messenger.v1.chats.participants.role › Ch…
+  GET|HEAD  api/messenger/v1/chats/{chat}/scheduled-messages api.messenger.v1.scheduled.index › ChatScheduledMes…
+  POST      api/messenger/v1/chats/{chat}/scheduled-messages api.messenger.v1.scheduled.store › ChatScheduledMes…
+  PATCH     api/messenger/v1/chats/{chat}/scheduled-messages/{scheduledMessage} api.messenger.v1.scheduled.updat…
+  DELETE    api/messenger/v1/chats/{chat}/scheduled-messages/{scheduledMessage} api.messenger.v1.scheduled.destr…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories api.messenger.v1.channel-stories.index › ChatChannelStoriesCon…
+  POST      api/messenger/v1/chats/{chat}/stories api.messenger.v1.channel-stories.store › ChatChannelStoriesCon…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/contacts api.messenger.v1.channel-stories.contacts › ChatChann…
+  DELETE    api/messenger/v1/chats/{chat}/stories/{story} api.messenger.v1.channel-stories.destroy › ChatChannel…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/key api.messenger.v1.channel-stories.key › ChatChannel…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/media api.messenger.v1.channel-stories.media › ChatCha…
+  POST      api/messenger/v1/chats/{chat}/stories/{story}/reactions api.messenger.v1.channel-stories.reactions  …
+  POST      api/messenger/v1/chats/{chat}/stories/{story}/view api.messenger.v1.channel-stories.view › ChatChann…
+  GET|HEAD  api/messenger/v1/chats/{chat}/stories/{story}/views api.messenger.v1.channel-stories.views › ChatCha…
+  POST      api/messenger/v1/chats/{chat}/topics api.messenger.v1.chats.topics.store › ChatController@createTopic
+  GET|HEAD  api/messenger/v1/contacts ......... api.messenger.v1.contacts.index › ChatContactsController@indexApi
+  POST      api/messenger/v1/contacts/requests/{contactRequest}/accept api.messenger.v1.contacts.requests.accept…
+  POST      api/messenger/v1/contacts/requests/{contactRequest}/decline api.messenger.v1.contacts.requests.decli…
+  DELETE    api/messenger/v1/contacts/{user} . api.messenger.v1.contacts.destroy › ChatContactsController@destroy
+  POST      api/messenger/v1/contacts/{user}/block api.messenger.v1.contacts.block › ChatContactsController@block
+  DELETE    api/messenger/v1/contacts/{user}/block api.messenger.v1.contacts.unblock › ChatContactsController@un…
+  POST      api/messenger/v1/contacts/{user}/requests api.messenger.v1.contacts.requests.store › ChatContactsCon…
+  GET|HEAD  api/messenger/v1/conversations api.messenger.v1.conversations.index › Api\Messenger\V1\ConversationC…
+  GET|HEAD  api/messenger/v1/conversations/{chat} api.messenger.v1.conversations.show › Api\Messenger\V1\Convers…
+  POST      api/messenger/v1/conversations/{chat}/attachments api.messenger.v1.attachments.upload › MessageContr…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/key . api.messenger.v1.conversations.key › ChatController@myKey
+  GET|HEAD  api/messenger/v1/conversations/{chat}/message-ids api.messenger.v1.messages.ids › MessageController@…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/messages api.messenger.v1.conversations.messages.index › Messa…
+  POST      api/messenger/v1/conversations/{chat}/messages api.messenger.v1.conversations.messages.store › Messa…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/messages/{message}/attachments/{attachment} api.messenger.v1.a…
+  GET|HEAD  api/messenger/v1/conversations/{chat}/pinned-messages api.messenger.v1.messages.pinned › MessageCont…
+  PATCH     api/messenger/v1/conversations/{chat}/pinned-messages/order api.messenger.v1.messages.pinned.order  …
+  POST      api/messenger/v1/conversations/{chat}/read api.messenger.v1.conversations.read › MessageController@m…
+  POST      api/messenger/v1/conversations/{chat}/read-receipts api.messenger.v1.messages.read-receipts › Messag…
+  GET|HEAD  api/messenger/v1/devices ... api.messenger.v1.devices.index › Api\Messenger\V1\DeviceController@index
+  POST      api/messenger/v1/devices/enroll api.messenger.v1.devices.enroll › Api\Messenger\V1\DeviceController@…
+  GET|HEAD  api/messenger/v1/devices/recovery-status api.messenger.v1.devices.recovery-status › ChatDeviceContro…
+  GET|HEAD  api/messenger/v1/devices/rotation-pending api.messenger.v1.devices.rotation-pending › ChatDeviceCont…
+  POST      api/messenger/v1/devices/seed-challenge api.messenger.v1.devices.seed-challenge › Api\Messenger\V1\D…
+  POST      api/messenger/v1/devices/seed-migrate api.messenger.v1.devices.seed-migrate › Api\Messenger\V1\Devic…
+  POST      api/messenger/v1/devices/seed-migration-challenge api.messenger.v1.devices.seed-migration-challenge …
+  GET|HEAD  api/messenger/v1/devices/shareable-chats api.messenger.v1.devices.shareable-chats › ChatDeviceContro…
+  POST      api/messenger/v1/devices/{deviceUuid}/recovery-backup api.messenger.v1.devices.recovery-backup › Api…
+  DELETE    api/messenger/v1/devices/{device} api.messenger.v1.devices.revoke › Api\Messenger\V1\DeviceControlle…
+  POST      api/messenger/v1/devices/{device}/chat-keys api.messenger.v1.devices.share-keys › ChatDeviceControll…
+  GET|HEAD  api/messenger/v1/health ..................................................... api.messenger.v1.health
+  GET|HEAD  api/messenger/v1/me ........................ api.messenger.v1.me › Api\Messenger\V1\AuthController@me
+  DELETE    api/messenger/v1/meetings/{meeting} api.messenger.v1.meetings.destroy › ChatMeetingController@destroy
+  POST      api/messenger/v1/meetings/{meeting}/livekit-token api.messenger.v1.meetings.livekit-token › ChatGrou…
+  POST      api/messenger/v1/meetings/{meeting}/response api.messenger.v1.meetings.respond › ChatMeetingControll…
+  PATCH     api/messenger/v1/messages/{message} ..... api.messenger.v1.messages.update › MessageController@update
+  DELETE    api/messenger/v1/messages/{message} ... api.messenger.v1.messages.destroy › MessageController@destroy
+  POST      api/messenger/v1/messages/{message}/pin ....... api.messenger.v1.messages.pin › MessageController@pin
+  DELETE    api/messenger/v1/messages/{message}/pin ... api.messenger.v1.messages.unpin › MessageController@unpin
+  POST      api/messenger/v1/messages/{message}/poll-close api.messenger.v1.polls.close › MessageController@clos…
+  GET|HEAD  api/messenger/v1/messages/{message}/poll-results api.messenger.v1.polls.results › MessageController@…
+  POST      api/messenger/v1/messages/{message}/poll-votes api.messenger.v1.polls.vote › MessageController@voteP…
+  POST      api/messenger/v1/messages/{message}/reactions api.messenger.v1.messages.reactions › MessageControlle…
+  GET|HEAD  api/messenger/v1/messages/{message}/reply-info api.messenger.v1.messages.reply-info › MessageControl…
+  POST      api/messenger/v1/messages/{message}/transcribe api.messenger.v1.messages.transcribe › MessageControl…
+  GET|HEAD  api/messenger/v1/notifications api.messenger.v1.notifications.index › ChatController@notificationsApi
+  POST      api/messenger/v1/notifications/{notification}/mark-as-read api.messenger.v1.notifications.read › Cha…
+  GET|HEAD  api/messenger/v1/realtime/config api.messenger.v1.realtime.config › Api\Messenger\V1\RealtimeControl…
+  GET|HEAD  api/messenger/v1/stories ............... api.messenger.v1.stories.index › ChatStoriesController@index
+  POST      api/messenger/v1/stories ............... api.messenger.v1.stories.store › ChatStoriesController@store
+  GET|HEAD  api/messenger/v1/stories/contacts api.messenger.v1.stories.contacts › ChatStoriesController@contacts
+  DELETE    api/messenger/v1/stories/{story} ... api.messenger.v1.stories.destroy › ChatStoriesController@destroy
+  GET|HEAD  api/messenger/v1/stories/{story}/key ....... api.messenger.v1.stories.key › ChatStoriesController@key
+  GET|HEAD  api/messenger/v1/stories/{story}/media . api.messenger.v1.stories.media › ChatStoriesController@media
+  POST      api/messenger/v1/stories/{story}/reactions api.messenger.v1.stories.reactions › ChatStoriesControlle…
+  POST      api/messenger/v1/stories/{story}/view .... api.messenger.v1.stories.view › ChatStoriesController@view
+  GET|HEAD  api/messenger/v1/stories/{story}/views . api.messenger.v1.stories.views › ChatStoriesController@views
+  POST      api/messenger/v1/users/device-public-keys api.messenger.v1.keys.devices › UserKeyController@getDevic…
+  POST      api/messenger/v1/users/public-keys .. api.messenger.v1.keys.account › UserKeyController@getPublicKeys
+
+                                                                                             Showing [116] routes
+
+RESULT=0
+=== Mobile TypeScript ===
+
+> deschat-mobile@1.0.0 typecheck
+> tsc --noEmit
+
+App.tsx(382,38): error TS2339: Property 'access_token' does not exist on type 'MobileQrPollResponse'.
+  Property 'access_token' does not exist on type '{ status: "pending" | "expired"; }'.
+App.tsx(384,38): error TS2339: Property 'access_token' does not exist on type 'MobileQrPollResponse'.
+  Property 'access_token' does not exist on type '{ status: "pending" | "expired"; }'.
+App.tsx(384,59): error TS2339: Property 'user' does not exist on type 'MobileQrPollResponse'.
+  Property 'user' does not exist on type '{ status: "pending" | "expired"; }'.
+RESULT=2
+=== Mobile crypto tests ===
+
+> deschat-mobile@1.0.0 test:crypto
+> tsx --test tests/*.test.ts
+
+✔ web and native LiveKit clients encode the same 32-byte chat key as a PBKDF2 string (0.964725ms)
+✔ localizedError maps common transport and authorization failures (0.726386ms)
+✔ media and moderation labels stay localized (0.199669ms)
+✔ displayMessageText preserves ordinary text and labels attachment payloads (0.116109ms)
+✔ message presentation never fabricates a missing historical key (0.148759ms)
+✔ BIP-39 PBKDF2 matches the published TREZOR seed vector (18.015837ms)
+✔ DAODES Seed v2 derives the same account key for the same recovery material (33.037166ms)
+✔ DAODES Seed v2 enforces six distinct BIP-39 recovery words (0.275168ms)
+✔ QR Seed v2 transfer is decryptable only by the browser ephemeral key (5.743636ms)
+✔ DESChat default theme is Midnight with the DAODES Cyan accent (0.622467ms)
+✔ System theme follows the platform color scheme (0.088179ms)
+✔ all supported accent palettes resolve to a visible accent (0.239179ms)
+✔ invalid saved preferences fall back to safe defaults (0.533607ms)
+✔ density and text-size scales are stable (0.11439ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 238.301177
+RESULT=0
+=== QR lifecycle tests ===
+
+
+
+
+
+
+
+   WARN  Tests\Feature\PrimaryAccountQrLoginTest
+  ! primary login page offers qr sign in → file_get_contents(/home/serg… 0.28s  
+  ! qr challenge is created and bound to browser secret → file_get_cont… 0.03s  
+  ! qr status rejects missing or invalid browser secret → file_get_cont… 0.02s  
+  ! authenticated user can approve and complete qr login only once → fi… 0.04s  
+  ! primary qr login respects disabled remember preference → file_get_c… 0.02s  
+  ! expired qr challenge cannot be confirmed → file_get_contents(/home/… 0.03s  
+  ! approved qr challenge transitions to expired after deadline → file_… 0.02s  
+  ! mobile qr challenge is created and bound to mobile browser secret →… 0.02s  
+  ! mobile qr login requires approval and issues a single messenger tok… 0.04s  
+  ! mobile qr login rejects invalid browser secret and expired challeng… 0.02s  
+
+  Tests:    10 warnings (81 assertions)
+  Duration: 0.55s
+
+RESULT=0
+=== CHECK FINISHED ===
