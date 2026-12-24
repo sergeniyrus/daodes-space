@@ -104,6 +104,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       peer.onicecandidate = null;
       peer.ontrack = null;
       peer.onconnectionstatechange = null;
+      peer.oniceconnectionstatechange = null;
       peer.close();
       peerRef.current = null;
     }
@@ -197,6 +198,13 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       else if (state === 'connecting') setStatus('Устанавливаем соединение…');
       else if (state === 'failed') setStatus('Не удалось установить соединение. Проверьте сеть и TURN/STUN.');
       else if (state === 'disconnected') setStatus('Связь прервана. Пытаемся восстановить…');
+    };
+    peer.oniceconnectionstatechange = () => {
+      const state = peer.iceConnectionState;
+      if (state === 'connected' || state === 'completed') setStatus('Медиа-соединение установлено');
+      else if (state === 'checking') setStatus('Проверяем сетевой маршрут и TURN…');
+      else if (state === 'failed') setStatus('Не удалось пройти ICE-проверку. Нужен доступный TURN (UDP/TCP) для этой сети.');
+      else if (state === 'disconnected') setStatus('Сетевой маршрут потерян. Ожидаем восстановление…');
     };
     return peer;
   }, [chatId, sendSignal, token]);

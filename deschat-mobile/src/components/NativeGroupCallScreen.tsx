@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, PermissionsAndroid, Platform, Text, View } from 'react-native';
 import {
   AudioSession,
   LiveKitRoom,
@@ -48,6 +48,12 @@ export function NativeGroupCallScreen({
 
     const connect = async () => {
       try {
+        if (Platform.OS === 'android') {
+          const permissions = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, PermissionsAndroid.PERMISSIONS.CAMERA];
+          const granted = await PermissionsAndroid.requestMultiple(permissions);
+          const denied = permissions.some(permission => granted[permission] !== PermissionsAndroid.RESULTS.GRANTED);
+          if (denied) throw new Error('Для группового звонка разрешите доступ к микрофону и камере в настройках Android.');
+        }
         await AudioSession.startAudioSession();
         keyProvider = new RNKeyProvider({
           sharedKey: true,
