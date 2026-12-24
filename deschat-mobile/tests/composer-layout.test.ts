@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8');
+const config = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
   assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
