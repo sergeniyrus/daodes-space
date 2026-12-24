@@ -54,6 +54,7 @@ import {
   getChatKey,
   getChatKeyRotationContext,
   getConversation,
+  getChatMentionUsers,
   getConversations,
   getChatFolders,
   getDevices,
@@ -120,6 +121,7 @@ import {
   type ChatFolder,
   type ChatTopic,
   type MessengerContact,
+  type ChatMentionUser,
   type EncryptedMessage,
   type MessengerDevice,
   type DeviceRecoveryStatus,
@@ -286,6 +288,8 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
@@ -755,6 +759,8 @@ export default function App() {
       setChatInfoOpen(false);
       setMessageSearch('');
       setTopics(details.conversation.topics || []);
+      setMentionQuery(null);
+      setMentionUsers(await getChatMentionUsers(token, conversation.id).catch(() => []));
       setActiveTopicId(null);
       setMessages(decoded);
       setMessageExpiry(0);
@@ -1441,7 +1447,11 @@ export default function App() {
         const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
           && ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')
           && /(?:^|\\s)@all\\b/i.test(draft.trim());
-        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll);
+        const mentionedNames = new Set([...draft.matchAll(/@([a-zA-Z0-9_]{2,32})/g)].map(match => match[1].toLowerCase()));
+        const mentionedUserIds = mentionUsers
+          .filter(item => item.nickname && mentionedNames.has(item.nickname.toLowerCase()))
+          .map(item => item.id);
+        await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
       }
       setDraft('');
       setReplyingTo(null);
@@ -3374,9 +3384,47 @@ export default function App() {
           >
             <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
           </Pressable>
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={colors.muted} style={styles.composerInput} multiline accessibilityLabel="Текст сообщения" />
+          <TextInput
+            value={draft}
+            onChangeText={value => {
+              setDraft(value);
+              const match = value.match(/(?:^|\\s)@([a-zA-Z0-9_]{0,32})$/);
+              setMentionQuery(match ? match[1].toLowerCase() : null);
+            }}
+            placeholder="Сообщение…"
+            placeholderTextColor={colors.muted}
+            style={styles.composerInput}
+            multiline
+            accessibilityLabel="Текст сообщения"
+          />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
         </View>
+        {mentionQuery !== null ? (
+          <View style={styles.pollComposer}>
+            {mentionUsers
+              .filter(item => item.nickname && item.nickname.toLowerCase().startsWith(mentionQuery))
+              .slice(0, 8)
+              .map(item => (
+                <Pressable
+                  key={item.id}
+                  style={styles.contactRow}
+                  onPress={() => {
+                    setDraft(previous => previous.replace(/(?:^|\\s)@[a-zA-Z0-9_]{0,32}$/, match => {
+                      const prefix = match.match(/^\\s/) ? ' ' : '';
+                      return prefix + '@' + item.nickname + ' ';
+                    }));
+                    setMentionQuery(null);
+                  }}
+                >
+                  <Text style={styles.conversationName}>{item.name}</Text>
+                  <Text style={styles.muted}>@{item.nickname}</Text>
+                </Pressable>
+              ))}
+            {!mentionUsers.some(item => item.nickname && item.nickname.toLowerCase().startsWith(mentionQuery)) ? (
+              <Text style={styles.muted}>Участники с таким никнеймом не найдены.</Text>
+            ) : null}
+          </View>
+        ) : null}
             {selectedConversation.type === 'personal' && chatKeys.get(currentEpoch) ? (
         <NativeDirectCallScreen
           token={token || ''}
