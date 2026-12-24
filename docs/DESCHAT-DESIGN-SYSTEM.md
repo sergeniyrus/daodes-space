@@ -1,6 +1,6 @@
 # DESChat mobile design system
 
-Status: product and implementation direction agreed; incremental adoption, not a visual rewrite in the 1.0.9 repair.
+Status: initial Material 3 and safe-area foundations are implemented in DESChat 1.0.10; shared component migration continues incrementally.
 
 ## Product principles
 
@@ -17,16 +17,17 @@ Do not copy source code, assets, icons, or distinctive branded UI from Telegram 
 ## Technology direction
 
 - React Native remains the application platform.
-- React Native Paper is the preferred component foundation (MIT), subject to SDK 57 / React Native 0.86 compatibility checks and a dependency/license review.
+- React Native Paper 5.15.5 (MIT) is integrated as the Material 3 component foundation for Expo SDK 57 / React Native 0.86.
+- `react-native-safe-area-context` is integrated as the single safe-area source.
 - Material 3 is the design reference; React Native Paper is an implementation aid, not the design itself.
 - Keep cryptography, key lifecycle, API routes, payload formats, and server behavior independent from presentation components.
 - Migrate screen-by-screen. Do not combine a visual-system migration with cryptographic or server protocol changes.
 
 ## Shared design tokens
 
-Create one token source and consume it from components rather than hardcoding screen-specific values.
+The shared token source lives in `deschat-mobile/src/theme.ts` and is consumed by styles and the Material 3 theme adapter rather than hardcoding screen-specific values.
 
-Required token groups:
+Implemented token groups include named spacing, shape, and compact layout dimensions; color roles are resolved from the existing DES theme preferences. Typography and motion tokens remain part of the next component-migration pass.
 - Color roles: background, surface/container levels, primary/accent, on-colors, outline, muted text, success, warning, error, and scrim.
 - Typography: display, headline, title, body, and label roles with defined size, weight, and line-height.
 - Shape: small, medium, large, and full rounding.
@@ -58,18 +59,16 @@ All components must define normal, pressed, focused, disabled, loading, and erro
 - Authentication screens may keep their own keyboard strategy; do not change them as a side effect of the conversation fix.
 - Composer, send button, and final message row must remain visible above the keyboard in portrait and landscape, with gesture/navigation bars and safe areas accounted for.
 
-Current 1.0.9 repair selects native Android resize for the conversation and keeps iOS padding. This is a code-level decision, not proof of device acceptance. Physical-device checks remain mandatory.
+DESChat 1.0.10 uses one root `SafeAreaProvider` / `SafeAreaView` and removes the hardcoded status-bar top inset from the shared container. Android uses the native `adjustResize` mechanism only; iOS retains `KeyboardAvoidingView` padding. This is a code-level decision, not proof of device acceptance. Physical-device checks remain mandatory.
 
 ## Adoption plan
 
-1. Stabilize 1.0.9 functional flows and verify the keyboard on the Huawei test device.
-2. Add and validate safe-area context, centralize insets, and remove duplicate manual inset handling.
-3. Introduce the shared Material 3 token layer while preserving existing theme settings.
-4. Add React Native Paper and adapt a small pilot set of common components.
-5. Migrate navigation, chat list, conversation/composer, community hierarchy, and security/device screens incrementally.
-6. Validate visual geometry and interaction on physical Android devices at multiple text scales, densities, orientations, and keyboard states.
-7. Reuse the same token/component package in the employee and customer apps where platform requirements allow.
-
+1. **Functional reliability (1.0.10):** replace React Native FormData + Blob uploads with Expo File's native multipart upload for encrypted attachments, personal stories, and channel stories. Preserve client-side encryption and existing API contracts. Verify Saved Messages, voice notes, video notes, and story publish/feed flows.
+2. **Safe layout (1.0.10):** use one root safe-area provider, remove manual status-bar padding, keep Android `adjustResize` as the only keyboard-resize mechanism, and retain iOS padding behavior.
+3. **Material 3 foundation (1.0.10):** add React Native Paper 5.15.5, map each existing DES theme/accent into Material 3 color roles, and centralize spacing, shape, and compact layout dimensions.
+4. **Shared components:** migrate app bars, navigation, conversation rows, message bubbles, composer, story rings, security/device states, and community/channel/topic hierarchy to shared DES components.
+5. **Cross-app reuse:** extract stable tokens and components for the employee and customer apps without changing their routes, server contracts, or business logic.
+6. **Physical acceptance:** validate on Huawei FOA-LX9 and a second Android size, at standard/large text scale, portrait/landscape, keyboard open/closed, camera permissions, and upload failures/retries.
 ## Acceptance checklist
 
 - [ ] No Telegram/Element source code or restricted assets copied into the product.
