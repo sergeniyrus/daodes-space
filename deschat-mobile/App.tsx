@@ -15,6 +15,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -157,6 +158,7 @@ import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
+import NativeVoiceMessage from './src/components/NativeVoiceMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -199,6 +201,8 @@ export default function App() {
   const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(audioRecorder);
 
   useEffect(() => {
     let active = true;
@@ -1426,6 +1430,82 @@ export default function App() {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleVoiceRecording = async () => {
+    if (!token || !selectedConversation || rotationRequired) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) {
+      setError('Ключ чата недоступен. Запись не отправлена.');
+      return;
+    }
+
+    if (!recorderState.isRecording) {
+      try {
+        const permission = await AudioModule.requestRecordingPermissionsAsync();
+        if (!permission.granted) throw new Error('Разрешите доступ к микрофону в настройках Android.');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+        await audioRecorder.prepareToRecordAsync();
+        audioRecorder.record();
+        setError('');
+        setNotice('Идёт запись голосового сообщения. Нажмите ■ для завершения и отправки.');
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать запись голосового сообщения.');
+      }
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    try {
+      const duration = Math.max(1, Math.round(audioRecorder.currentTime || recorderState.durationMillis / 1000));
+      await audioRecorder.stop();
+      const uri = audioRecorder.uri;
+      if (!uri) throw new Error('Запись не сохранилась. Повторите попытку.');
+      const response = await fetch(uri);
+      if (!response.ok) throw new Error('Не удалось прочитать записанное аудио.');
+      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      originalBytes.fill(0);
+
+      try {
+        const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
+          encryptedBytes: encryptedFile.encryptedBytes,
+          name: 'voice-message.m4a',
+          mediaType: 'audio',
+        });
+        const payload = JSON.stringify({
+          type: 'voice',
+          audio_nonce: encryptedFile.fileNonce,
+          duration,
+          mime_type: 'audio/mp4',
+        });
+        const encryptedMessage = encryptMessagePayload(payload, chatKey, currentEpoch);
+        await sendEncryptedMessage(
+          token,
+          selectedConversation.id,
+          encryptedMessage.message,
+          encryptedMessage.nonce,
+          encryptedMessage.keyEpoch,
+          'voice',
+          [uploaded.upload_id],
+          undefined,
+          activeTopicId,
+        );
+      } finally {
+        encryptedFile.encryptedBytes.fill(0);
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+      }
+
+      setNotice('Голосовое сообщение отправлено и зашифровано.');
+      await refreshMessages();
+      await loadChatList(token);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить голосовое сообщение.');
+    } finally {
+      setBusy(false);
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     }
   };
 
@@ -3266,7 +3346,18 @@ export default function App() {
               Alert.alert('Сообщение', 'Выберите действие', actions);
             }}>
               <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
-              {message.attachmentData ? (
+              {message.voiceData && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
+                <NativeVoiceMessage
+                  token={token || ''}
+                  chatId={selectedConversation.id}
+                  messageId={message.id}
+                  attachmentId={message.attachments[0].id}
+                  audioNonce={message.voiceData.audio_nonce}
+                  mimeType={message.voiceData.mime_type}
+                  duration={message.voiceData.duration}
+                  chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                />
+              ) : message.attachmentData ? (
                 <View style={styles.attachmentCard}>
                   <Text style={styles.messageText}>{message.plaintext}</Text>
                   <Text style={styles.muted}>{translateMediaType(message.attachmentData.media_type)} · {Math.round((message.attachments?.[0]?.byte_size ?? 0) / 1024)} КБ</Text>
@@ -3363,8 +3454,11 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
+          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
+          <Pressable style={[styles.attachButton, recorderState.isRecording ? styles.folderChipActive : null]} onPress={() => { void handleVoiceRecording(); }} disabled={busy || Boolean(editingMessage) || rotationRequired} accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}>
+            <Text style={styles.attachButtonText}>{recorderState.isRecording ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
+          </Pressable>
+          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
           <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
           <Pressable
             style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
