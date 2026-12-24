@@ -68,6 +68,38 @@ export async function registerAccount(
     body: { name, password, password_confirmation: passwordConfirmation, agree_to_terms: true, device_name: 'DAODES DESChat' },
   });
 }
+export type MobileQrChallenge = {
+  status: 'pending';
+  challenge_id: string;
+  browser_key: string;
+  confirm_url: string;
+  expires_at: string;
+  expires_in: number;
+};
+
+export type MobileQrLoginResponse = {
+  status: 'authenticated';
+  token_type: 'Bearer';
+  access_token: string;
+  user: MessengerUser;
+};
+
+export type MobileQrPollResponse = MobileQrLoginResponse | { status: 'pending' | 'expired' };
+
+export async function createMobileQrChallenge(): Promise<MobileQrChallenge> {
+  return request<MobileQrChallenge>('/auth/qr/mobile', { method: 'POST' });
+}
+
+export async function completeMobileQrChallenge(
+  challengeId: string,
+  browserKey: string,
+): Promise<MobileQrPollResponse> {
+  return request<MobileQrPollResponse>(`/auth/qr/mobile/${challengeId}/complete`, {
+    method: 'POST',
+    headers: { 'X-QR-Browser-Key': browserKey },
+  });
+}
+
 export async function getMe(token: string): Promise<MessengerUser> {
   const data = await request<{ user: MessengerUser }>('/me', { token });
   return data.user;
