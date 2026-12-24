@@ -423,6 +423,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  useEffect(() => {
+    if (screen !== 'conversation' || !selectedConversation) return;
+    const focusTimer = setTimeout(() => composerInputRef.current?.focus(), 220);
+    return () => clearTimeout(focusTimer);
+  }, [screen, selectedConversation?.id]);
+
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
@@ -3746,8 +3752,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      // Android uses adjustPan; KeyboardAvoidingView owns the single keyboard offset.
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      // Android adjustPan + KeyboardAvoidingView height keeps the composer above the keyboard.
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
