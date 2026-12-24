@@ -701,6 +701,31 @@ export async function shareChannelStoryKeyToDevice(token: string, sourceDeviceId
   });
 }
 
+export async function transcribeVoiceMessage(
+  token: string,
+  messageId: number,
+  fileUri: string,
+  fileName: string,
+  mimeType: string,
+): Promise<string> {
+  const form = new FormData();
+  form.append('audio', { uri: fileUri, name: fileName, type: mimeType } as unknown as Blob);
+  form.append('file_name', fileName);
+  const response = await fetch(`${API_BASE}/messages/${messageId}/transcribe`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.status !== 'success') {
+    throw new Error(typeof data.message === 'string' ? data.message : 'Не удалось распознать голосовое сообщение.');
+  }
+  return String(data.text || '').trim();
+}
+
 export async function getStoryViews(token: string, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
   return request('/stories/' + storyId + '/views', { token });
 }
