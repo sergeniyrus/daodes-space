@@ -741,9 +741,6 @@ export async function deleteChannelStory(token: string, chatId: number, storyId:
 export async function updateScheduledMessage(token: string, chatId: number, scheduledId: number, payload: { message: string; nonce: string; key_epoch: number; scheduled_for: string }): Promise<void> {
   await request('/chats/' + chatId + '/scheduled-messages/' + scheduledId, { method: 'PATCH', token, body: payload });
 }
-export async function transcribeVoiceMessage(token: string, messageId: number): Promise<{ transcript: string }> {
-  return request('/messages/' + messageId + '/transcribe', { method: 'POST', token, body: {} });
-}
 export async function reorderPinnedMessages(token: string, chatId: number, messageIds: number[]): Promise<void> {
   await request('/conversations/' + chatId + '/pinned-messages/order', { method: 'PATCH', token, body: { message_ids: messageIds } });
 }
