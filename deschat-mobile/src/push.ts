@@ -22,17 +22,33 @@ Notifications.setNotificationHandler({
 });
 
 // Must be defined at module scope: Expo loads this module in its headless runtime.
+function readMessengerPushData(input: unknown): MessengerPushData | null {
+  if (!input || typeof input !== 'object') return null;
+
+  const envelope = input as Record<string, unknown>;
+  const nested = envelope.data;
+  if (nested && typeof nested === 'object') {
+    const nestedData = nested as Record<string, unknown>;
+    if (typeof nestedData.dataString === 'string') {
+      try {
+        return JSON.parse(nestedData.dataString) as MessengerPushData;
+      } catch {
+        return null;
+      }
+    }
+    return nestedData as MessengerPushData;
+  }
+
+  return envelope as MessengerPushData;
+}
+
 TaskManager.defineTask<Notifications.NotificationTaskPayload>(
   BACKGROUND_MESSAGE_TASK,
   async ({ data, error }) => {
     if (error || !data || typeof data !== 'object') return;
 
-    const envelope = data as Record<string, unknown>;
-    const payload = (envelope.data && typeof envelope.data === 'object'
-      ? envelope.data
-      : envelope) as MessengerPushData;
-
-    if (payload.event !== 'message.created' || !payload.chat_id || !payload.message_id) return;
+    const payload = readMessengerPushData(data);
+    if (!payload || payload.event !== 'message.created' || !payload.chat_id || !payload.message_id) return;
 
     await Notifications.scheduleNotificationAsync({
       content: {
