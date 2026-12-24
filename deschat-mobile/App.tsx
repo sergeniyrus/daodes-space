@@ -152,13 +152,15 @@ import {
   openSeedChallenge,
 } from './src/crypto';
 import { deriveAccountSecret } from './src/seed';
-import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
+import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, extractFirstHttpUrl, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { parseBrowserLoginQr } from './src/qr';
+import { loadEncryptedDraft, saveEncryptedDraft } from './src/drafts';
 import { MainTabBar } from './src/components/MainTabBar';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
+import NativeLinkPreview from './src/components/NativeLinkPreview';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -292,6 +294,7 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftLoadedContext, setDraftLoadedContext] = useState<string | null>(null);
   const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
@@ -329,8 +332,58 @@ export default function App() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
+  const draftContextKey = selectedConversation && user
+    ? `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`
+    : null;
+
+  useEffect(() => {
+    if (screen !== 'conversation' || !selectedConversation || !user?.id) {
+      setDraftLoadedContext(null);
+      return;
+    }
+    if (!devicePrivateKey) return;
+    const draftKey = devicePrivateKey.slice();
+    const contextKey = `${user.id}:${selectedConversation.id}:${activeTopicId ?? 'main'}`;
+    let active = true;
+    setDraftLoadedContext(null);
+    void loadEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftKey).then(value => {
+      if (active) {
+        setDraft(value);
+        setDraftLoadedContext(contextKey);
+      }
+    });
+    return () => {
+      active = false;
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draftRef.current, draftKey)
+        .finally(() => draftKey.fill(0));
+    };
+  }, [screen, selectedConversation?.id, activeTopicId, devicePrivateKey, user?.id]);
+
+  useEffect(() => {
+    if (
+      screen !== 'conversation'
+      || !selectedConversation
+      || !user?.id
+      || !draftContextKey
+      || draftLoadedContext !== draftContextKey
+    ) return;
+    if (!devicePrivateKey || editingMessage) return;
+    const draftKey = devicePrivateKey.slice();
+    let saveStarted = false;
+    const timer = setTimeout(() => {
+      saveStarted = true;
+      void saveEncryptedDraft(user.id, selectedConversation.id, activeTopicId, draft, draftKey)
+        .finally(() => draftKey.fill(0));
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      if (!saveStarted) draftKey.fill(0);
+    };
+  }, [draft, draftContextKey, draftLoadedContext, screen, selectedConversation?.id, activeTopicId, devicePrivateKey, editingMessage, user?.id]);
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
     const next = { ...themePreferences, ...patch };
@@ -3417,6 +3470,12 @@ export default function App() {
               ) : (
                 <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
               )}
+              {(() => {
+                const linkUrl = extractFirstHttpUrl(message.plaintext);
+                return linkUrl && !message.activity_only && !message.attachmentData && !message.pollData && !message.voiceData
+                  ? <NativeLinkPreview token={token || ''} url={linkUrl} />
+                  : null;
+              })()}
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
                 {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(message.id)) ? (

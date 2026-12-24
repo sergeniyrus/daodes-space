@@ -661,6 +661,22 @@ export async function updateChatMute(token: string, chatId: number, duration: nu
 export async function getChatMentionUsers(token: string, chatId: number): Promise<ChatMentionUser[]> {
   return request<ChatMentionUser[]>('/chats/' + chatId + '/mention-users', { token });
 }
+
+export type MessengerLinkPreview = {
+  url: string;
+  domain: string;
+  title: string;
+  description: string;
+  image: string | null;
+};
+
+export async function getLinkPreview(token: string, url: string): Promise<MessengerLinkPreview> {
+  const data = await request<{ status: string; preview: MessengerLinkPreview }>(
+    '/link-preview?url=' + encodeURIComponent(url),
+    { token },
+  );
+  return data.preview;
+}
 export async function updateChatModerationSettings(token: string, chatId: number, settings: { allow_copy_messages: boolean; allow_forward_messages: boolean }): Promise<void> {
   await request('/chats/' + chatId + '/moderation-settings', { method: 'PUT', token, body: settings });
 }
