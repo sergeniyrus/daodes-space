@@ -1435,7 +1435,7 @@ export default function App() {
   };
 
   const handleVoiceRecording = async () => {
-    if (!token || rotationRequired) return;
+    if (!token || (!recorderState.isRecording && rotationRequired)) return;
 
     if (!recorderState.isRecording) {
       if (!selectedConversation) return;
