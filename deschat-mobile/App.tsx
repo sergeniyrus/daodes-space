@@ -2026,7 +2026,11 @@ export default function App() {
         setBusy(true);
         const photo = await storyCameraRef.current.takePictureAsync({ quality: 0.9 });
         if (photo?.uri) {
-          await handlePublishStoryMedia(photo.uri, 'image/jpeg', 'story.jpg');
+          try {
+            await handlePublishStoryMedia(photo.uri, 'image/jpeg', 'story.jpg');
+          } finally {
+            await FileSystem.deleteAsync(photo.uri, { idempotent: true }).catch(() => {});
+          }
           setStoryCameraOpen(false);
         }
       } catch (exception) {
@@ -2050,7 +2054,11 @@ export default function App() {
           setStoryCameraOpen(false);
           return;
         }
-        await handlePublishStoryMedia(video.uri, 'video/mp4', 'story.mp4');
+        try {
+          await handlePublishStoryMedia(video.uri, 'video/mp4', 'story.mp4');
+        } finally {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+        }
         setStoryCameraOpen(false);
       }
     } catch (exception) {
