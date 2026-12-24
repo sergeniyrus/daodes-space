@@ -159,6 +159,7 @@ import { localizedError, translateMediaType, translateReportReason, translateRep
 import { generateNewSeed } from './src/seed-generation';
 import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
+import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
@@ -240,6 +241,7 @@ export default function App() {
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
+  const [storyViewer, setStoryViewer] = useState<{ story: MessengerStory; uri: string; mimeType: string; source: 'personal' | 'channel' } | null>(null);
   const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
   const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
   const [contactQuery, setContactQuery] = useState('');
@@ -262,6 +264,8 @@ export default function App() {
   const [allowAdminStories, setAllowAdminStories] = useState(false);
   const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const messagesScrollRef = useRef<ScrollView>(null);
+  const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
   const visibleMessages = useMemo(() => {
     const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
@@ -342,9 +346,12 @@ export default function App() {
     if (screen !== 'chats' || !token || !deviceId) return;
     let active = true;
     void getStories(token, deviceId).then(result => {
-      if (active) setStories(result);
-    }).catch(() => {
-      // Stories are an optional part of the chat overview; keep the chat list usable if they fail to load.
+      if (active) {
+        setStories(result);
+        setError('');
+      }
+    }).catch(exception => {
+      if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить истории. Проверьте подключение и повторите попытку.');
     });
     return () => { active = false; };
   }, [screen, token, deviceId]);
