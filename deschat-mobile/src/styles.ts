@@ -79,7 +79,7 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   storyAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
   storyAvatarText: { color: colors.text, fontSize: 17 * textScale, fontWeight: '800' },
   storyPlus: { color: colors.accent, fontSize: 27 * textScale, fontWeight: '500', lineHeight: 30 },
-  storyBubbleName: { color: colors.muted, fontSize: 9 * textScale, fontWeight: '600', maxWidth: 62 }
+  storyBubbleName: { color: colors.muted, fontSize: 9 * textScale, fontWeight: '600', maxWidth: 62 },
   brandMark: { width: 48, height: 44, borderRadius: 15, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brandMarkImage: { width: 58, height: 42 },
 
@@ -118,7 +118,7 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   chatHeaderSubtitle: { color: colors.muted, fontSize: 9 * textScale },
   chatHeaderTools: { alignItems: 'center', gap: 4, paddingLeft: 2, paddingRight: 2 },
   chatHeaderTool: { width: 31, height: 34, borderRadius: 11, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
-  chatHeaderToolActive: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent }
+  chatHeaderToolActive: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
   chatTitle: { color: colors.text, fontSize: 16 * textScale, fontWeight: '900', flex: 1, textAlign: 'center', letterSpacing: -0.25 },
   messages: { flex: 1, marginTop: 10 },
   messagesContent: { paddingTop: 14, paddingBottom: 18, paddingHorizontal: 2, gap: 12 },
