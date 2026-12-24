@@ -4,6 +4,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
+  Keyboard,
   Modal,
   Image,
   Platform,
@@ -15,14 +16,17 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import FormattedMessage from './src/components/FormattedMessage';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File as ExpoFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
+import { IconButton, PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
@@ -159,9 +163,11 @@ import { localizedError, translateMediaType, translateReportReason, translateRep
 import { generateNewSeed } from './src/seed-generation';
 import { parseBrowserLoginQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
+import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
+import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
@@ -180,7 +186,42 @@ import {
   type ThemePreferences,
 } from './src/theme';
 
+import { createDESPaperTheme } from './src/paper-theme';
+
+type AppContentProps = {
+  themePreferences: ThemePreferences;
+  setThemePreferences: React.Dispatch<React.SetStateAction<ThemePreferences>>;
+  systemColorScheme: 'light' | 'dark' | null;
+};
+
 type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+
+const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
+  { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
+  { label: 'Люди', emojis: ['👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🙏','💪','🦾','🫶','💅','👀','🧠','🫂'] },
+  { label: 'Животные', emojis: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦄','🐝','🦋','🐢','🐬','🐳','🦈','🦉','🦅','🐺','🦖','🐙'] },
+  { label: 'Еда', emojis: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🥕','🌽','🍞','🧀','🥚','🍔','🍟','🍕','🌭','🌮','🍜','🍣','🍰','🍩','☕','🧋'] },
+  { label: 'Предметы', emojis: ['⌚','📱','💻','⌨️','🖥️','📷','🎥','🎧','🎤','📚','✏️','📝','📌','🔑','🔒','💡','🔦','🧲','🧰','⚙️','💎','🎁','🎈','🎀','🏆','⚽','🎮','🚗','✈️','🚀','🏠','🌍','☀️','🌙'] },
+];
+const inferMimeType = (fileName: string, provided?: string | null) => {
+  if (provided && provided !== 'application/octet-stream') return provided;
+  const extension = fileName.split('.').pop()?.toLowerCase() || '';
+  const known: Record<string, string> = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+    heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
+    mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/opus',
+    pdf: 'application/pdf', txt: 'text/plain', json: 'application/json', zip: 'application/zip',
+  };
+  return known[extension] || provided || 'application/octet-stream';
+};
+
+async function readLocalFileBytes(uri: string): Promise<Uint8Array> {
+  const file = new ExpoFile(uri);
+  const bytes = await file.bytes();
+  if (!bytes.length) throw new Error('Выбранный файл пуст или недоступен для чтения.');
+  return bytes;
+}
 
 registerGlobals();
 
@@ -199,21 +240,12 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
-export default function App() {
-  const systemColorScheme = useColorScheme();
-  const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
+function AppContent({ themePreferences, setThemePreferences, systemColorScheme }: AppContentProps) {
+  const insets = useSafeAreaInsets();
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
-
-  useEffect(() => {
-    let active = true;
-    void loadThemePreferences().then(preferences => {
-      if (active) setThemePreferences(preferences);
-    });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
@@ -240,6 +272,17 @@ export default function App() {
   const [contacts, setContacts] = useState<ContactsResponse | null>(null);
   const [notifications, setNotifications] = useState<MessengerNotification[]>([]);
   const [stories, setStories] = useState<MessengerStory[]>([]);
+  const storyGroups = useMemo(() => {
+    const groups = new Map<number, MessengerStory[]>();
+    for (const story of stories) {
+      const group = groups.get(story.user_id) ?? [];
+      group.push(story);
+      groups.set(story.user_id, group);
+    }
+    return Array.from(groups.entries()).map(([userId, items]) => ({ userId, stories: items }));
+  }, [stories]);
+  const [storyViewerQueue, setStoryViewerQueue] = useState<MessengerStory[]>([]);
+  const [storyViewer, setStoryViewer] = useState<{ story: MessengerStory; uri: string; mimeType: string; source: 'personal' | 'channel' } | null>(null);
   const [channelStories, setChannelStories] = useState<MessengerStory[]>([]);
   const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
   const [contactQuery, setContactQuery] = useState('');
@@ -262,6 +305,8 @@ export default function App() {
   const [allowAdminStories, setAllowAdminStories] = useState(false);
   const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const messagesScrollRef = useRef<ScrollView>(null);
+  const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
   const visibleMessages = useMemo(() => {
     const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
@@ -306,6 +351,20 @@ export default function App() {
   const [voiceRecordingActive, setVoiceRecordingActive] = useState(false);
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [emojiCategory, setEmojiCategory] = useState('Часто');
+  const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
+  const [videoNoteCameraReady, setVideoNoteCameraReady] = useState(false);
+  const [videoNoteRecording, setVideoNoteRecording] = useState(false);
+  const cancelVideoNoteRecording = useRef(false);
+  const videoNoteCameraRef = useRef<CameraView>(null);
+  const [storyCameraOpen, setStoryCameraOpen] = useState(false);
+  const [storyCameraReady, setStoryCameraReady] = useState(false);
+  const [storyCameraMode, setStoryCameraMode] = useState<'picture' | 'video'>('picture');
+  const [storyCameraRecording, setStoryCameraRecording] = useState(false);
+  const cancelStoryCameraRecording = useRef(false);
+  const storyCameraRef = useRef<CameraView>(null);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -335,6 +394,7 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
@@ -342,12 +402,21 @@ export default function App() {
     if (screen !== 'chats' || !token || !deviceId) return;
     let active = true;
     void getStories(token, deviceId).then(result => {
-      if (active) setStories(result);
-    }).catch(() => {
-      // Stories are an optional part of the chat overview; keep the chat list usable if they fail to load.
+      if (active) {
+        setStories(result);
+        setError('');
+      }
+    }).catch(exception => {
+      if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить истории. Проверьте подключение и повторите попытку.');
     });
     return () => { active = false; };
   }, [screen, token, deviceId]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
@@ -788,6 +857,7 @@ export default function App() {
       setMentionQuery(null);
       setMentionUsers(await getChatMentionUsers(token, conversation.id).catch(() => []));
       setActiveTopicId(null);
+      scrollToLatestAfterUpdate.current = true;
       setMessages(decoded);
       setMessageExpiry(0);
       setViewOnceAttachments(false);
@@ -1391,6 +1461,8 @@ export default function App() {
       setError('Ключ чата недоступен. Загрузка остановлена.');
       return;
     }
+    let sourceUri: string | null = null;
+    let encryptedBytes: Uint8Array | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: '*/*',
@@ -1399,19 +1471,19 @@ export default function App() {
       });
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
+      sourceUri = asset.uri;
       if ((asset.size ?? 0) > 250 * 1024 * 1024) {
         throw new Error('Файл превышает допустимый размер 250 МБ.');
       }
 
       setBusy(true);
       setError('');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const originalBytes = await readLocalFileBytes(asset.uri);
       const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      encryptedBytes = encryptedFile.encryptedBytes;
       originalBytes.fill(0);
 
-      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mimeType = inferMimeType(asset.name || '', asset.mimeType);
       const mediaType: 'image' | 'video' | 'audio' | 'file' =
         mimeType.startsWith('image/') ? 'image'
           : mimeType.startsWith('video/') ? 'video'
@@ -1458,8 +1530,130 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
+      encryptedBytes?.fill(0);
+      if (sourceUri) await FileSystem.deleteAsync(sourceUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
+  };
+
+  const handleOpenVideoNoteCamera = async () => {
+    if (!selectedConversation || !token || rotationRequired) return;
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) {
+        setError('Для записи видеокружка разрешите доступ к камере.');
+        return;
+      }
+    }
+    if (!cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для видеокружка нужен доступ к микрофону, чтобы записать звук.');
+        return;
+      }
+    }
+    setError('');
+    cancelVideoNoteRecording.current = false;
+    setVideoNoteCameraReady(false);
+    setVideoNoteCameraOpen(true);
+  };
+
+  const cancelVideoNoteCapture = () => {
+    cancelVideoNoteRecording.current = true;
+    if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording();
+    else setVideoNoteCameraOpen(false);
+  };
+
+  const handleSendVideoNoteFile = async (uri: string) => {
+    if (!token || !selectedConversation) return;
+    const chatKey = chatKeys.get(currentEpoch);
+    if (!chatKey) throw new Error('Ключ чата недоступен. Видеокружок не отправлен.');
+    let originalBytes: Uint8Array | null = null;
+    let encryptedBytes: Uint8Array | null = null;
+    try {
+      originalBytes = await readLocalFileBytes(uri);
+      if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('Видеокружок превышает 50 МБ.');
+      const encrypted = encryptAttachmentBytes(originalBytes, chatKey);
+      encryptedBytes = encrypted.encryptedBytes;
+      originalBytes.fill(0);
+      originalBytes = null;
+      const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
+        encryptedBytes,
+        name: 'video-note.mp4',
+        mediaType: 'video',
+      });
+      const payload = JSON.stringify({
+        type: 'attachment',
+        file_nonce: encrypted.fileNonce,
+        file_name: 'Видеокружок.mp4',
+        media_type: 'video',
+        mime_type: 'video/mp4',
+      });
+      const encryptedMessage = encryptMessagePayload(payload, chatKey, currentEpoch);
+      await sendEncryptedMessage(
+        token,
+        selectedConversation.id,
+        encryptedMessage.message,
+        encryptedMessage.nonce,
+        encryptedMessage.keyEpoch,
+        'video_note',
+        [uploaded.upload_id],
+        undefined,
+        activeTopicId,
+      );
+      setNotice('Видеокружок отправлен и зашифрован.');
+      await refreshMessages();
+      await loadChatList(token);
+    } finally {
+      originalBytes?.fill(0);
+      encryptedBytes?.fill(0);
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+    }
+  };
+
+  const handleVideoNoteRecordToggle = async () => {
+    if (videoNoteRecording) {
+      videoNoteCameraRef.current?.stopRecording();
+      return;
+    }
+    if (!videoNoteCameraRef.current || !videoNoteCameraReady) {
+      setNotice('Камера подготавливается. Подождите появления изображения.');
+      return;
+    }
+    setVideoNoteRecording(true);
+    setError('');
+    try {
+      const video = await videoNoteCameraRef.current.recordAsync({
+        maxDuration: 60,
+        maxFileSize: 50 * 1024 * 1024,
+      });
+      if (video?.uri) {
+        if (cancelVideoNoteRecording.current) {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          setVideoNoteCameraOpen(false);
+          return;
+        }
+        setBusy(true);
+        await handleSendVideoNoteFile(video.uri);
+        setVideoNoteCameraOpen(false);
+      }
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось записать или отправить видеокружок.');
+    } finally {
+      setVideoNoteRecording(false);
+      setBusy(false);
+    }
+  };
+
+  const insertComposerEmoji = (emoji: string) => {
+    const start = Math.max(0, Math.min(draftSelection.start, draft.length));
+    const end = Math.max(start, Math.min(draftSelection.end, draft.length));
+    const nextDraft = draft.slice(0, start) + emoji + draft.slice(end);
+    const cursor = start + emoji.length;
+    setDraft(nextDraft);
+    setDraftSelection({ start: cursor, end: cursor });
+    setEmojiPickerOpen(false);
+    requestAnimationFrame(() => composerInputRef.current?.focus());
   };
 
   const handleVoiceRecording = async () => {
@@ -1509,9 +1703,7 @@ export default function App() {
       await audioRecorder.stop();
       const uri = audioRecorder.uri;
       if (!uri) throw new Error('Запись не сохранилась. Повторите попытку.');
-      const response = await fetch(uri);
-      if (!response.ok) throw new Error('Не удалось прочитать записанное аудио.');
-      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const originalBytes = await readLocalFileBytes(uri);
       const encryptedFile = encryptAttachmentBytes(originalBytes, recordingKey);
       originalBytes.fill(0);
 
@@ -1611,6 +1803,7 @@ export default function App() {
           .map(item => item.id);
         await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
       }
+      scrollToLatestAfterUpdate.current = true;
       setDraft('');
       setReplyingTo(null);
       setEditingMessage(null);
@@ -1651,12 +1844,13 @@ export default function App() {
     }
   };
 
-  const handleOpenChannelStory = async (story: MessengerStory) => {
+  const handleOpenChannelStory = async (story: MessengerStory, queue: MessengerStory[] = channelStories) => {
     if (!token || !deviceId || !devicePrivateKey || !selectedConversation) return;
     setBusy(true);
     setError('');
     let storyKey: Uint8Array | null = null;
     let plaintext: Uint8Array | null = null;
+    let createdFileUri: string | null = null;
     try {
       const envelope = await getChannelStoryKey(token, deviceId, selectedConversation.id, story.id);
       const openedKey = nacl.box.open(
@@ -1673,15 +1867,20 @@ export default function App() {
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
       const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-channel-story-${story.id}-${Date.now()}.${extension}`;
+      createdFileUri = fileUri;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), { encoding: FileSystem.EncodingType.Base64 });
       plaintext.fill(0);
       plaintext = null;
       await markChannelStoryViewed(token, deviceId, selectedConversation.id, story.id);
-      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
-      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История канала · ${story.publisher_name || story.author_name}` });
+      const previousViewer = storyViewer;
+      const viewedStory = { ...story, viewed: true };
+      setChannelStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewerQueue(queue);
+      setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'channel' });
+      if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
       plaintext?.fill(0);
+      if (createdFileUri) void FileSystem.deleteAsync(createdFileUri, { idempotent: true }).catch(() => undefined);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю канала.');
     } finally {
       storyKey?.fill(0);
@@ -1694,21 +1893,24 @@ export default function App() {
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
+    let sourceUri: string | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'video/*'], copyToCacheDirectory: true, multiple: false });
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
+      sourceUri = asset.uri;
       if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
-      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mimeType = inferMimeType(asset.name || '', asset.mimeType);
       const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
       if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       setBusy(true);
       setError('');
       const recipients = await getChannelStoryRecipientDevices(token, deviceId, selectedConversation.id);
       if (!recipients.length) throw new Error('Нет активных Seed v2 устройств участников канала.');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (!recipients.some(device => device.device_id === deviceId)) {
+        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств участников канала.');
+      }
+      originalBytes = await readLocalFileBytes(asset.uri);
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
       encryptedStoryBytes = encryptedMedia.encryptedBytes;
@@ -1739,6 +1941,10 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось опубликовать историю канала.');
     } finally {
+      originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
+      storyKey?.fill(0);
+      if (sourceUri) await FileSystem.deleteAsync(sourceUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -1747,36 +1953,32 @@ export default function App() {
     if (!token || !deviceId || !selectedConversation) return;
     try {
       await reactToChannelStory(token, deviceId, selectedConversation.id, story.id, reaction);
-      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: item.my_reaction === reaction ? null : reaction } : item));
+      const nextReaction = story.my_reaction === reaction ? null : reaction;
+      setChannelStories(previous => previous.map(item => item.id === story.id ? { ...item, my_reaction: nextReaction } : item));
+      setStoryViewer(previous => previous?.story.id === story.id ? { ...previous, story: { ...previous.story, my_reaction: nextReaction } } : previous);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
   };
 
-  const handleCreateStory = async () => {
+  const handlePublishStoryMedia = async (uri: string, mimeType: string | null | undefined, fileName: string) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
     try {
-      const selection = await DocumentPicker.getDocumentAsync({
-        type: ['image/*', 'video/*'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (selection.canceled || !selection.assets?.length) return;
-      const asset = selection.assets[0];
-      if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
-      const mimeType = asset.mimeType || 'application/octet-stream';
-      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
-      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       setBusy(true);
       setError('');
+      const resolvedMimeType = inferMimeType(fileName, mimeType);
+      const mediaType = resolvedMimeType.startsWith('image/') ? 'image' : resolvedMimeType.startsWith('video/') ? 'video' : null;
+      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       const recipientDevices = await getStoryRecipientDevices(token, deviceId);
       if (!recipientDevices.length) throw new Error('Нет зарегистрированных Seed v2 устройств для получения истории.');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (!recipientDevices.some(device => device.device_id === deviceId)) {
+        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств. Проверьте регистрацию устройства.');
+      }
+      originalBytes = await readLocalFileBytes(uri);
+      if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
       encryptedStoryBytes = encryptedMedia.encryptedBytes;
@@ -1788,9 +1990,9 @@ export default function App() {
       }));
       await uploadEncryptedStory(token, deviceId, {
         encryptedBytes: encryptedMedia.encryptedBytes,
-        fileName: asset.name || 'story',
+        fileName: fileName || 'story',
         mediaType,
-        mimeType,
+        mimeType: resolvedMimeType,
         fileNonce: encryptedMedia.fileNonce,
         expiresHours: 24,
         keys,
@@ -1807,16 +2009,132 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать историю.');
     } finally {
+      originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
+      storyKey?.fill(0);
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
 
-  const handleOpenStory = async (story: MessengerStory) => {
+  const handleCreateStory = async () => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({
+        type: ['image/*', 'video/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      await handlePublishStoryMedia(asset.uri, asset.mimeType, asset.name || 'story');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось выбрать файл истории.');
+    }
+  };
+
+  const handleOpenStoryCamera = async () => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) {
+        setError('Для создания истории разрешите доступ к камере.');
+        return;
+      }
+    }
+    cancelStoryCameraRecording.current = false;
+    setStoryCameraReady(false);
+    setStoryCameraMode('picture');
+    setStoryCameraOpen(true);
+  };
+
+  const handleSetStoryCameraMode = async (mode: 'picture' | 'video') => {
+    if (mode === 'video' && !cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для видеозаписи истории нужен доступ к микрофону.');
+        return;
+      }
+    }
+    setStoryCameraReady(false);
+    setStoryCameraMode(mode);
+  };
+
+  const cancelStoryCamera = () => {
+    cancelStoryCameraRecording.current = true;
+    if (storyCameraRecording) storyCameraRef.current?.stopRecording();
+    else setStoryCameraOpen(false);
+  };
+
+  const handleStoryCameraCapture = async () => {
+    if (!storyCameraRef.current || busy) return;
+    if (!storyCameraReady) {
+      setNotice('Камера подготавливается. Подождите появления изображения.');
+      return;
+    }
+    setError('');
+    if (storyCameraMode === 'picture') {
+      try {
+        setBusy(true);
+        const photo = await storyCameraRef.current.takePictureAsync({ quality: 0.9 });
+        if (photo?.uri) {
+          try {
+            await handlePublishStoryMedia(photo.uri, 'image/jpeg', 'story.jpg');
+          } finally {
+            await FileSystem.deleteAsync(photo.uri, { idempotent: true }).catch(() => {});
+          }
+          setStoryCameraOpen(false);
+        }
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось снять фото для истории.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (storyCameraRecording) {
+      storyCameraRef.current.stopRecording();
+      return;
+    }
+    if (!cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для записи видеоистории разрешите доступ к микрофону.');
+        return;
+      }
+    }
+    cancelStoryCameraRecording.current = false;
+    setStoryCameraRecording(true);
+    try {
+      const video = await storyCameraRef.current.recordAsync({ maxDuration: 60, maxFileSize: 50 * 1024 * 1024 });
+      if (video?.uri) {
+        if (cancelStoryCameraRecording.current) {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          setStoryCameraOpen(false);
+          return;
+        }
+        try {
+          await handlePublishStoryMedia(video.uri, 'video/mp4', 'story.mp4');
+        } finally {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+        }
+        setStoryCameraOpen(false);
+      }
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось записать видео для истории.');
+    } finally {
+      setStoryCameraRecording(false);
+      setBusy(false);
+    }
+  };
+
+  const handleOpenStory = async (story: MessengerStory, queue: MessengerStory[] = stories) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     setBusy(true);
     setError('');
     let storyKey: Uint8Array | null = null;
     let plaintext: Uint8Array | null = null;
+    let createdFileUri: string | null = null;
     try {
       const envelope = await getStoryKey(token, deviceId, story.id);
       const openedKey = nacl.box.open(
@@ -1833,17 +2151,22 @@ export default function App() {
       if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
       const extension = envelope.mime_type.split('/')[1]?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
       const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-story-${story.id}-${Date.now()}.${extension}`;
+      createdFileUri = fileUri;
       await FileSystem.writeAsStringAsync(fileUri, encodeBase64(plaintext), {
         encoding: FileSystem.EncodingType.Base64,
       });
       plaintext.fill(0);
       plaintext = null;
       await markStoryViewed(token, deviceId, story.id);
-      setStories(previous => previous.map(item => item.id === story.id ? { ...item, viewed: true } : item));
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
-      await Sharing.shareAsync(fileUri, { mimeType: envelope.mime_type, dialogTitle: `История · ${story.author_name}` });
+      const previousViewer = storyViewer;
+      const viewedStory = { ...story, viewed: true };
+      setStories(previous => previous.map(item => item.id === story.id ? viewedStory : item));
+      setStoryViewerQueue(queue);
+      setStoryViewer({ story: viewedStory, uri: fileUri, mimeType: envelope.mime_type, source: 'personal' });
+      if (previousViewer?.uri && previousViewer.uri !== fileUri) void FileSystem.deleteAsync(previousViewer.uri, { idempotent: true }).catch(() => undefined);
     } catch (exception) {
       plaintext?.fill(0);
+      if (createdFileUri) void FileSystem.deleteAsync(createdFileUri, { idempotent: true }).catch(() => undefined);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть историю.');
     } finally {
       storyKey?.fill(0);
@@ -1860,6 +2183,45 @@ export default function App() {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить реакцию.');
     }
   };
+
+  const closeStoryViewer = () => {
+    const current = storyViewer;
+    setStoryViewer(null);
+    setStoryViewerQueue([]);
+    if (current?.uri) void FileSystem.deleteAsync(current.uri, { idempotent: true }).catch(() => undefined);
+  };
+
+  const navigateStoryViewer = (direction: -1 | 1) => {
+    if (!storyViewer) return;
+    const list = storyViewerQueue.length ? storyViewerQueue : (storyViewer.source === 'channel' ? channelStories : stories);
+    const index = list.findIndex(item => item.id === storyViewer.story.id);
+    const target = list[index + direction];
+    if (!target) return;
+    if (storyViewer.source === 'channel') void handleOpenChannelStory(target, list);
+    else void handleOpenStory(target, list);
+  };
+
+  const storyViewerList = storyViewerQueue.length ? storyViewerQueue : (storyViewer?.source === 'channel' ? channelStories : stories);
+  const storyViewerIndex = storyViewer ? storyViewerList.findIndex(item => item.id === storyViewer.story.id) : -1;
+  const storyViewerElement = (
+    <StoryViewer
+      story={storyViewer?.story ?? null}
+      uri={storyViewer?.uri ?? null}
+      visible={Boolean(storyViewer)}
+      onClose={closeStoryViewer}
+      onPrevious={() => navigateStoryViewer(-1)}
+      onNext={() => navigateStoryViewer(1)}
+      onReact={() => {
+        if (!storyViewer) return;
+        if (storyViewer.source === 'channel') void handleChannelStoryReaction(storyViewer.story, '❤️');
+        else void handleStoryReaction(storyViewer.story, '❤️');
+      }}
+      hasPrevious={storyViewerIndex > 0}
+      hasNext={storyViewerIndex >= 0 && storyViewerIndex < storyViewerList.length - 1}
+      progressCount={storyViewerList.length}
+      progressIndex={storyViewerIndex}
+    />
+  );
 
   const openChatInfo = async () => {
     if (!token || !selectedConversation) return;
@@ -2282,6 +2644,121 @@ export default function App() {
     }
   };
 
+  const handleSaveMessageToSaved = async (message: UiMessage) => {
+    if (!token || !user || !deviceId || !devicePrivateKey || !selectedConversation) return;
+    if (message.view_once) {
+      setError('Одноразовые вложения нельзя сохранять или пересылать.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    let generatedSavedKey: Uint8Array | null = null;
+    let targetKeys: Map<number, Uint8Array> | null = null;
+    let plaintext: Uint8Array | null = null;
+    let encryptedTargetBytes: Uint8Array | null = null;
+    try {
+      let list = await getConversations(token);
+      let saved = list.find(item => item.type === 'saved');
+      if (!saved) {
+        const devicesByUser = await getDevicePublicKeys(token, [user.id]);
+        const ownDevices = (devicesByUser[String(user.id)] ?? []).filter(item => Boolean(item.public_key));
+        if (!ownDevices.length) throw new Error('Нет активных устройств для создания «Сохранённых сообщений».');
+        generatedSavedKey = createChatKey();
+        const encryptedDeviceKeys = ownDevices.map(device => ({
+          device_id: device.id,
+          ...encryptChatKeyForDevice(generatedSavedKey as Uint8Array, device.public_key, devicePrivateKey),
+        }));
+        await createSavedMessages(token, deviceId, encryptedDeviceKeys);
+        generatedSavedKey.fill(0);
+        generatedSavedKey = null;
+        list = await getConversations(token);
+        saved = list.find(item => item.type === 'saved');
+      }
+      if (!saved) throw new Error('Не удалось создать чат «Сохранённое».');
+
+      const keyData = await getChatKey(token, saved.id, deviceId);
+      const savedEpochs = keyData.key_epochs.length ? keyData.key_epochs : [{
+        key_epoch: keyData.key_epoch,
+        encrypted_key: keyData.encrypted_key,
+        nonce: keyData.nonce,
+        initiator_public_key: keyData.initiator_public_key,
+        key_scope: keyData.key_scope,
+      }];
+      targetKeys = decryptChatKeyEnvelopes(savedEpochs, devicePrivateKey, accountSecret ?? undefined);
+      const targetEpoch = Number(keyData.key_epoch) || 1;
+      const targetKey = targetKeys.get(targetEpoch);
+      if (!targetKey) throw new Error('Не удалось получить ключ «Сохранённого» на этом устройстве.');
+
+      if (message.message_type === 'text') {
+        const encrypted = encryptMessagePayload(message.plaintext, targetKey, targetEpoch);
+        await sendEncryptedMessage(token, saved.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text');
+      } else if (message.voiceData && message.attachments?.[0]) {
+        const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+        if (!sourceKey) throw new Error('Ключ исходного голосового сообщения недоступен.');
+        const encryptedSource = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, message.attachments[0].id);
+        plaintext = decryptAttachmentBytes(encryptedSource, message.voiceData.audio_nonce, sourceKey);
+        encryptedSource.fill(0);
+        const encrypted = encryptAttachmentBytes(plaintext, targetKey);
+        encryptedTargetBytes = encrypted.encryptedBytes;
+        plaintext.fill(0);
+        plaintext = null;
+        const uploaded = await uploadEncryptedAttachment(token, saved.id, {
+          encryptedBytes: encryptedTargetBytes,
+          name: 'voice-message.m4a',
+          mediaType: 'audio',
+        });
+        const payload = JSON.stringify({
+          type: 'voice',
+          audio_nonce: encrypted.fileNonce,
+          duration: message.voiceData.duration,
+          mime_type: message.voiceData.mime_type,
+        });
+        const messageCipher = encryptMessagePayload(payload, targetKey, targetEpoch);
+        await sendEncryptedMessage(token, saved.id, messageCipher.message, messageCipher.nonce, messageCipher.keyEpoch, 'voice', [uploaded.upload_id]);
+      } else if (message.attachmentData && message.attachments?.[0]) {
+        const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+        if (!sourceKey) throw new Error('Ключ исходного вложения недоступен.');
+        const mediaType = message.attachmentData.media_type as 'image' | 'video' | 'audio' | 'file';
+        const encryptedSource = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, message.attachments[0].id);
+        plaintext = decryptAttachmentBytes(encryptedSource, message.attachmentData.file_nonce, sourceKey);
+        encryptedSource.fill(0);
+        const encrypted = encryptAttachmentBytes(plaintext, targetKey);
+        encryptedTargetBytes = encrypted.encryptedBytes;
+        plaintext.fill(0);
+        plaintext = null;
+        const uploaded = await uploadEncryptedAttachment(token, saved.id, {
+          encryptedBytes: encryptedTargetBytes,
+          name: message.attachmentData.file_name,
+          mediaType,
+        });
+        const payload = JSON.stringify({
+          type: 'attachment',
+          file_nonce: encrypted.fileNonce,
+          file_name: message.attachmentData.file_name,
+          media_type: mediaType,
+          mime_type: message.attachmentData.mime_type,
+        });
+        const messageCipher = encryptMessagePayload(payload, targetKey, targetEpoch);
+        const messageType = message.message_type === 'video_note' ? 'video_note' : mediaType === 'file' ? 'file' : 'media';
+        await sendEncryptedMessage(token, saved.id, messageCipher.message, messageCipher.nonce, messageCipher.keyEpoch, messageType, [uploaded.upload_id]);
+      } else {
+        throw new Error('Этот тип сообщения пока нельзя сохранить в «Избранное».');
+      }
+      setConversations(list);
+      await loadChatList(token);
+      setNotice('Сообщение сохранено в «Избранное».');
+      setMessageMenuFor(null);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось сохранить сообщение в «Избранное».');
+    } finally {
+      generatedSavedKey?.fill(0);
+      plaintext?.fill(0);
+      encryptedTargetBytes?.fill(0);
+      targetKeys?.forEach(key => key.fill(0));
+      setBusy(false);
+    }
+  };
+
   const handleOpenSavedMessages = async () => {
     if (!token || !user || !deviceId || !devicePrivateKey) return;
     setBusy(true);
@@ -2637,7 +3114,7 @@ export default function App() {
 
   if (screen === 'seedLogin') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
             <Text style={styles.backText}>‹ Способы входа</Text>
@@ -2693,7 +3170,7 @@ export default function App() {
 
   if (screen === 'unlockSeed' && user && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('chats'); }}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.heading}>Разблокировать историю</Text>
@@ -2711,7 +3188,7 @@ export default function App() {
 
   if (screen === 'setup' && user) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.brand}>DESChat</Text>
           <Text style={styles.heading}>Защищённое устройство</Text>
@@ -2825,6 +3302,7 @@ export default function App() {
           ))}
           {!channelStories.length ? <Text style={styles.muted}>Историй канала пока нет.</Text> : null}
         </ScrollView>
+        {storyViewerElement}
       </View>
     );
   }
@@ -2836,7 +3314,10 @@ export default function App() {
           <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>Истории</Text>
           <View style={styles.headerActions}>
-            <Pressable onPress={handleCreateStory}><Text style={styles.backText}>＋ История</Text></Pressable>
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Pressable onPress={handleCreateStory}><Text style={styles.backText}>＋ Из галереи</Text></Pressable>
+              <Pressable onPress={() => { void handleOpenStoryCamera(); }}><Text style={styles.backText}>📷 Камера</Text></Pressable>
+            </View>
             <Pressable onPress={openStories}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
@@ -2857,6 +3338,7 @@ export default function App() {
           ))}
           {!stories.length ? <Text style={styles.muted}>Активных историй пока нет.</Text> : null}
         </ScrollView>
+        {storyViewerElement}
         <MainTabBar
         screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
@@ -3219,6 +3701,7 @@ export default function App() {
 
   if (screen === 'conversation' && selectedConversation) {
     return (
+      // Android uses adjustPan; KeyboardAvoidingView owns the single keyboard offset.
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
@@ -3400,7 +3883,17 @@ export default function App() {
           </Pressable>
           <Text style={styles.muted}>{visibleMessages.length}/{messages.length}</Text>
         </View>
-        <ScrollView style={styles.messages} contentContainerStyle={styles.messagesContent}>
+        <ScrollView
+          ref={messagesScrollRef}
+          style={styles.messages}
+          contentContainerStyle={styles.messagesContent}
+          onContentSizeChange={() => {
+            if (scrollToLatestAfterUpdate.current) {
+              scrollToLatestAfterUpdate.current = false;
+              messagesScrollRef.current?.scrollToEnd({ animated: true });
+            }
+          }}
+        >
           {messages.length >= 50 ? (
             <Pressable style={styles.loadOlderButton} onPress={loadOlderMessages} disabled={loadingOlder}>
               <Text style={styles.backText}>{loadingOlder ? 'Загружаем…' : 'Загрузить предыдущие сообщения'}</Text>
@@ -3431,6 +3924,19 @@ export default function App() {
                   mimeType={message.voiceData.mime_type}
                   duration={message.voiceData.duration}
                   chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                />
+              ) : message.attachmentData && ['image', 'video'].includes(message.attachmentData.media_type) && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
+                <NativeMediaMessage
+                  token={token || ''}
+                  chatId={selectedConversation.id}
+                  messageId={message.id}
+                  attachmentId={message.attachments[0].id}
+                  fileNonce={message.attachmentData.file_nonce}
+                  mimeType={message.attachmentData.mime_type}
+                  mediaType={message.attachmentData.media_type as 'image' | 'video'}
+                  fileName={message.attachmentData.file_name}
+                  chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                  videoNote={message.message_type === 'video_note'}
                 />
               ) : message.attachmentData ? (
                 <View style={styles.attachmentCard}>
@@ -3529,7 +4035,7 @@ export default function App() {
           </View>
         ) : null}
         <View style={styles.composer}>
-        <ScrollView
+        {!keyboardVisible ? <ScrollView
           horizontal
           style={styles.formatToolbar}
           contentContainerStyle={styles.formatToolbarContent}
@@ -3542,8 +4048,8 @@ export default function App() {
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
-        </ScrollView>
-        <ScrollView
+        </ScrollView> : null}
+        {!keyboardVisible ? <ScrollView
           horizontal
           style={styles.composerTools}
           contentContainerStyle={styles.composerToolsContent}
@@ -3575,21 +4081,42 @@ export default function App() {
             <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
           </Pressable>
           <Pressable
-            style={[styles.attachButton, videoNoteMode ? styles.folderChipActive : null]}
-            onPress={() => { setVideoNoteMode(value => !value); setViewOnceAttachments(false); }}
-            disabled={busy || Boolean(editingMessage)}
+            style={styles.attachButton}
+            onPress={() => { void handleOpenVideoNoteCamera(); setViewOnceAttachments(false); setVideoNoteMode(false); }}
+            disabled={busy || Boolean(editingMessage) || rotationRequired}
             accessibilityRole="button"
-            accessibilityLabel="Отправить видео как кружок"
+            accessibilityLabel="Записать видеокружок"
           >
-            <Text style={styles.attachButtonText}>{videoNoteMode ? '◉' : '◯'}</Text>
+            <Text style={styles.attachButtonText}>◉</Text>
           </Pressable>
-        </ScrollView>
+        </ScrollView> : null}
         <View style={styles.composerInputRow}>
+          <IconButton
+            icon={() => <Text style={styles.attachButtonText}>😀</Text>}
+            size={24}
+            mode="contained-tonal"
+            containerColor={colors.surface}
+            style={styles.attachButton}
+            onPress={() => {
+              if (emojiPickerOpen) {
+                setEmojiPickerOpen(false);
+                requestAnimationFrame(() => composerInputRef.current?.focus());
+              } else {
+                composerInputRef.current?.blur();
+                setEmojiPickerOpen(true);
+              }
+              setEmojiCategory('Часто');
+            }}
+            disabled={busy || Boolean(editingMessage)}
+            accessibilityLabel="Открыть панель эмодзи"
+          />
           <TextInput
             ref={composerInputRef}
             value={draft}
             selection={draftSelection}
             onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
+            onFocus={() => { setKeyboardVisible(true); setEmojiPickerOpen(false); }}
+            onBlur={() => setKeyboardVisible(false)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
@@ -3603,9 +4130,90 @@ export default function App() {
             returnKeyType="default"
             accessibilityLabel="Текст сообщения"
           />
-          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          <IconButton
+            icon={() => <Text style={styles.sendButtonText}>➤</Text>}
+            size={24}
+            mode="contained"
+            containerColor={colors.accent}
+            style={styles.sendButton}
+            onPress={handleSend}
+            disabled={busy || !draft.trim() || rotationRequired}
+            accessibilityLabel={editingMessage ? 'Сохранить изменения' : 'Отправить сообщение'}
+          />
         </View>
         </View>
+        <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
+            <View style={{ maxHeight: '48%', backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, paddingBottom: Math.max(14, insets.bottom), borderTopWidth: 1, borderColor: colors.borderStrong }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700' }}>Эмодзи</Text>
+                <Pressable onPress={() => setEmojiPickerOpen(false)}><Text style={{ color: colors.muted, fontSize: 24 }}>×</Text></Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+                {CHAT_EMOJI_GROUPS.map(group => (
+                  <Pressable key={group.label} onPress={() => setEmojiCategory(group.label)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: emojiCategory === group.label ? colors.accentSoft : colors.surfaceRaised }}>
+                    <Text style={{ color: '#F4F7FC', fontSize: 12 }}>{group.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <ScrollView keyboardShouldPersistTaps="always">
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                  {(CHAT_EMOJI_GROUPS.find(group => group.label === emojiCategory)?.emojis ?? CHAT_EMOJI_GROUPS[0].emojis).map(emoji => (
+                    <Pressable key={emoji} onPress={() => insertComposerEmoji(emoji)} style={{ width: '12.5%', minHeight: 42, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 27 }}>{emoji}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={storyCameraOpen} animationType="slide" onRequestClose={cancelStoryCamera}>
+          <View style={{ flex: 1, backgroundColor: '#080D16' }}>
+            <CameraView
+              ref={storyCameraRef}
+              style={{ flex: 1 }}
+              facing="back"
+              mode={storyCameraMode}
+              videoQuality="720p"
+              onCameraReady={() => setStoryCameraReady(true)}
+              onMountError={({ message }) => { setStoryCameraReady(false); setError('Камера не запустилась: ' + message); }}
+            />
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+              <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Pressable onPress={() => { void handleSetStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
+                <Pressable onPress={() => { void handleSetStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
+              </View>
+              <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy || !storyCameraReady} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: storyCameraRecording ? 24 : 46, height: storyCameraRecording ? 24 : 46, borderRadius: storyCameraRecording ? 5 : 24, backgroundColor: storyCameraRecording ? '#FF5B67' : '#42D6C5' }} />
+              </Pressable>
+            </SafeAreaView>
+          </View>
+        </Modal>
+        <Modal visible={videoNoteCameraOpen} animationType="slide" onRequestClose={cancelVideoNoteCapture}>
+          <View style={{ flex: 1, backgroundColor: '#080D16' }}>
+            <CameraView
+              ref={videoNoteCameraRef}
+              style={{ flex: 1 }}
+              facing="front"
+              mode="video"
+              videoQuality="480p"
+              onCameraReady={() => setVideoNoteCameraReady(true)}
+              onMountError={({ message }) => { setVideoNoteCameraReady(false); setError('Камера не запустилась: ' + message); }}
+            />
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ padding: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#080D16' }}>
+              <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
+                <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
+              </Pressable>
+              <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy || !videoNoteCameraReady} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: videoNoteRecording ? 25 : 52, height: videoNoteRecording ? 25 : 52, borderRadius: videoNoteRecording ? 5 : 28, backgroundColor: videoNoteRecording ? '#FF5B67' : '#42D6C5' }} />
+              </Pressable>
+              <Text style={{ color: '#FFFFFF', fontSize: 13, width: 58, textAlign: 'right' }}>{videoNoteRecording ? 'Запись' : 'До 60 с'}</Text>
+            </SafeAreaView>
+          </View>
+        </Modal>
         {mentionQuery !== null ? (
           <View style={styles.pollComposer}>
             {mentionUsers
@@ -3649,6 +4257,7 @@ export default function App() {
               {messageMenuFor ? (
                 <>
                   <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
+                  {allowForwardMessages && !messageMenuFor.view_once ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; void handleSaveMessageToSaved(target); }}><Text style={styles.messageActionIcon}>☆</Text><Text style={styles.messageActionText}>Сохранить в Избранное</Text></Pressable> : null}
                   {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
                   {allowCopyMessages ? <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable> : null}
                   {allowForwardMessages && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
@@ -3731,14 +4340,19 @@ export default function App() {
             <View style={styles.storyRingOwn}><Text style={styles.storyPlus}>＋</Text></View>
             <Text style={styles.storyBubbleName} numberOfLines={1}>Моя история</Text>
           </Pressable>
-          {stories.map(story => (
-            <Pressable key={story.id} style={styles.storyBubble} onPress={() => handleOpenStory(story)} disabled={busy}>
-              <View style={[styles.storyRing, story.viewed ? styles.storyRingViewed : null]}>
-                <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{story.author_name.slice(0, 1).toUpperCase()}</Text></View>
-              </View>
-              <Text style={styles.storyBubbleName} numberOfLines={1}>{story.is_own ? 'Вы' : story.author_name}</Text>
-            </Pressable>
-          ))}
+          {storyGroups.map(group => {
+            const first = group.stories[0];
+            const viewed = group.stories.every(item => item.viewed);
+            const nextStory = group.stories.find(item => !item.viewed) ?? first;
+            return (
+              <Pressable key={group.userId} style={styles.storyBubble} onPress={() => { void handleOpenStory(nextStory, group.stories); }} disabled={busy}>
+                <View style={[styles.storyRing, viewed ? styles.storyRingViewed : null]}>
+                  <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{first.author_name.slice(0, 1).toUpperCase()}</Text></View>
+                </View>
+                <Text style={styles.storyBubbleName} numberOfLines={1}>{first.is_own ? 'Вы' : first.author_name}</Text>
+              </Pressable>
+            );
+          })}
           {!stories.length ? <Pressable style={styles.storyBubble} onPress={openStories}><View style={styles.storyRingViewed}><View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>◌</Text></View></View><Text style={styles.storyBubbleName}>Все истории</Text></Pressable> : null}
         </ScrollView>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
@@ -3808,13 +4422,14 @@ export default function App() {
           else setScreen(target);
         }}
       />
+        {storyViewerElement}
       </View>
     );
   }
 
   if (screen === 'register') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setScreen('login'); }}><Text style={styles.backText}>‹ Назад ко входу</Text></Pressable>
           <View style={styles.authBrand}><Text style={styles.authBrandProduct}>DESChat</Text></View>
@@ -3842,7 +4457,7 @@ export default function App() {
     );
   }
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.loginContent, { flex: 1, paddingVertical: 8 }]} accessibilityLabel="Экран входа DESChat">
         <View style={styles.authBrand}>
           <Text style={styles.authBrandProduct}>DESChat</Text>
@@ -3870,7 +4485,48 @@ export default function App() {
         <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
       </View>
     </KeyboardAvoidingView>
+
   );
 }
 
+export default function App() {
+  const systemColorScheme = useColorScheme();
+  const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
 
+  useEffect(() => {
+    let active = true;
+    void loadThemePreferences().then(preferences => {
+      if (active) setThemePreferences(preferences);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const colors = useMemo(
+    () => resolveThemeColors(themePreferences, systemColorScheme),
+    [themePreferences, systemColorScheme],
+  );
+  const isDark = themePreferences.theme === 'system'
+    ? systemColorScheme !== 'light'
+    : themePreferences.theme !== 'pearl';
+  const paperTheme = useMemo(
+    () => createDESPaperTheme(colors, isDark),
+    [colors, isDark],
+  );
+
+  return (
+    <SafeAreaProvider>
+      <PaperProvider theme={paperTheme}>
+        <SafeAreaView
+          edges={['top', 'right', 'bottom', 'left']}
+          style={{ flex: 1, backgroundColor: colors.background }}
+        >
+          <AppContent
+            themePreferences={themePreferences}
+            setThemePreferences={setThemePreferences}
+            systemColorScheme={systemColorScheme === 'light' ? 'light' : systemColorScheme === 'dark' ? 'dark' : null}
+          />
+        </SafeAreaView>
+      </PaperProvider>
+    </SafeAreaProvider>
+  );
+}
