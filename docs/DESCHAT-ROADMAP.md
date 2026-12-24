@@ -24,6 +24,13 @@
 - Web chat drafts have encrypted persistence/restoration. Mobile parity needs implementation and lifecycle tests.
 - These are source-level findings, not claims that all corresponding end-to-end scenarios have passed.
 
+### Additional push audit (2026-12-25)
+- The messenger route group already has `/chat-call-push/devices` and `/chat-call-push/devices/status`, but `ChatCallPushDeviceController` explicitly registers `platform = web` and requires Firebase Web/VAPID configuration. It is not Android FCM token registration.
+- `FirebaseMessagingService::send()` currently builds a notification payload with title/body plus data. It must not be used unchanged for E2EE message alerts because notification body content would be plaintext. Add a dedicated data-only send method or a narrowly scoped provider abstraction for opaque DESChat events.
+- `MessageController::store()` inserts in-app notification rows, broadcasts unread counts and `ChatMessageCreated` metadata, and sends Telegram notifications. No FCM send is present in the inspected message-store path. Reverb/Pusher delivery therefore covers connected clients but is not a terminated-app notification mechanism.
+- `deschat-mobile/app.json` and `package.json` do not currently include `expo-notifications`; Android permissions do not include `POST_NOTIFICATIONS`. Add notification integration through the Expo SDK 57-compatible package/plugin and regenerate native Android files only through the project's normal prebuild/build workflow.
+- Recommended implementation boundary: new `messenger_push_devices` table keyed by user + messenger device UUID + token hash; separate messenger registration endpoints; queue a data-only FCM event after message transaction commit. The client then fetches the authoritative message by opaque IDs and decrypts locally. Avoid storing FCM tokens in `chat_devices` public-key records.
+
 ## P0 — reliability, delivery and cryptographic safety
 
 ### P0.1 Dedicated DESChat push registration and delivery
