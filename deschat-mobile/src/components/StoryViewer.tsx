@@ -62,7 +62,7 @@ export default function StoryViewer({
           <Pressable style={styles.navHalf} onPress={onNext} disabled={!hasNext} accessibilityLabel="Следующая история" />
         </View>
         <View style={[styles.bottom, { bottom: insets.bottom + 16 }]}>
-          {story?.is_own ? (
+          {story?.is_own || story?.can_manage ? (
             <View style={styles.ownerActions}>
               <Pressable style={styles.reaction} onPress={onShowViews}><Text style={styles.reactionText}>◉ Просмотры</Text></Pressable>
               <Pressable style={styles.deleteAction} onPress={onDelete}><Text style={styles.reactionText}>Удалить</Text></Pressable>
