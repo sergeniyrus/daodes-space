@@ -7,6 +7,7 @@ const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8'
 const config = readFileSync(new URL('../app.json', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
+const paperTheme = readFileSync(new URL('../src/paper-theme.ts', import.meta.url), 'utf8');
 const storyViewer = readFileSync(new URL('../src/components/StoryViewer.tsx', import.meta.url), 'utf8');
 
 test('mobile chat composer keeps tools separate from the message input row', () => {
@@ -65,8 +66,10 @@ test('camera capture waits for a ready preview and explicitly includes Android a
 
 test('Material 3 theme maps all DES color themes through one shared provider', () => {
   assert.match(app, /createDESPaperTheme\(colors, isDark\)/);
-  assert.match(theme, /MD3DarkTheme/);
-  assert.match(theme, /MD3LightTheme/);
+  assert.match(paperTheme, /MD3DarkTheme/);
+  assert.match(paperTheme, /MD3LightTheme/);
+  assert.match(paperTheme, /from 'react-native-paper'/);
+  assert.doesNotMatch(theme, /react-native-paper|MD3DarkTheme|MD3LightTheme/);
   assert.match(theme, /DES_SPACING/);
   assert.match(theme, /DES_RADIUS/);
   assert.match(theme, /DES_LAYOUT/);
