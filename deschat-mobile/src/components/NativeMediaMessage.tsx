@@ -44,7 +44,7 @@ function InlineVideo({ uri, videoNote }: { uri: string; videoNote: boolean }) {
         nativeControls={!videoNote}
       />
       {videoNote ? (
-        <Pressable style={styles.videoNotePlayback} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={playing ? 'Приостановить видеокружок' : 'Воспроизвести видеокружок'}>
+        <Pressable style={styles.videoNotePlayback} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={playing ? 'Приостановить видеосообщение' : 'Воспроизвести видеосообщение'}>
           <Text style={styles.videoNotePlaybackText}>{playing ? 'Ⅱ' : '▶'}</Text>
         </Pressable>
       ) : null}
@@ -115,7 +115,7 @@ export default function NativeMediaMessage({
     <View style={styles.root}>
       {!uri ? (
         <Pressable onPress={() => { void open(); }} disabled={loading} style={styles.openButton}>
-          <Text style={styles.openText}>{loading ? 'Загружаем и расшифровываем…' : mediaType === 'image' ? 'Показать изображение' : mediaType === 'video' ? (videoNote ? '▶ Видеокружок' : '▶ Воспроизвести видео') : 'Открыть файл'}</Text>
+          <Text style={styles.openText}>{loading ? 'Загружаем и расшифровываем…' : mediaType === 'image' ? 'Показать изображение' : mediaType === 'video' ? (videoNote ? '▶ Видеосообщение' : '▶ Воспроизвести видео') : 'Открыть файл'}</Text>
           <Text style={styles.fileName} numberOfLines={1}>{fileName}</Text>
         </Pressable>
       ) : mediaType === 'image' ? (
