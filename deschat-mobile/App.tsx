@@ -24,6 +24,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { File as ExpoFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
+import { IconButton, PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
@@ -177,11 +179,18 @@ import {
 } from './src/storage';
 import {
   ACCENT_OPTIONS,
+  createDESPaperTheme,
   DEFAULT_THEME_PREFERENCES,
   resolveThemeColors,
   THEME_OPTIONS,
   type ThemePreferences,
 } from './src/theme';
+
+type AppContentProps = {
+  themePreferences: ThemePreferences;
+  setThemePreferences: React.Dispatch<React.SetStateAction<ThemePreferences>>;
+  systemColorScheme: 'light' | 'dark' | null;
+};
 
 type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
@@ -229,21 +238,11 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
-export default function App() {
-  const systemColorScheme = useColorScheme();
-  const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
+function AppContent({ themePreferences, setThemePreferences, systemColorScheme }: AppContentProps) {
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
-
-  useEffect(() => {
-    let active = true;
-    void loadThemePreferences().then(preferences => {
-      if (active) setThemePreferences(preferences);
-    });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
@@ -342,10 +341,12 @@ export default function App() {
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('Часто');
   const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
+  const [videoNoteCameraReady, setVideoNoteCameraReady] = useState(false);
   const [videoNoteRecording, setVideoNoteRecording] = useState(false);
   const cancelVideoNoteRecording = useRef(false);
   const videoNoteCameraRef = useRef<CameraView>(null);
   const [storyCameraOpen, setStoryCameraOpen] = useState(false);
+  const [storyCameraReady, setStoryCameraReady] = useState(false);
   const [storyCameraMode, setStoryCameraMode] = useState<'picture' | 'video'>('picture');
   const [storyCameraRecording, setStoryCameraRecording] = useState(false);
   const cancelStoryCameraRecording = useRef(false);
@@ -1533,6 +1534,7 @@ export default function App() {
     }
     setError('');
     cancelVideoNoteRecording.current = false;
+    setVideoNoteCameraReady(false);
     setVideoNoteCameraOpen(true);
   };
 
@@ -1594,7 +1596,10 @@ export default function App() {
       videoNoteCameraRef.current?.stopRecording();
       return;
     }
-    if (!videoNoteCameraRef.current) return;
+    if (!videoNoteCameraRef.current || !videoNoteCameraReady) {
+      setNotice('Камера подготавливается. Подождите появления изображения.');
+      return;
+    }
     setVideoNoteRecording(true);
     setError('');
     try {
@@ -1951,9 +1956,6 @@ export default function App() {
       if (!recipientDevices.some(device => device.device_id === deviceId)) {
         throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств. Проверьте регистрацию устройства.');
       }
-      if (!recipientDevices.some(device => device.device_id === deviceId)) {
-        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств. Проверьте регистрацию устройства.');
-      }
       originalBytes = await readLocalFileBytes(uri);
       if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
       storyKey = createChatKey();
@@ -2020,6 +2022,7 @@ export default function App() {
       }
     }
     cancelStoryCameraRecording.current = false;
+    setStoryCameraReady(false);
     setStoryCameraMode('picture');
     setStoryCameraOpen(true);
   };
@@ -2032,6 +2035,7 @@ export default function App() {
         return;
       }
     }
+    setStoryCameraReady(false);
     setStoryCameraMode(mode);
   };
 
@@ -2043,6 +2047,10 @@ export default function App() {
 
   const handleStoryCameraCapture = async () => {
     if (!storyCameraRef.current || busy) return;
+    if (!storyCameraReady) {
+      setNotice('Камера подготавливается. Подождите появления изображения.');
+      return;
+    }
     setError('');
     if (storyCameraMode === 'picture') {
       try {
@@ -3081,7 +3089,7 @@ export default function App() {
 
   if (screen === 'seedLogin') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => { setError(''); setMnemonic(''); setPassphrase(''); setScreen('login'); }}>
             <Text style={styles.backText}>‹ Способы входа</Text>
@@ -4059,7 +4067,11 @@ export default function App() {
           </Pressable>
         </ScrollView>
         <View style={styles.composerInputRow}>
-          <Pressable
+          <IconButton
+            icon={() => <Text style={styles.attachButtonText}>😀</Text>}
+            size={24}
+            mode="contained-tonal"
+            containerColor={colors.surface}
             style={styles.attachButton}
             onPress={() => {
               if (emojiPickerOpen) {
@@ -4072,11 +4084,8 @@ export default function App() {
               setEmojiCategory('Часто');
             }}
             disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
             accessibilityLabel="Открыть панель эмодзи"
-          >
-            <Text style={styles.attachButtonText}>😀</Text>
-          </Pressable>
+          />
           <TextInput
             ref={composerInputRef}
             value={draft}
@@ -4096,20 +4105,29 @@ export default function App() {
             returnKeyType="default"
             accessibilityLabel="Текст сообщения"
           />
-          <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
+          <IconButton
+            icon={() => <Text style={styles.sendButtonText}>➤</Text>}
+            size={24}
+            mode="contained"
+            containerColor={colors.accent}
+            style={styles.sendButton}
+            onPress={handleSend}
+            disabled={busy || !draft.trim() || rotationRequired}
+            accessibilityLabel={editingMessage ? 'Сохранить изменения' : 'Отправить сообщение'}
+          />
         </View>
         </View>
         <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
             <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
-            <View style={{ maxHeight: '48%', backgroundColor: '#111827', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, borderTopWidth: 1, borderColor: '#344258' }}>
+            <View style={{ maxHeight: '48%', backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14, borderTopWidth: 1, borderColor: colors.borderStrong }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <Text style={{ color: '#F4F7FC', fontSize: 17, fontWeight: '700' }}>Эмодзи</Text>
-                <Pressable onPress={() => setEmojiPickerOpen(false)}><Text style={{ color: '#9BAAC2', fontSize: 24 }}>×</Text></Pressable>
+                <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700' }}>Эмодзи</Text>
+                <Pressable onPress={() => setEmojiPickerOpen(false)}><Text style={{ color: colors.muted, fontSize: 24 }}>×</Text></Pressable>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
                 {CHAT_EMOJI_GROUPS.map(group => (
-                  <Pressable key={group.label} onPress={() => setEmojiCategory(group.label)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: emojiCategory === group.label ? '#174C55' : '#202B3D' }}>
+                  <Pressable key={group.label} onPress={() => setEmojiCategory(group.label)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: emojiCategory === group.label ? colors.accentSoft : colors.surfaceRaised }}>
                     <Text style={{ color: '#F4F7FC', fontSize: 12 }}>{group.label}</Text>
                   </Pressable>
                 ))}
@@ -4134,7 +4152,8 @@ export default function App() {
               facing="back"
               mode={storyCameraMode}
               videoQuality="720p"
-              onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+              onCameraReady={() => setStoryCameraReady(true)}
+              onMountError={({ message }) => { setStoryCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
             <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
@@ -4142,7 +4161,7 @@ export default function App() {
                 <Pressable onPress={() => { void handleSetStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
                 <Pressable onPress={() => { void handleSetStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
               </View>
-              <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy || !storyCameraReady} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: storyCameraRecording ? 24 : 46, height: storyCameraRecording ? 24 : 46, borderRadius: storyCameraRecording ? 5 : 24, backgroundColor: storyCameraRecording ? '#FF5B67' : '#42D6C5' }} />
               </Pressable>
             </View>
@@ -4156,13 +4175,14 @@ export default function App() {
               facing="front"
               mode="video"
               videoQuality="480p"
-              onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+              onCameraReady={() => setVideoNoteCameraReady(true)}
+              onMountError={({ message }) => { setVideoNoteCameraReady(false); setError('Камера не запустилась: ' + message); }}
             />
             <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
                 <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
               </Pressable>
-              <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy || !videoNoteCameraReady} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: videoNoteRecording ? 25 : 52, height: videoNoteRecording ? 25 : 52, borderRadius: videoNoteRecording ? 5 : 28, backgroundColor: videoNoteRecording ? '#FF5B67' : '#42D6C5' }} />
               </Pressable>
               <Text style={{ color: '#FFFFFF', fontSize: 13, width: 58, textAlign: 'right' }}>{videoNoteRecording ? 'Запись' : 'До 60 с'}</Text>
@@ -4435,7 +4455,48 @@ export default function App() {
         <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
       </View>
     </KeyboardAvoidingView>
+
   );
 }
 
+export default function App() {
+  const systemColorScheme = useColorScheme();
+  const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
 
+  useEffect(() => {
+    let active = true;
+    void loadThemePreferences().then(preferences => {
+      if (active) setThemePreferences(preferences);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const colors = useMemo(
+    () => resolveThemeColors(themePreferences, systemColorScheme),
+    [themePreferences, systemColorScheme],
+  );
+  const isDark = themePreferences.theme === 'system'
+    ? systemColorScheme !== 'light'
+    : themePreferences.theme !== 'pearl';
+  const paperTheme = useMemo(
+    () => createDESPaperTheme(colors, isDark),
+    [colors, isDark],
+  );
+
+  return (
+    <SafeAreaProvider>
+      <PaperProvider theme={paperTheme}>
+        <SafeAreaView
+          edges={['top', 'right', 'bottom', 'left']}
+          style={{ flex: 1, backgroundColor: colors.background }}
+        >
+          <AppContent
+            themePreferences={themePreferences}
+            setThemePreferences={setThemePreferences}
+            systemColorScheme={systemColorScheme}
+          />
+        </SafeAreaView>
+      </PaperProvider>
+    </SafeAreaProvider>
+  );
+}
