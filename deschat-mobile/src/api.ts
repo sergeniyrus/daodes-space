@@ -133,10 +133,11 @@ export async function getMe(token: string): Promise<MessengerUser> {
   return data.user;
 }
 
-export async function logout(token: string): Promise<void> {
+export async function logout(token: string, deviceId?: string): Promise<void> {
   await request<{ status: string }>('/auth/logout', {
     method: 'POST',
     token,
+    headers: deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {},
   });
 }
 
