@@ -26,8 +26,8 @@ import {
   sendChatCallSignal,
   startChatCall,
   type ChatCall,
-} from './api';
-import { decodeBase64, encodeBase64 } from './crypto';
+} from '../api';
+import { decodeBase64, encodeBase64 } from '../crypto';
 
 type Props = {
   token: string;
@@ -38,7 +38,7 @@ type Props = {
   onClose: () => void;
 };
 
-type SignalPayload = RTCSessionDescriptionInit | RTCIceCandidateInit;
+type SignalPayload = Record<string, unknown>;
 
 const styles = {
   overlay: { flex: 1, backgroundColor: '#080d18', padding: 20, justifyContent: 'center' as const },
@@ -70,8 +70,8 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const localRef = useRef<MediaStream | null>(null);
   const lastSignalId = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingLocalCandidates = useRef<RTCIceCandidateInit[]>([]);
-  const pendingRemoteCandidates = useRef<RTCIceCandidateInit[]>([]);
+  const pendingLocalCandidates = useRef<SignalPayload[]>([]);
+  const pendingRemoteCandidates = useRef<SignalPayload[]>([]);
   const processingSignals = useRef(false);
   const answering = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -166,14 +166,16 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     peerRef.current = peer;
     stream.getTracks().forEach(track => peer.addTrack(track, stream));
     peer.ontrack = event => {
-      const remote = event.streams?.[0];
+      const trackEvent = event as unknown as { streams?: MediaStream[] };
+      const remote = trackEvent.streams?.[0];
       if (remote) setRemoteStream(remote);
     };
     peer.onicecandidate = event => {
-      if (!event.candidate) return;
-      const candidate = event.candidate.toJSON();
+      const iceEvent = event as unknown as { candidate?: { toJSON: () => Record<string, unknown> } | null };
+      if (!iceEvent.candidate) return;
+      const candidate = iceEvent.candidate.toJSON();
       if (!callRef.current) pendingLocalCandidates.current.push(candidate as SignalPayload);
-      else void sendSignal('ice', candidate).catch(error => setStatus(error instanceof Error ? error.message : 'Ошибка ICE.'));
+      else void sendSignal('ice', candidate as SignalPayload).catch(error => setStatus(error instanceof Error ? error.message : 'Ошибка ICE.'));
     };
     peer.onconnectionstatechange = () => {
       const state = peer.connectionState;
@@ -201,7 +203,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         if (!signal.encrypted_payload) continue;
         const payload = decodeSignal(signal.encrypted_payload);
         if (signal.signal_type === 'offer') {
-          await peer.setRemoteDescription(new RTCSessionDescription(payload as RTCSessionDescriptionInit));
+          await peer.setRemoteDescription(new RTCSessionDescription(payload as never));
           for (const candidate of pendingRemoteCandidates.current.splice(0)) {
             await peer.addIceCandidate(new RTCIceCandidate(candidate as never));
           }
@@ -209,22 +211,22 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             answering.current = true;
             const answer = await peer.createAnswer();
             await peer.setLocalDescription(answer);
-            if (peer.localDescription) await sendSignal('answer', peer.localDescription.toJSON());
+            if (peer.localDescription) await sendSignal('answer', peer.localDescription.toJSON() as unknown as SignalPayload);
             await flushLocalCandidates();
             setStatus('Соединение устанавливается…');
           }
         } else if (signal.signal_type === 'answer') {
-          await peer.setRemoteDescription(new RTCSessionDescription(payload as RTCSessionDescriptionInit));
+          await peer.setRemoteDescription(new RTCSessionDescription(payload as never));
           for (const candidate of pendingRemoteCandidates.current.splice(0)) {
-            await peer.addIceCandidate(new RTCIceCandidate(candidate));
+            await peer.addIceCandidate(new RTCIceCandidate(candidate as never));
           }
           await flushLocalCandidates();
           setStatus('Соединение установлено');
         } else if (signal.signal_type === 'ice') {
           const candidate = payload as SignalPayload;
-          if (!peer.remoteDescription) pendingRemoteCandidates.current.push(candidate);
+          if (!peer.remoteDescription) pendingRemoteCandidates.current.push(candidate as SignalPayload);
           else {
-            try { await peer.addIceCandidate(new RTCIceCandidate(candidate)); } catch { /* stale ICE candidate */ }
+            try { await peer.addIceCandidate(new RTCIceCandidate(candidate as never)); } catch { /* stale ICE candidate */ }
           }
         }
       }
@@ -245,7 +247,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       if (!peer.localDescription) throw new Error('Не удалось создать offer звонка.');
-      const result = await startChatCall(token, chatId, type, encodeSignal(peer.localDescription.toJSON()));
+      const result = await startChatCall(token, chatId, type, encodeSignal(peer.localDescription.toJSON() as unknown as SignalPayload));
       const active = { ...result.call, is_caller: true };
       callRef.current = active;
       setCall(active);
