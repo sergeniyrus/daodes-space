@@ -321,7 +321,13 @@ export default function App() {
   const [emojiCategory, setEmojiCategory] = useState('Часто');
   const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
   const [videoNoteRecording, setVideoNoteRecording] = useState(false);
+  const cancelVideoNoteRecording = useRef(false);
   const videoNoteCameraRef = useRef<CameraView>(null);
+  const [storyCameraOpen, setStoryCameraOpen] = useState(false);
+  const [storyCameraMode, setStoryCameraMode] = useState<'picture' | 'video'>('picture');
+  const [storyCameraRecording, setStoryCameraRecording] = useState(false);
+  const cancelStoryCameraRecording = useRef(false);
+  const storyCameraRef = useRef<CameraView>(null);
   const [replyingTo, setReplyingTo] = useState<UiMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<UiMessage | null>(null);
   const [username, setUsername] = useState('');
@@ -1492,7 +1498,14 @@ export default function App() {
       }
     }
     setError('');
+    cancelVideoNoteRecording.current = false;
     setVideoNoteCameraOpen(true);
+  };
+
+  const cancelVideoNoteCapture = () => {
+    cancelVideoNoteRecording.current = true;
+    if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording();
+    else setVideoNoteCameraOpen(false);
   };
 
   const handleSendVideoNoteFile = async (uri: string) => {
@@ -1558,6 +1571,10 @@ export default function App() {
         maxFileSize: 50 * 1024 * 1024,
       });
       if (video?.uri) {
+        if (cancelVideoNoteRecording.current) {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          return;
+        }
         setBusy(true);
         await handleSendVideoNoteFile(video.uri);
         setVideoNoteCameraOpen(false);
@@ -1880,30 +1897,22 @@ export default function App() {
     }
   };
 
-  const handleCreateStory = async () => {
+  const handlePublishStoryMedia = async (uri: string, mimeType: string, fileName: string) => {
     if (!token || !deviceId || !devicePrivateKey) return;
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
     try {
-      const selection = await DocumentPicker.getDocumentAsync({
-        type: ['image/*', 'video/*'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (selection.canceled || !selection.assets?.length) return;
-      const asset = selection.assets[0];
-      if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
-      const mimeType = asset.mimeType || 'application/octet-stream';
-      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
-      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       setBusy(true);
       setError('');
+      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
+      if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       const recipientDevices = await getStoryRecipientDevices(token, deviceId);
       if (!recipientDevices.length) throw new Error('Нет зарегистрированных Seed v2 устройств для получения истории.');
-      const response = await fetch(asset.uri);
+      const response = await fetch(uri);
       if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
       originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
       encryptedStoryBytes = encryptedMedia.encryptedBytes;
@@ -1915,7 +1924,7 @@ export default function App() {
       }));
       await uploadEncryptedStory(token, deviceId, {
         encryptedBytes: encryptedMedia.encryptedBytes,
-        fileName: asset.name || 'story',
+        fileName: fileName || 'story',
         mediaType,
         mimeType,
         fileNonce: encryptedMedia.fileNonce,
@@ -1934,6 +1943,84 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать историю.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateStory = async () => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    try {
+      const selection = await DocumentPicker.getDocumentAsync({
+        type: ['image/*', 'video/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (selection.canceled || !selection.assets?.length) return;
+      const asset = selection.assets[0];
+      await handlePublishStoryMedia(asset.uri, asset.mimeType || 'application/octet-stream', asset.name || 'story');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось выбрать файл истории.');
+    }
+  };
+
+  const handleOpenStoryCamera = async () => {
+    if (!token || !deviceId || !devicePrivateKey) return;
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) {
+        setError('Для создания истории разрешите доступ к камере.');
+        return;
+      }
+    }
+    cancelStoryCameraRecording.current = false;
+    setStoryCameraMode('picture');
+    setStoryCameraOpen(true);
+  };
+
+  const cancelStoryCamera = () => {
+    cancelStoryCameraRecording.current = true;
+    if (storyCameraRecording) storyCameraRef.current?.stopRecording();
+    else setStoryCameraOpen(false);
+  };
+
+  const handleStoryCameraCapture = async () => {
+    if (!storyCameraRef.current || busy) return;
+    setError('');
+    if (storyCameraMode === 'picture') {
+      try {
+        setBusy(true);
+        const photo = await storyCameraRef.current.takePictureAsync({ quality: 0.9 });
+        if (photo?.uri) {
+          await handlePublishStoryMedia(photo.uri, 'image/jpeg', 'story.jpg');
+          setStoryCameraOpen(false);
+        }
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось снять фото для истории.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (storyCameraRecording) {
+      storyCameraRef.current.stopRecording();
+      return;
+    }
+    cancelStoryCameraRecording.current = false;
+    setStoryCameraRecording(true);
+    try {
+      const video = await storyCameraRef.current.recordAsync({ maxDuration: 60, maxFileSize: 50 * 1024 * 1024 });
+      if (video?.uri) {
+        if (cancelStoryCameraRecording.current) {
+          await FileSystem.deleteAsync(video.uri, { idempotent: true }).catch(() => {});
+          return;
+        }
+        await handlePublishStoryMedia(video.uri, 'video/mp4', 'story.mp4');
+        setStoryCameraOpen(false);
+      }
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось записать видео для истории.');
+    } finally {
+      setStoryCameraRecording(false);
       setBusy(false);
     }
   };
@@ -3005,7 +3092,10 @@ export default function App() {
           <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Диалоги</Text></Pressable>
           <Text style={styles.chatTitle}>Истории</Text>
           <View style={styles.headerActions}>
-            <Pressable onPress={handleCreateStory}><Text style={styles.backText}>＋ История</Text></Pressable>
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Pressable onPress={handleCreateStory}><Text style={styles.backText}>＋ Из галереи</Text></Pressable>
+              <Pressable onPress={() => { void handleOpenStoryCamera(); }}><Text style={styles.backText}>📷 Камера</Text></Pressable>
+            </View>
             <Pressable onPress={openStories}><Text style={styles.backText}>Обновить</Text></Pressable>
           </View>
         </View>
@@ -3822,7 +3912,29 @@ export default function App() {
             </View>
           </View>
         </Modal>
-        <Modal visible={videoNoteCameraOpen} animationType="slide" onRequestClose={() => { if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording(); setVideoNoteCameraOpen(false); }}>
+        <Modal visible={storyCameraOpen} animationType="slide" onRequestClose={cancelStoryCamera}>
+          <View style={{ flex: 1, backgroundColor: '#080D16' }}>
+            <CameraView
+              ref={storyCameraRef}
+              style={{ flex: 1 }}
+              facing="back"
+              mode={storyCameraMode}
+              videoQuality="720p"
+              onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
+            />
+            <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Pressable onPress={cancelStoryCamera} disabled={busy}><Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text></Pressable>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Pressable onPress={() => { if (!storyCameraRecording) setStoryCameraMode('picture'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'picture' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Фото</Text></Pressable>
+                <Pressable onPress={() => { if (!storyCameraRecording) setStoryCameraMode('video'); }} disabled={busy || storyCameraRecording} style={{ padding: 10, borderRadius: 12, backgroundColor: storyCameraMode === 'video' ? '#174C55' : '#202B3D' }}><Text style={{ color: '#FFFFFF' }}>Видео</Text></Pressable>
+              </View>
+              <Pressable onPress={() => { void handleStoryCameraCapture(); }} disabled={busy} style={{ width: 68, height: 68, borderRadius: 36, borderWidth: 5, borderColor: storyCameraRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: storyCameraRecording ? 24 : 46, height: storyCameraRecording ? 24 : 46, borderRadius: storyCameraRecording ? 5 : 24, backgroundColor: storyCameraRecording ? '#FF5B67' : '#42D6C5' }} />
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={videoNoteCameraOpen} animationType="slide" onRequestClose={cancelVideoNoteCapture}>
           <View style={{ flex: 1, backgroundColor: '#080D16' }}>
             <CameraView
               ref={videoNoteCameraRef}
@@ -3833,7 +3945,7 @@ export default function App() {
               onMountError={({ message }) => setError('Камера не запустилась: ' + message)}
             />
             <View style={{ padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Pressable onPress={() => { if (videoNoteRecording) videoNoteCameraRef.current?.stopRecording(); setVideoNoteCameraOpen(false); }} disabled={busy}>
+              <Pressable onPress={cancelVideoNoteCapture} disabled={busy}>
                 <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Отмена</Text>
               </Pressable>
               <Pressable onPress={() => { void handleVideoNoteRecordToggle(); }} disabled={busy} style={{ width: 76, height: 76, borderRadius: 40, borderWidth: 5, borderColor: videoNoteRecording ? '#FF5B67' : '#42D6C5', alignItems: 'center', justifyContent: 'center' }}>
