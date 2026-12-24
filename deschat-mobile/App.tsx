@@ -28,7 +28,7 @@ import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
 import { IconButton, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardChatScrollView, KeyboardProvider, KeyboardStickyView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
+import { KeyboardChatScrollView, KeyboardProvider, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
@@ -312,7 +312,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [allowAdminStories, setAllowAdminStories] = useState(false);
   const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
-  const messagesScrollRef = useRef<KeyboardChatScrollViewRef>(null);
+  const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
