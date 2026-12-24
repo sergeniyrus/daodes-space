@@ -1435,14 +1435,15 @@ export default function App() {
   };
 
   const handleVoiceRecording = async () => {
-    if (!token || !selectedConversation || rotationRequired) return;
-    const chatKey = chatKeys.get(currentEpoch);
-    if (!chatKey) {
-      setError('Ключ чата недоступен. Запись не отправлена.');
-      return;
-    }
+    if (!token || rotationRequired) return;
 
     if (!recorderState.isRecording) {
+      if (!selectedConversation) return;
+      const chatKey = chatKeys.get(currentEpoch);
+      if (!chatKey) {
+        setError('Ключ чата недоступен. Запись не отправлена.');
+        return;
+      }
       try {
         const permission = await AudioModule.requestRecordingPermissionsAsync();
         if (!permission.granted) throw new Error('Разрешите доступ к микрофону в настройках Android.');
