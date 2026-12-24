@@ -298,6 +298,7 @@ export default function App() {
   const [draftSelection, setDraftSelection] = useState({ start: 0, end: 0 });
   const composerInputRef = useRef<TextInput>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<UiMessage | null>(null);
+  const [forwardingMessage, setForwardingMessage] = useState<UiMessage | null>(null);
   const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
@@ -3652,13 +3653,40 @@ export default function App() {
                 <>
                   <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
                   {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
-                  <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable>
+                  {allowCopyMessages ? <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable> : null}
+                  {allowForwardMessages && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
                   {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(messageMenuFor.id)) ? <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable> : null}
                   {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Пожаловаться', 'Выберите причину жалобы', [{ text: 'Спам', onPress: () => { void handleReportMessage(target, 'spam'); } }, { text: 'Оскорбления', onPress: () => { void handleReportMessage(target, 'abuse'); } }, { text: 'Травля', onPress: () => { void handleReportMessage(target, 'harassment'); } }, { text: 'Мошенничество', onPress: () => { void handleReportMessage(target, 'scam'); } }, { text: 'Неприемлемое', onPress: () => { void handleReportMessage(target, 'inappropriate'); } }, { text: 'Другое', onPress: () => { void handleReportMessage(target, 'other'); } }, { text: 'Отмена', style: 'cancel' }]); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
                   {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
                 </>
               ) : null}
               <Pressable style={styles.messageActionCancel} onPress={() => setMessageMenuFor(null)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+        <Modal transparent animationType="slide" visible={Boolean(forwardingMessage)} onRequestClose={() => setForwardingMessage(null)}>
+          <Pressable style={styles.messageMenuBackdrop} onPress={() => setForwardingMessage(null)}>
+            <View style={styles.messageActionSheet}>
+              <Text style={styles.messageActionTitle}>ПЕРЕСЛАТЬ СООБЩЕНИЕ</Text>
+              <Text style={styles.muted}>Выберите чат. Текст будет перенесён в поле ввода — проверьте его и нажмите «Отправить».</Text>
+              <ScrollView style={styles.forwardTargets} keyboardShouldPersistTaps="always">
+                {conversations.filter(item => item.id !== selectedConversation?.id).map(item => (
+                  <Pressable key={item.id} style={styles.forwardTarget} onPress={async () => {
+                    const forwardedText = forwardingMessage?.plaintext || '';
+                    setForwardingMessage(null);
+                    await openConversation(item);
+                    setDraft(forwardedText);
+                    setReplyingTo(null);
+                    setEditingMessage(null);
+                    setNotice('Сообщение подготовлено для пересылки. Нажмите «Отправить».');
+                  }}>
+                    <View style={styles.avatar}><Text style={styles.avatarText}>{item.name.slice(0, 1).toUpperCase()}</Text></View>
+                    <View style={styles.conversationCopy}><Text style={styles.conversationName}>{item.name}</Text><Text style={styles.muted}>{item.type === 'personal' ? 'Личный чат' : item.type === 'channel' ? 'Канал' : item.type === 'saved' ? 'Сохранённое' : 'Группа'}</Text></View>
+                  </Pressable>
+                ))}
+                {conversations.filter(item => item.id !== selectedConversation?.id).length === 0 ? <Text style={styles.muted}>Нет других чатов для пересылки.</Text> : null}
+              </ScrollView>
+              <Pressable style={styles.messageActionCancel} onPress={() => setForwardingMessage(null)}><Text style={styles.messageActionCancelText}>Отмена</Text></Pressable>
             </View>
           </Pressable>
         </Modal>
