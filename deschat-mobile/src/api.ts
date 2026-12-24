@@ -479,11 +479,11 @@ export async function rotateChatKey(
 export async function uploadEncryptedAttachment(
   token: string,
   chatId: number,
-  file: { encryptedBytes: Uint8Array; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
+  file: { fileUri: string; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
 ): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
   const form = new FormData();
-  const encryptedBlob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', encryptedBlob, `${file.name}.enc`);
+  const encryptedBlob = { uri: file.fileUri, name: `${file.name}.enc`, type: 'application/octet-stream' } as unknown as Blob;
+  form.append('file', encryptedBlob);
   form.append('media_type', file.mediaType);
   form.append('original_file_name', file.name);
   form.append('encrypted', '1');
@@ -954,7 +954,7 @@ export async function uploadEncryptedStory(
   token: string,
   deviceId: string,
   file: {
-    encryptedBytes: Uint8Array;
+    fileUri: string;
     fileName: string;
     mediaType: 'image' | 'video';
     mimeType: string;
@@ -964,8 +964,8 @@ export async function uploadEncryptedStory(
   },
 ): Promise<{ status: string; story_id: number }> {
   const form = new FormData();
-  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', blob, `${file.fileName}.enc`);
+  const blob = { uri: file.fileUri, name: `${file.fileName}.enc`, type: 'application/octet-stream' } as unknown as Blob;
+  form.append('file', blob);
   form.append('media_type', file.mediaType);
   form.append('mime_type', file.mimeType);
   form.append('file_nonce', file.fileNonce);
@@ -1185,7 +1185,7 @@ export async function uploadEncryptedChannelStory(
   deviceId: string,
   chatId: number,
   file: {
-    encryptedBytes: Uint8Array;
+    fileUri: string;
     fileName: string;
     mediaType: 'image' | 'video';
     mimeType: string;
@@ -1195,8 +1195,8 @@ export async function uploadEncryptedChannelStory(
   },
 ): Promise<{ status: string; story_id: number }> {
   const form = new FormData();
-  const blob = new Blob([file.encryptedBytes as BlobPart], { type: 'application/octet-stream' });
-  form.append('file', blob, `${file.fileName}.enc`);
+  const blob = { uri: file.fileUri, name: `${file.fileName}.enc`, type: 'application/octet-stream' } as unknown as Blob;
+  form.append('file', blob);
   form.append('media_type', file.mediaType);
   form.append('mime_type', file.mimeType);
   form.append('file_nonce', file.fileNonce);
