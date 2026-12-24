@@ -755,6 +755,8 @@ export default function App() {
       setTopics(details.conversation.topics || []);
       setActiveTopicId(null);
       setMessages(decoded);
+      setMessageExpiry(0);
+      setViewOnceAttachments(false);
       messageSyncAt.current = new Date().toISOString();
       const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
@@ -1406,7 +1408,7 @@ export default function App() {
         [uploaded.upload_id],
         undefined,
         activeTopicId,
-        undefined,
+        messageExpiry || undefined,
         viewOnceAttachments,
       );
       setViewOnceAttachments(false);
