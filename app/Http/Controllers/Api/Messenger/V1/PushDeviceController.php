@@ -47,20 +47,26 @@ class PushDeviceController extends Controller
         $token = trim($validated['token']);
         abort_if($token === '', 422, 'FCM token is empty.');
 
-        $pushDevice = MessengerPushDevice::query()->updateOrCreate(
-            [
-                'user_id' => $userId,
-                'device_uuid' => $validated['device_uuid'],
-            ],
-            [
-                'token_hash' => hash('sha256', $token),
-                'push_token' => $token,
-                'platform' => $validated['platform'],
-                'device_name' => $validated['device_name'] ?? null,
-                'is_active' => true,
-                'last_seen_at' => now(),
-            ]
-        );
+        $pushDevice = DB::transaction(function () use ($userId, $validated, $token) {
+            // A rotated FCM token replaces the previous token for this device.
+            MessengerPushDevice::query()
+                ->where('user_id', $userId)
+                ->where('device_uuid', $validated['device_uuid'])
+                ->delete();
+
+            return MessengerPushDevice::query()->updateOrCreate(
+                ['token_hash' => hash('sha256', $token)],
+                [
+                    'user_id' => $userId,
+                    'device_uuid' => $validated['device_uuid'],
+                    'push_token' => $token,
+                    'platform' => $validated['platform'],
+                    'device_name' => $validated['device_name'] ?? null,
+                    'is_active' => true,
+                    'last_seen_at' => now(),
+                ]
+            );
+        });
 
         return response()->json([
             'enabled' => true,
