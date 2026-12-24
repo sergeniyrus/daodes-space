@@ -773,7 +773,8 @@ export default function App() {
       if (!encryptedMessages.length) return;
       const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
       setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
-      const pollEntries = await Promise.all(decoded.filter(message => message.pollData).map(async message => {
+      const mergedMessages = mergeMessagesPreservingHistory(messages, decoded);
+      const pollEntries = await Promise.all(mergedMessages.filter(message => message.pollData).map(async message => {
         try { return [message.id, await getPollResults(token, message.id)] as const; }
         catch { return null; }
       }));

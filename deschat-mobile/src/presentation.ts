@@ -62,7 +62,8 @@ export function displayMessageText(plaintext: string, messageType: string): stri
 }
 
 export function mergeMessagesPreservingHistory(previous: UiMessage[], incoming: UiMessage[]): UiMessage[] {
-  const merged = new Map(previous.map(message => [message.id, message]));
+  const merged = new Map<number, UiMessage>();
+  previous.forEach(message => merged.set(message.id, message));
   for (const message of incoming) {
     const existing = merged.get(message.id);
     if (message.activity_only && existing) {
