@@ -191,6 +191,19 @@ const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Еда', emojis: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🥕','🌽','🍞','🧀','🥚','🍔','🍟','🍕','🌭','🌮','🍜','🍣','🍰','🍩','☕','🧋'] },
   { label: 'Предметы', emojis: ['⌚','📱','💻','⌨️','🖥️','📷','🎥','🎧','🎤','📚','✏️','📝','📌','🔑','🔒','💡','🔦','🧲','🧰','⚙️','💎','🎁','🎈','🎀','🏆','⚽','🎮','🚗','✈️','🚀','🏠','🌍','☀️','🌙'] },
 ];
+const inferMimeType = (fileName: string, provided?: string | null) => {
+  if (provided && provided !== 'application/octet-stream') return provided;
+  const extension = fileName.split('.').pop()?.toLowerCase() || '';
+  const known: Record<string, string> = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+    heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
+    mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/opus',
+    pdf: 'application/pdf', txt: 'text/plain', json: 'application/json', zip: 'application/zip',
+  };
+  return known[extension] || provided || 'application/octet-stream';
+};
+
 registerGlobals();
 
 async function cleanupTemporaryPlaintextFiles() {
@@ -1438,7 +1451,7 @@ export default function App() {
       const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
       originalBytes.fill(0);
 
-      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mimeType = inferMimeType(asset.name || '', asset.mimeType);
       const mediaType: 'image' | 'video' | 'audio' | 'file' =
         mimeType.startsWith('image/') ? 'image'
           : mimeType.startsWith('video/') ? 'video'
@@ -1843,7 +1856,7 @@ export default function App() {
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
       if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
-      const mimeType = asset.mimeType || 'application/octet-stream';
+      const mimeType = inferMimeType(asset.name || '', asset.mimeType);
       const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
       if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       setBusy(true);
@@ -1907,7 +1920,8 @@ export default function App() {
     try {
       setBusy(true);
       setError('');
-      const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
+      const resolvedMimeType = inferMimeType(fileName, mimeType);
+      const mediaType = resolvedMimeType.startsWith('image/') ? 'image' : resolvedMimeType.startsWith('video/') ? 'video' : null;
       if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       const recipientDevices = await getStoryRecipientDevices(token, deviceId);
       if (!recipientDevices.length) throw new Error('Нет зарегистрированных Seed v2 устройств для получения истории.');
@@ -1928,7 +1942,7 @@ export default function App() {
         encryptedBytes: encryptedMedia.encryptedBytes,
         fileName: fileName || 'story',
         mediaType,
-        mimeType,
+        mimeType: resolvedMimeType,
         fileNonce: encryptedMedia.fileNonce,
         expiresHours: 24,
         keys,
@@ -1959,7 +1973,7 @@ export default function App() {
       });
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
-      await handlePublishStoryMedia(asset.uri, asset.mimeType || 'application/octet-stream', asset.name || 'story');
+      await handlePublishStoryMedia(asset.uri, asset.mimeType, asset.name || 'story');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось выбрать файл истории.');
     }
