@@ -1,0 +1,733 @@
+=== DESChat STANDALONE FIX ===
+2026-12-24T11:49:38+07:00
+=== REMOVE EXPO DEV CLIENT ===
+npm warn ERESOLVE overriding peer dependency
+npm warn While resolving: react-dom@19.3.1
+npm warn Found: react@19.2.3
+npm warn node_modules/react
+npm warn   peerOptional react@"*" from @expo/devtools@57.0.1
+npm warn   node_modules/@expo/devtools
+npm warn     @expo/devtools@"~57.0.1" from expo@57.0.34
+npm warn     node_modules/expo
+npm warn   20 more (@expo/router-server, @livekit/react-native, ...)
+npm warn
+npm warn Could not resolve dependency:
+npm warn peer react@"^19.3.1" from react-dom@19.3.1
+npm warn node_modules/@livekit/react-native/node_modules/react-dom
+npm warn   peer react-dom@">=18" from @livekit/components-react@2.9.26
+npm warn   node_modules/@livekit/react-native/node_modules/@livekit/components-react
+npm warn
+npm warn Conflicting peer dependency: react@19.3.1
+npm warn node_modules/react
+npm warn   peer react@"^19.3.1" from react-dom@19.3.1
+npm warn   node_modules/@livekit/react-native/node_modules/react-dom
+npm warn     peer react-dom@">=18" from @livekit/components-react@2.9.26
+npm warn     node_modules/@livekit/react-native/node_modules/@livekit/components-react
+
+removed 7 packages in 765ms
+=== EXPO DOCTOR ===
+Running 21 checks on your project...
+21/21 checks passed. No issues detected!
+=== TYPESCRIPT ===
+
+> deschat-mobile@1.0.0 typecheck
+> tsc --noEmit
+
+=== CRYPTO TESTS ===
+
+> deschat-mobile@1.0.0 test:crypto
+> tsx --test tests/*.test.ts
+
+✔ web and native LiveKit clients encode the same 32-byte chat key as a PBKDF2 string (0.728506ms)
+✔ localizedError maps common transport and authorization failures (0.793345ms)
+✔ media and moderation labels stay localized (0.252969ms)
+✔ displayMessageText preserves ordinary text and labels attachment payloads (0.15309ms)
+✔ message presentation never fabricates a missing historical key (0.176709ms)
+✔ BIP-39 PBKDF2 matches the published TREZOR seed vector (18.710443ms)
+✔ DAODES Seed v2 derives the same account key for the same recovery material (31.140472ms)
+✔ DAODES Seed v2 enforces six distinct BIP-39 recovery words (0.244288ms)
+✔ QR Seed v2 transfer is decryptable only by the browser ephemeral key (5.465669ms)
+✔ DESChat default theme is Midnight with the DAODES Cyan accent (0.778225ms)
+✔ System theme follows the platform color scheme (0.123649ms)
+✔ all supported accent palettes resolve to a visible accent (0.643016ms)
+✔ invalid saved preferences fall back to safe defaults (0.761196ms)
+✔ density and text-size scales are stable (0.165859ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 171.291172
+=== REGENERATE NATIVE ANDROID PROJECT ===
+- Clearing android
+✔ Cleared android code
+- Creating native directory (./android)
+✔ Created native directory
+- Updating package.json
+✔ Updated package.json | no changes
+- Running prebuild
+✔ Finished prebuild
+=== BUILD STANDALONE DEBUG APK ===
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:settings-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:pluginDescriptors UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:pluginDescriptors UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:processResources UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:processResources UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:shared:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:shared:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:compileJava NO-SOURCE
+> Task :gradle-plugin:shared:processResources NO-SOURCE
+> Task :gradle-plugin:shared:classes UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:processResources NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:classes UP-TO-DATE
+> Task :gradle-plugin:shared:jar UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:jar UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:settings-plugin:classes UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:jar UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:compileKotlin UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:classes UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:jar UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:react-native-gradle-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-module-gradle-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-module-gradle-plugin:pluginDescriptors UP-TO-DATE
+> Task :expo-module-gradle-plugin:processResources UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:compileKotlin UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:compileKotlin UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:pluginDescriptors UP-TO-DATE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:pluginDescriptors UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:processResources UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:classes UP-TO-DATE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:processResources UP-TO-DATE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:classes UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:jar UP-TO-DATE
+> Task :expo-gradle-plugin:expo-max-sdk-override-plugin:jar UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:react-native-gradle-plugin:pluginDescriptors UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:processResources UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:classes UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:jar UP-TO-DATE
+> Task :expo-module-gradle-plugin:compileKotlin UP-TO-DATE
+> Task :expo-module-gradle-plugin:compileJava NO-SOURCE
+> Task :expo-module-gradle-plugin:classes UP-TO-DATE
+> Task :expo-module-gradle-plugin:jar UP-TO-DATE
+
+> Configure project :
+[32m[ExpoRootProject][0m Using the following versions:
+  - buildTools:  [32m36.0.0[0m
+  - minSdk:      [32m24[0m
+  - compileSdk:  [32m36[0m
+  - targetSdk:   [32m36[0m
+  - ndk:         [32m27.1.12297006[0m
+  - kotlin:      [32m2.1.20[0m
+  - ksp:         [32m2.1.20-2.0.1[0m
+
+> Configure project :app
+ ℹ️  [33mApplying gradle plugin[0m '[32mexpo-max-sdk-override-plugin[0m'
+  [expo-max-sdk-override-plugin] This plugin will find all permissions declared with `android:maxSdkVersion`. If there exists a declaration with the `android:maxSdkVersion` annotation and another one without, the plugin will remove the annotation from the final merged manifest. In order to see a log with the changes run a clean build of the app.
+
+> Configure project :expo
+
+Using expo modules
+  - [32mexpo-log-box[0m (57.0.5)
+  - [32mlivekit-react-native-expo-plugin[0m (1.0.0)
+  - [32mexpo-constants[0m (57.0.25)
+  - [32mexpo-modules-core[0m (57.0.26)
+  - [33m[📦][0m [32mexpo-dom-webview[0m (57.0.1)
+  - [33m[📦][0m [32mexpo-asset[0m (57.0.22)
+  - [33m[📦][0m [32mexpo-camera[0m (57.0.6)
+  - [33m[📦][0m [32mexpo-crypto[0m (57.0.4)
+  - [33m[📦][0m [32mexpo-document-picker[0m (57.0.3)
+  - [33m[📦][0m [32mexpo-file-system[0m (57.0.7)
+  - [33m[📦][0m [32mexpo-font[0m (57.0.4)
+  - [33m[📦][0m [32mexpo-keep-awake[0m (57.0.2)
+  - [33m[📦][0m [32mexpo-secure-store[0m (57.0.4)
+  - [33m[📦][0m [32mexpo-sharing[0m (57.0.27)
+  - [33m[📦][0m [32mexpo-system-ui[0m (57.0.4)
+
+
+> Task :livekit_react-native-webrtc:preBuild UP-TO-DATE
+> Task :livekit-react-native-expo-plugin:preBuild UP-TO-DATE
+> Task :expo-log-box:preBuild UP-TO-DATE
+> Task :livekit_react-native:preBuild UP-TO-DATE
+> Task :livekit-react-native-expo-plugin:preDebugBuild UP-TO-DATE
+> Task :expo-log-box:preDebugBuild UP-TO-DATE
+> Task :expo-modules-core:preBuild UP-TO-DATE
+> Task :expo-modules-core:preDebugBuild UP-TO-DATE
+> Task :livekit_react-native:preDebugBuild UP-TO-DATE
+> Task :livekit_react-native-webrtc:preDebugBuild UP-TO-DATE
+> Task :expo:generatePackagesList
+> Task :expo:preBuild
+> Task :expo:preDebugBuild
+> Task :expo-log-box:writeDebugAarMetadata
+> Task :expo-modules-core:writeDebugAarMetadata
+> Task :livekit_react-native:writeDebugAarMetadata
+> Task :livekit-react-native-expo-plugin:writeDebugAarMetadata
+> Task :expo-modules-core:generateDebugResValues
+> Task :expo-log-box:generateDebugResValues
+> Task :livekit_react-native-webrtc:writeDebugAarMetadata
+> Task :app:generateAutolinkingNewArchitectureFiles
+> Task :expo:writeDebugAarMetadata
+> Task :livekit_react-native-webrtc:generateDebugResValues
+> Task :livekit-react-native-expo-plugin:generateDebugResValues
+> Task :livekit_react-native:generateDebugResValues
+> Task :expo-log-box:generateDebugResources
+> Task :app:generateAutolinkingPackageList
+> Task :expo-modules-core:generateDebugResources
+> Task :expo:generateDebugResValues
+> Task :app:generateCodegenSchemaFromJavaScript SKIPPED
+> Task :app:generateCodegenArtifactsFromSchema SKIPPED
+> Task :livekit_react-native-webrtc:generateDebugResources
+> Task :livekit-react-native-expo-plugin:generateDebugResources
+> Task :livekit_react-native:generateDebugResources
+> Task :expo:generateDebugResources
+> Task :app:generateReactNativeEntryPoint
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-modules-core:packageDebugResources
+> Task :expo-log-box:packageDebugResources
+> Task :expo:packageDebugResources
+> Task :livekit_react-native:packageDebugResources
+> Task :livekit-react-native-expo-plugin:packageDebugResources
+> Task :expo-modules-core:extractDeepLinksDebug
+> Task :livekit-react-native-expo-plugin:extractDeepLinksDebug
+> Task :expo:extractDeepLinksDebug
+> Task :livekit_react-native:extractDeepLinksDebug
+> Task :expo-log-box:extractDeepLinksDebug
+> Task :livekit_react-native-webrtc:packageDebugResources
+> Task :livekit_react-native-webrtc:extractDeepLinksDebug
+
+> Task :expo-constants:createExpoConfig
+The NODE_ENV environment variable is required but was not specified. Ensure the project is bundled with Expo CLI or NODE_ENV is set. Using only .env.local and .env
+
+> Task :react-native-community_netinfo:generateCodegenSchemaFromJavaScript
+> Task :expo-constants:preBuild
+> Task :expo-constants:preDebugBuild
+> Task :expo-constants:writeDebugAarMetadata
+> Task :expo-constants:generateDebugResValues
+> Task :expo-constants:generateDebugResources
+> Task :expo-constants:packageDebugResources
+> Task :expo-constants:extractDeepLinksDebug
+
+> Task :livekit_react-native:processDebugManifest
+package="com.livekit.reactnative" found in source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/src/main/AndroidManifest.xml.
+Setting the namespace via the package attribute in the source AndroidManifest.xml is no longer supported, and the value is ignored.
+Recommendation: remove package="com.livekit.reactnative" from the source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/src/main/AndroidManifest.xml.
+
+> Task :livekit-react-native-expo-plugin:processDebugManifest
+> Task :expo-log-box:processDebugManifest
+
+> Task :expo-modules-core:processDebugManifest
+/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/AndroidManifest.xml:8:9-11:45 Warning:
+	meta-data#com.facebook.soloader.enabled@android:value was tagged at AndroidManifest.xml:8 to replace other declarations but no other declaration present
+
+> Task :expo:processDebugManifest
+> Task :expo-constants:processDebugManifest
+
+> Task :livekit_react-native-webrtc:processDebugManifest
+package="com.oney.WebRTCModule" found in source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native-webrtc/android/src/main/AndroidManifest.xml.
+Setting the namespace via the package attribute in the source AndroidManifest.xml is no longer supported, and the value is ignored.
+Recommendation: remove package="com.oney.WebRTCModule" from the source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native-webrtc/android/src/main/AndroidManifest.xml.
+
+> Task :expo:compileDebugLibraryResources
+> Task :expo-log-box:compileDebugLibraryResources
+> Task :react-native-svg:generateCodegenSchemaFromJavaScript
+> Task :expo-modules-core:compileDebugLibraryResources
+> Task :expo-constants:compileDebugLibraryResources
+> Task :livekit_react-native:compileDebugLibraryResources
+> Task :livekit_react-native-webrtc:compileDebugLibraryResources
+> Task :livekit-react-native-expo-plugin:compileDebugLibraryResources
+> Task :react-native-community_netinfo:generateCodegenArtifactsFromSchema
+> Task :react-native-community_netinfo:preBuild
+> Task :react-native-community_netinfo:preDebugBuild
+> Task :react-native-svg:generateCodegenArtifactsFromSchema
+> Task :react-native-svg:preBuild
+> Task :app:preBuild
+> Task :app:preDebugBuild
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :react-native-svg:preDebugBuild
+> Task :react-native-community_netinfo:writeDebugAarMetadata
+> Task :react-native-svg:writeDebugAarMetadata
+> Task :react-native-svg:generateDebugResValues
+> Task :react-native-community_netinfo:generateDebugResValues
+> Task :expo:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-constants:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :react-native-community_netinfo:generateDebugResources
+> Task :react-native-svg:generateDebugResources
+> Task :app:generateDebugResValues
+> Task :expo:generateDebugBuildConfig
+> Task :expo-modules-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-constants:generateDebugBuildConfig
+> Task :react-native-community_netinfo:packageDebugResources
+> Task :react-native-community_netinfo:extractDeepLinksDebug
+> Task :react-native-svg:packageDebugResources
+> Task :expo-modules-core:generateDebugBuildConfig
+> Task :react-native-svg:extractDeepLinksDebug
+> Task :expo-modules-core:javaPreCompileDebug
+> Task :expo-log-box:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-constants:javaPreCompileDebug
+> Task :livekit-react-native-expo-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :livekit-react-native-expo-plugin:generateDebugBuildConfig
+> Task :expo-log-box:generateDebugBuildConfig
+
+> Task :react-native-community_netinfo:processDebugManifest
+package="com.reactnativecommunity.netinfo" found in source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@react-native-community/netinfo/android/src/main/AndroidManifest.xml.
+Setting the namespace via the package attribute in the source AndroidManifest.xml is no longer supported, and the value is ignored.
+Recommendation: remove package="com.reactnativecommunity.netinfo" from the source AndroidManifest.xml: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@react-native-community/netinfo/android/src/main/AndroidManifest.xml.
+
+> Task :react-native-svg:compileDebugLibraryResources
+> Task :expo:parseDebugLocalResources
+> Task :expo-constants:parseDebugLocalResources
+> Task :livekit-react-native-expo-plugin:parseDebugLocalResources
+> Task :livekit_react-native:parseDebugLocalResources
+> Task :expo-log-box:javaPreCompileDebug
+> Task :expo-modules-core:parseDebugLocalResources
+> Task :livekit_react-native-webrtc:parseDebugLocalResources
+> Task :expo:generateDebugRFile
+> Task :livekit_react-native:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :livekit_react-native:generateDebugBuildConfig
+> Task :livekit_react-native-webrtc:generateDebugBuildConfig
+> Task :react-native-svg:processDebugManifest
+> Task :livekit_react-native:generateDebugRFile
+> Task :livekit-react-native-expo-plugin:javaPreCompileDebug
+> Task :expo-log-box:parseDebugLocalResources
+> Task :react-native-community_netinfo:parseDebugLocalResources
+> Task :livekit_react-native-webrtc:javaPreCompileDebug
+> Task :expo-log-box:generateDebugRFile
+> Task :react-native-community_netinfo:generateDebugBuildConfig
+> Task :react-native-svg:generateDebugBuildConfig
+> Task :react-native-svg:javaPreCompileDebug
+> Task :expo:javaPreCompileDebug
+> Task :expo-constants:mergeDebugShaders
+> Task :expo:mergeDebugShaders
+> Task :expo:compileDebugShaders NO-SOURCE
+> Task :expo:generateDebugAssets UP-TO-DATE
+> Task :expo-constants:compileDebugShaders NO-SOURCE
+> Task :expo-constants:generateDebugAssets UP-TO-DATE
+> Task :livekit_react-native:javaPreCompileDebug
+> Task :expo-log-box:mergeDebugShaders
+> Task :expo-log-box:compileDebugShaders NO-SOURCE
+> Task :expo-log-box:generateDebugAssets UP-TO-DATE
+> Task :livekit-react-native-expo-plugin:generateDebugRFile
+> Task :expo-log-box:mergeDebugAssets
+> Task :react-native-community_netinfo:javaPreCompileDebug
+> Task :livekit-react-native-expo-plugin:mergeDebugShaders
+> Task :livekit-react-native-expo-plugin:compileDebugShaders NO-SOURCE
+> Task :livekit-react-native-expo-plugin:generateDebugAssets UP-TO-DATE
+> Task :expo-constants:mergeDebugAssets
+> Task :livekit-react-native-expo-plugin:mergeDebugAssets
+> Task :livekit_react-native:mergeDebugShaders
+> Task :livekit_react-native:compileDebugShaders NO-SOURCE
+> Task :livekit_react-native:generateDebugAssets UP-TO-DATE
+> Task :livekit_react-native-webrtc:mergeDebugShaders
+> Task :livekit_react-native-webrtc:compileDebugShaders NO-SOURCE
+> Task :livekit_react-native-webrtc:generateDebugAssets UP-TO-DATE
+> Task :livekit_react-native-webrtc:mergeDebugAssets
+> Task :react-native-community_netinfo:mergeDebugShaders
+> Task :react-native-community_netinfo:compileDebugShaders NO-SOURCE
+> Task :react-native-community_netinfo:generateDebugAssets UP-TO-DATE
+> Task :react-native-community_netinfo:compileDebugLibraryResources
+> Task :livekit_react-native-webrtc:processDebugJavaRes NO-SOURCE
+> Task :react-native-community_netinfo:mergeDebugAssets
+> Task :react-native-community_netinfo:processDebugJavaRes NO-SOURCE
+> Task :livekit_react-native:mergeDebugAssets
+> Task :expo-modules-core:generateDebugRFile
+> Task :react-native-svg:parseDebugLocalResources
+> Task :expo:mergeDebugAssets
+> Task :expo-log-box:mergeDebugJniLibFolders
+> Task :expo-modules-core:mergeDebugShaders
+> Task :expo-log-box:mergeDebugNativeLibs NO-SOURCE
+> Task :expo:mergeDebugJniLibFolders
+> Task :expo:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-constants:mergeDebugJniLibFolders
+> Task :livekit-react-native-expo-plugin:mergeDebugJniLibFolders
+> Task :livekit-react-native-expo-plugin:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-constants:mergeDebugNativeLibs NO-SOURCE
+> Task :react-native-svg:mergeDebugShaders
+> Task :livekit_react-native-webrtc:generateDebugRFile
+> Task :react-native-svg:compileDebugShaders NO-SOURCE
+> Task :react-native-svg:generateDebugAssets UP-TO-DATE
+> Task :react-native-svg:generateDebugRFile
+> Task :react-native-svg:mergeDebugAssets
+> Task :expo-constants:generateDebugRFile
+> Task :expo:stripDebugDebugSymbols NO-SOURCE
+> Task :livekit_react-native:mergeDebugJniLibFolders
+> Task :livekit_react-native:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-log-box:copyDebugJniLibsProjectOnly
+> Task :expo:extractDeepLinksForAarDebug
+> Task :expo:prepareDebugArtProfile
+> Task :livekit_react-native-webrtc:mergeDebugJniLibFolders
+> Task :expo-constants:copyDebugJniLibsProjectOnly
+> Task :expo-constants:stripDebugDebugSymbols NO-SOURCE
+> Task :expo-constants:copyDebugJniLibsProjectAndLocalJars
+> Task :expo-constants:extractDeepLinksForAarDebug
+> Task :expo-constants:prepareDebugArtProfile
+> Task :react-native-community_netinfo:generateDebugRFile
+> Task :expo-log-box:stripDebugDebugSymbols NO-SOURCE
+> Task :expo-log-box:copyDebugJniLibsProjectAndLocalJars
+> Task :expo-log-box:extractDeepLinksForAarDebug
+> Task :expo-log-box:prepareDebugArtProfile
+> Task :livekit_react-native:copyDebugJniLibsProjectOnly
+> Task :livekit-react-native-expo-plugin:stripDebugDebugSymbols NO-SOURCE
+> Task :expo:prepareLintJarForPublish
+> Task :expo:copyDebugJniLibsProjectAndLocalJars
+> Task :livekit-react-native-expo-plugin:extractDeepLinksForAarDebug
+> Task :react-native-community_netinfo:mergeDebugJniLibFolders
+> Task :livekit_react-native:stripDebugDebugSymbols NO-SOURCE
+> Task :livekit-react-native-expo-plugin:prepareDebugArtProfile
+> Task :livekit_react-native:copyDebugJniLibsProjectAndLocalJars
+> Task :expo-constants:prepareLintJarForPublish
+> Task :livekit_react-native:extractDeepLinksForAarDebug
+> Task :livekit_react-native:prepareDebugArtProfile
+> Task :expo-log-box:prepareLintJarForPublish
+> Task :livekit-react-native-expo-plugin:copyDebugJniLibsProjectAndLocalJars
+> Task :expo:copyDebugJniLibsProjectOnly
+> Task :livekit_react-native:prepareLintJarForPublish
+> Task :livekit-react-native-expo-plugin:copyDebugJniLibsProjectOnly
+> Task :livekit-react-native-expo-plugin:prepareLintJarForPublish
+> Task :expo-modules-core:compileDebugShaders NO-SOURCE
+> Task :expo-modules-core:generateDebugAssets UP-TO-DATE
+> Task :expo-modules-core:mergeDebugAssets
+
+> Task :react-native-community_netinfo:compileDebugJavaWithJavac
+/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@react-native-community/netinfo/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java:43: warning: [removal] onCatalystInstanceDestroy() in NativeModule has been deprecated and marked for removal
+    public void onCatalystInstanceDestroy() {
+                ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 warning
+
+> Task :expo-modules-core:configureCMakeDebug[arm64-v8a]
+[CXX5304] This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+[CXX5304] This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+> Task :react-native-community_netinfo:mergeDebugNativeLibs NO-SOURCE
+> Task :react-native-community_netinfo:copyDebugJniLibsProjectOnly
+> Task :react-native-community_netinfo:bundleLibRuntimeToDirDebug
+> Task :react-native-community_netinfo:stripDebugDebugSymbols NO-SOURCE
+> Task :react-native-community_netinfo:copyDebugJniLibsProjectAndLocalJars
+> Task :react-native-community_netinfo:bundleLibCompileToJarDebug
+> Task :react-native-community_netinfo:bundleLibRuntimeToJarDebug
+> Task :react-native-community_netinfo:extractDebugAnnotations
+> Task :react-native-community_netinfo:extractDeepLinksForAarDebug
+> Task :react-native-community_netinfo:mergeDebugGeneratedProguardFiles
+> Task :react-native-community_netinfo:mergeDebugConsumerProguardFiles
+> Task :react-native-community_netinfo:prepareDebugArtProfile
+> Task :react-native-community_netinfo:prepareLintJarForPublish
+> Task :react-native-community_netinfo:mergeDebugJavaResource
+> Task :react-native-community_netinfo:syncDebugLibJars
+> Task :react-native-community_netinfo:bundleDebugAar
+> Task :react-native-community_netinfo:assembleDebug
+
+> Task :livekit_react-native-webrtc:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/StringUtils.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :livekit_react-native-webrtc:bundleLibCompileToJarDebug
+> Task :livekit_react-native-webrtc:mergeDebugNativeLibs NO-SOURCE
+> Task :livekit_react-native-webrtc:bundleLibRuntimeToJarDebug
+> Task :livekit_react-native-webrtc:copyDebugJniLibsProjectOnly
+> Task :livekit_react-native-webrtc:stripDebugDebugSymbols NO-SOURCE
+> Task :livekit_react-native-webrtc:copyDebugJniLibsProjectAndLocalJars
+> Task :livekit_react-native-webrtc:extractDebugAnnotations
+> Task :livekit_react-native-webrtc:extractDeepLinksForAarDebug
+> Task :livekit_react-native-webrtc:mergeDebugGeneratedProguardFiles
+> Task :livekit_react-native-webrtc:mergeDebugConsumerProguardFiles
+> Task :livekit_react-native-webrtc:bundleLibRuntimeToDirDebug
+> Task :livekit_react-native-webrtc:prepareDebugArtProfile
+> Task :livekit_react-native-webrtc:prepareLintJarForPublish
+> Task :livekit_react-native-webrtc:mergeDebugJavaResource
+> Task :livekit_react-native-webrtc:syncDebugLibJars
+> Task :livekit_react-native-webrtc:bundleDebugAar
+> Task :livekit_react-native-webrtc:assembleDebug
+
+> Task :react-native-svg:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :react-native-svg:processDebugJavaRes NO-SOURCE
+> Task :react-native-svg:bundleLibCompileToJarDebug
+> Task :react-native-svg:bundleLibRuntimeToJarDebug
+> Task :react-native-svg:mergeDebugJniLibFolders
+> Task :react-native-svg:mergeDebugNativeLibs NO-SOURCE
+> Task :react-native-svg:stripDebugDebugSymbols NO-SOURCE
+> Task :react-native-svg:copyDebugJniLibsProjectOnly
+> Task :react-native-svg:copyDebugJniLibsProjectAndLocalJars
+> Task :react-native-svg:extractDebugAnnotations
+> Task :react-native-svg:extractDeepLinksForAarDebug
+> Task :react-native-svg:mergeDebugGeneratedProguardFiles
+> Task :react-native-svg:mergeDebugConsumerProguardFiles
+> Task :react-native-svg:prepareDebugArtProfile
+> Task :react-native-svg:prepareLintJarForPublish
+> Task :react-native-svg:bundleLibRuntimeToDirDebug
+> Task :react-native-svg:mergeDebugJavaResource
+> Task :react-native-svg:syncDebugLibJars
+> Task :react-native-svg:bundleDebugAar
+> Task :react-native-svg:assembleDebug
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
+
+> Task :app:processDebugMainManifest
+/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/android/app/src/debug/AndroidManifest.xml:6:5-162 Warning:
+	application@android:usesCleartextTraffic was tagged at AndroidManifest.xml:6 to replace other declarations but no other declaration present
+/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/android/app/src/debug/AndroidManifest.xml Warning:
+	provider#expo.modules.filesystem.FileSystemFileProvider@android:authorities was tagged at AndroidManifest.xml:0 to replace other declarations but no other declaration present
+
+> Task :app:expoDebugOverrideMaxSdkConflicts
+[33m---------- Expo Max Sdk Override Plugin ----------[0m
+[33m>>> WARNING: Found 1 permission(s) with conflicting 'android:maxSdkVersion' declarations.[0m
+[33m    - android.permission.BLUETOOTH[0m
+[33m      > Defined WITH `android:maxSdkVersion` in: /home/sergeniyrus/.gradle/caches/9.3.1/transforms/75a8f1d9e7b7477ebd28d01525038643/transformed/audioswitch-89582c47c9a04c62f90aa5e57251af4800a62c9a/AndroidManifest.xml[0m
+[33m      > Defined WITHOUT `android:maxSdkVersion` in: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/android/app/src/main/AndroidManifest.xml, /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/build/intermediates/merged_manifest/debug/processDebugManifest/AndroidManifest.xml[0m
+[33m>>> Removing 'android:maxSdkVersion' from these permissions in the final manifest to prevent runtime issues.[0m
+[33m>>> Removed 'android:maxSdkVersion' from 1 instance(s) in the final manifest.[0m
+[33m--------------------------------------------------[0m
+
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:processDebugManifestForPackage
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
+> Task :app:configureCMakeDebug[arm64-v8a]
+
+> Task :livekit_react-native:compileDebugKotlin
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/src/main/java/com/livekit/reactnative/LivekitReactNativePackage.kt:10:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/src/main/java/com/livekit/reactnative/video/SimulcastVideoEncoderFactoryWrapper.kt:109:101 'val id: Long' is deprecated. Deprecated in Java.
+
+> Task :expo-modules-core:buildCMakeDebug[arm64-v8a]
+C/C++: ninja: Entering directory `/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/.cxx/Debug/1s2h5w69/arm64-v8a'
+C/C++: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp:17:5: warning: 'RawPropsParser' is deprecated [-Wdeprecated-declarations]
+C/C++:    17 |     react::RawPropsParser(/*useRawPropsJsiValue=*/true)
+C/C++:       |     ^
+C/C++: /home/sergeniyrus/.gradle/caches/9.3.1/transforms/63665759bc44fa5b83dd6b6c18b77145/transformed/react-android-0.86.3-debug/prefab/modules/reactnative/include/react/renderer/core/RawPropsParser.h:31:5: note: 'RawPropsParser' has been explicitly marked deprecated here
+C/C++:    31 |   [[deprecated]] explicit RawPropsParser(bool /* ignored */) : RawPropsParser() {}
+C/C++:       |     ^
+C/C++: 1 warning generated.
+
+> Task :livekit_react-native:compileDebugJavaWithJavac
+Note: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/@livekit/react-native/android/src/main/java/com/livekit/reactnative/audio/AudioSwitchManager.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :expo-modules-core:configureCMakeDebug[armeabi-v7a]
+> Task :expo-modules-core:compileDebugKotlin
+> Task :livekit_react-native:processDebugJavaRes
+> Task :livekit_react-native:bundleLibCompileToJarDebug
+> Task :livekit_react-native:bundleLibRuntimeToJarDebug
+> Task :livekit_react-native:extractDebugAnnotations
+
+> Task :expo-modules-core:buildCMakeDebug[armeabi-v7a]
+C/C++: ninja: Entering directory `/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/.cxx/Debug/1s2h5w69/armeabi-v7a'
+C/C++: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp:17:5: warning: 'RawPropsParser' is deprecated [-Wdeprecated-declarations]
+C/C++:    17 |     react::RawPropsParser(/*useRawPropsJsiValue=*/true)
+C/C++:       |     ^
+C/C++: /home/sergeniyrus/.gradle/caches/9.3.1/transforms/63665759bc44fa5b83dd6b6c18b77145/transformed/react-android-0.86.3-debug/prefab/modules/reactnative/include/react/renderer/core/RawPropsParser.h:31:5: note: 'RawPropsParser' has been explicitly marked deprecated here
+C/C++:    31 |   [[deprecated]] explicit RawPropsParser(bool /* ignored */) : RawPropsParser() {}
+C/C++:       |     ^
+C/C++: 1 warning generated.
+
+> Task :livekit_react-native:mergeDebugGeneratedProguardFiles
+> Task :livekit_react-native:mergeDebugConsumerProguardFiles
+> Task :livekit_react-native:mergeDebugJavaResource
+> Task :livekit_react-native:syncDebugLibJars
+> Task :livekit_react-native:bundleDebugAar
+> Task :livekit_react-native:assembleDebug
+> Task :livekit_react-native:bundleLibRuntimeToDirDebug
+> Task :expo-modules-core:configureCMakeDebug[x86]
+> Task :app:mergeExtDexDebug
+
+> Task :expo-modules-core:compileDebugKotlin
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/apploader/AppLoaderProvider.kt:34:52 Unchecked cast of 'Class<*>!' to 'Class<out HeadlessAppLoader>'.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:14:8 'class UIManagerModule : ReactContextBaseJavaModule, LifecycleEventListener, UIManager' is deprecated. Deprecated in Java.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:22:8 'typealias ErrorManagerModule = JSLoggerModule' is deprecated. Use JSLoggerModule instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:61:13 'val hostingRuntimeContext: MainRuntime' is deprecated. Use AppContext.runtimeContext instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:271:21 'typealias ErrorManagerModule = JSLoggerModule' is deprecated. Use JSLoggerModule instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:380:21 'val DEFAULT: Int' is deprecated. UIManagerType.DEFAULT will be deleted in the next release of React Native. Use [LEGACY] instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/AppContext.kt:381:10 'class UIManagerModule : ReactContextBaseJavaModule, LifecycleEventListener, UIManager' is deprecated. Deprecated in Java.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/defaultmodules/NativeModulesProxyModule.kt:16:5 'fun Constants(legacyConstantsProvider: () -> Map<String, Any?>): Unit' is deprecated. Use `Constant` or `Property` instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/events/KModuleEventEmitterWrapper.kt:99:21 'fun getEventDispatcherForReactTag(context: ReactContext, reactTag: Int): EventDispatcher?' is deprecated. reactTag is no longer needed.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/events/KModuleEventEmitterWrapper.kt:108:21 'fun getEventDispatcherForReactTag(context: ReactContext, reactTag: Int): EventDispatcher?' is deprecated. reactTag is no longer needed.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/views/ViewDefinitionBuilder.kt:470:16 'val errorManager: JSLoggerModule?' is deprecated. Use AppContext.jsLogger instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/views/ViewDefinitionBuilder.kt:470:30 'fun reportExceptionToLogBox(codedException: CodedException): Unit' is deprecated. Use appContext.jsLogger.error(...) instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/views/ViewManagerDefinition.kt:41:16 'val errorManager: JSLoggerModule?' is deprecated. Use AppContext.jsLogger instead.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/views/ViewManagerDefinition.kt:41:30 'fun reportExceptionToLogBox(codedException: CodedException): Unit' is deprecated. Use appContext.jsLogger.error(...) instead.
+
+> Task :expo-modules-core:buildCMakeDebug[x86]
+C/C++: ninja: Entering directory `/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/.cxx/Debug/1s2h5w69/x86'
+C/C++: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp:17:5: warning: 'RawPropsParser' is deprecated [-Wdeprecated-declarations]
+C/C++:    17 |     react::RawPropsParser(/*useRawPropsJsiValue=*/true)
+C/C++:       |     ^
+C/C++: /home/sergeniyrus/.gradle/caches/9.3.1/transforms/63665759bc44fa5b83dd6b6c18b77145/transformed/react-android-0.86.3-debug/prefab/modules/reactnative/include/react/renderer/core/RawPropsParser.h:31:5: note: 'RawPropsParser' has been explicitly marked deprecated here
+C/C++:    31 |   [[deprecated]] explicit RawPropsParser(bool /* ignored */) : RawPropsParser() {}
+C/C++:       |     ^
+C/C++: 1 warning generated.
+
+> Task :expo-modules-core:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :expo-modules-core:processDebugJavaRes
+> Task :expo-modules-core:bundleLibRuntimeToJarDebug
+> Task :expo-modules-core:bundleLibCompileToJarDebug
+> Task :expo-modules-core:bundleLibRuntimeToDirDebug
+> Task :app:buildCMakeDebug[arm64-v8a]
+> Task :expo-modules-core:configureCMakeDebug[x86_64]
+> Task :app:configureCMakeDebug[armeabi-v7a]
+> Task :livekit-react-native-expo-plugin:compileDebugKotlin
+
+> Task :expo-constants:compileDebugKotlin
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-constants/android/src/main/java/expo/modules/constants/ConstantsModule.kt:13:5 'fun Constants(legacyConstantsProvider: () -> Map<String, Any?>): Unit' is deprecated. Use `Constant` or `Property` instead.
+
+> Task :livekit-react-native-expo-plugin:compileDebugJavaWithJavac
+> Task :livekit-react-native-expo-plugin:bundleLibCompileToJarDebug
+> Task :livekit-react-native-expo-plugin:bundleLibRuntimeToJarDebug
+> Task :livekit-react-native-expo-plugin:processDebugJavaRes
+> Task :livekit-react-native-expo-plugin:bundleLibRuntimeToDirDebug
+> Task :livekit-react-native-expo-plugin:extractDebugAnnotations
+> Task :livekit-react-native-expo-plugin:mergeDebugGeneratedProguardFiles
+> Task :livekit-react-native-expo-plugin:mergeDebugConsumerProguardFiles
+> Task :livekit-react-native-expo-plugin:mergeDebugJavaResource
+> Task :livekit-react-native-expo-plugin:syncDebugLibJars
+> Task :livekit-react-native-expo-plugin:bundleDebugAar
+> Task :livekit-react-native-expo-plugin:assembleDebug
+> Task :expo-constants:compileDebugJavaWithJavac
+> Task :expo-constants:bundleLibCompileToJarDebug
+> Task :expo-constants:processDebugJavaRes
+> Task :expo-constants:bundleLibRuntimeToJarDebug
+> Task :expo-constants:bundleLibRuntimeToDirDebug
+> Task :expo-constants:extractDebugAnnotations
+> Task :expo-constants:mergeDebugGeneratedProguardFiles
+> Task :expo-constants:mergeDebugConsumerProguardFiles
+> Task :expo-constants:mergeDebugJavaResource
+> Task :expo-constants:syncDebugLibJars
+> Task :expo-constants:bundleDebugAar
+> Task :expo-constants:assembleDebug
+> Task :expo-log-box:compileDebugKotlin
+> Task :expo-log-box:compileDebugJavaWithJavac
+> Task :expo-log-box:bundleLibCompileToJarDebug
+> Task :expo-log-box:bundleLibRuntimeToJarDebug
+> Task :expo-log-box:processDebugJavaRes
+> Task :expo-log-box:bundleLibRuntimeToDirDebug
+> Task :expo-log-box:extractDebugAnnotations
+> Task :expo-log-box:mergeDebugGeneratedProguardFiles
+> Task :expo-log-box:mergeDebugConsumerProguardFiles
+> Task :expo-log-box:mergeDebugJavaResource
+> Task :expo-log-box:syncDebugLibJars
+> Task :expo-log-box:bundleDebugAar
+> Task :expo-log-box:assembleDebug
+
+> Task :expo:compileDebugKotlin
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/ExpoModulesPackage.kt:34:16 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt:22:8 'class ReactInstanceManager : Any' is deprecated. Deprecated in Java.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt:102:16 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt:102:43 'class ReactInstanceManager : Any' is deprecated. Deprecated in Java.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt:103:21 'val reactInstanceManager: ReactInstanceManager' is deprecated. Deprecated in Java.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt:33:39 'constructor(reactContext: ReactContext): ForwardingCookieHandler' is deprecated. Use the default constructor.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/fetch/NativeResponse.kt:44:16 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo/android/src/main/java/expo/modules/fetch/NativeResponse.kt:46:11 'fun deallocate(): Unit' is deprecated. Use sharedObjectDidRelease() instead.
+
+> Task :expo:compileDebugJavaWithJavac
+> Task :expo:bundleLibCompileToJarDebug
+> Task :expo:bundleLibRuntimeToJarDebug
+> Task :expo:processDebugJavaRes
+> Task :expo:extractDebugAnnotations
+> Task :expo:mergeDebugGeneratedProguardFiles
+> Task :expo:mergeDebugConsumerProguardFiles
+> Task :expo:bundleLibRuntimeToDirDebug
+> Task :expo:mergeDebugJavaResource
+> Task :expo:syncDebugLibJars
+> Task :expo:bundleDebugAar
+> Task :expo:assembleDebug
+
+> Task :expo-modules-core:buildCMakeDebug[x86_64]
+C/C++: ninja: Entering directory `/home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/.cxx/Debug/1s2h5w69/x86_64'
+C/C++: /home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/node_modules/expo-modules-core/android/src/main/cpp/fabric/ExpoComponentDescriptorFactory.cpp:17:5: warning: 'RawPropsParser' is deprecated [-Wdeprecated-declarations]
+C/C++:    17 |     react::RawPropsParser(/*useRawPropsJsiValue=*/true)
+C/C++:       |     ^
+C/C++: /home/sergeniyrus/.gradle/caches/9.3.1/transforms/63665759bc44fa5b83dd6b6c18b77145/transformed/react-android-0.86.3-debug/prefab/modules/reactnative/include/react/renderer/core/RawPropsParser.h:31:5: note: 'RawPropsParser' has been explicitly marked deprecated here
+C/C++:    31 |   [[deprecated]] explicit RawPropsParser(bool /* ignored */) : RawPropsParser() {}
+C/C++:       |     ^
+C/C++: 1 warning generated.
+
+> Task :expo-modules-core:mergeDebugJniLibFolders
+> Task :expo-modules-core:extractDebugAnnotations
+> Task :expo-modules-core:extractDeepLinksForAarDebug
+> Task :expo-modules-core:mergeDebugGeneratedProguardFiles
+> Task :expo-modules-core:mergeDebugConsumerProguardFiles
+> Task :expo-modules-core:prepareDebugArtProfile
+> Task :expo-modules-core:prepareLintJarForPublish
+> Task :expo-modules-core:mergeDebugJavaResource
+> Task :expo-modules-core:syncDebugLibJars
+> Task :expo-modules-core:mergeDebugNativeLibs
+> Task :expo-modules-core:stripDebugDebugSymbols
+> Task :expo-modules-core:copyDebugJniLibsProjectAndLocalJars
+> Task :expo-modules-core:copyDebugJniLibsProjectOnly
+> Task :expo-modules-core:bundleDebugAar
+> Task :expo-modules-core:assembleDebug
+> Task :app:buildCMakeDebug[armeabi-v7a]
+> Task :app:mergeLibDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:configureCMakeDebug[x86]
+> Task :app:compileDebugJavaWithJavac
+> Task :app:dexBuilderDebug
+> Task :app:processDebugJavaRes
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:buildCMakeDebug[x86]
+> Task :app:configureCMakeDebug[x86_64]
+> Task :app:buildCMakeDebug[x86_64]
+> Task :app:mergeDebugJniLibFolders
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:mergeDebugNativeLibs
+> Task :app:stripDebugDebugSymbols
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+
+[Incubating] Problems report is available at: file:///home/sergeniyrus/builds/daodes-space-deschat-qr-login/deschat-mobile/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 7s
+366 actionable tasks: 338 executed, 28 up-to-date
+=== APK MANIFEST ===
+package: name='space.daodes.chat' versionCode='2' versionName='1.0.2' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'24'
+targetSdkVersion:'36'

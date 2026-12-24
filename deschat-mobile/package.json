@@ -25,7 +25,6 @@
     "expo-build-properties": "~57.0.4",
     "expo-camera": "~57.0.6",
     "expo-crypto": "~57.0.4",
-    "expo-dev-client": "~57.0.4",
     "expo-document-picker": "~57.0.3",
     "expo-file-system": "~57.0.4",
     "expo-secure-store": "~57.0.4",
@@ -41,9 +40,9 @@
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
-    "@types/react": "~19.2.3",
-    "typescript": "~6.0.3",
     "@types/node": "^22.19.0",
-    "tsx": "^4.19.2"
+    "@types/react": "~19.2.3",
+    "tsx": "^4.19.2",
+    "typescript": "~6.0.3"
   }
 }
