@@ -241,6 +241,46 @@ class ChatChannelStoriesController extends Controller
         return $story;
     }
 
+    public function shareKeyToDevice(Chat $chat, int $story, Request $request)
+    {
+        $this->membership($chat);
+        $sourceDevice = $this->currentDevice($request);
+        $validated = $request->validate([
+            'recipient_device_uuid' => 'required|uuid',
+            'encrypted_key' => 'required|string|max:255',
+            'nonce' => 'required|string|max:255',
+        ]);
+
+        $targetDevice = DB::table('chat_devices')
+            ->where('device_uuid', $validated['recipient_device_uuid'])
+            ->where('user_id', Auth::id())
+            ->whereNull('revoked_at')
+            ->whereNotNull('public_key')
+            ->first();
+        abort_unless($targetDevice && $targetDevice->device_uuid !== $sourceDevice->device_uuid, 404);
+
+        $record = $this->accessibleStory($chat, $story, $request);
+        $sourceHasKey = DB::table('chat_channel_story_keys')
+            ->where('story_id', $story)->where('user_id', Auth::id())
+            ->where('recipient_device_uuid', $sourceDevice->device_uuid)->exists();
+        abort_unless($sourceHasKey, 404);
+
+        DB::table('chat_channel_story_keys')->updateOrInsert(
+            ['story_id' => $story, 'recipient_device_uuid' => $targetDevice->device_uuid],
+            [
+                'user_id' => Auth::id(),
+                'sender_device_uuid' => $sourceDevice->device_uuid,
+                'encrypted_key' => $validated['encrypted_key'],
+                'nonce' => $validated['nonce'],
+                'sender_public_key' => $sourceDevice->public_key,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        return response()->json(['status' => 'success']);
+    }
+
     public function key(Chat $chat, int $story, Request $request)
     {
         $record = $this->accessibleStory($chat, $story, $request);

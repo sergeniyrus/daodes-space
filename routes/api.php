@@ -288,6 +288,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::get('/stories/contacts', [\App\Http\Controllers\ChatStoriesController::class, 'contacts'])->name('stories.contacts');
         Route::post('/stories', [\App\Http\Controllers\ChatStoriesController::class, 'store'])->middleware('throttle:10,1')->name('stories.store');
         Route::get('/stories/{story}/key', [\App\Http\Controllers\ChatStoriesController::class, 'key'])->whereNumber('story')->name('stories.key');
+        Route::post('/stories/{story}/keys/share', [\App\Http\Controllers\ChatStoriesController::class, 'shareKeyToDevice'])->whereNumber('story')->name('stories.keys.share');
         Route::get('/stories/{story}/media', [\App\Http\Controllers\ChatStoriesController::class, 'media'])->whereNumber('story')->name('stories.media');
         Route::post('/stories/{story}/view', [\App\Http\Controllers\ChatStoriesController::class, 'view'])->whereNumber('story')->name('stories.view');
         Route::get('/stories/{story}/views', [\App\Http\Controllers\ChatStoriesController::class, 'views'])->whereNumber('story')->name('stories.views');
@@ -297,6 +298,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::get('/chats/{chat}/stories/contacts', [\App\Http\Controllers\ChatChannelStoriesController::class, 'contacts'])->whereNumber('chat')->name('channel-stories.contacts');
         Route::post('/chats/{chat}/stories', [\App\Http\Controllers\ChatChannelStoriesController::class, 'store'])->whereNumber('chat')->name('channel-stories.store');
         Route::get('/chats/{chat}/stories/{story}/key', [\App\Http\Controllers\ChatChannelStoriesController::class, 'key'])->whereNumber('chat')->whereNumber('story')->name('channel-stories.key');
+        Route::post('/chats/{chat}/stories/{story}/keys/share', [\App\Http\Controllers\ChatChannelStoriesController::class, 'shareKeyToDevice'])->whereNumber('chat')->whereNumber('story')->name('channel-stories.keys.share');
         Route::get('/chats/{chat}/stories/{story}/media', [\App\Http\Controllers\ChatChannelStoriesController::class, 'media'])->whereNumber('chat')->whereNumber('story')->name('channel-stories.media');
         Route::post('/chats/{chat}/stories/{story}/view', [\App\Http\Controllers\ChatChannelStoriesController::class, 'view'])->whereNumber('chat')->whereNumber('story')->name('channel-stories.view');
         Route::get('/chats/{chat}/stories/{story}/views', [\App\Http\Controllers\ChatChannelStoriesController::class, 'views'])->whereNumber('chat')->whereNumber('story')->name('channel-stories.views');

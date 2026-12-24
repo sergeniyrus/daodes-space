@@ -98,6 +98,8 @@ import {
   setChatFavorite,
   moveChatToFolder,
   shareDeviceChatKeys,
+  shareStoryKeyToDevice,
+  shareChannelStoryKeyToDevice,
   sendEncryptedMessage,
   sendEncryptedPoll,
   pinMessage,
@@ -1896,12 +1898,43 @@ export default function App() {
         prepared.push({ chatId: chat.id, encryptedDeviceKeys });
       }
 
+      const preparedStories: Array<{ storyId: number; encryptedKey: string; nonce: string }> = [];
+      const preparedChannelStories: Array<{ chatId: number; storyId: number; encryptedKey: string; nonce: string }> = [];
+
+      for (const story of await getStories(token, deviceId)) {
+        const envelope = await getStoryKey(token, deviceId, story.id);
+        const key = nacl.box.open(decodeBase64(envelope.encrypted_key), decodeBase64(envelope.nonce), decodeBase64(envelope.sender_public_key), devicePrivateKey);
+        if (!key) throw new Error('Не удалось расшифровать ключ истории «' + story.author_name + '». Передача отменена.');
+        try {
+          const wrapped = encryptChatKeyForDevice(key, target.public_key, devicePrivateKey);
+          preparedStories.push({ storyId: story.id, encryptedKey: wrapped.encrypted_key, nonce: wrapped.nonce });
+        } finally { key.fill(0); }
+      }
+
+      for (const channel of conversations.filter(item => item.type === 'channel')) {
+        for (const story of await getChannelStories(token, deviceId, channel.id)) {
+          const envelope = await getChannelStoryKey(token, deviceId, channel.id, story.id);
+          const key = nacl.box.open(decodeBase64(envelope.encrypted_key), decodeBase64(envelope.nonce), decodeBase64(envelope.sender_public_key), devicePrivateKey);
+          if (!key) throw new Error('Не удалось расшифровать ключ истории канала «' + channel.name + '». Передача отменена.');
+          try {
+            const wrapped = encryptChatKeyForDevice(key, target.public_key, devicePrivateKey);
+            preparedChannelStories.push({ chatId: channel.id, storyId: story.id, encryptedKey: wrapped.encrypted_key, nonce: wrapped.nonce });
+          } finally { key.fill(0); }
+        }
+      }
+
       let transferred = 0;
       for (const item of prepared) {
         await shareDeviceChatKeys(token, deviceId, target.id, item.chatId, item.encryptedDeviceKeys);
         transferred += 1;
       }
-      setNotice(`Ключи переданы для ${transferred} из ${prepared.length} чатов. На целевом устройстве обновите список диалогов.`);
+      for (const item of preparedStories) {
+        await shareStoryKeyToDevice(token, deviceId, item.storyId, target.id, item.encryptedKey, item.nonce);
+      }
+      for (const item of preparedChannelStories) {
+        await shareChannelStoryKeyToDevice(token, deviceId, item.chatId, item.storyId, target.id, item.encryptedKey, item.nonce);
+      }
+      setNotice('Переданы ключи ' + transferred + ' чатов, ' + preparedStories.length + ' историй и ' + preparedChannelStories.length + ' историй каналов. На целевом устройстве обновите списки.');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось передать ключи устройству.');
     } finally {

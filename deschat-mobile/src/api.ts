@@ -657,6 +657,19 @@ export async function getChatCallSignals(token: string, callId: number, afterId 
 export async function sendChatCallSignal(token: string, callId: number, signalType: 'answer' | 'ice' | 'reject' | 'end', encryptedPayload?: string): Promise<void> {
   await request('/calls/' + callId + '/signals', { method: 'POST', token, body: { signal_type: signalType, encrypted_payload: encryptedPayload ?? null } });
 }
+export async function shareStoryKeyToDevice(token: string, sourceDeviceId: string, storyId: number, targetDeviceId: string, encryptedKey: string, nonce: string): Promise<void> {
+  await request('/stories/' + storyId + '/keys/share', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { recipient_device_uuid: targetDeviceId, encrypted_key: encryptedKey, nonce },
+  });
+}
+export async function shareChannelStoryKeyToDevice(token: string, sourceDeviceId: string, chatId: number, storyId: number, targetDeviceId: string, encryptedKey: string, nonce: string): Promise<void> {
+  await request('/chats/' + chatId + '/stories/' + storyId + '/keys/share', {
+    method: 'POST', token, headers: { 'X-DAODES-DEVICE-ID': sourceDeviceId },
+    body: { recipient_device_uuid: targetDeviceId, encrypted_key: encryptedKey, nonce },
+  });
+}
+
 export async function getStoryViews(token: string, storyId: number): Promise<Array<{ user_id: number; name: string; viewed_at: string }>> {
   return request('/stories/' + storyId + '/views', { token });
 }
