@@ -4,6 +4,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Image,
   Platform,
   Pressable,
@@ -17,6 +18,8 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
+import FormattedMessage from './src/components/FormattedMessage';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
@@ -292,6 +295,9 @@ export default function App() {
   const [currentEpoch, setCurrentEpoch] = useState(1);
   const [rotationRequired, setRotationRequired] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftSelection, setDraftSelection] = useState({ start: 0, end: 0 });
+  const composerInputRef = useRef<TextInput>(null);
+  const [messageMenuFor, setMessageMenuFor] = useState<UiMessage | null>(null);
   const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
@@ -1539,6 +1545,35 @@ export default function App() {
     }
   };
 
+  const applyDraftFormat = (format: 'bold' | 'italic' | 'strike' | 'code' | 'quote' | 'normal') => {
+    const start = Math.max(0, Math.min(draftSelection.start, draft.length));
+    const end = Math.max(start, Math.min(draftSelection.end, draft.length));
+    const selected = draft.slice(start, end);
+    const wrappers: Record<string, [string, string]> = {
+      bold: ['**', '**'], italic: ['*', '*'], strike: ['~~', '~~'], code: ['`', '`'],
+    };
+    let replacement = selected;
+    let nextStart = start;
+    let nextEnd = start;
+    if (format === 'quote') {
+      replacement = (selected || 'Текст цитаты').split('\\n').map(line => line.startsWith('> ') ? line : '> ' + line).join('\\n');
+      nextEnd = start + replacement.length;
+    } else if (format === 'normal') {
+      replacement = selected.replace(/^>\\s?/gm, '').replace(/\\*\\*(.*?)\\*\\*/g, '$1').replace(/~~(.*?)~~/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/(^|[^*])\\*([^*]+)\\*(?!\\*)/g, '$1$2');
+      nextEnd = start + replacement.length;
+    } else {
+      const pair = wrappers[format];
+      const content = selected || 'текст';
+      replacement = pair[0] + content + pair[1];
+      nextStart = start + pair[0].length;
+      nextEnd = nextStart + content.length;
+    }
+    const nextDraft = draft.slice(0, start) + replacement + draft.slice(end);
+    setDraft(nextDraft);
+    setDraftSelection({ start: nextStart, end: nextEnd });
+    requestAnimationFrame(() => composerInputRef.current?.focus());
+  };
+
   const handleSend = async () => {
     if (!token || !selectedConversation || !draft.trim() || rotationRequired) return;
     const key = chatKeys.get(currentEpoch);
@@ -2639,7 +2674,25 @@ export default function App() {
             </Pressable>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+              <Modal transparent animationType="fade" visible={Boolean(messageMenuFor)} onRequestClose={() => setMessageMenuFor(null)}>
+          <Pressable style={styles.messageMenuBackdrop} onPress={() => setMessageMenuFor(null)}>
+            <View style={styles.messageActionSheet}>
+              <Text style={styles.messageActionTitle}>Действия с сообщением</Text>
+              {messageMenuFor ? (
+                <>
+                  <Pressable style={styles.messageActionItem} onPress={() => { setReplyingTo(messageMenuFor); setEditingMessage(null); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>↩</Text><Text style={styles.messageActionText}>Ответить</Text></Pressable>
+                  {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
+                  <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable>
+                  <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable>
+                  {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Пожаловаться', 'Выберите причину жалобы', [{ text: 'Спам', onPress: () => { void handleReportMessage(target, 'spam'); } }, { text: 'Оскорбления', onPress: () => { void handleReportMessage(target, 'abuse'); } }, { text: 'Травля', onPress: () => { void handleReportMessage(target, 'harassment'); } }, { text: 'Мошенничество', onPress: () => { void handleReportMessage(target, 'scam'); } }, { text: 'Неприемлемое', onPress: () => { void handleReportMessage(target, 'inappropriate'); } }, { text: 'Другое', onPress: () => { void handleReportMessage(target, 'other'); } }, { text: 'Отмена', style: 'cancel' }]); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
+                  {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
+                </>
+              ) : null}
+              <Pressable style={styles.messageActionCancel} onPress={() => setMessageMenuFor(null)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+</KeyboardAvoidingView>
     );
   }
 
@@ -3375,7 +3428,19 @@ export default function App() {
               actions.push({ text: 'Отмена', style: 'cancel' });
               Alert.alert('Сообщение', 'Выберите действие', actions);
             }}>
-              <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
+              {message.reply_to_message_id ? (() => {
+                const parent = messages.find(item => item.id === message.reply_to_message_id);
+                return (
+                  <View style={styles.messageReplyPreview}>
+                    <Text style={styles.messageReplyTitle}>↪ Ответ на {parent ? (parent.sender.id === user?.id ? 'ваше сообщение' : parent.sender.name) : 'сообщение'}</Text>
+                    <Text style={styles.messageReplyText} numberOfLines={2}>{parent?.plaintext || 'Исходное сообщение не загружено'}</Text>
+                  </View>
+                );
+              })() : null}
+              <View style={styles.messageHeader}>
+                <Text style={styles.messageSender}>{message.sender.id === user?.id ? 'Вы' : message.sender.name}</Text>
+                <Pressable style={styles.messageMenuButton} onPress={() => setMessageMenuFor(message)} accessibilityRole="button" accessibilityLabel="Действия с сообщением"><Text style={styles.messageMenuDots}>⋮</Text></Pressable>
+              </View>
               {message.voiceData && message.attachments?.[0] && chatKeys.get(Number(message.key_epoch) || 1) ? (
                 <NativeVoiceMessage
                   token={token || ''}
@@ -3415,7 +3480,7 @@ export default function App() {
                   ) : null}
                 </View>
               ) : (
-                <Text style={styles.messageText}>{message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')}</Text>
+                <FormattedMessage text={message.plaintext || (message.activity_only ? 'Обновление активности' : 'Сообщение недоступно')} style={styles.messageText} quoteStyle={styles.messageQuote} codeStyle={styles.messageCode} mentionStyle={styles.messageMention} linkStyle={styles.messageLink} />
               )}
               <Text style={styles.messageTime}>{new Date(message.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</Text>
               <View style={styles.reactionsRow}>
@@ -3486,6 +3551,20 @@ export default function App() {
         <View style={styles.composer}>
         <ScrollView
           horizontal
+          style={styles.formatToolbar}
+          contentContainerStyle={styles.formatToolbarContent}
+          keyboardShouldPersistTaps="always"
+          showsHorizontalScrollIndicator={false}
+        >
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('bold')}><Text style={styles.formatButtonBold}>B</Text></Pressable>
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('italic')}><Text style={styles.formatButtonItalic}>I</Text></Pressable>
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('quote')}><Text style={styles.formatButtonText}>❝</Text></Pressable>
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
+          <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
+        </ScrollView>
+        <ScrollView
+          horizontal
           style={styles.composerTools}
           contentContainerStyle={styles.composerToolsContent}
           keyboardShouldPersistTaps="always"
@@ -3527,7 +3606,10 @@ export default function App() {
         </ScrollView>
         <View style={styles.composerInputRow}>
           <TextInput
+            ref={composerInputRef}
             value={draft}
+            selection={draftSelection}
+            onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
@@ -3537,6 +3619,8 @@ export default function App() {
             placeholderTextColor={colors.muted}
             style={styles.composerInput}
             multiline
+            blurOnSubmit={false}
+            returnKeyType="default"
             accessibilityLabel="Текст сообщения"
           />
           <Pressable style={styles.sendButton} onPress={handleSend} disabled={busy || !draft.trim() || rotationRequired} accessibilityRole="button" accessibilityLabel={editingMessage ? "Сохранить изменения" : "Отправить сообщение"}><Text style={styles.sendButtonText}>➤</Text></Pressable>
