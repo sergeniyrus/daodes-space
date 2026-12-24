@@ -25,14 +25,17 @@ test('mobile chat composer keeps tools separate from the message input row', () 
   assert.match(app, /applyDraftFormat\('bold'\)/);
   assert.match(app, /Clipboard\.setStringAsync/);
   assert.match(app, /<Modal transparent animationType="fade" visible=\{Boolean\(messageMenuFor\)\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.match(app, /<SafeAreaProvider>[\s\S]*?<PaperProvider theme=\{paperTheme\}>[\s\S]*?<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(theme, /compactAppBar:\s*44/);
 });
 
 test('Android conversation resizes when the keyboard opens', () => {
-  assert.match(app, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
-  assert.match(config, /softwareKeyboardLayoutMode.*pan/);
+  assert.match(app, /<KeyboardProvider>/);
+  assert.match(app, /<KeyboardChatScrollView[\s\S]*?keyboardLiftBehavior="whenAtEnd"/);
+  assert.match(app, /<KeyboardStickyView offset=\{\{ opened: Math\.max\(0, insets\.bottom - 4\) \}\}>/);
+  assert.match(app, /composerExtraContentPadding\.value = withTiming\(Math\.max\(event\.nativeEvent\.layout\.height - 46, 0\)/);
+  assert.match(config, /softwareKeyboardLayoutMode.*resize/);
   assert.doesNotMatch(app, /!keyboardVisible \? <ScrollView\s+horizontal\s+style=\{styles\.formatToolbar\}/);
   assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
   assert.doesNotMatch(app, /const focusTimer = setTimeout\(\(\) => composerInputRef\.current\?\.focus\(\)/);
