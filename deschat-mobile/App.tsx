@@ -3219,7 +3219,7 @@ export default function App() {
 
   if (screen === 'conversation' && selectedConversation) {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.chatHeader}>
           <Pressable style={styles.chatBackButton} onPress={() => { setScreen('chats'); setSelectedConversation(null); }} accessibilityLabel="Назад к чатам">
             <Text style={styles.chatHeaderAction}>‹</Text>
