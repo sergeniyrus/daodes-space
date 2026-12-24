@@ -21,6 +21,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import FormattedMessage from './src/components/FormattedMessage';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File as ExpoFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { registerGlobals } from '@livekit/react-native';
 import Pusher from 'pusher-js';
@@ -203,6 +204,13 @@ const inferMimeType = (fileName: string, provided?: string | null) => {
   };
   return known[extension] || provided || 'application/octet-stream';
 };
+
+async function readLocalFileBytes(uri: string): Promise<Uint8Array> {
+  const file = new ExpoFile(uri);
+  const bytes = await file.bytes();
+  if (!bytes.length) throw new Error('Выбранный файл пуст или недоступен для чтения.');
+  return bytes;
+}
 
 registerGlobals();
 
@@ -1432,6 +1440,8 @@ export default function App() {
       setError('Ключ чата недоступен. Загрузка остановлена.');
       return;
     }
+    let sourceUri: string | null = null;
+    let encryptedBytes: Uint8Array | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: '*/*',
@@ -1440,16 +1450,16 @@ export default function App() {
       });
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
+      sourceUri = asset.uri;
       if ((asset.size ?? 0) > 250 * 1024 * 1024) {
         throw new Error('Файл превышает допустимый размер 250 МБ.');
       }
 
       setBusy(true);
       setError('');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const originalBytes = await readLocalFileBytes(asset.uri);
       const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      encryptedBytes = encryptedFile.encryptedBytes;
       originalBytes.fill(0);
 
       const mimeType = inferMimeType(asset.name || '', asset.mimeType);
@@ -1499,6 +1509,8 @@ export default function App() {
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить вложение.');
     } finally {
+      encryptedBytes?.fill(0);
+      if (sourceUri) await FileSystem.deleteAsync(sourceUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -1537,9 +1549,7 @@ export default function App() {
     let originalBytes: Uint8Array | null = null;
     let encryptedBytes: Uint8Array | null = null;
     try {
-      const response = await fetch(uri);
-      if (!response.ok) throw new Error('Не удалось прочитать записанный видеокружок.');
-      originalBytes = new Uint8Array(await response.arrayBuffer());
+      originalBytes = await readLocalFileBytes(uri);
       if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('Видеокружок превышает 50 МБ.');
       const encrypted = encryptAttachmentBytes(originalBytes, chatKey);
       encryptedBytes = encrypted.encryptedBytes;
@@ -1668,9 +1678,7 @@ export default function App() {
       await audioRecorder.stop();
       const uri = audioRecorder.uri;
       if (!uri) throw new Error('Запись не сохранилась. Повторите попытку.');
-      const response = await fetch(uri);
-      if (!response.ok) throw new Error('Не удалось прочитать записанное аудио.');
-      const originalBytes = new Uint8Array(await response.arrayBuffer());
+      const originalBytes = await readLocalFileBytes(uri);
       const encryptedFile = encryptAttachmentBytes(originalBytes, recordingKey);
       originalBytes.fill(0);
 
@@ -1859,10 +1867,12 @@ export default function App() {
     let storyKey: Uint8Array | null = null;
     let originalBytes: Uint8Array | null = null;
     let encryptedStoryBytes: Uint8Array | null = null;
+    let sourceUri: string | null = null;
     try {
       const selection = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'video/*'], copyToCacheDirectory: true, multiple: false });
       if (selection.canceled || !selection.assets?.length) return;
       const asset = selection.assets[0];
+      sourceUri = asset.uri;
       if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
       const mimeType = inferMimeType(asset.name || '', asset.mimeType);
       const mediaType = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('video/') ? 'video' : null;
@@ -1871,9 +1881,10 @@ export default function App() {
       setError('');
       const recipients = await getChannelStoryRecipientDevices(token, deviceId, selectedConversation.id);
       if (!recipients.length) throw new Error('Нет активных Seed v2 устройств участников канала.');
-      const response = await fetch(asset.uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (!recipients.some(device => device.device_id === deviceId)) {
+        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств участников канала.');
+      }
+      originalBytes = await readLocalFileBytes(asset.uri);
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
       encryptedStoryBytes = encryptedMedia.encryptedBytes;
@@ -1904,6 +1915,10 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось опубликовать историю канала.');
     } finally {
+      originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
+      storyKey?.fill(0);
+      if (sourceUri) await FileSystem.deleteAsync(sourceUri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -1933,9 +1948,13 @@ export default function App() {
       if (!mediaType) throw new Error('Поддерживаются только изображения и видео.');
       const recipientDevices = await getStoryRecipientDevices(token, deviceId);
       if (!recipientDevices.length) throw new Error('Нет зарегистрированных Seed v2 устройств для получения истории.');
-      const response = await fetch(uri);
-      if (!response.ok) throw new Error('Не удалось прочитать выбранный файл.');
-      originalBytes = new Uint8Array(await response.arrayBuffer());
+      if (!recipientDevices.some(device => device.device_id === deviceId)) {
+        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств. Проверьте регистрацию устройства.');
+      }
+      if (!recipientDevices.some(device => device.device_id === deviceId)) {
+        throw new Error('Текущее устройство отсутствует среди активных Seed v2 устройств. Проверьте регистрацию устройства.');
+      }
+      originalBytes = await readLocalFileBytes(uri);
       if (originalBytes.byteLength > 50 * 1024 * 1024) throw new Error('История не может превышать 50 МБ.');
       storyKey = createChatKey();
       const encryptedMedia = encryptAttachmentBytes(originalBytes, storyKey);
@@ -1967,6 +1986,10 @@ export default function App() {
       storyKey?.fill(0);
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать историю.');
     } finally {
+      originalBytes?.fill(0);
+      encryptedStoryBytes?.fill(0);
+      storyKey?.fill(0);
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
       setBusy(false);
     }
   };
@@ -2043,6 +2066,13 @@ export default function App() {
     if (storyCameraRecording) {
       storyCameraRef.current.stopRecording();
       return;
+    }
+    if (!cameraMicrophonePermission?.granted) {
+      const permission = await requestCameraMicrophonePermission();
+      if (!permission.granted) {
+        setError('Для записи видеоистории разрешите доступ к микрофону.');
+        return;
+      }
     }
     cancelStoryCameraRecording.current = false;
     setStoryCameraRecording(true);
@@ -4029,18 +4059,28 @@ export default function App() {
         <View style={styles.composerInputRow}>
           <Pressable
             style={styles.attachButton}
-            onPress={() => { setEmojiPickerOpen(value => !value); setEmojiCategory('Часто'); }}
+            onPress={() => {
+              if (emojiPickerOpen) {
+                setEmojiPickerOpen(false);
+                requestAnimationFrame(() => composerInputRef.current?.focus());
+              } else {
+                composerInputRef.current?.blur();
+                setEmojiPickerOpen(true);
+              }
+              setEmojiCategory('Часто');
+            }}
             disabled={busy || Boolean(editingMessage)}
             accessibilityRole="button"
             accessibilityLabel="Открыть панель эмодзи"
           >
-            <Text style={styles.attachButtonText}>☺</Text>
+            <Text style={styles.attachButtonText}>😀</Text>
           </Pressable>
           <TextInput
             ref={composerInputRef}
             value={draft}
             selection={draftSelection}
             onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
+            onFocus={() => setEmojiPickerOpen(false)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
