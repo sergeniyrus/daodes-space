@@ -143,8 +143,8 @@ export function decodeMessageForDisplay(
 
 
 export function extractFirstHttpUrl(text: string): string | null {
-  const match = text.match(/https?:\\/\\/[^\\s<>"'`]+/i);
+  const match = text.match(/\\bhttps?[:][/][/][^\\s<>"'`]+/i);
   if (!match) return null;
   const url = match[0].replace(/[),.!?;:]+$/, '');
-  return /^https?:\\/\\//i.test(url) ? url : null;
+  return /^https?[:][/][/]/i.test(url) ? url : null;
 }
