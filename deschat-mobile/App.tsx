@@ -326,6 +326,7 @@ export default function App() {
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanLock = useRef(false);
+  const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
@@ -1446,6 +1447,13 @@ export default function App() {
         const permission = await AudioModule.requestRecordingPermissionsAsync();
         if (!permission.granted) throw new Error('Разрешите доступ к микрофону в настройках Android.');
         await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+        voiceRecordingContext.current?.chatKey.fill(0);
+        voiceRecordingContext.current = {
+          chatId: selectedConversation.id,
+          keyEpoch: currentEpoch,
+          topicId: activeTopicId,
+          chatKey: chatKey.slice(),
+        };
         await audioRecorder.prepareToRecordAsync();
         audioRecorder.record();
         setError('');
@@ -1458,7 +1466,10 @@ export default function App() {
 
     setBusy(true);
     setError('');
+    const context = voiceRecordingContext.current;
     try {
+      if (!context) throw new Error('Не найден чат, в котором началась запись. Запись отменена.');
+      const recordingKey = context.chatKey;
       const duration = Math.max(1, Math.round(audioRecorder.currentTime || recorderState.durationMillis / 1000));
       await audioRecorder.stop();
       const uri = audioRecorder.uri;
@@ -1466,11 +1477,11 @@ export default function App() {
       const response = await fetch(uri);
       if (!response.ok) throw new Error('Не удалось прочитать записанное аудио.');
       const originalBytes = new Uint8Array(await response.arrayBuffer());
-      const encryptedFile = encryptAttachmentBytes(originalBytes, chatKey);
+      const encryptedFile = encryptAttachmentBytes(originalBytes, recordingKey);
       originalBytes.fill(0);
 
       try {
-        const uploaded = await uploadEncryptedAttachment(token, selectedConversation.id, {
+        const uploaded = await uploadEncryptedAttachment(token, context.chatId, {
           encryptedBytes: encryptedFile.encryptedBytes,
           name: 'voice-message.m4a',
           mediaType: 'audio',
@@ -1481,17 +1492,17 @@ export default function App() {
           duration,
           mime_type: 'audio/mp4',
         });
-        const encryptedMessage = encryptMessagePayload(payload, chatKey, currentEpoch);
+        const encryptedMessage = encryptMessagePayload(payload, recordingKey, context.keyEpoch);
         await sendEncryptedMessage(
           token,
-          selectedConversation.id,
+          context.chatId,
           encryptedMessage.message,
           encryptedMessage.nonce,
           encryptedMessage.keyEpoch,
           'voice',
           [uploaded.upload_id],
           undefined,
-          activeTopicId,
+          context.topicId,
         );
       } finally {
         encryptedFile.encryptedBytes.fill(0);
@@ -1499,11 +1510,13 @@ export default function App() {
       }
 
       setNotice('Голосовое сообщение отправлено и зашифровано.');
-      await refreshMessages();
+      if (selectedConversation?.id === context.chatId) await refreshMessages();
       await loadChatList(token);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить голосовое сообщение.');
     } finally {
+      context?.chatKey.fill(0);
+      voiceRecordingContext.current = null;
       setBusy(false);
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
     }
