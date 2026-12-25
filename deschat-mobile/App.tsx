@@ -865,8 +865,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setBusy(true);
     setError('');
     try {
-      let initialSyncCursor = await loadConversationSyncCursor(user.id, deviceId, conversation.id);
-      if (!initialSyncCursor) {
+      const storedSyncState = await loadConversationSyncCursor(user.id, deviceId, conversation.id);
+      let initialSyncCursor = storedSyncState.cursor;
+      if (!storedSyncState.initialized) {
         const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
         initialSyncCursor = bootstrap.next_cursor;
       }
