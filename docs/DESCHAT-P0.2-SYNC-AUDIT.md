@@ -145,7 +145,7 @@ Web should use the same event contract and cursor semantics, so a change made on
 
 ## Implementation status
 
-Backend journal, device-scoped sync endpoint, message lifecycle events, membership/topic/key-epoch events, and focused feature tests are in draft PR #212: https://github.com/sergeniyrus/daodes-space/pull/212. That implementation is not merged and has not been deployed. Android/web clients do not yet consume the cursor API; end-to-end offline/reconnect convergence, retention/resync behavior, and cryptographic device proof-of-possession remain follow-up gates. Do not run production migrations or deploy this draft.
+Backend journal, device-scoped sync endpoint, message lifecycle events, membership/topic/key-epoch events, membership history boundaries, and focused feature tests are in draft PR #212: https://github.com/sergeniyrus/daodes-space/pull/212. Android has now been connected to the cursor API on the same draft branch; Web integration and end-to-end offline/reconnect device testing remain open gates. The PR is not merged and has not been deployed. Retention/resync behavior and cryptographic device proof-of-possession remain follow-up security/reliability gates. Do not run production migrations or deploy this draft.
 
 
 ## Expanded route, device and mutation-path audit (2026-12-25)
@@ -221,3 +221,18 @@ The sync endpoint's chat-row read lock was changed from exclusive `lockForUpdate
 The second review item remains a future contract requirement: no event retention/compaction exists in this PR, so no cursor-expiry behavior is currently implemented. Do not delete journal rows until a retention watermark and explicit `resync_required` response are designed and tested.
 
 The third item is now addressed in PR #212 head `062fe3821ca0620b8a300b9fa3006e759aaa7712`: the migration adds `chat_user.sync_joined_sequence`; participant addition records the pre-join watermark before appending the `chat.member_changed` event; the sync endpoint clamps both fresh and previously-issued cursors to the current membership boundary. Feature coverage verifies that a new member sees the join event but not older events, that a removed member cannot reuse a cursor, and that rejoining does not restore access to the prior membership's event history. Both chat and device authorization rows now use shared read locks, allowing concurrent sync requests while remaining compatible with the exclusive chat/device locks used by removal and revocation. The latest head has DAODES Mobile API checks passing; the remaining CI workflows are still running. PR #212 remains Draft and must not be deployed until CI, backend review, and client convergence are complete.
+
+
+## Android journal integration update (2026-12-25)
+
+PR #212 now also contains the first Android consumer of the durable sync API. Latest reviewed head: `62b99324eaa1978c87a335a8f095c432675b259f`.
+
+- `deschat-mobile/src/api.ts` adds a typed `getConversationSync()` client and always sends the registered `X-DAODES-DEVICE-ID`.
+- `deschat-mobile/src/storage.ts` stores each cursor in SecureStore, scoped to user, device UUID and chat. It persists an explicit initialized state even when the bootstrap cursor is null; otherwise a chat with watermark 0 could repeatedly bootstrap and skip its first event.
+- `deschat-mobile/App.tsx` requests a bootstrap cursor before the initial message snapshot, then polls ordered pages, applies message deletion tombstones, refreshes the existing message delta API, refreshes topic/member metadata, and reopens the conversation when the key epoch changes.
+- A per-chat poll guard prevents overlapping sync drains. The cursor is saved only after the page drain and local state update complete; on failure the previous cursor remains for replay.
+- The backend adds `bootstrap=1`, returning a cursor at the current watermark without replaying the old journal. The client obtains this before its initial snapshot so events racing with that snapshot are picked up by the next poll.
+
+CI caught a missing `return false` in the Seed-unlock branch after `openConversation()` was changed to return a success flag. That was fixed in commit `5eca395c41c0da52574facc4efd40fc5873afd6a`. On that commit, TypeScript checks, Seed v2 crypto tests, Expo config/version/dependency diagnostics and DAODES Mobile API checks passed. A further correctness fix in `62b99324eaa1978c87a335a8f095c432675b259f` persists the initialized/null-cursor state; its full CI is pending.
+
+This is not yet a release candidate. Web does not consume the journal yet; background/terminated push still needs to trigger authenticated sync on app resume; poll results and other shared state not represented in the current event allowlist need a separate coverage decision. No production migration, deployment, or local A-PRO APK build has been performed.
