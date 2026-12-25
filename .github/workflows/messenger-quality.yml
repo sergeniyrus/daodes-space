@@ -16,6 +16,7 @@ on:
       - 'app/Http/Controllers/UserKeyController.php'
       - 'app/Http/Controllers/Auth/QrLoginController.php'
       - 'app/Http/Controllers/Api/Messenger/**'
+      - 'app/Console/Commands/PruneExpiredChatMessages.php'
       - 'app/Jobs/SendMessengerMessagePush.php'
       - 'app/Models/MessengerPushDevice.php'
       - 'app/Services/FirebaseMessagingService.php'
@@ -84,6 +85,7 @@ jobs:
           php -l tests/Feature/MessengerPushDeviceTest.php
           php -l app/Http/Controllers/Auth/QrLoginController.php
           php -l app/Http/Middleware/EnsureMessengerApiAbility.php
+          php -l app/Console/Commands/PruneExpiredChatMessages.php
           php -l app/Http/Controllers/MessageController.php
           php -l app/Http/Controllers/ChatCallController.php
           php -l app/Http/Controllers/ChatGroupCallController.php
