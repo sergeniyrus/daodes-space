@@ -324,6 +324,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
   const scrollOffset = useRef(0);
   const pendingScrollRestore = useRef<number | null>(null);
+  const pendingPinnedJumpId = useRef<number | null>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
@@ -1350,16 +1351,21 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
-  const handleSelectTopic = async (topicId: number | null) => {
+  const handleSelectTopic = async (topicId: number | null, jumpToMessageId?: number) => {
     if (!token || !selectedConversation) return;
     setActiveTopicId(topicId);
     setBusy(true);
     try {
-      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, topicId);
+      const encryptedMessages = await getMessages(token, selectedConversation.id, jumpToMessageId ? jumpToMessageId + 1 : undefined, topicId ?? undefined);
+      messagePositions.current.clear();
+      if (jumpToMessageId) pendingPinnedJumpId.current = jumpToMessageId;
       setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload)));
       setPollResults(new Map());
-      const lastMessageId = encryptedMessages.at(-1)?.id;
-      if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
+      if (lastMessageId) {
+        await markConversationRead(token, selectedConversation.id, lastMessageId, topicId ?? undefined);
+        setConversations(previous => previous.map(item => item.id === selectedConversation.id ? { ...item, unread_count: 0 } : item));
+      }
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть тему.');
     } finally {
@@ -1780,13 +1786,19 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (!token || !selectedConversation) return;
     setError('');
 
+    if (activeTopicId !== pinned.topic_id) {
+      await handleSelectTopic(pinned.topic_id, pinned.message_id);
+      return;
+    }
+
     if (!messages.some(message => message.id === pinned.message_id)) {
       setBusy(true);
       try {
-        // Load the page ending at the pinned message even when it belongs to
-        // another topic or falls between the currently loaded history pages.
-        const aroundPinned = await getMessages(token, selectedConversation.id, pinned.message_id + 1);
+        // Load the page ending at the pinned message inside its own topic.
+        const aroundPinned = await getMessages(token, selectedConversation.id, pinned.message_id + 1, pinned.topic_id ?? undefined);
         const decoded = aroundPinned.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        messagePositions.current.clear();
+        pendingPinnedJumpId.current = pinned.message_id;
         setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
       } catch (exception) {
         setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть закреплённое сообщение.');
@@ -4325,6 +4337,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             setShowScrollToBottom(contentSize.height - contentOffset.y - layoutMeasurement.height > 160);
           }}
           onContentSizeChange={() => {
+            if (pendingPinnedJumpId.current !== null) {
+              const messageId = pendingPinnedJumpId.current;
+              pendingPinnedJumpId.current = null;
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                const offset = messagePositions.current.get(messageId);
+                if (offset !== undefined) messagesScrollRef.current?.scrollTo({ y: Math.max(0, offset - 24), animated: true });
+                else setNotice('Сообщение закреплено, но не удалось определить его позицию в истории.');
+              }));
+              return;
+            }
             if (pendingScrollRestore.current !== null) {
               const offset = pendingScrollRestore.current;
               pendingScrollRestore.current = null;
