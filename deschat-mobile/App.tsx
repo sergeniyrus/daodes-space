@@ -323,6 +323,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
+  const scrollOffset = useRef(0);
+  const pendingScrollRestore = useRef<number | null>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
@@ -338,7 +340,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
   const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
-  const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
   const messagePositions = useRef<Map<number, number>>(new Map());
   const [pollComposer, setPollComposer] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -375,7 +376,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('Часто');
   const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
   const [videoNoteCameraReady, setVideoNoteCameraReady] = useState(false);
@@ -939,12 +940,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       await refreshMeetings(conversation.id, token, keys, epoch);
       const pinned = await getPinnedMessages(token, conversation.id);
       setPinnedMessages(pinned);
-      setPinnedPanelOpen(false);
       messagePositions.current.clear();
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
-      const lastMessageId = encryptedMessages.at(-1)?.id;
-      if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
+      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
+      if (lastMessageId) {
+        await markConversationRead(token, conversation.id, lastMessageId);
+        setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, unread_count: 0 } : item));
+      }
       setScreen('conversation');
       return true;
     } catch (exception) {
@@ -1165,7 +1168,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           return updated;
         });
         const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-        if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+        if (lastMessageId) {
+          await markConversationRead(token, selectedConversation.id, lastMessageId);
+          setConversations(previous => previous.map(item => item.id === selectedConversation.id ? { ...item, unread_count: 0 } : item));
+        }
       }
 
       messageSyncCursor.current = nextSyncCursor;
@@ -1183,6 +1189,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
     return () => clearInterval(interval);
   }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId, messages]);
+
+  useEffect(() => {
+    if (screen !== 'chats' || !token) return;
+    let active = true;
+    const refreshUnreadCounts = () => {
+      if (active) void loadChatList(token).catch(() => undefined);
+    };
+    refreshUnreadCounts();
+    const interval = setInterval(refreshUnreadCounts, 10000);
+    return () => { active = false; clearInterval(interval); };
+  }, [screen, token]);
 
   useEffect(() => {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
@@ -2140,6 +2157,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
       if (editingMessage) {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
+        pendingScrollRestore.current = scrollOffset.current;
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
         const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
@@ -4127,19 +4145,26 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           </ScrollView>
         </View>
         {pinnedMessages.length ? (
-          <View style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Pressable onPress={() => setPinnedPanelOpen(value => !value)} accessibilityRole="button" accessibilityLabel="Показать закреплённые сообщения">
-              <Text style={styles.backText}>📌 Закреплено: {pinnedMessages.length} {pinnedPanelOpen ? '⌃' : '⌄'}</Text>
-            </Pressable>
-            {pinnedPanelOpen ? pinnedMessages.map(item => (
-              <Pressable key={item.message_id} style={styles.contactRow} onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy}>
-                <View style={styles.conversationCopy}>
-                  <Text style={styles.conversationName}>Сообщение #{item.message_id}</Text>
-                  <Text style={styles.muted}>{item.sender_name} · {new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
+          <View style={{ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 7 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.eyebrow}>📌 ЗАКРЕПЛЁННЫЕ · {pinnedMessages.length}</Text>
+              <Text style={styles.muted}>Нажмите для перехода</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+              {pinnedMessages.map(item => (
+                <View key={item.message_id} style={{ flexDirection: 'row', alignItems: 'center', maxWidth: 250, minHeight: 40, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, overflow: 'hidden' }}>
+                  <Pressable onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy} style={{ paddingLeft: 11, paddingRight: 7, paddingVertical: 8, flexShrink: 1 }} accessibilityRole="button" accessibilityLabel={`Перейти к закреплённому сообщению ${item.message_id}`}>
+                    <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>#{item.message_id} · {item.sender_name}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 10 }} numberOfLines={1}>{new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
+                  </Pressable>
+                  {item.can_unpin ? (
+                    <Pressable onPress={() => void handleTogglePin(item.message_id)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Открепить сообщение ${item.message_id}`} style={{ width: 34, height: 40, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: colors.border }}>
+                      <Text style={{ color: colors.muted, fontSize: 21, fontWeight: '500' }}>×</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-                <Text style={styles.backText}>Перейти ›</Text>
-              </Pressable>
-            )) : null}
+              ))}
+            </ScrollView>
           </View>
         ) : null}
         {chatInfoOpen ? (
@@ -4297,9 +4322,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           scrollEventThrottle={16}
           onScroll={event => {
             const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            scrollOffset.current = contentOffset.y;
             setShowScrollToBottom(contentSize.height - contentOffset.y - layoutMeasurement.height > 160);
           }}
           onContentSizeChange={() => {
+            if (pendingScrollRestore.current !== null) {
+              const offset = pendingScrollRestore.current;
+              pendingScrollRestore.current = null;
+              requestAnimationFrame(() => messagesScrollRef.current?.scrollTo({ y: offset, animated: false }));
+              return;
+            }
             if (scrollToLatestAfterUpdate.current) {
               scrollToLatestAfterUpdate.current = false;
               messagesScrollRef.current?.scrollToEnd({ animated: true });
@@ -4405,12 +4437,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         </KeyboardChatScrollView>
         {showScrollToBottom ? (
           <Pressable
-            style={[styles.chatHeaderTool, { position: 'absolute', right: 18, bottom: 116, zIndex: 30 }]}
+            style={{ position: 'absolute', right: 18, bottom: 184, zIndex: 30, width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 8 }}
             onPress={() => messagesScrollRef.current?.scrollToEnd({ animated: true })}
             accessibilityRole="button"
             accessibilityLabel="Перейти к последнему сообщению"
           >
-            <Text style={styles.chatHeaderAction}>↓</Text>
+            <Text style={{ color: colors.accent, fontSize: 27, fontWeight: '800', lineHeight: 30 }}>↓</Text>
           </Pressable>
         ) : null}
         <KeyboardStickyView offset={{ opened: Math.max(0, insets.bottom - 4) }}>
@@ -4472,45 +4504,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
+          <Pressable style={[styles.formatButton, attachmentMenuOpen ? styles.chatHeaderToolActive : null]} onPress={() => setAttachmentMenuOpen(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Дополнительные действия и вложения">
+            <Text style={{ color: colors.accent, fontSize: 20, fontWeight: '800' }}>📎</Text>
+          </Pressable>
         </ScrollView>
-        {!keyboardVisible ? <ScrollView
-          horizontal
-          style={styles.composerTools}
-          contentContainerStyle={styles.composerToolsContent}
-          keyboardShouldPersistTaps="always"
-          showsHorizontalScrollIndicator={false}
-        >
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
-          <Pressable
-            style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
-            onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Срок жизни сообщения"
-          >
-            <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
-            onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Вложение для однократного просмотра"
-          >
-            <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.attachButton}
-            onPress={() => { void handleOpenVideoNoteCamera(); setViewOnceAttachments(false); setVideoNoteMode(false); }}
-            disabled={busy || Boolean(editingMessage) || rotationRequired}
-            accessibilityRole="button"
-            accessibilityLabel="Записать видеосообщение"
-          >
-            <Text style={styles.attachButtonText}>◉</Text>
-          </Pressable>
-        </ScrollView> : null}
         <View style={styles.composerInputRow}>
           <IconButton
             icon={() => <Text style={styles.attachButtonText}>😀</Text>}
@@ -4528,7 +4525,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               }
               setEmojiCategory('Часто');
             }}
-            disabled={busy || Boolean(editingMessage)}
+            disabled={busy}
             accessibilityLabel="Открыть панель эмодзи"
           />
           <TextInput
@@ -4536,8 +4533,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             value={draft}
             selection={draftSelection}
             onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
-            onFocus={() => { setKeyboardVisible(true); setEmojiPickerOpen(false); }}
-            onBlur={() => setKeyboardVisible(false)}
+            onFocus={() => setEmojiPickerOpen(false)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
@@ -4554,15 +4550,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             returnKeyType="default"
             accessibilityLabel="Текст сообщения"
           />
-          <Pressable
-            style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]}
-            onPress={() => { void handleVoiceRecording(); }}
-            disabled={busy || Boolean(editingMessage) || rotationRequired}
-            accessibilityRole="button"
-            accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}
-          >
-            <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
-          </Pressable>
+          {(recorderState.isRecording || voiceRecordingActive) ? (
+            <Pressable
+              style={[styles.attachButton, styles.folderChipActive]}
+              onPress={() => { void handleVoiceRecording(); }}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Завершить и отправить голосовое сообщение"
+            >
+              <Text style={styles.attachButtonText}>■ {Math.floor(recorderState.durationMillis / 1000)}с</Text>
+            </Pressable>
+          ) : null}
           <IconButton
             icon={() => <Text style={styles.sendButtonText}>➤</Text>}
             size={24}
@@ -4575,6 +4573,36 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           />
         </View>
         </View>
+        <Modal transparent animationType="slide" visible={attachmentMenuOpen} onRequestClose={() => setAttachmentMenuOpen(false)}>
+          <View style={styles.messageMenuBackdrop}>
+            <Pressable style={{ flex: 1 }} onPress={() => setAttachmentMenuOpen(false)} />
+            <View style={styles.messageActionSheet}>
+              <Text style={styles.messageActionTitle}>ВЛОЖЕНИЯ И ДОПОЛНИТЕЛЬНО</Text>
+              <Pressable style={styles.messageActionItem} disabled={busy || recorderState.isRecording || voiceRecordingActive} onPress={() => { setAttachmentMenuOpen(false); void handlePickAttachment(); }}>
+                <Text style={styles.messageActionIcon}>＋</Text><Text style={styles.messageActionText}>Фото, видео и файлы</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage) || rotationRequired} onPress={() => { setAttachmentMenuOpen(false); void handleVoiceRecording(); }}>
+                <Text style={styles.messageActionIcon}>🎙</Text><Text style={styles.messageActionText}>Записать голосовое сообщение</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage) || rotationRequired} onPress={() => { setAttachmentMenuOpen(false); setViewOnceAttachments(false); setVideoNoteMode(false); void handleOpenVideoNoteCamera(); }}>
+                <Text style={styles.messageActionIcon}>◉</Text><Text style={styles.messageActionText}>Записать видеосообщение</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy} onPress={() => { setAttachmentMenuOpen(false); setPollComposer(value => !value); }}>
+                <Text style={styles.messageActionIcon}>▤</Text><Text style={styles.messageActionText}>Создать опрос</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || recorderState.isRecording || voiceRecordingActive} onPress={() => { setAttachmentMenuOpen(false); setSchedulePanelOpen(value => !value); }}>
+                <Text style={styles.messageActionIcon}>◷</Text><Text style={styles.messageActionText}>Отложенная отправка</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage)} onPress={() => { setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0); }}>
+                <Text style={styles.messageActionIcon}>∞</Text><Text style={styles.messageActionText}>Срок жизни: {messageExpiry === 0 ? 'без ограничения' : messageExpiry === 60 ? '1 минута' : messageExpiry === 3600 ? '1 час' : messageExpiry === 86400 ? '1 день' : '7 дней'}</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage)} onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}>
+                <Text style={styles.messageActionIcon}>1×</Text><Text style={styles.messageActionText}>{viewOnceAttachments ? 'Однократный просмотр: включён' : 'Однократный просмотр: выключен'}</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionCancel} onPress={() => setAttachmentMenuOpen(false)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
+            </View>
+          </View>
+        </Modal>
         <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
             <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
