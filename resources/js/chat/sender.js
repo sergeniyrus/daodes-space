@@ -17,6 +17,11 @@ export class MessageSender {
         const text = input.value.trim();
         if (!text) return;
 
+        // Snapshot edit identity before clearing the composer or dispatching input.
+        // All subsequent request/DOM operations must use this immutable id.
+        const editingMessageId = this.ui.editingMessageId;
+        const isEditing = editingMessageId !== null && editingMessageId !== undefined && String(editingMessageId) !== '';
+
         this.isSending = true;
         const finishComposerLoading = window.beginChatComposerLoading?.();
         if (typeof finishComposerLoading !== 'function') {
@@ -48,11 +53,9 @@ export class MessageSender {
         const nonceB64 = u8ToB64(nonce);
         const encrypted = nacl.secretbox(bytes, nonce, this.crypto.chatKey);
 
-        const isEditing = !!this.ui.editingMessageId;
-
         try {
             const url = isEditing
-                ? `/messages/${this.ui.editingMessageId}`
+                ? `/messages/${editingMessageId}`
                 : this.config.sendUrl;
 
             const method = isEditing ? 'PATCH' : 'POST';
@@ -115,7 +118,7 @@ export class MessageSender {
             }
 
             if (isEditing) {
-                this.commitEdit(data, nonceB64, encrypted, text, editingAttachmentPayload, this.ui.editingMessageType || 'text');
+                this.commitEdit(data, nonceB64, encrypted, text, editingAttachmentPayload, this.ui.editingMessageType || 'text', editingMessageId);
             }
             // Для новых сообщений ничего не делаем — poller подхватит через 3 секунды
 
@@ -188,8 +191,8 @@ export class MessageSender {
         }
     }
 
-    commitEdit(data, nonceB64, encrypted, text, attachmentPayload = null, messageType = 'text') {
-        const messageId = this.ui.editingMessageId;
+    commitEdit(data, nonceB64, encrypted, text, attachmentPayload = null, messageType = 'text', editingMessageId = this.ui.editingMessageId) {
+        const messageId = editingMessageId;
         const msgEl = document.querySelector(`.message[data-id="${messageId}"]`);
         if (!msgEl) return;
 
