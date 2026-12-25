@@ -18,6 +18,7 @@ class MessengerSyncEventWriter
         'chat.member_changed' => ['action', 'role'],
         'chat.topic_changed' => ['action'],
         'chat.key_epoch_changed' => ['current_epoch', 'rotation_required'],
+        'poll.changed' => ['action'],
     ];
 
     public function record(
