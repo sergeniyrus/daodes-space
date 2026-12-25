@@ -187,8 +187,6 @@ export const createStyles = (colors: ThemeColors, preferences: ThemePreferences)
   reactionText: { color: colors.text, fontSize: 10 * textScale },
   replyBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceRaised, borderColor: colors.accent, borderLeftWidth: 3, borderWidth: 1, borderRadius: 14, padding: 11, marginBottom: 9, gap: 9 },
   composer: { flexDirection: 'column', flexShrink: 0, gap: 5, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, borderTopColor: colors.borderStrong, borderTopWidth: 1, backgroundColor: colors.surface },
-  composerTools: { flexGrow: 0, flexShrink: 0, maxHeight: 44 },
-  composerToolsContent: { flexDirection: 'row', alignItems: 'center', gap: DES_SPACING.sm, paddingHorizontal: 2 },
   composerInputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, width: '100%', paddingTop: 2 },
   attachButton: { width: 42, height: DES_LAYOUT.composerControl, flexShrink: 0, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   attachButtonText: { color: colors.accent, fontSize: 24 * textScale, fontWeight: '700' },
