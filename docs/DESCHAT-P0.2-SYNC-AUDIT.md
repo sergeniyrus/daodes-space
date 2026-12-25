@@ -145,7 +145,7 @@ Web should use the same event contract and cursor semantics, so a change made on
 
 ## Implementation status
 
-Backend journal, device-scoped sync endpoint, message lifecycle events, membership/topic/key-epoch events, membership history boundaries, and focused feature tests are in draft PR #212: https://github.com/sergeniyrus/daodes-space/pull/212. Android has now been connected to the cursor API on the same draft branch; Web integration and end-to-end offline/reconnect device testing remain open gates. The PR is not merged and has not been deployed. Retention/resync behavior and cryptographic device proof-of-possession remain follow-up security/reliability gates. Do not run production migrations or deploy this draft.
+Backend journal, device-scoped sync endpoint, message lifecycle events, membership/topic/key-epoch events, membership history boundaries, and focused feature tests are in draft PR #212: https://github.com/sergeniyrus/daodes-space/pull/212. Android and Web have now been connected to the cursor API on the same draft branch; end-to-end offline/reconnect device testing remains an open gate. The PR is not merged and has not been deployed. Retention/resync behavior and cryptographic device proof-of-possession remain follow-up security/reliability gates. Do not run production migrations or deploy this draft.
 
 
 ## Expanded route, device and mutation-path audit (2026-12-25)
@@ -251,3 +251,5 @@ Latest PR #212 head after web integration: `d14b43555ebe31ecb26906e5d6fd5862ec21
 
 
 Web bootstrap acknowledgement was tightened in commit `5543c88d7494b3798a481ff7d4b2158a3163e25c`: the browser now acknowledges the initial watermark only after its existing message-ID snapshot reconciliation succeeds. If the reconciliation request fails, the cursor remains uninitialized and the bootstrap is retried rather than silently skipping a deletion race.
+
+The backend feature suite also now covers an empty bootstrap (watermark 0 / null cursor) followed by the first future event, ensuring clients can persist an initialized-but-null cursor without skipping that event.
