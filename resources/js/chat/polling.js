@@ -253,6 +253,9 @@ export class MessagePoller {
 
         if (!storedState.initialized) {
             const bootstrap = await fetchPage(null, true);
+            // The Blade snapshot predates this client bootstrap. Reconcile deletions
+            // once before acknowledging the watermark, closing the first-load race.
+            await this.checkDeletedMessages();
             localStorage.setItem(storageKey, JSON.stringify({
                 initialized: true,
                 cursor: bootstrap.next_cursor ?? null,
