@@ -219,9 +219,11 @@ export class MessagePoller {
         if (!deviceId) return;
 
         const storageKey = `deschat.sync.v1.${this.config.userId}.${deviceId}.${this.config.chatId}`;
+        // Keep cursors tab-scoped: a shared localStorage cursor lets one tab advance
+        // past events before another tab has applied them to its own DOM.
         let storedState = { initialized: false, cursor: null };
         try {
-            const raw = localStorage.getItem(storageKey);
+            const raw = sessionStorage.getItem(storageKey);
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && parsed.initialized === true
@@ -257,7 +259,7 @@ export class MessagePoller {
             // once before acknowledging the watermark, closing the first-load race.
             const snapshotReconciled = await this.checkDeletedMessages();
             if (!snapshotReconciled) throw new Error('Initial message snapshot could not be reconciled; bootstrap cursor was not acknowledged.');
-            localStorage.setItem(storageKey, JSON.stringify({
+            sessionStorage.setItem(storageKey, JSON.stringify({
                 initialized: true,
                 cursor: bootstrap.next_cursor ?? null,
             }));
@@ -295,7 +297,7 @@ export class MessagePoller {
         }
 
         // Persist only after applying tombstones to the rendered conversation.
-        localStorage.setItem(storageKey, JSON.stringify({
+        sessionStorage.setItem(storageKey, JSON.stringify({
             initialized: true,
             cursor: nextCursor,
         }));
