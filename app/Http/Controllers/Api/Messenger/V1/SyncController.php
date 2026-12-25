@@ -70,6 +70,14 @@ class SyncController extends Controller
                 (int) $chat->id
             );
 
+            if ($after < 0) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'cursor_unreadable',
+                    'server_watermark' => (int) $chatRow->messenger_sync_sequence,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+
             $watermark = (int) $chatRow->messenger_sync_sequence;
             $joinedSequence = (int) ($membership->sync_joined_sequence ?? 0);
             if ($joinedSequence > $watermark) {
@@ -168,7 +176,9 @@ class SyncController extends Controller
         try {
             $payload = json_decode(Crypt::decryptString($cursor), true, 16, JSON_THROW_ON_ERROR);
         } catch (Throwable) {
-            abort(422, 'Некорректный курсор синхронизации.');
+            // APP_KEY rotation or an older restored key makes the opaque cursor
+            // unreadable. The caller must rebuild its snapshot, not retry forever.
+            return -1;
         }
 
         abort_unless(
