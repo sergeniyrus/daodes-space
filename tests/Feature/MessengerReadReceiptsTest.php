@@ -46,6 +46,18 @@ class MessengerReadReceiptsTest extends TestCase
             'ipfs_cid' => 'bafy-second-message',
         ]);
 
+        foreach ([$first, $second] as $message) {
+            DB::table('notifications')->insert([
+                'user_id' => $reader->id,
+                'message_id' => $message->id,
+                'is_read' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->assertSame(2, $chat->unreadMessagesCount($reader->id));
+
         $this->actingAs($reader)
             ->postJson("/chats/{$chat->id}/read", ['message_id' => $second->id])
             ->assertOk()
@@ -59,6 +71,17 @@ class MessengerReadReceiptsTest extends TestCase
             'message_id' => $second->id,
             'user_id' => $reader->id,
         ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $reader->id,
+            'message_id' => $first->id,
+            'is_read' => true,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $reader->id,
+            'message_id' => $second->id,
+            'is_read' => true,
+        ]);
+        $this->assertSame(0, $chat->fresh()->unreadMessagesCount($reader->id));
 
         $this->actingAs($sender)
             ->postJson("/chats/{$chat->id}/read-receipts", [
