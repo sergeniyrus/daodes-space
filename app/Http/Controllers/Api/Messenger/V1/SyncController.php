@@ -25,7 +25,7 @@ class SyncController extends Controller
             $chatRow = DB::table('chats')
                 ->where('id', $chat->id)
                 ->lockForUpdate()
-                ->first(['id']);
+                ->first(['id', 'messenger_sync_sequence']);
             abort_unless($chatRow, 404, 'Чат не найден.');
 
         $userId = (int) $request->user()->id;
@@ -56,9 +56,7 @@ class SyncController extends Controller
         );
 
         $limit = (int) ($validated['limit'] ?? 100);
-        $watermark = (int) MessengerSyncEvent::query()
-            ->where('chat_id', $chat->id)
-            ->max('sequence');
+        $watermark = (int) $chatRow->messenger_sync_sequence;
 
         $rows = MessengerSyncEvent::query()
             ->where('chat_id', $chat->id)
