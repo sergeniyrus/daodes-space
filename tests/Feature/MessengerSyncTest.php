@@ -371,6 +371,12 @@ class MessengerSyncTest extends TestCase
             'ipfs_cid' => 'bafy-sync-targeted-reaction',
         ]);
 
+        \Illuminate\Support\Facades\Cache::put(
+            "ipfs:message:{$message->ipfs_cid}",
+            'nonce|encrypted-payload',
+            now()->addDay(),
+        );
+
         $this->withToken($this->messengerToken($reactor))
             ->postJson("/api/messenger/v1/messages/{$message->id}/reactions", [
                 'reaction' => '👍',
