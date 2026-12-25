@@ -2032,6 +2032,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   const insertComposerEmoji = (emoji: string) => {
+    // Capture the current viewport before closing the picker and reopening the
+    // keyboard; Android reports transient scroll offsets during that transition.
+    pendingScrollRestore.current = scrollOffset.current;
     const start = Math.max(0, Math.min(draftSelection.start, draft.length));
     const end = Math.max(start, Math.min(draftSelection.end, draft.length));
     const nextDraft = draft.slice(0, start) + emoji + draft.slice(end);
@@ -4550,6 +4553,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             containerColor={colors.surface}
             style={styles.attachButton}
             onPress={() => {
+              // Save the viewport before keyboard/picker layout changes.
+              pendingScrollRestore.current = scrollOffset.current;
               if (emojiPickerOpen) {
                 setEmojiPickerOpen(false);
                 requestAnimationFrame(() => composerInputRef.current?.focus());
