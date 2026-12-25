@@ -14,7 +14,7 @@ type MessengerPushData = {
   [LOCAL_NOTIFICATION_MARKER]?: boolean;
 };
 
-let foregroundMessageSubscription: Notifications.EventSubscription | null = null;
+let foregroundMessageSubscription: ReturnType<typeof Notifications.addNotificationReceivedListener> | null = null;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
