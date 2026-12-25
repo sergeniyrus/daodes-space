@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('chats', function (Blueprint $table) {
+            $table->unsignedBigInteger('messenger_sync_sequence')->default(0);
+        });
+
         Schema::create('messenger_sync_events', function (Blueprint $table) {
             $table->id();
             $table->foreignId('chat_id')->constrained()->cascadeOnDelete();
@@ -26,5 +30,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('messenger_sync_events');
+
+        Schema::table('chats', function (Blueprint $table) {
+            $table->dropColumn('messenger_sync_sequence');
+        });
     }
 };
