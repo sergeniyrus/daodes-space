@@ -236,3 +236,15 @@ PR #212 now also contains the first Android consumer of the durable sync API. La
 CI caught a missing `return false` in the Seed-unlock branch after `openConversation()` was changed to return a success flag. That was fixed in commit `5eca395c41c0da52574facc4efd40fc5873afd6a`. On that commit, TypeScript checks, Seed v2 crypto tests, Expo config/version/dependency diagnostics and DAODES Mobile API checks passed. A further correctness fix in `62b99324eaa1978c87a335a8f095c432675b259f` persists the initialized/null-cursor state; its full CI is pending.
 
 This is not yet a release candidate. Web does not consume the journal yet; background/terminated push still needs to trigger authenticated sync on app resume; poll results and other shared state not represented in the current event allowlist need a separate coverage decision. No production migration, deployment, or local A-PRO APK build has been performed.
+
+
+## Web journal integration update (2026-12-25)
+
+PR #212 now includes the browser consumer as well:
+
+- Added authenticated web-session route `GET /chats/{chat}/sync`, reusing the same controller, device ownership/revocation checks, membership boundary, cursor format and rate limit as the Messenger API route.
+- The web page passes its existing registered-device resolver into `MessagePoller`; the poller sends the device UUID header and persists the opaque cursor in localStorage under a user/device/chat-specific key.
+- First page load bootstraps the cursor before normal message reconciliation. Subsequent loads drain bounded event pages, apply message deletion tombstones to the DOM, then persist the new cursor.
+- Key epoch, membership and topic events trigger a page reload after cursor persistence, so the existing key bootstrap and chat metadata loading paths run again. Ordinary message create/edit/reaction updates continue through the existing delta poller.
+
+Latest PR #212 head after web integration: `d14b43555ebe31ecb26906e5d6fd5862ec21c287`. CI for this head has been queued/in progress and is not yet confirmed. Browser session/device runtime testing, app background/resume testing, retention/resync, and proof-of-possession remain outstanding. No production migration or deployment has been run.
