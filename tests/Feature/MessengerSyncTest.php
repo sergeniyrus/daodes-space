@@ -194,6 +194,16 @@ class MessengerSyncTest extends TestCase
             ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
             ->getJson("/api/messenger/v1/conversations/{$otherChat->id}/sync?cursor=" . urlencode($cursor))
             ->assertForbidden();
+
+        DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $deviceUuid)
+            ->update(['revoked_at' => now()]);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($cursor))
+            ->assertForbidden();
     }
 
     public function test_message_delete_reaction_and_read_mutations_append_durable_events(): void
