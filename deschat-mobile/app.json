@@ -2,14 +2,15 @@
   "expo": {
     "name": "DAODES DESChat",
     "slug": "daodes-chat",
-    "version": "1.0.3",
+    "version": "1.0.16",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "daodeschat",
     "icon": "./assets/DESChat-logo.png",
     "android": {
       "package": "space.daodes.chat",
-      "versionCode": 3,
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 16,
       "adaptiveIcon": {
         "foregroundImage": "./assets/DESChat-logo.png",
         "backgroundColor": "#10131C"
@@ -21,8 +22,10 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
-      ]
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-secure-store",
@@ -30,14 +33,17 @@
         "expo-camera",
         {
           "cameraPermission": "Разрешите DAODES DESChat сканировать QR-коды для подтверждения входа.",
-          "barcodeScannerEnabled": true
+          "barcodeScannerEnabled": true,
+          "microphonePermission": "Разрешите DAODES DESChat записывать видеоистории и видеосообщения со звуком.",
+          "recordAudioAndroid": true
         }
       ],
       [
         "expo-audio",
         {
           "microphonePermission": "Разрешите DAODES DESChat записывать и отправлять зашифрованные голосовые сообщения.",
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": false,
+          "recordAudioAndroid": true
         }
       ],
       [
@@ -66,6 +72,13 @@
           "ios": {
             "deploymentTarget": "16.4"
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "messages",
+          "color": "#5B8CFF"
         }
       ]
     ],

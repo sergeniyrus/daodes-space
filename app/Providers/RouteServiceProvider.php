@@ -29,7 +29,9 @@ class RouteServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip());
         });
 
-        // Keep explicit voice transcription independent from chat polling limits.
+        // Voice transcription is a long-running, explicit user action. Keep it
+        // on its own bucket so chat polling and message synchronization cannot
+        // consume the general API allowance and block speech recognition.
         RateLimiter::for('transcription', function (Request $request) {
             return Limit::perMinute(20)
                 ->by($request->user()?->id ?: $request->ip());

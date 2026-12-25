@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use App\Jobs\SendMessengerMessagePush;
 use App\Services\TelegramNotifier;
 use App\Services\IPFSService;
 
@@ -642,6 +643,17 @@ class MessageController extends Controller
                         'error' => $unreadBroadcastException->getMessage(),
                     ]);
                 }
+            }
+
+            // Queue an opaque data-only wake-up after the message transaction has committed.
+            // Muted users and the sender are already excluded from recipientIds above.
+            if ($recipientIds->isNotEmpty()) {
+                SendMessengerMessagePush::dispatch(
+                    (int) $chat->id,
+                    (int) $message->id,
+                    (int) $message->sender_id,
+                    $recipientIds->map(fn ($id) => (int) $id)->values()->all(),
+                )->afterCommit();
             }
 
             // Telegram-уведомления
