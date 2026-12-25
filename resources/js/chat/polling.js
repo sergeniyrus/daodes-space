@@ -28,6 +28,7 @@ export class MessagePoller {
         this.activityNotification = null;
         this.seenActivityKeys = new Set();
         this.scrollButton = document.getElementById('chatScrollToBottom');
+        this.lastReadReceiptsRefreshAt = 0;
 
         window.__chatPoller = this;
     }
@@ -678,6 +679,12 @@ export class MessagePoller {
     }
 
     async refreshReadReceipts() {
+        // Read receipts are not realtime-critical. Avoid POSTing on every message
+        // poll: the route is rate-limited per account across all open chat tabs.
+        const now = Date.now();
+        if (now - this.lastReadReceiptsRefreshAt < 30000) return;
+        this.lastReadReceiptsRefreshAt = now;
+
         const messageIds = Array.from(document.querySelectorAll('.message.sent[data-id]'))
             .map(element => Number(element.dataset.id))
             .filter(id => Number.isInteger(id) && id > 0)
@@ -881,7 +888,7 @@ export class MessagePoller {
     startPolling(interval = 3000) {
         if (this.pollingInterval) return;
         this.load();
-        this.setPollingInterval(interval);
+        this.setPollingInterval(Math.max(10000, Number(interval) || 10000));
         this.checkDeletedMessages();
         this.deletedCheckInterval = setInterval(() => this.checkDeletedMessages(), 30000);
     }
