@@ -274,6 +274,11 @@ export class MessagePoller {
 
         for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
             const page = await fetchPage(requestCursor);
+            if (page.status === 'resync_required') {
+                sessionStorage.removeItem(storageKey);
+                window.location.reload();
+                return true;
+            }
             events.push(...(Array.isArray(page.events) ? page.events : []));
             if (page.next_cursor) nextCursor = page.next_cursor;
             if (!page.has_more) {
