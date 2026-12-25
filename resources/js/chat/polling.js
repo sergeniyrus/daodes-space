@@ -307,7 +307,8 @@ export class MessagePoller {
             || event.event_type === 'chat.member_changed'
             || event.event_type === 'chat.topic_changed'
             || event.event_type === 'poll.changed'
-            || event.event_type === 'message.pin_changed',
+            || event.event_type === 'message.pin_changed'
+            || event.event_type === 'message.deleted',
         )) {
             window.dispatchEvent(new CustomEvent('deschat:sync-state-changed', {
                 detail: { chatId: this.config.chatId },
