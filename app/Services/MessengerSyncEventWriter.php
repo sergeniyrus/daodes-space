@@ -15,6 +15,9 @@ class MessengerSyncEventWriter
         'message.deleted' => ['topic_id'],
         'message.reaction_changed' => ['reaction', 'active'],
         'message.read_through' => ['topic_id', 'read_through'],
+        'chat.member_changed' => ['action', 'role'],
+        'chat.topic_changed' => ['action'],
+        'chat.key_epoch_changed' => ['current_epoch', 'rotation_required'],
     ];
 
     public function record(
