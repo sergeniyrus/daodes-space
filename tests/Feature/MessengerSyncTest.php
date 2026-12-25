@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Chat;
+use App\Models\User;
+use App\Services\MessengerSyncEventWriter;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class MessengerSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->name = 'deschat_sync_test_' . bin2hex(random_bytes(8));
+        $user->password = 'correct-test-password';
+        $user->keyword = 'synthetic-deschat-sync-test';
+        $user->save();
+
+        return $user;
+    }
+
+    private function createDevice(User $user, ?string $uuid = null): string
+    {
+        $uuid ??= (string) Str::uuid();
+
+        DB::table('chat_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $uuid,
+            'device_name' => 'DESChat sync test device',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $uuid;
+    }
+
+    private function createChat(User $owner): Chat
+    {
+        $chat = Chat::create([
+            'name' => 'DESChat sync test',
+            'type' => 'group',
+            'initiator_id' => $owner->id,
+        ]);
+
+        $chat->users()->attach($owner->id, [
+            'role' => 'owner',
+            'joined_at' => now(),
+        ]);
+
+        return $chat;
+    }
+
+    private function messengerToken(User $user): string
+    {
+        return $user->createToken('DESChat sync test', ['messenger:access'])->plainTextToken;
+    }
+
+    public function test_sync_pages_are_ordered_and_resume_from_device_bound_encrypted_cursor(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            $writer = app(MessengerSyncEventWriter::class);
+            $writer->record($chat->id, 'message.created', $user->id, 101, [
+                'topic_id' => null,
+                'message_type' => 'text',
+                'key_epoch' => 1,
+            ]);
+            $writer->record($chat->id, 'message.edited', $user->id, 101, [
+                'topic_id' => null,
+                'key_epoch' => 1,
+            ]);
+            $writer->record($chat->id, 'message.deleted', $user->id, 101, [
+                'topic_id' => null,
+            ]);
+        });
+
+        $token = $this->messengerToken($user);
+        $first = $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?limit=2")
+            ->assertOk()
+            ->assertJsonPath('events.0.sequence', 1)
+            ->assertJsonPath('events.0.event_type', 'message.created')
+            ->assertJsonPath('events.1.sequence', 2)
+            ->assertJsonPath('has_more', true)
+            ->assertJsonPath('server_watermark', 3);
+
+        $cursor = $first->json('next_cursor');
+        $this->assertNotEmpty($cursor);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?limit=2&cursor=" . urlencode($cursor))
+            ->assertOk()
+            ->assertJsonPath('events.0.sequence', 3)
+            ->assertJsonPath('events.0.event_type', 'message.deleted')
+            ->assertJsonPath('has_more', false);
+    }
+
+    public function test_sync_requires_a_registered_active_device_owned_by_the_token_user(): void
+    {
+        $user = $this->createUser();
+        $other = $this->createUser();
+        $chat = $this->createChat($user);
+        $foreignDeviceUuid = $this->createDevice($other);
+        $revokedDeviceUuid = $this->createDevice($user);
+        DB::table('chat_devices')
+            ->where('device_uuid', $revokedDeviceUuid)
+            ->update(['revoked_at' => now()]);
+
+        $token = $this->messengerToken($user);
+
+        $this->withToken($token)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $foreignDeviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $revokedDeviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertForbidden();
+    }
+
+    public function test_sync_hides_chats_from_non_members(): void
+    {
+        $owner = $this->createUser();
+        $outsider = $this->createUser();
+        $chat = $this->createChat($owner);
+        $deviceUuid = $this->createDevice($outsider);
+
+        $this->withToken($this->messengerToken($outsider))
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertNotFound();
+    }
+
+    public function test_sync_cursor_cannot_be_replayed_for_another_device_or_chat(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $otherChat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $secondDeviceUuid = $this->createDevice($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.deleted',
+                $user->id,
+                99,
+                ['topic_id' => null]
+            );
+        });
+
+        $token = $this->messengerToken($user);
+        $first = $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk();
+
+        $cursor = $first->json('next_cursor');
+        $this->assertNotEmpty($cursor);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $secondDeviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($cursor))
+            ->assertForbidden();
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$otherChat->id}/sync?cursor=" . urlencode($cursor))
+            ->assertForbidden();
+    }
+
+    public function test_event_writer_requires_a_transaction_and_rejects_unapproved_metadata(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $writer = app(MessengerSyncEventWriter::class);
+
+        try {
+            $writer->record($chat->id, 'message.deleted', $user->id, 1, ['topic_id' => null]);
+            $this->fail('Writing a sync event outside a transaction should fail.');
+        } catch (\LogicException) {
+            $this->assertDatabaseCount('messenger_sync_events', 0);
+        }
+
+        try {
+            DB::transaction(function () use ($writer, $chat, $user) {
+                $writer->record($chat->id, 'message.deleted', $user->id, 1, [
+                    'ipfs_cid' => 'must-not-be-recorded',
+                ]);
+            });
+            $this->fail('Unapproved event metadata should fail.');
+        } catch (\InvalidArgumentException) {
+            $this->assertDatabaseCount('messenger_sync_events', 0);
+        }
+    }
+}
