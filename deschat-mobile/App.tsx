@@ -152,6 +152,7 @@ import {
   type MessengerMeeting,
   type ModerationReport,
   type PollResults,
+  type PinnedMessage,
   type ScheduledMessage,
 } from './src/api';
 import {
@@ -336,6 +337,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
+  const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
+  const messagePositions = useRef<Map<number, number>>(new Map());
   const [pollComposer, setPollComposer] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
@@ -934,6 +938,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       await refreshScheduledMessages(conversation.id, token, keys);
       await refreshMeetings(conversation.id, token, keys, epoch);
       const pinned = await getPinnedMessages(token, conversation.id);
+      setPinnedMessages(pinned);
+      setPinnedPanelOpen(false);
+      messagePositions.current.clear();
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
       const lastMessageId = encryptedMessages.at(-1)?.id;
@@ -1092,6 +1099,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
       if (syncEvents.some(event => event.event_type === 'message.pin_changed')) {
         const pinned = await getPinnedMessages(token, selectedConversation.id);
+        setPinnedMessages(pinned);
         setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
         setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
       }
@@ -1601,6 +1609,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     try {
       await deleteMessage(token, message.id);
       setMessages(previous => previous.filter(item => item.id !== message.id));
+      setPinnedMessages(previous => previous.filter(item => item.message_id !== message.id));
       setPinnedMessageIds(previous => {
         const updated = new Set(previous);
         updated.delete(message.id);
@@ -1628,6 +1637,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         else updated.add(messageId);
         return updated;
       });
+      const pinned = await getPinnedMessages(token, selectedConversation.id);
+      setPinnedMessages(pinned);
+      setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
+      setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
+      /* Keep the server's permission state authoritative after pin mutations. */
       setCanUnpinMessageIds(previous => {
         const updated = new Set(previous);
         if (currentlyPinned) updated.delete(messageId);
@@ -1750,6 +1764,46 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleJumpToPinnedMessage = async (pinned: PinnedMessage) => {
+    if (!token || !selectedConversation) return;
+    setPinnedPanelOpen(false);
+    setError('');
+
+    let loaded = messages;
+    if (!loaded.some(message => message.id === pinned.message_id)) {
+      setBusy(true);
+      try {
+        let beforeId = loaded.length ? loaded[0].id : undefined;
+        let pages = 0;
+        while (beforeId && pinned.message_id < beforeId && pages < 40) {
+          const older = await getMessages(token, selectedConversation.id, beforeId);
+          if (!older.length) break;
+          const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+          loaded = mergeMessagesPreservingHistory(loaded, decoded);
+          const nextBeforeId = Math.min(...older.map(message => message.id));
+          if (older.length < 50 || !nextBeforeId || nextBeforeId >= beforeId) break;
+          beforeId = nextBeforeId;
+          pages += 1;
+        }
+        setMessages(loaded);
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть закреплённое сообщение.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const offset = messagePositions.current.get(pinned.message_id);
+      if (offset !== undefined) {
+        messagesScrollRef.current?.scrollTo({ y: Math.max(0, offset - 24), animated: true });
+      } else {
+        setNotice('Сообщение закреплено, но не удалось определить его позицию в истории.');
+      }
+    }));
   };
 
   const handleToggleReaction = async (messageId: number, reaction: string) => {
@@ -4088,6 +4142,22 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <Pressable style={styles.chatHeaderTool} onPress={refreshMessages}><Text style={styles.chatHeaderAction}>↻</Text></Pressable>
           </ScrollView>
         </View>
+        {pinnedMessages.length ? (
+          <View style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Pressable onPress={() => setPinnedPanelOpen(value => !value)} accessibilityRole="button" accessibilityLabel="Показать закреплённые сообщения">
+              <Text style={styles.backText}>📌 Закреплено: {pinnedMessages.length} {pinnedPanelOpen ? '⌃' : '⌄'}</Text>
+            </Pressable>
+            {pinnedPanelOpen ? pinnedMessages.map(item => (
+              <Pressable key={item.message_id} style={styles.contactRow} onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy}>
+                <View style={styles.conversationCopy}>
+                  <Text style={styles.conversationName}>Сообщение #{item.message_id}</Text>
+                  <Text style={styles.muted}>{item.sender_name} · {new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
+                </View>
+                <Text style={styles.backText}>Перейти ›</Text>
+              </Pressable>
+            )) : null}
+          </View>
+        ) : null}
         {chatInfoOpen ? (
           <View style={styles.meetingPanel}>
             <Text style={styles.eyebrow}>УЧАСТНИКИ И НАСТРОЙКИ</Text>
@@ -4258,7 +4328,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             </Pressable>
           ) : null}
           {visibleMessages.map(message => (
-            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => setMessageMenuFor(message)}>
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLayout={event => messagePositions.current.set(message.id, event.nativeEvent.layout.y)} onLongPress={() => setMessageMenuFor(message)}>
               {message.reply_to_message_id ? (() => {
                 const parent = messages.find(item => item.id === message.reply_to_message_id);
                 return (
