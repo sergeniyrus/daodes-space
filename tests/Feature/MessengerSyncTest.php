@@ -359,6 +359,70 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('events.1.metadata.action', 'unpinned');
     }
 
+    public function test_changed_message_ids_refresh_reactions_on_messages_from_other_members(): void
+    {
+        $owner = $this->createUser();
+        $reactor = $this->createUser();
+        $chat = $this->createChat($owner);
+        $chat->users()->attach($reactor->id, ['role' => 'member', 'joined_at' => now()]);
+        $message = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $owner->id,
+            'ipfs_cid' => 'bafy-sync-targeted-reaction',
+        ]);
+
+        $this->withToken($this->messengerToken($reactor))
+            ->postJson("/api/messenger/v1/messages/{$message->id}/reactions", [
+                'reaction' => '👍',
+            ])
+            ->assertOk()
+            ->assertJsonPath('active', true);
+
+        $this->withToken($this->messengerToken($owner))
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/messages?changed_ids%5B%5D={$message->id}")
+            ->assertOk()
+            ->assertJsonPath('0.id', $message->id)
+            ->assertJsonPath('0.reactions.0.user_id', $reactor->id)
+            ->assertJsonPath('0.reactions.0.reaction', '👍');
+    }
+
+    public function test_sync_requests_full_resync_when_cursor_is_ahead_of_restored_server_watermark(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.deleted',
+                $user->id,
+                404,
+                ['topic_id' => null],
+            );
+        });
+
+        $first = $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk();
+        $cursor = $first->json('next_cursor');
+        $this->assertNotEmpty($cursor);
+
+        // Simulate restoring an older consistent DB backup.
+        DB::table('messenger_sync_events')->where('chat_id', $chat->id)->delete();
+        DB::table('chats')->where('id', $chat->id)->update(['messenger_sync_sequence' => 0]);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($cursor))
+            ->assertOk()
+            ->assertJsonPath('status', 'resync_required')
+            ->assertJsonPath('reason', 'cursor_ahead_of_server')
+            ->assertJsonPath('server_watermark', 0);
+    }
+
     public function test_event_writer_rejects_unapproved_metadata_and_rolls_back_with_mutation(): void
     {
         $user = $this->createUser();
