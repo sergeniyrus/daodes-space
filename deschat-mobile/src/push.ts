@@ -4,13 +4,17 @@ import { Platform } from 'react-native';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
+const LOCAL_NOTIFICATION_MARKER = '_deschat_local_notification';
 
 type MessengerPushData = {
   event?: string;
   chat_id?: string;
   message_id?: string;
   sender_id?: string;
+  [LOCAL_NOTIFICATION_MARKER]?: boolean;
 };
+
+let foregroundMessageSubscription: Notifications.EventSubscription | null = null;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -42,27 +46,60 @@ function readMessengerPushData(input: unknown): MessengerPushData | null {
   return envelope as MessengerPushData;
 }
 
+function isMessengerMessagePush(payload: MessengerPushData | null): payload is MessengerPushData {
+  return Boolean(
+    payload
+    && payload.event === 'message.created'
+    && payload.chat_id
+    && payload.message_id
+    && payload[LOCAL_NOTIFICATION_MARKER] !== true,
+  );
+}
+
+async function showMessengerMessageNotification(payload: MessengerPushData): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'DAODES DESChat',
+      body: 'Новое зашифрованное сообщение',
+      data: {
+        event: payload.event,
+        chat_id: payload.chat_id,
+        message_id: payload.message_id,
+        [LOCAL_NOTIFICATION_MARKER]: true,
+      },
+      sound: true,
+    },
+    trigger: null,
+  });
+}
+
+function registerForegroundMessageListener(): void {
+  if (foregroundMessageSubscription) return;
+
+  // FCM messages are data-only to preserve E2EE. Android does not render them
+  // as system notifications while the app is active, so create a local one.
+  foregroundMessageSubscription = Notifications.addNotificationReceivedListener(notification => {
+    const payload = readMessengerPushData(notification.request.content.data);
+    if (!isMessengerMessagePush(payload)) return;
+
+    void showMessengerMessageNotification(payload).catch(error => {
+      console.warn(
+        'DESChat foreground notification failed:',
+        error instanceof Error ? error.message : 'unknown error',
+      );
+    });
+  });
+}
+
 TaskManager.defineTask<Notifications.NotificationTaskPayload>(
   BACKGROUND_MESSAGE_TASK,
   async ({ data, error }) => {
     if (error || !data || typeof data !== 'object') return;
 
     const payload = readMessengerPushData(data);
-    if (!payload || payload.event !== 'message.created' || !payload.chat_id || !payload.message_id) return;
+    if (!isMessengerMessagePush(payload)) return;
 
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'DAODES DESChat',
-        body: 'Новое зашифрованное сообщение',
-        data: {
-          event: payload.event,
-          chat_id: payload.chat_id,
-          message_id: payload.message_id,
-        },
-        sound: true,
-      },
-      trigger: null,
-    });
+    await showMessengerMessageNotification(payload);
   },
 );
 
@@ -88,6 +125,7 @@ export async function getMessengerDevicePushToken(): Promise<string | null> {
     : await Notifications.requestPermissionsAsync();
   if (!permission.granted) return null;
 
+  registerForegroundMessageListener();
   await registerBackgroundMessageTask();
   const token = await Notifications.getDevicePushTokenAsync();
   return typeof token.data === 'string' ? token.data : null;
