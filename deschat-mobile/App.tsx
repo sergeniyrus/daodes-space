@@ -1107,6 +1107,22 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           : previous);
       }
 
+      const changedPollIds = [...new Set(syncEvents
+        .filter(event => event.event_type === 'poll.changed' && event.subject_id !== null)
+        .map(event => Number(event.subject_id))
+        .filter(id => Number.isInteger(id) && id > 0))];
+      if (changedPollIds.length) {
+        const pollEntries = await Promise.all(changedPollIds.map(async messageId => {
+          try { return [messageId, await getPollResults(token, messageId)] as const; }
+          catch { return null; }
+        }));
+        setPollResults(previous => {
+          const updated = new Map(previous);
+          pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
+          return updated;
+        });
+      }
+
       const syncSince = messageSyncAt.current;
       const requestStartedAt = new Date().toISOString();
       const lastLoadedId = messages.at(-1)?.id;
