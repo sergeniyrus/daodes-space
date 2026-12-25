@@ -1641,13 +1641,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setPinnedMessages(pinned);
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
-      /* Keep the server's permission state authoritative after pin mutations. */
-      setCanUnpinMessageIds(previous => {
-        const updated = new Set(previous);
-        if (currentlyPinned) updated.delete(messageId);
-        else updated.add(messageId);
-        return updated;
-      });
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить закрепление.');
     }
