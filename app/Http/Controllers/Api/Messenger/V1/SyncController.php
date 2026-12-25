@@ -136,6 +136,20 @@ class SyncController extends Controller
                     'created_at',
                 ]);
     
+            // Sequence gaps mean journal rows were lost/pruned or the database was
+            // restored inconsistently. A full snapshot is safer than silently skipping.
+            $expectedSequence = $after + 1;
+            foreach ($rows as $row) {
+                if ((int) $row->sequence !== $expectedSequence) {
+                    return response()->json([
+                        'status' => 'resync_required',
+                        'reason' => 'journal_gap',
+                        'server_watermark' => $watermark,
+                    ])->header('Cache-Control', 'private, no-store, max-age=0');
+                }
+                $expectedSequence++;
+            }
+
             $hasMore = $rows->count() > $limit;
             $events = $rows->take($limit)->values();
             $lastSequence = $events->isNotEmpty()
