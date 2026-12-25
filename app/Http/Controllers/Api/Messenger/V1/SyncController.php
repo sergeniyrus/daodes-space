@@ -54,12 +54,21 @@ class SyncController extends Controller
                 'Чат не найден.'
             );
 
+            $membership = DB::table('chat_user')
+                ->where('chat_id', $chat->id)
+                ->where('user_id', $userId)
+                ->first(['sync_joined_sequence']);
+            abort_unless($membership, 404, 'Чат не найден.');
+
         $after = $this->decodeCursor(
             $validated['cursor'] ?? null,
             $userId,
             $deviceUuid,
             (int) $chat->id
         );
+
+        // Clamp fresh and previously issued cursors to this membership's history boundary.
+        $after = max($after, (int) ($membership->sync_joined_sequence ?? 0));
 
         $limit = (int) ($validated['limit'] ?? 100);
         $watermark = (int) $chatRow->messenger_sync_sequence;
