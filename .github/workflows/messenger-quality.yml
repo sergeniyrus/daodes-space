@@ -73,6 +73,10 @@ jobs:
           php -l app/Http/Controllers/Api/Messenger/V1/ConversationController.php
           php -l app/Http/Controllers/Api/Messenger/V1/DeviceController.php
           php -l app/Http/Controllers/Api/Messenger/V1/PushDeviceController.php
+          php -l app/Http/Controllers/Api/Messenger/V1/SyncController.php
+          php -l app/Models/MessengerSyncEvent.php
+          php -l app/Services/MessengerSyncEventWriter.php
+          php -l database/migrations/2026_12_25_000002_create_messenger_sync_events_table.php
           php -l app/Jobs/SendMessengerMessagePush.php
           php -l app/Models/MessengerPushDevice.php
           php -l app/Services/FirebaseMessagingService.php
