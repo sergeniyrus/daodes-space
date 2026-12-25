@@ -279,8 +279,6 @@ export class MessagePoller {
         const events = [];
         let requestCursor = storedState.cursor;
         let nextCursor = storedState.cursor;
-        let completed = false;
-
         for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
             const page = await fetchPage(requestCursor);
             if (page.status === 'resync_required') {
@@ -290,17 +288,12 @@ export class MessagePoller {
             }
             events.push(...(Array.isArray(page.events) ? page.events : []));
             if (page.next_cursor) nextCursor = page.next_cursor;
-            if (!page.has_more) {
-                completed = true;
-                break;
-            }
+            if (!page.has_more) break;
             if (!page.next_cursor || page.next_cursor === requestCursor) {
                 throw new Error('Sync journal returned a non-advancing cursor.');
             }
             requestCursor = page.next_cursor;
         }
-
-        if (!completed) throw new Error('Sync journal page limit reached; cursor was not advanced.');
 
         const deletedIds = new Set(events
             .filter(event => event.event_type === 'message.deleted' && event.subject_id !== null)
