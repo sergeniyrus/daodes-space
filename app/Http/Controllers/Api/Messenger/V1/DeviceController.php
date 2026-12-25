@@ -349,6 +349,17 @@ class DeviceController extends Controller
                         'updated_at' => $now,
                     ]);
                 }
+
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $chatId,
+                    'chat.key_epoch_changed',
+                    $userId,
+                    null,
+                    [
+                        'current_epoch' => (int) ($epoch->current_epoch ?? 1),
+                        'rotation_required' => true,
+                    ]
+                );
             }
 
             DB::table('chat_devices')->where('id', $record->id)->update([

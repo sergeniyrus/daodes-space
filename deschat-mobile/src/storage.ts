@@ -67,3 +67,43 @@ export async function saveThemePreferences(preferences: ThemePreferences): Promi
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
   });
 }
+
+const SYNC_CURSOR_PREFIX = 'deschat.sync-cursor.v1';
+
+function syncCursorKey(userId: number, deviceId: string, chatId: number): string {
+  return `${SYNC_CURSOR_PREFIX}.${userId}.${deviceId}.${chatId}`;
+}
+
+export async function loadConversationSyncCursor(
+  userId: number,
+  deviceId: string,
+  chatId: number,
+): Promise<{ initialized: boolean; cursor: string | null }> {
+  const stored = await SecureStore.getItemAsync(syncCursorKey(userId, deviceId, chatId));
+  if (!stored) return { initialized: false, cursor: null };
+
+  try {
+    const parsed = JSON.parse(stored);
+    if (parsed && parsed.initialized === true
+      && (parsed.cursor === null || typeof parsed.cursor === 'string')) {
+      return { initialized: true, cursor: parsed.cursor };
+    }
+  } catch {
+    // Migrate a cursor written by an earlier client build.
+  }
+
+  return { initialized: true, cursor: stored };
+}
+
+export async function saveConversationSyncCursor(
+  userId: number,
+  deviceId: string,
+  chatId: number,
+  cursor: string | null,
+): Promise<void> {
+  await SecureStore.setItemAsync(
+    syncCursorKey(userId, deviceId, chatId),
+    JSON.stringify({ initialized: true, cursor }),
+    { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+  );
+}

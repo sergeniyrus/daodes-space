@@ -533,6 +533,18 @@ class MessageController extends Controller
                     'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : ((bool) ($validated['view_once'] ?? false) ? now()->addDays(7) : null),
                 ]);
 
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $chat->id,
+                    'message.created',
+                    (int) Auth::id(),
+                    (int) $message->id,
+                    [
+                        'topic_id' => $topicId,
+                        'message_type' => $messageType,
+                        'key_epoch' => $keyEpoch,
+                    ]
+                );
+
                 if ($messageType === 'poll') {
                     DB::table('chat_polls')->insert([
                         'message_id' => $message->id,
@@ -1058,6 +1070,17 @@ class MessageController extends Controller
                     'edited_at' => 1,
                 ]);
 
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $message->chat_id,
+                    'message.edited',
+                    (int) Auth::id(),
+                    (int) $message->id,
+                    [
+                        'topic_id' => $message->topic_id,
+                        'key_epoch' => $currentEpoch,
+                    ]
+                );
+
                 return $message;
             });
 
@@ -1120,8 +1143,22 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
-        $chatId = $message->chat_id;
-        $message->delete();
+        $chatId = (int) $message->chat_id;
+        DB::transaction(function () use ($message, $chatId) {
+            DB::table('chats')->where('id', $chatId)->lockForUpdate()->first();
+
+            $topicId = $message->topic_id;
+            $messageId = (int) $message->id;
+            $message->delete();
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                $chatId,
+                'message.deleted',
+                (int) Auth::id(),
+                $messageId,
+                ['topic_id' => $topicId]
+            );
+        });
 
         // Инвалидируем кэш чата
         $this->invalidateChatCache($chatId);
@@ -1344,7 +1381,7 @@ class MessageController extends Controller
             ? hash_hmac('sha256', $poll->id . ':' . Auth::id(), (string) config('app.key'))
             : null;
 
-        DB::transaction(function () use ($poll, $optionIds, $voterHash) {
+        DB::transaction(function () use ($poll, $optionIds, $voterHash, $message) {
             $votes = DB::table('chat_poll_votes')->where('poll_id', $poll->id);
 
             if ($poll->is_anonymous) {
@@ -1365,6 +1402,14 @@ class MessageController extends Controller
                     'updated_at' => now(),
                 ]);
             }
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $message->chat_id,
+                'poll.changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                ['action' => 'vote_changed'],
+            );
         });
 
         return response()->json($this->buildPollResults($poll));
@@ -1388,9 +1433,19 @@ class MessageController extends Controller
         $canModerate = in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true);
         abort_unless((int) $message->sender_id === (int) Auth::id() || $canModerate, 403);
 
-        DB::table('chat_polls')
-            ->where('id', $poll->id)
-            ->update(['closed_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($poll, $message) {
+            DB::table('chat_polls')
+                ->where('id', $poll->id)
+                ->update(['closed_at' => now(), 'updated_at' => now()]);
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $message->chat_id,
+                'poll.changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                ['action' => 'closed'],
+            );
+        });
 
         $poll->closed_at = now();
 
@@ -1462,22 +1517,40 @@ class MessageController extends Controller
             'reaction' => 'required|string|in:👍,❤️,😂,🔥,👏,😮,😢,🎉',
         ]);
 
-        $existing = MessageReaction::where('message_id', $message->id)
-            ->where('user_id', Auth::id())
-            ->where('reaction', $validated['reaction'])
-            ->first();
+        $active = DB::transaction(function () use ($message, $validated) {
+            DB::table('chats')->where('id', $message->chat_id)->lockForUpdate()->first();
 
-        if ($existing) {
-            $existing->delete();
-            $active = false;
-        } else {
-            MessageReaction::create([
-                'message_id' => $message->id,
-                'user_id' => Auth::id(),
-                'reaction' => $validated['reaction'],
-            ]);
-            $active = true;
-        }
+            $existing = MessageReaction::where('message_id', $message->id)
+                ->where('user_id', Auth::id())
+                ->where('reaction', $validated['reaction'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                $existing->delete();
+                $active = false;
+            } else {
+                MessageReaction::create([
+                    'message_id' => $message->id,
+                    'user_id' => Auth::id(),
+                    'reaction' => $validated['reaction'],
+                ]);
+                $active = true;
+            }
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $message->chat_id,
+                'message.reaction_changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                [
+                    'reaction' => $validated['reaction'],
+                    'active' => $active,
+                ]
+            );
+
+            return $active;
+        });
 
         $reactions = MessageReaction::where('message_id', $message->id)
             ->select('reaction', DB::raw('COUNT(*) as total'))
@@ -1591,30 +1664,58 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Message does not belong to this topic'], 422);
         }
 
-        Message::query()
-            ->where('chat_id', $chat->id)
-            ->where('id', '<=', $target->id)
-            ->where('sender_id', '!=', Auth::id())
-            ->when(
-                $topicId !== null,
-                fn ($query) => $query->where('topic_id', $topicId),
-                fn ($query) => $query->whereNull('topic_id')
-            )
-            ->orderBy('id')
-            ->chunkById(500, function ($messages) {
-                $now = now();
-                $rows = $messages->map(fn ($message) => [
-                    'message_id' => $message->id,
-                    'user_id' => Auth::id(),
-                    'read_at' => $now,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ])->all();
+        DB::transaction(function () use ($chat, $target, $topicId) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
 
-                if ($rows) {
-                    DB::table('message_reads')->insertOrIgnore($rows);
-                }
-            });
+            $previousReadThrough = (int) DB::table('message_reads')
+                ->join('messages', 'messages.id', '=', 'message_reads.message_id')
+                ->where('messages.chat_id', $chat->id)
+                ->where('message_reads.user_id', Auth::id())
+                ->when(
+                    $topicId !== null,
+                    fn ($query) => $query->where('messages.topic_id', $topicId),
+                    fn ($query) => $query->whereNull('messages.topic_id')
+                )
+                ->max('messages.id');
+
+            Message::query()
+                ->where('chat_id', $chat->id)
+                ->where('id', '<=', $target->id)
+                ->where('sender_id', '!=', Auth::id())
+                ->when(
+                    $topicId !== null,
+                    fn ($query) => $query->where('topic_id', $topicId),
+                    fn ($query) => $query->whereNull('topic_id')
+                )
+                ->orderBy('id')
+                ->chunkById(500, function ($messages) {
+                    $now = now();
+                    $rows = $messages->map(fn ($message) => [
+                        'message_id' => $message->id,
+                        'user_id' => Auth::id(),
+                        'read_at' => $now,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])->all();
+
+                    if ($rows) {
+                        DB::table('message_reads')->insertOrIgnore($rows);
+                    }
+                });
+
+            if ((int) $target->id > $previousReadThrough) {
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $chat->id,
+                    'message.read_through',
+                    (int) Auth::id(),
+                    (int) $target->id,
+                    [
+                        'topic_id' => $topicId,
+                        'read_through' => (int) $target->id,
+                    ]
+                );
+            }
+        });
 
         return response()->json([
             'status' => 'success',

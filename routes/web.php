@@ -724,6 +724,10 @@ Route::middleware('auth')->group(function () {
     )->name('chats.show');
 
 
+    // Durable DESChat sync journal (web session + registered device UUID).
+    Route::get('/chats/{chat}/sync', [\App\Http\Controllers\Api\Messenger\V1\SyncController::class, 'index'])
+        ->whereNumber('chat')->middleware('throttle:120,1')->name('chats.sync');
+
     // Ключ шифрования
     Route::get(
         '/chats/{chat}/my-key',

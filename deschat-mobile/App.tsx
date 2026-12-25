@@ -66,6 +66,7 @@ import {
   getChatKey,
   getChatKeyRotationContext,
   getConversation,
+  getConversationSync,
   getChatMentionUsers,
   getConversations,
   getChatFolders,
@@ -136,6 +137,7 @@ import {
   rotateChatKey,
   type ContactsResponse,
   type Conversation,
+  type ConversationSyncEvent,
   type ChatFolder,
   type ChatTopic,
   type MessengerContact,
@@ -184,9 +186,11 @@ import {
   clearAccessToken,
   loadAccessToken,
   loadDeviceIdentity,
+  loadConversationSyncCursor,
   loadThemePreferences,
   saveAccessToken,
   saveDeviceIdentity,
+  saveConversationSyncCursor,
   saveThemePreferences,
 } from './src/storage';
 import {
@@ -320,6 +324,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
+  const messageSyncCursor = useRef<string | null>(null);
+  const syncPollInFlight = useRef(false);
   const visibleMessages = useMemo(() => {
     const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
     return query
@@ -854,11 +860,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }));
   };
 
-  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array) => {
-    if (!token || !deviceId || !devicePrivateKey) return;
+  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array): Promise<boolean> => {
+    if (!token || !deviceId || !devicePrivateKey || !user) return false;
     setBusy(true);
     setError('');
     try {
+      const storedSyncState = await loadConversationSyncCursor(user.id, deviceId, conversation.id);
+      let initialSyncCursor = storedSyncState.cursor;
+      if (!storedSyncState.initialized) {
+        const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
+        initialSyncCursor = bootstrap.next_cursor;
+      }
       const [details, keyData] = await Promise.all([
         getConversation(token, conversation.id),
         getChatKey(token, conversation.id, deviceId),
@@ -882,7 +894,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setSelectedConversation(conversation);
           setScreen('unlockSeed');
           setError('Для старых сообщений нужен Seed v2. Введите 24 слова и секретную фразу; они останутся только в памяти устройства.');
-          return;
+          return false;
         }
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
       }
@@ -907,6 +919,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setActiveTopicId(null);
       scrollToLatestAfterUpdate.current = true;
       setMessages(decoded);
+      messageSyncCursor.current = initialSyncCursor;
+      await saveConversationSyncCursor(user.id, deviceId, conversation.id, initialSyncCursor);
       setMessageExpiry(0);
       setViewOnceAttachments(false);
       setVideoNoteMode(false);
@@ -924,6 +938,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
+      return true;
     } catch (exception) {
       const message = exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть переписку.';
       const normalized = message.toLowerCase();
@@ -944,6 +959,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       } else {
         setError(localizedError(message));
       }
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1032,30 +1048,118 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   const refreshMessages = async () => {
-    if (!token || !selectedConversation) return;
+    if (!token || !deviceId || !user || !selectedConversation || syncPollInFlight.current) return;
+    syncPollInFlight.current = true;
     try {
+      const syncEvents: ConversationSyncEvent[] = [];
+      let nextSyncCursor = messageSyncCursor.current;
+      let pageCursor = messageSyncCursor.current;
+      let completedSync = false;
+
+      // Drain every page before advancing the durable cursor. If a request fails,
+      // the previous cursor remains intact and the same events are replayed.
+      for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
+        const page = await getConversationSync(
+          token,
+          selectedConversation.id,
+          deviceId,
+          pageCursor,
+        );
+        syncEvents.push(...page.events);
+        if (page.next_cursor) nextSyncCursor = page.next_cursor;
+        if (!page.has_more) {
+          completedSync = true;
+          break;
+        }
+        if (!page.next_cursor || page.next_cursor === pageCursor) {
+          throw new Error('Сервер вернул некорректный курсор синхронизации.');
+        }
+        pageCursor = page.next_cursor;
+      }
+      if (!completedSync) {
+        throw new Error('Слишком много событий для одного цикла синхронизации. Повторите попытку.');
+      }
+
+      const deletedMessageIds = new Set(
+        syncEvents
+          .filter(event => event.event_type === 'message.deleted' && event.subject_id !== null)
+          .map(event => Number(event.subject_id)),
+      );
+      if (deletedMessageIds.size) {
+        setMessages(previous => previous.filter(message => !deletedMessageIds.has(message.id)));
+      }
+
+      if (syncEvents.some(event => event.event_type === 'chat.key_epoch_changed')) {
+        const reopened = await openConversation(selectedConversation);
+        if (!reopened) return;
+        messageSyncCursor.current = nextSyncCursor;
+        await saveConversationSyncCursor(user.id, deviceId, selectedConversation.id, nextSyncCursor);
+        return;
+      }
+
+      if (syncEvents.some(event =>
+        event.event_type === 'chat.topic_changed' || event.event_type === 'chat.member_changed',
+      )) {
+        const latest = await getConversation(token, selectedConversation.id);
+        setTopics(latest.conversation.topics || []);
+        setSelectedConversation(previous => previous
+          ? { ...previous, ...latest.conversation }
+          : previous);
+      }
+
+      const changedPollIds = [...new Set(syncEvents
+        .filter(event => event.event_type === 'poll.changed' && event.subject_id !== null)
+        .map(event => Number(event.subject_id))
+        .filter(id => Number.isInteger(id) && id > 0))];
+      if (changedPollIds.length) {
+        const pollEntries = await Promise.all(changedPollIds.map(async messageId => {
+          try { return [messageId, await getPollResults(token, messageId)] as const; }
+          catch { return null; }
+        }));
+        setPollResults(previous => {
+          const updated = new Map(previous);
+          pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
+          return updated;
+        });
+      }
+
       const syncSince = messageSyncAt.current;
       const requestStartedAt = new Date().toISOString();
       const lastLoadedId = messages.at(-1)?.id;
-      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, activeTopicId, lastLoadedId, syncSince, syncSince);
+      const encryptedMessages = await getMessages(
+        token,
+        selectedConversation.id,
+        undefined,
+        activeTopicId,
+        lastLoadedId,
+        syncSince,
+        syncSince,
+      );
+
+      if (encryptedMessages.length) {
+        const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
+        const mergedMessages = mergeMessagesPreservingHistory(messages, decoded);
+        const pollEntries = await Promise.all(mergedMessages.filter(message => message.pollData).map(async message => {
+          try { return [message.id, await getPollResults(token, message.id)] as const; }
+          catch { return null; }
+        }));
+        setPollResults(previous => {
+          const updated = new Map(previous);
+          pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
+          return updated;
+        });
+        const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
+        if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+      }
+
+      messageSyncCursor.current = nextSyncCursor;
+      await saveConversationSyncCursor(user.id, deviceId, selectedConversation.id, nextSyncCursor);
       messageSyncAt.current = requestStartedAt;
-      if (!encryptedMessages.length) return;
-      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
-      const mergedMessages = mergeMessagesPreservingHistory(messages, decoded);
-      const pollEntries = await Promise.all(mergedMessages.filter(message => message.pollData).map(async message => {
-        try { return [message.id, await getPollResults(token, message.id)] as const; }
-        catch { return null; }
-      }));
-      setPollResults(previous => {
-        const updated = new Map(previous);
-        pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
-        return updated;
-      });
-      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-      if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить сообщения.');
+    } finally {
+      syncPollInFlight.current = false;
     }
   };
 
