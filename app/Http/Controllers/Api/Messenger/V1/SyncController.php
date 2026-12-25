@@ -34,7 +34,7 @@ class SyncController extends Controller
             // Match device revocation lock order: chat first, then device.
             $chatRow = DB::table('chats')
                 ->where('id', $chat->id)
-                ->lockForUpdate()
+                ->sharedLock()
                 ->first(['id', 'messenger_sync_sequence']);
             abort_unless($chatRow, 404, 'Чат не найден.');
 
