@@ -1381,7 +1381,7 @@ class MessageController extends Controller
             ? hash_hmac('sha256', $poll->id . ':' . Auth::id(), (string) config('app.key'))
             : null;
 
-        DB::transaction(function () use ($poll, $optionIds, $voterHash) {
+        DB::transaction(function () use ($poll, $optionIds, $voterHash, $message) {
             $votes = DB::table('chat_poll_votes')->where('poll_id', $poll->id);
 
             if ($poll->is_anonymous) {
