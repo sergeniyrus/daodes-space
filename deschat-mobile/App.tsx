@@ -1078,8 +1078,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const syncEvents: ConversationSyncEvent[] = [];
       let nextSyncCursor = messageSyncCursor.current;
       let pageCursor = messageSyncCursor.current;
-      let completedSync = false;
-
       // Drain every page before advancing the durable cursor. If a request fails,
       // the previous cursor remains intact and the same events are replayed.
       for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
@@ -1099,19 +1097,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         }
         syncEvents.push(...page.events);
         if (page.next_cursor) nextSyncCursor = page.next_cursor;
-        if (!page.has_more) {
-          completedSync = true;
-          break;
-        }
+        if (!page.has_more) break;
         if (!page.next_cursor || page.next_cursor === pageCursor) {
           throw new Error('Сервер вернул некорректный курсор синхронизации.');
         }
         pageCursor = page.next_cursor;
       }
-      if (!completedSync) {
-        throw new Error('Слишком много событий для одного цикла синхронизации. Повторите попытку.');
-      }
-
       const deletedMessageIds = new Set(
         syncEvents
           .filter(event => event.event_type === 'message.deleted' && event.subject_id !== null)
