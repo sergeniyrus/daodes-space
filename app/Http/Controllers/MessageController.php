@@ -198,9 +198,10 @@ class MessageController extends Controller
                 ])
                 ->get();
 
-            $messagesMeta = $messagesMeta->keyBy('id')
-                ->merge($changedMessages->keyBy('id'))
-                ->values()
+            $changedIdLookup = array_fill_keys($changedIds, true);
+            $messagesMeta = $messagesMeta
+                ->reject(fn ($message) => isset($changedIdLookup[(int) $message->id]))
+                ->merge($changedMessages)
                 ->sortBy('id')
                 ->values();
         }
