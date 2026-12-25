@@ -467,12 +467,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return () => { active = false; };
   }, [screen, token, deviceId]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
-
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
@@ -1785,7 +1779,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   const handleJumpToPinnedMessage = async (pinned: PinnedMessage) => {
     if (!token || !selectedConversation) return;
-    setPinnedPanelOpen(false);
     setError('');
 
     if (!messages.some(message => message.id === pinned.message_id)) {
