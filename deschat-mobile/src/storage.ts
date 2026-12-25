@@ -67,3 +67,33 @@ export async function saveThemePreferences(preferences: ThemePreferences): Promi
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
   });
 }
+
+const SYNC_CURSOR_PREFIX = 'deschat.sync-cursor.v1';
+
+function syncCursorKey(userId: number, deviceId: string, chatId: number): string {
+  return `${SYNC_CURSOR_PREFIX}.${userId}.${deviceId}.${chatId}`;
+}
+
+export async function loadConversationSyncCursor(
+  userId: number,
+  deviceId: string,
+  chatId: number,
+): Promise<string | null> {
+  return SecureStore.getItemAsync(syncCursorKey(userId, deviceId, chatId));
+}
+
+export async function saveConversationSyncCursor(
+  userId: number,
+  deviceId: string,
+  chatId: number,
+  cursor: string | null,
+): Promise<void> {
+  const key = syncCursorKey(userId, deviceId, chatId);
+  if (!cursor) {
+    await SecureStore.deleteItemAsync(key);
+    return;
+  }
+  await SecureStore.setItemAsync(key, cursor, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
+}
