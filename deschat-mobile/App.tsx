@@ -893,7 +893,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setSelectedConversation(conversation);
           setScreen('unlockSeed');
           setError('Для старых сообщений нужен Seed v2. Введите 24 слова и секретную фразу; они останутся только в памяти устройства.');
-          return;
+          return false;
         }
         throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
       }
