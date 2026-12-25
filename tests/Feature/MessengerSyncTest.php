@@ -310,6 +310,45 @@ class MessengerSyncTest extends TestCase
         ]);
     }
 
+    public function test_pin_and_unpin_mutations_append_durable_sync_events(): void
+    {
+        $owner = $this->createUser();
+        $chat = $this->createChat($owner);
+        $message = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $owner->id,
+            'ipfs_cid' => 'bafy-sync-pin',
+        ]);
+        $token = $this->messengerToken($owner);
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/messages/{$message->id}/pin")
+            ->assertOk()
+            ->assertJsonPath('pinned', true);
+
+        $this->withToken($token)
+            ->deleteJson("/api/messenger/v1/messages/{$message->id}/pin")
+            ->assertOk()
+            ->assertJsonPath('pinned', false);
+
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 1,
+            'event_type' => 'message.pin_changed',
+            'subject_id' => $message->id,
+        ]);
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 2,
+            'event_type' => 'message.pin_changed',
+            'subject_id' => $message->id,
+        ]);
+        $this->assertDatabaseHas('chats', [
+            'id' => $chat->id,
+            'messenger_sync_sequence' => 2,
+        ]);
+    }
+
     public function test_event_writer_rejects_unapproved_metadata_and_rolls_back_with_mutation(): void
     {
         $user = $this->createUser();
