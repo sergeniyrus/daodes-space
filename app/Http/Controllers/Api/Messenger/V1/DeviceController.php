@@ -354,7 +354,7 @@ class DeviceController extends Controller
                     (int) $chatId,
                     'chat.key_epoch_changed',
                     $userId,
-                    (int) $record->id,
+                    null,
                     [
                         'current_epoch' => (int) ($epoch->current_epoch ?? 1),
                         'rotation_required' => true,
