@@ -2284,11 +2284,20 @@ const initializeChatPage = async () => {
         if (audioUnlocked) return;
         const sound = document.getElementById('notificationSound');
         if (sound) {
+            // Unlock playback silently. The old implementation briefly played
+            // the notification during the first user gesture, which sounded
+            // like a single notification followed by silence.
+            const previousMuted = sound.muted;
+            sound.muted = true;
+            sound.currentTime = 0;
             sound.play().then(() => {
                 sound.pause();
                 sound.currentTime = 0;
+                sound.muted = previousMuted;
                 audioUnlocked = true;
-            }).catch(() => {});
+            }).catch(() => {
+                sound.muted = previousMuted;
+            });
         }
     };
     ['click', 'keydown', 'touchstart'].forEach(evt =>
