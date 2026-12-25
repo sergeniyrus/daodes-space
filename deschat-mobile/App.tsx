@@ -1078,8 +1078,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const syncEvents: ConversationSyncEvent[] = [];
       let nextSyncCursor = messageSyncCursor.current;
       let pageCursor = messageSyncCursor.current;
-      // Drain every page before advancing the durable cursor. If a request fails,
-      // the previous cursor remains intact and the same events are replayed.
+      // Drain a bounded batch before advancing the durable cursor. If more pages
+      // remain, the next poll continues from this batch after its changes are applied.
       for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
         const page = await getConversationSync(
           token,
