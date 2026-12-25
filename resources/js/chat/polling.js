@@ -384,7 +384,16 @@ export class MessagePoller {
                 && new Date(this.config.mutedUntil).getTime() > Date.now();
 
             if (hasIncoming && !muteIsActive) {
-                document.getElementById('notificationSound')?.play().catch(() => {});
+                const sound = document.getElementById('notificationSound');
+                if (sound) {
+                    // Rewind before every notification: a shared HTMLAudioElement
+                    // may otherwise remain at its ended/paused position in some browsers.
+                    try { sound.currentTime = 0; } catch {}
+                    sound.volume = 1;
+                    sound.play().catch(error => {
+                        console.warn('[Poller] Notification sound playback was blocked:', error?.name || error);
+                    });
+                }
             }
         } catch (err) {
             console.error('[Poller] Network error:', err);
