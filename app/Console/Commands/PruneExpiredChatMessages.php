@@ -35,13 +35,41 @@ class PruneExpiredChatMessages extends Command
                     ->unique()
                     ->values();
 
-                DB::transaction(function () use ($message) {
-                    Message::query()
-                        ->whereKey($message->id)
+                $wasDeleted = DB::transaction(function () use ($chatId, $messageId) {
+                    // Keep the same chat -> message lock order as interactive mutations.
+                    DB::table('chats')->where('id', $chatId)->lockForUpdate()->first(['id']);
+
+                    $expiredMessage = Message::query()
+                        ->whereKey($messageId)
+                        ->where('chat_id', $chatId)
                         ->whereNotNull('expires_at')
                         ->where('expires_at', '<=', now())
-                        ->delete();
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$expiredMessage) {
+                        return false;
+                    }
+
+                    $topicId = $expiredMessage->topic_id !== null
+                        ? (int) $expiredMessage->topic_id
+                        : null;
+                    $expiredMessage->delete();
+
+                    app(\App\Services\MessengerSyncEventWriter::class)->record(
+                        $chatId,
+                        'message.deleted',
+                        null,
+                        $messageId,
+                        ['topic_id' => $topicId]
+                    );
+
+                    return true;
                 });
+
+                if (!$wasDeleted) {
+                    return;
+                }
 
                 Cache::forget("message:{$messageId}:reply_info");
                 Cache::forget("chat:{$chatId}:message_ids");
