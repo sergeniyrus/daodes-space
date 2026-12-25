@@ -71,6 +71,18 @@ class SyncController extends Controller
             );
 
             $watermark = (int) $chatRow->messenger_sync_sequence;
+            $joinedSequence = (int) ($membership->sync_joined_sequence ?? 0);
+            if ($joinedSequence > $watermark) {
+                // A restored DB can roll the chat watermark back while retaining a
+                // newer membership row. Move the boundary to the restored watermark:
+                // older rows stay hidden and future events remain deliverable.
+                DB::table('chat_user')
+                    ->where('chat_id', $chat->id)
+                    ->where('user_id', $userId)
+                    ->update(['sync_joined_sequence' => $watermark]);
+                $membership->sync_joined_sequence = $watermark;
+            }
+
             if ($after > $watermark) {
                 return response()->json([
                     'status' => 'resync_required',
