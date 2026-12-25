@@ -341,7 +341,7 @@ const initializeChatPage = async () => {
     const crypto = new ChatCrypto(null);
     const ui = new ChatUI(config);
     const sender = new MessageSender(config, ui, crypto);
-    const poller = new MessagePoller(config, crypto, ui);
+    const poller = new MessagePoller({ ...config, getDeviceContext }, crypto, ui);
     let chatDrafts = null;
     window.__daodesChatPageCleanup = () => {
         chatDrafts?.flush();
