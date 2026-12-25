@@ -199,3 +199,16 @@ No runtime files, migrations, route definitions, production data, or APKs were c
 ### Device identifier is not proof-of-possession
 
 The existing Messenger bearer-token middleware validates account identity and the `messenger:access` ability. The new sync endpoint additionally checks that `X-DAODES-DEVICE-ID` maps to an active `chat_devices` row owned by that account, and encrypts the cursor with that UUID in its scope. This is device scoping, not cryptographic proof that the caller possesses the device private key: a stolen account bearer token together with a known device UUID could impersonate that registered device. Do not label this as cryptographic device trust. A separate P0.4 security step must bind a device-specific credential or a real proof-of-possession challenge to sync authorization before relying on device identity against a stolen account token.
+
+
+## Review of draft implementation PR #212 (2026-12-25)
+
+Reviewed head `e4969bc3d133ca631df73f265ac9c1149a3638ac` and its full patch. All five associated GitHub Actions workflows completed successfully (DAODES Mobile API, Online orders, Messenger quality, DAODES verified CI, Employee mobile checks). This confirms CI status only; it does not prove production migration safety or client convergence.
+
+A review comment was added to PR #212 with three follow-up gates:
+
+1. **Read-side lock contention:** `SyncController::index()` currently obtains an exclusive `lockForUpdate()` lock on the chat row for every GET. This serializes concurrent sync readers and conflicts with normal chat writes while the page is read. Evaluate a shared chat-row lock or another membership-revocation-safe approach while preserving the established chat → device lock order.
+2. **Retention contract:** the endpoint has no `resync_required` response or retention boundary. This is acceptable only while events are retained indefinitely. Add and test explicit resync behavior before introducing event compaction/deletion.
+3. **Membership history boundary:** a newly added member can request a null cursor and read the complete journal from sequence 1. Decide whether pre-join event metadata is part of the product contract; if not, initialize that member's sync boundary at the membership-add event. Add tests for a newly added member and for a removed member attempting to reuse an already-issued cursor.
+
+The PR remains Draft and unmerged. No migration was executed, no production files were changed, and Android/web clients have not been integrated with the cursor endpoint. Do not deploy this draft until the review gates and client-side cursor persistence/application semantics are addressed.
