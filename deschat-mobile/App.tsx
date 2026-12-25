@@ -66,6 +66,7 @@ import {
   getChatKey,
   getChatKeyRotationContext,
   getConversation,
+  getConversationSync,
   getChatMentionUsers,
   getConversations,
   getChatFolders,
@@ -136,6 +137,7 @@ import {
   rotateChatKey,
   type ContactsResponse,
   type Conversation,
+  type ConversationSyncEvent,
   type ChatFolder,
   type ChatTopic,
   type MessengerContact,
@@ -184,9 +186,11 @@ import {
   clearAccessToken,
   loadAccessToken,
   loadDeviceIdentity,
+  loadConversationSyncCursor,
   loadThemePreferences,
   saveAccessToken,
   saveDeviceIdentity,
+  saveConversationSyncCursor,
   saveThemePreferences,
 } from './src/storage';
 import {
@@ -320,6 +324,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
+  const messageSyncCursor = useRef<string | null>(null);
+  const syncPollInFlight = useRef(false);
   const visibleMessages = useMemo(() => {
     const query = messageSearch.trim().toLocaleLowerCase('ru-RU');
     return query
@@ -854,11 +860,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }));
   };
 
-  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array) => {
-    if (!token || !deviceId || !devicePrivateKey) return;
+  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array): Promise<boolean> => {
+    if (!token || !deviceId || !devicePrivateKey || !user) return false;
     setBusy(true);
     setError('');
     try {
+      let initialSyncCursor = await loadConversationSyncCursor(user.id, deviceId, conversation.id);
+      if (!initialSyncCursor) {
+        const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
+        initialSyncCursor = bootstrap.next_cursor;
+      }
       const [details, keyData] = await Promise.all([
         getConversation(token, conversation.id),
         getChatKey(token, conversation.id, deviceId),
@@ -907,6 +918,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setActiveTopicId(null);
       scrollToLatestAfterUpdate.current = true;
       setMessages(decoded);
+      messageSyncCursor.current = initialSyncCursor;
+      await saveConversationSyncCursor(user.id, deviceId, conversation.id, initialSyncCursor);
       setMessageExpiry(0);
       setViewOnceAttachments(false);
       setVideoNoteMode(false);
@@ -924,6 +937,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const lastMessageId = encryptedMessages.at(-1)?.id;
       if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
       setScreen('conversation');
+      return true;
     } catch (exception) {
       const message = exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть переписку.';
       const normalized = message.toLowerCase();
@@ -944,6 +958,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       } else {
         setError(localizedError(message));
       }
+      return false;
     } finally {
       setBusy(false);
     }
