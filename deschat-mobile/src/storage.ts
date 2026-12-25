@@ -107,3 +107,11 @@ export async function saveConversationSyncCursor(
     { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
   );
 }
+
+export async function clearConversationSyncCursor(
+  userId: number,
+  deviceId: string,
+  chatId: number,
+): Promise<void> {
+  await SecureStore.deleteItemAsync(syncCursorKey(userId, deviceId, chatId));
+}
