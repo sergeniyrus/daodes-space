@@ -490,6 +490,24 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setFolders(userFolders);
   };
 
+  const refreshConversationUnreadCount = async (activeToken: string, chatId: number) => {
+    const list = await getConversations(activeToken);
+    const unreadCount = list.find(item => item.id === chatId)?.unread_count ?? 0;
+    setConversations(previous => previous.map(item => item.id === chatId ? { ...item, unread_count: unreadCount } : item));
+  };
+
+  const markMessagesReadThrough = async (activeToken: string, chatId: number, encryptedMessages: EncryptedMessage[]) => {
+    const readThroughByTopic = new Map<number | null, number>();
+    encryptedMessages.filter(message => !message.activity_only).forEach(message => {
+      const topicId = message.topic_id ?? null;
+      readThroughByTopic.set(topicId, Math.max(readThroughByTopic.get(topicId) ?? 0, message.id));
+    });
+    await Promise.all([...readThroughByTopic.entries()].map(([topicId, messageId]) =>
+      markConversationRead(activeToken, chatId, messageId, topicId ?? undefined),
+    ));
+    if (readThroughByTopic.size) await refreshConversationUnreadCount(activeToken, chatId);
+  };
+
   const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
     setToken(activeToken);
     setUser(activeUser);
@@ -937,11 +955,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       messagePositions.current.clear();
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
-      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-      if (lastMessageId) {
-        await markConversationRead(token, conversation.id, lastMessageId);
-        setConversations(previous => previous.map(item => item.id === conversation.id ? { ...item, unread_count: 0 } : item));
-      }
+      await markMessagesReadThrough(token, conversation.id, encryptedMessages);
       setScreen('conversation');
       return true;
     } catch (exception) {
@@ -1161,11 +1175,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
           return updated;
         });
-        const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-        if (lastMessageId) {
-          await markConversationRead(token, selectedConversation.id, lastMessageId);
-          setConversations(previous => previous.map(item => item.id === selectedConversation.id ? { ...item, unread_count: 0 } : item));
-        }
+        await markMessagesReadThrough(token, selectedConversation.id, encryptedMessages);
       }
 
       messageSyncCursor.current = nextSyncCursor;
@@ -1361,11 +1371,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       if (jumpToMessageId) pendingPinnedJumpId.current = jumpToMessageId;
       setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload)));
       setPollResults(new Map());
-      const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-      if (lastMessageId) {
-        await markConversationRead(token, selectedConversation.id, lastMessageId, topicId ?? undefined);
-        setConversations(previous => previous.map(item => item.id === selectedConversation.id ? { ...item, unread_count: 0 } : item));
-      }
+      await markMessagesReadThrough(token, selectedConversation.id, encryptedMessages);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть тему.');
     } finally {
