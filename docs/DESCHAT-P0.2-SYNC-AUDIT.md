@@ -194,3 +194,8 @@ Additional shared-state routes exist for chat preferences/folders/mute, pins, po
 6. Add tests for bearer token + missing device header, foreign user's device UUID, revoked UUID, stale cursor after revocation, removed chat member, concurrent reaction toggles, delete rollback/tombstone, and transaction rollback of mutation plus event.
 
 No runtime files, migrations, route definitions, production data, or APKs were changed during this expanded audit.
+
+
+### Device identifier is not proof-of-possession
+
+The existing Messenger bearer-token middleware validates account identity and the `messenger:access` ability. The new sync endpoint additionally checks that `X-DAODES-DEVICE-ID` maps to an active `chat_devices` row owned by that account, and encrypts the cursor with that UUID in its scope. This is device scoping, not cryptographic proof that the caller possesses the device private key: a stolen account bearer token together with a known device UUID could impersonate that registered device. Do not label this as cryptographic device trust. A separate P0.4 security step must bind a device-specific credential or a real proof-of-possession challenge to sync authorization before relying on device identity against a stolen account token.
