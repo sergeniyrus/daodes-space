@@ -146,3 +146,51 @@ Web should use the same event contract and cursor semantics, so a change made on
 ## Next implementation gate
 
 Before code changes, inspect the complete route and middleware definitions for the current mobile messenger API, all message mutation endpoints (including moderation/member/key changes), existing device registration/revocation schema, and migration naming conventions. Then implement the journal in a dedicated feature branch with migration rollback and tests. Do not deploy or run production migrations as part of this audit.
+
+
+## Expanded route, device and mutation-path audit (2026-12-25)
+
+Reviewed the complete `messenger/v1` route group in `routes/api.php`, the messenger API ability middleware, device and push-device controllers, the device/push migrations, and the message, membership and key-epoch mutation methods on current `main` (`5f461a5d56dcfee08d62303dd8541a640fd6da76`).
+
+### 1. Authentication is account/token scoped, not generally device scoped
+
+All protected `/api/messenger/v1/*` routes are grouped under `auth:sanctum` and `EnsureMessengerApiAbility`. The middleware checks that the authenticated principal is a primary `User`, that the credential is a Sanctum personal access token, and that it has `messenger:access`. It does not inspect `X-DAODES-DEVICE-ID`, look up `chat_devices`, or reject a revoked device.
+
+Some security-sensitive controller paths independently validate the device header and active `chat_devices` row (for example key rotation and participant addition). This is not a route-wide guarantee. The new sync endpoint must therefore perform its own explicit device binding and active-device check on every request; it must not infer device trust from a valid account token.
+
+### 2. Device and push schema / lifecycle
+
+- `chat_devices` has unique `(user_id, device_uuid)`, public key, encrypted private-key backup, nonce, `last_seen_at`, and `revoked_at`; active-device lookup is represented by `revoked_at IS NULL`.
+- `messenger_push_devices` has unique `(user_id, device_uuid)`, unique token hash, stored push token, platform, active flag, and last-seen timestamp.
+- Push-token registration validates that the same account owns an active `chat_devices` row for the supplied UUID before storing the FCM token. Push status and push-disable methods are account/UUID scoped but do not independently re-check the active cryptographic-device row.
+- Device revocation is transactionally serialized against chat rows. It marks the device revoked, marks the matching push registration inactive, deletes that device's chat-key envelopes, and marks affected chat key epochs as requiring rotation. The device row is retained as a revocation record; a revoked UUID cannot be re-enrolled by the enrollment path.
+
+The sync API must reject a revoked UUID even if the caller still has a valid account bearer token or stale push registration. Cursor ownership must include both user and device UUID (and chat), with no cursor inheritance on a new device by default.
+
+### 3. Existing mutation coverage and atomicity gaps
+
+| Mutation | Current source behavior | P0.2 requirement |
+|---|---|---|
+| Message create | Locks the chat row and creates the message within a DB transaction; push dispatch occurs after commit. | Append `message.created` in the same transaction. |
+| Message edit | Locks the chat row and updates the message within a DB transaction. | Append `message.edited` in that transaction. |
+| Message delete | Authorizes sender/moderator, then physically deletes the message directly; no transaction/tombstone in this method. | Convert to transaction + durable `message.deleted` tombstone before/with row deletion. |
+| Reaction toggle | Reads then creates/deletes the reaction without an enclosing transaction or common event record. | Serialize concurrent toggles and append one idempotently attributable `message.reaction_changed` event atomically. |
+| Read-through | Inserts `message_reads` rows in chunks using `insertOrIgnore`; returns `read_through`; no event cursor. | Persist a compact monotonic read-through state/event with defined duplicate semantics. |
+| Participant add | Validates sender device and active recipient devices; transaction locks chat and epoch, attaches participant and creates device-key envelopes. | Append `chat.member_changed` in the same transaction. |
+| Participant remove | Transaction locks chat/epoch, marks rotation required, removes member/device key envelopes and detaches participant. | Append removal event in the same transaction; enforce membership privacy for subsequent pages. |
+| Participant role update | Updates `chat_user.role` directly after authorization, without transaction or event. | Make mutation + event atomic and serialize against concurrent membership changes. |
+| Topic create | Creates the topic directly after role validation, without transaction or event. | Append `chat.topic_changed` atomically. |
+| Key rotation | Validates active sender device; transaction locks chat, epoch and active devices, writes envelopes, increments epoch and clears rotation-required. | Append `chat.key_epoch_changed` in the same transaction, with epoch number only. |
+
+Additional shared-state routes exist for chat preferences/folders/mute, pins, polls, scheduled messages, channel settings/moderation, stories and meetings. They should not all be pulled into the first journal migration blindly. First define the P0.2 shared-state contract and include only state that web/mobile clients must converge on; maintain a separate coverage matrix for later P1 events.
+
+### 4. Implementation consequences
+
+1. Do not put a device check into the existing global ability middleware as part of this change: some authenticated account-level operations (login, account/Seed recovery, device enrollment and device listing/revocation) intentionally have different device requirements. Use a dedicated sync-request guard or explicit validation on the new sync endpoints.
+2. Validate `X-DAODES-DEVICE-ID` against `chat_devices.user_id = authenticated user` and `revoked_at IS NULL` on every sync page and cursor acknowledgement. Also verify current chat membership before reading event rows; do not reveal inaccessible chat sequence/watermark values.
+3. For each chat mutation, lock the chat row first, then allocate its next sequence and write the event in the same transaction as the mutation. Keep the lock order consistent with existing key-rotation and revocation paths to reduce deadlocks.
+4. For a member removal, authorize and read events using membership at request time. A removed member must not continue paging new events. Decide explicitly whether previously issued cursors are invalidated or receive a generic access-denied response.
+5. Keep push registration and push delivery separate from cursor advancement. FCM status or delivery success is not proof that the app applied events.
+6. Add tests for bearer token + missing device header, foreign user's device UUID, revoked UUID, stale cursor after revocation, removed chat member, concurrent reaction toggles, delete rollback/tombstone, and transaction rollback of mutation plus event.
+
+No runtime files, migrations, route definitions, production data, or APKs were changed during this expanded audit.
