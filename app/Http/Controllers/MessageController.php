@@ -1403,7 +1403,7 @@ class MessageController extends Controller
                 ]);
             }
 
-            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
                 (int) $message->chat_id,
                 'poll.changed',
                 (int) Auth::id(),
@@ -1438,7 +1438,7 @@ class MessageController extends Controller
                 ->where('id', $poll->id)
                 ->update(['closed_at' => now(), 'updated_at' => now()]);
 
-            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
                 (int) $message->chat_id,
                 'poll.changed',
                 (int) Auth::id(),
