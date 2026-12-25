@@ -1171,33 +1171,57 @@ class MessageController extends Controller
      */
     public function pin(Message $message)
     {
-        $chat = $message->chat;
-        $membership = DB::table('chat_user')
-            ->where('chat_id', $message->chat_id)
-            ->where('user_id', Auth::id())
-            ->first();
+        $chatId = (int) $message->chat_id;
 
-        if (!$chat || !$membership) {
-            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
-        }
+        DB::transaction(function () use ($message, $chatId) {
+            $chat = DB::table('chats')
+                ->where('id', $chatId)
+                ->lockForUpdate()
+                ->first(['id', 'type']);
+            abort_unless($chat, 404);
 
-        if ($chat->type !== 'personal'
-            && !in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)) {
-            return response()->json(['status' => 'error', 'message' => 'Only chat moderators can pin messages'], 403);
-        }
+            $membership = DB::table('chat_user')
+                ->where('chat_id', $chatId)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->first();
 
-        $nextPosition = (int) DB::table('chat_pinned_messages')
-            ->where('chat_id', $chat->id)
-            ->max('position') + 1;
+            abort_unless($membership, 403);
+            abort_unless(
+                $chat->type === 'personal'
+                || in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true),
+                403,
+                'Only chat moderators can pin messages'
+            );
 
-        DB::table('chat_pinned_messages')->insertOrIgnore([
-            'chat_id' => $chat->id,
-            'message_id' => $message->id,
-            'pinned_by' => Auth::id(),
-            'position' => $nextPosition,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+            $alreadyPinned = DB::table('chat_pinned_messages')
+                ->where('chat_id', $chatId)
+                ->where('message_id', $message->id)
+                ->exists();
+
+            if (!$alreadyPinned) {
+                $nextPosition = (int) DB::table('chat_pinned_messages')
+                    ->where('chat_id', $chatId)
+                    ->max('position') + 1;
+
+                DB::table('chat_pinned_messages')->insert([
+                    'chat_id' => $chatId,
+                    'message_id' => $message->id,
+                    'pinned_by' => Auth::id(),
+                    'position' => $nextPosition,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+                    $chatId,
+                    'message.pin_changed',
+                    (int) Auth::id(),
+                    (int) $message->id,
+                    ['action' => 'pinned']
+                );
+            }
+        });
 
         return response()->json([
             'status' => 'success',
@@ -1211,34 +1235,49 @@ class MessageController extends Controller
      */
     public function unpin(Message $message)
     {
-        $membership = DB::table('chat_user')
-            ->where('chat_id', $message->chat_id)
-            ->where('user_id', Auth::id())
-            ->first();
+        $chatId = (int) $message->chat_id;
 
-        if (!$membership) {
-            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
-        }
+        DB::transaction(function () use ($message, $chatId) {
+            $chat = DB::table('chats')
+                ->where('id', $chatId)
+                ->lockForUpdate()
+                ->first(['id', 'type']);
+            abort_unless($chat, 404);
 
-        $pinned = DB::table('chat_pinned_messages')
-            ->where('chat_id', $message->chat_id)
-            ->where('message_id', $message->id)
-            ->first();
+            $membership = DB::table('chat_user')
+                ->where('chat_id', $chatId)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->first();
+            abort_unless($membership, 403);
 
-        if (!$pinned) {
-            return response()->json(['status' => 'success', 'pinned' => false]);
-        }
+            $pinned = DB::table('chat_pinned_messages')
+                ->where('chat_id', $chatId)
+                ->where('message_id', $message->id)
+                ->lockForUpdate()
+                ->first();
 
-        $canModerate = $message->chat?->type === 'personal'
-            || in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true);
-        if (!$canModerate && (int) $pinned->pinned_by !== (int) Auth::id()) {
-            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
-        }
+            if (!$pinned) {
+                return;
+            }
 
-        DB::table('chat_pinned_messages')
-            ->where('chat_id', $message->chat_id)
-            ->where('message_id', $message->id)
-            ->delete();
+            $canModerate = $chat->type === 'personal'
+                || in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true);
+            abort_unless($canModerate || (int) $pinned->pinned_by === (int) Auth::id(), 403);
+
+            DB::table('chat_pinned_messages')
+                ->where('chat_id', $chatId)
+                ->where('message_id', $message->id)
+                ->delete();
+
+            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+                $chatId,
+                'message.pin_changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                ['action' => 'unpinned']
+            );
+        });
 
         return response()->json([
             'status' => 'success',
