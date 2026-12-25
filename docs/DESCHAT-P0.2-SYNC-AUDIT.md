@@ -212,3 +212,12 @@ A review comment was added to PR #212 with three follow-up gates:
 3. **Membership history boundary:** a newly added member can request a null cursor and read the complete journal from sequence 1. Decide whether pre-join event metadata is part of the product contract; if not, initialize that member's sync boundary at the membership-add event. Add tests for a newly added member and for a removed member attempting to reuse an already-issued cursor.
 
 The PR remains Draft and unmerged. No migration was executed, no production files were changed, and Android/web clients have not been integrated with the cursor endpoint. Do not deploy this draft until the review gates and client-side cursor persistence/application semantics are addressed.
+
+
+## Follow-up after PR #212 review (2026-12-25)
+
+The sync endpoint's chat-row read lock was changed from exclusive `lockForUpdate()` to `sharedLock()` on branch `feature/deschat-p0.2-sync-journal` (commit `6bbc6c71b3e435ec2568d66bcf8aa79a37a9da85`). This retains the chat → device lock order used by revocation and membership changes while allowing concurrent sync readers to share the chat lock. Writers still acquire the exclusive chat-row lock through the event writer, so a sync page observes a stable membership/device authorization window.
+
+The second review item remains a future contract requirement: no event retention/compaction exists in this PR, so no cursor-expiry behavior is currently implemented. Do not delete journal rows until a retention watermark and explicit `resync_required` response are designed and tested.
+
+The third item remains unresolved and is a privacy/product decision, not just a pagination detail: a newly-added member currently starts with cursor sequence 0 and can read historical event metadata (including actor IDs and message subject IDs) from before joining. The endpoint must not be considered ready until the intended history visibility is defined and enforced, with tests for both newly-added and removed members. The PR remains Draft.
