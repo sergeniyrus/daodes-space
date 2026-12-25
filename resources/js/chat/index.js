@@ -650,6 +650,22 @@ const initializeChatPage = async () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
+    // Emoji picker removes focus from the composer. Keep the last text
+    // selection explicitly so choosing an emoji never replaces the wrong range.
+    let savedEmojiSelection = { start: 0, end: 0 };
+    const rememberEmojiSelection = () => {
+        if (!input) return;
+        savedEmojiSelection = {
+            start: input.selectionStart ?? input.value.length,
+            end: input.selectionEnd ?? input.selectionStart ?? input.value.length,
+        };
+    };
+    if (input) {
+        ['select', 'keyup', 'click', 'blur'].forEach(eventName => {
+            input.addEventListener(eventName, rememberEmojiSelection);
+        });
+    }
+
     const setupEmojiPicker = () => {
         if (!emojiPicker || emojiPicker.dataset.chatBound === '1') return;
         emojiPicker.dataset.chatBound = '1';
@@ -684,11 +700,20 @@ const initializeChatPage = async () => {
             const emoji = event.detail?.unicode || event.detail?.emoji?.unicode;
             if (!emoji || !input || input.disabled) return;
 
-            const start = input.selectionStart ?? input.value.length;
-            const end = input.selectionEnd ?? start;
+            const selection = document.activeElement === input
+                ? {
+                    start: input.selectionStart ?? input.value.length,
+                    end: input.selectionEnd ?? input.selectionStart ?? input.value.length,
+                }
+                : savedEmojiSelection;
+            const start = Math.max(0, Math.min(selection.start, input.value.length));
+            const end = Math.max(start, Math.min(selection.end, input.value.length));
             input.setRangeText(emoji, start, end, 'end');
+            const cursor = start + emoji.length;
+            savedEmojiSelection = { start: cursor, end: cursor };
             input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.focus();
+            input.focus({ preventScroll: true });
+            input.setSelectionRange(cursor, cursor);
         });
     };
 
