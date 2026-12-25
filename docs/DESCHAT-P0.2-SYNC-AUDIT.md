@@ -211,7 +211,7 @@ A review comment was added to PR #212 with three follow-up gates:
 2. **Retention contract:** the endpoint has no `resync_required` response or retention boundary. This is acceptable only while events are retained indefinitely. Add and test explicit resync behavior before introducing event compaction/deletion.
 3. **Membership history boundary:** a newly added member can request a null cursor and read the complete journal from sequence 1. Decide whether pre-join event metadata is part of the product contract; if not, initialize that member's sync boundary at the membership-add event. Add tests for a newly added member and for a removed member attempting to reuse an already-issued cursor.
 
-The PR remains Draft and unmerged. No migration was executed, no production files were changed, and Android/web clients have not been integrated with the cursor endpoint. Do not deploy this draft until the review gates and client-side cursor persistence/application semantics are addressed.
+The PR remained Draft and unmerged at this review point. The Android and Web cursor consumers were added in subsequent commits documented below. No migration was executed and no production files were changed. Do not deploy this draft until current CI, device runtime tests, retention/resync semantics and security review are complete.
 
 
 ## Follow-up after PR #212 review (2026-12-25)
@@ -248,3 +248,6 @@ PR #212 now includes the browser consumer as well:
 - Key epoch, membership and topic events trigger a page reload after cursor persistence, so the existing key bootstrap and chat metadata loading paths run again. Ordinary message create/edit/reaction updates continue through the existing delta poller.
 
 Latest PR #212 head after web integration: `d14b43555ebe31ecb26906e5d6fd5862ec21c287`. CI for this head has been queued/in progress and is not yet confirmed. Browser session/device runtime testing, app background/resume testing, retention/resync, and proof-of-possession remain outstanding. No production migration or deployment has been run.
+
+
+Web bootstrap acknowledgement was tightened in commit `5543c88d7494b3798a481ff7d4b2158a3163e25c`: the browser now acknowledges the initial watermark only after its existing message-ID snapshot reconciliation succeeds. If the reconciliation request fails, the cursor remains uninitialized and the bootstrap is retried rather than silently skipping a deletion race.
