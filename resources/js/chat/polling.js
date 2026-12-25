@@ -4,6 +4,7 @@ import { renderVoiceMessage } from './voice.js';
 import { hydrateLinkPreview } from './link-preview.js';
 import { renderMessageText } from './render.js';
 import { b64ToU8 } from './utils.js';
+import { updateChatAudioDebug, attachChatAudioDebug } from './audio-debug.js';
 
 export class MessagePoller {
     constructor(config, crypto, ui) {
@@ -259,6 +260,7 @@ export class MessagePoller {
 
             const wasAtBottom = this.isAtBottom();
             let hasIncoming = false;
+            const incomingMessageIds = [];
 
             // Локальные строки для подстановки в HTML
             const downloadText = this.config.translations.download;
@@ -303,7 +305,10 @@ export class MessagePoller {
                         }
                     }
                 } else if (!this.allMessageIds.has(msg.id)) {
-                    if (!isOwn && msg.id > this.highestKnownMessageId) hasIncoming = true;
+                    if (!isOwn && msg.id > this.highestKnownMessageId) {
+                        hasIncoming = true;
+                        incomingMessageIds.push(Number(msg.id));
+                    }
 
                     const chatMessages = document.getElementById('chat-messages');
 
@@ -383,14 +388,45 @@ export class MessagePoller {
             const muteIsActive = this.config.mutedUntil
                 && new Date(this.config.mutedUntil).getTime() > Date.now();
 
+            updateChatAudioDebug('poll-result', {
+                chatId: this.config.chatId,
+                hasIncoming,
+                incomingMessageIds,
+                mutedUntil: this.config.mutedUntil,
+                muteIsActive: Boolean(muteIsActive),
+                documentVisibility: document.visibilityState,
+            });
+
             if (hasIncoming && !muteIsActive) {
                 const sound = document.getElementById('notificationSound');
-                if (sound) {
-                    // Rewind before every notification: a shared HTMLAudioElement
-                    // may otherwise remain at its ended/paused position in some browsers.
+                if (!sound) {
+                    updateChatAudioDebug('audio-element-missing', { audioElementFound: false });
+                } else {
+                    attachChatAudioDebug(sound);
+                    updateChatAudioDebug('play-attempt', {
+                        audioElementFound: true,
+                        audioPausedBeforePlay: sound.paused,
+                        audioMutedBeforePlay: sound.muted,
+                        audioVolumeBeforePlay: sound.volume,
+                        audioReadyStateBeforePlay: sound.readyState,
+                        audioCurrentSrc: sound.currentSrc || sound.querySelector('source')?.src || '',
+                    });
                     try { sound.currentTime = 0; } catch {}
                     sound.volume = 1;
-                    sound.play().catch(error => {
+                    sound.play().then(() => {
+                        updateChatAudioDebug('play-promise-resolved', {
+                            audioPausedAfterPlay: sound.paused,
+                            audioMutedAfterPlay: sound.muted,
+                            audioReadyStateAfterPlay: sound.readyState,
+                        });
+                    }).catch(error => {
+                        updateChatAudioDebug('play-promise-rejected', {
+                            playErrorName: error?.name || 'UnknownError',
+                            playErrorMessage: error?.message || String(error),
+                            audioPausedAfterError: sound.paused,
+                            audioMutedAfterError: sound.muted,
+                            audioReadyStateAfterError: sound.readyState,
+                        });
                         console.warn('[Poller] Notification sound playback was blocked:', error?.name || error);
                     });
                 }
