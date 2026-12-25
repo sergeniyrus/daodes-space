@@ -155,6 +155,14 @@ class SyncController extends Controller
             $lastSequence = $events->isNotEmpty()
                 ? (int) $events->last()->sequence
                 : $after;
+
+            if (!$hasMore && $lastSequence < $watermark) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'journal_gap',
+                    'server_watermark' => $watermark,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
     
             $nextCursor = $lastSequence > 0
                 ? $this->encodeCursor($userId, $deviceUuid, (int) $chat->id, $lastSequence)
