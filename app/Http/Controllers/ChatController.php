@@ -937,7 +937,7 @@ class ChatController extends Controller
         }
 
         $result = DB::transaction(function () use ($chat, $userId, $validated, $devices, $senderPublicKey) {
-            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            $lockedChat = DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first(['id', 'messenger_sync_sequence']);
             $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
 
             if (!$epoch) {
@@ -955,7 +955,12 @@ class ChatController extends Controller
             if ($epoch->rotation_required) return ['write_blocked' => 'rotation'];
             if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) return ['write_blocked' => 'stale_epoch'];
 
-            $chat->users()->attach($userId, ['role' => 'member', 'joined_at' => now()]);
+            $chat->users()->attach($userId, [
+                'role' => 'member',
+                'joined_at' => now(),
+                // New members may read the join event and later events, never earlier history.
+                'sync_joined_sequence' => (int) ($lockedChat->messenger_sync_sequence ?? 0),
+            ]);
             app(\App\Services\MessengerSyncEventWriter::class)->record(
                 (int) $chat->id,
                 'chat.member_changed',
