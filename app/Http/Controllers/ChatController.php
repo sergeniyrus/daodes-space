@@ -1103,6 +1103,24 @@ class ChatController extends Controller
 
         DB::transaction(function () use ($chat, $user, $validated) {
             DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+
+            $lockedActor = DB::table('chat_user')
+                ->where('chat_id', $chat->id)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->first();
+            $lockedTarget = DB::table('chat_user')
+                ->where('chat_id', $chat->id)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless(
+                $lockedActor && ($lockedActor->role ?? 'member') === 'owner'
+                && $lockedTarget && ($lockedTarget->role ?? 'member') !== 'owner',
+                403
+            );
+
             DB::table('chat_user')
                 ->where('chat_id', $chat->id)
                 ->where('user_id', $user->id)
@@ -1199,6 +1217,18 @@ class ChatController extends Controller
 
         $topic = DB::transaction(function () use ($chat, $validated) {
             DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+
+            $lockedActor = DB::table('chat_user')
+                ->where('chat_id', $chat->id)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->first();
+            abort_unless(
+                $lockedActor
+                && in_array($lockedActor->role ?? 'member', ['owner', 'admin', 'moderator'], true)
+                && $chat->type !== 'personal',
+                403
+            );
 
             $topic = $chat->topics()->create([
                 'name' => $validated['name'],
