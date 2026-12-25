@@ -18,6 +18,7 @@ class SyncController extends Controller
         $validated = $request->validate([
             'cursor' => ['nullable', 'string', 'max:2048'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'bootstrap' => ['sometimes', 'boolean'],
         ]);
 
         $userId = (int) $request->user()->id;
@@ -68,6 +69,22 @@ class SyncController extends Controller
                 $deviceUuid,
                 (int) $chat->id
             );
+
+            // The first snapshot is loaded separately by the client. Bootstrap a
+            // cursor at the current watermark before that snapshot, so changes
+            // racing with the snapshot are replayed on the next sync request.
+            if (($validated['bootstrap'] ?? false) && empty($validated['cursor'])) {
+                $watermark = (int) $chatRow->messenger_sync_sequence;
+                return response()->json([
+                    'status' => 'success',
+                    'events' => [],
+                    'next_cursor' => $watermark > 0
+                        ? $this->encodeCursor($userId, $deviceUuid, (int) $chat->id, $watermark)
+                        : null,
+                    'has_more' => false,
+                    'server_watermark' => $watermark,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
     
             // Clamp fresh and previously issued cursors to this membership's history boundary.
             $after = max($after, (int) ($membership->sync_joined_sequence ?? 0));
