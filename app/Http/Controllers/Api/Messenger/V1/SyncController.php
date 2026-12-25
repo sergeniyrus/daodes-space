@@ -8,6 +8,7 @@ use App\Models\MessengerSyncEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class SyncController extends Controller
@@ -19,15 +20,24 @@ class SyncController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
+        return DB::transaction(function () use ($request, $chat, $validated) {
+            // Match device revocation lock order: chat first, then device.
+            $chatRow = DB::table('chats')
+                ->where('id', $chat->id)
+                ->lockForUpdate()
+                ->first(['id']);
+            abort_unless($chatRow, 404, 'Чат не найден.');
+
         $userId = (int) $request->user()->id;
         $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
 
         abort_unless($deviceUuid !== '', 403, 'Текущее устройство не указано.');
 
-        $device = \Illuminate\Support\Facades\DB::table('chat_devices')
+        $device = DB::table('chat_devices')
             ->where('user_id', $userId)
             ->where('device_uuid', $deviceUuid)
             ->whereNull('revoked_at')
+            ->lockForUpdate()
             ->first(['id']);
 
         abort_unless($device, 403, 'Устройство не зарегистрировано или отозвано.');
@@ -82,6 +92,7 @@ class SyncController extends Controller
             'has_more' => $hasMore,
             'server_watermark' => $watermark,
         ])->header('Cache-Control', 'private, no-store, max-age=0');
+        });
     }
 
     private function encodeCursor(int $userId, string $deviceUuid, int $chatId, int $sequence): string
