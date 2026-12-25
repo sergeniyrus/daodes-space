@@ -62,51 +62,51 @@ class SyncController extends Controller
                 ->first(['sync_joined_sequence']);
             abort_unless($membership, 404, 'Чат не найден.');
 
-        $after = $this->decodeCursor(
-            $validated['cursor'] ?? null,
-            $userId,
-            $deviceUuid,
-            (int) $chat->id
-        );
-
-        // Clamp fresh and previously issued cursors to this membership's history boundary.
-        $after = max($after, (int) ($membership->sync_joined_sequence ?? 0));
-
-        $limit = (int) ($validated['limit'] ?? 100);
-        $watermark = (int) $chatRow->messenger_sync_sequence;
-
-        $rows = MessengerSyncEvent::query()
-            ->where('chat_id', $chat->id)
-            ->where('sequence', '>', $after)
-            ->orderBy('sequence')
-            ->limit($limit + 1)
-            ->get([
-                'id',
-                'sequence',
-                'event_type',
-                'actor_user_id',
-                'subject_id',
-                'metadata',
-                'created_at',
-            ]);
-
-        $hasMore = $rows->count() > $limit;
-        $events = $rows->take($limit)->values();
-        $lastSequence = $events->isNotEmpty()
-            ? (int) $events->last()->sequence
-            : $after;
-
-        $nextCursor = $lastSequence > 0
-            ? $this->encodeCursor($userId, $deviceUuid, (int) $chat->id, $lastSequence)
-            : null;
-
-        return response()->json([
-            'status' => 'success',
-            'events' => $events,
-            'next_cursor' => $nextCursor,
-            'has_more' => $hasMore,
-            'server_watermark' => $watermark,
-        ])->header('Cache-Control', 'private, no-store, max-age=0');
+            $after = $this->decodeCursor(
+                $validated['cursor'] ?? null,
+                $userId,
+                $deviceUuid,
+                (int) $chat->id
+            );
+    
+            // Clamp fresh and previously issued cursors to this membership's history boundary.
+            $after = max($after, (int) ($membership->sync_joined_sequence ?? 0));
+    
+            $limit = (int) ($validated['limit'] ?? 100);
+            $watermark = (int) $chatRow->messenger_sync_sequence;
+    
+            $rows = MessengerSyncEvent::query()
+                ->where('chat_id', $chat->id)
+                ->where('sequence', '>', $after)
+                ->orderBy('sequence')
+                ->limit($limit + 1)
+                ->get([
+                    'id',
+                    'sequence',
+                    'event_type',
+                    'actor_user_id',
+                    'subject_id',
+                    'metadata',
+                    'created_at',
+                ]);
+    
+            $hasMore = $rows->count() > $limit;
+            $events = $rows->take($limit)->values();
+            $lastSequence = $events->isNotEmpty()
+                ? (int) $events->last()->sequence
+                : $after;
+    
+            $nextCursor = $lastSequence > 0
+                ? $this->encodeCursor($userId, $deviceUuid, (int) $chat->id, $lastSequence)
+                : null;
+    
+            return response()->json([
+                'status' => 'success',
+                'events' => $events,
+                'next_cursor' => $nextCursor,
+                'has_more' => $hasMore,
+                'server_watermark' => $watermark,
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         });
     }
 
