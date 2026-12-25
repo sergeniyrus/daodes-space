@@ -1197,9 +1197,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         ));
       }
 
-      const encryptedMessages = [...new Map(
-        [...deltaMessages, ...targetedMessages].map(message => [message.id, message]),
-      ).values()].sort((left, right) => left.id - right.id);
+      const refreshedMessagesById = new Map<number, EncryptedMessage>();
+      [...deltaMessages, ...targetedMessages].forEach(message => {
+        refreshedMessagesById.set(message.id, message);
+      });
+      const encryptedMessages = [...refreshedMessagesById.values()]
+        .sort((left, right) => left.id - right.id);
 
       if (encryptedMessages.length) {
         const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
