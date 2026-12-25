@@ -322,6 +322,41 @@ export async function getConversation(token: string, chatId: number) {
   );
 }
 
+export type ConversationSyncEvent = {
+  id: number;
+  sequence: number;
+  event_type: string;
+  actor_user_id: number | null;
+  subject_id: number | null;
+  metadata: Record<string, string | number | boolean | null> | null;
+  created_at: string;
+};
+
+export type ConversationSyncPage = {
+  status: 'success';
+  events: ConversationSyncEvent[];
+  next_cursor: string | null;
+  has_more: boolean;
+  server_watermark: number;
+};
+
+export async function getConversationSync(
+  token: string,
+  chatId: number,
+  deviceId: string,
+  cursor?: string | null,
+  bootstrap = false,
+): Promise<ConversationSyncPage> {
+  const params = new URLSearchParams();
+  if (cursor) params.set('cursor', cursor);
+  if (bootstrap) params.set('bootstrap', '1');
+  params.set('limit', '200');
+  return request<ConversationSyncPage>(
+    `/conversations/${chatId}/sync?${params.toString()}`,
+    { token, headers: { 'X-DAODES-DEVICE-ID': deviceId } },
+  );
+}
+
 export async function getChatKey(token: string, chatId: number, deviceId: string) {
   const data = await request<{
     encrypted_key: string;
