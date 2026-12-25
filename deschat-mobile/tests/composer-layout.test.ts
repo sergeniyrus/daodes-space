@@ -12,9 +12,17 @@ const storyViewer = readFileSync(new URL('../src/components/StoryViewer.tsx', im
 const mediaMessage = readFileSync(new URL('../src/components/NativeMediaMessage.tsx', import.meta.url), 'utf8');
 const voiceMessage = readFileSync(new URL('../src/components/NativeVoiceMessage.tsx', import.meta.url), 'utf8');
 
-test('mobile chat composer keeps tools separate from the message input row', () => {
-  assert.match(app, /<ScrollView\s+horizontal[\s\S]*?style=\{styles\.composerTools\}[\s\S]*?contentContainerStyle=\{styles\.composerToolsContent\}/);
-  assert.match(app, /<View style=\{styles\.composerInputRow\}>[\s\S]*?<IconButton[\s\S]*?accessibilityLabel="Открыть панель эмодзи"[\s\S]*?<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>[\s\S]*?<Pressable[\s\S]*?handleVoiceRecording[\s\S]*?Записать голосовое сообщение[\s\S]*?<IconButton[\s\S]*?style=\{styles\.sendButton\}/);
+test('mobile chat composer keeps attachment actions in the paperclip menu', () => {
+  assert.match(app, /style=\{styles\.formatToolbar\}[\s\S]*?setAttachmentMenuOpen\(true\)[\s\S]*?📎/);
+  assert.match(app, /visible=\{attachmentMenuOpen\}/);
+  assert.match(app, /Фото, видео и файлы/);
+  assert.match(app, /Записать голосовое сообщение/);
+  assert.match(app, /Записать видеосообщение/);
+  assert.match(app, /Отложенная отправка/);
+  assert.match(app, /Создать опрос/);
+  assert.match(app, /Однократный просмотр/);
+  assert.doesNotMatch(app, /styles\.composerTools/);
+  assert.match(app, /<View style=\{styles\.composerInputRow\}>[\s\S]*?<IconButton[\s\S]*?accessibilityLabel="Открыть панель эмодзи"[\s\S]*?<TextInput[\s\S]*?placeholder="Сообщение…"[\s\S]*?\/>[\s\S]*?<IconButton[\s\S]*?style=\{styles\.sendButton\}/);
   assert.match(styles, /composer:\s*\{\s*flexDirection:\s*'column'/);
   assert.match(styles, /composerInputRow:\s*\{\s*flexDirection:\s*'row'/);
   assert.match(styles, /sendButton:\s*\{[^}]*flexShrink:\s*0/);
@@ -36,18 +44,36 @@ test('Android conversation resizes when the keyboard opens', () => {
   assert.match(app, /<KeyboardStickyView offset=\{\{ opened: Math\.max\(0, insets\.bottom - 4\) \}\}>/);
   assert.match(app, /composerExtraContentPadding\.value = withTiming\(Math\.max\(event\.nativeEvent\.layout\.height - 46, 0\)/);
   assert.match(config, /softwareKeyboardLayoutMode.*resize/);
-  assert.doesNotMatch(app, /!keyboardVisible \? <ScrollView\s+horizontal\s+style=\{styles\.formatToolbar\}/);
-  assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
+  assert.doesNotMatch(app, /keyboardVisible|Keyboard\.addListener\(/);
+  assert.match(app, /style=\{styles\.formatToolbar\}[\s\S]*?setAttachmentMenuOpen\(true\)/);
   assert.doesNotMatch(app, /const focusTimer = setTimeout\(\(\) => composerInputRef\.current\?\.focus\(\)/);
   assert.match(app, /scrollToLatestAfterUpdate\.current = true;[\s\S]*?setMessages\(decoded\)/);
   assert.match(app, /messagesScrollRef\.current\?\.scrollToEnd\(\{ animated: true \}\)/);
-  assert.match(app, /onFocus=\{\(\) => \{ setKeyboardVisible\(true\); setEmojiPickerOpen\(false\); \}\}/);
-  assert.match(app, /accessibilityLabel=\{recorderState\.isRecording \|\| voiceRecordingActive \? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'\}/);
+  assert.match(app, /onFocus=\{\(\) => setEmojiPickerOpen\(false\)\}/);
+  assert.match(app, /accessibilityLabel="Завершить и отправить голосовое сообщение"/);
   assert.match(app, /onPress=\{\(\) => \{ void handleVoiceRecording\(\); \}\}/);
   assert.match(app, /<SafeAreaView[\s\S]*?edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
   assert.match(styles, /messages: \{[^}]*flex: 1, minHeight: 0/);
   assert.match(styles, /composer: \{[^}]*flexShrink: 0/);
   assert.doesNotMatch(styles, /StatusBar\.currentHeight/);
+});
+
+test('editing preserves scroll, emoji and pinned-message navigation', () => {
+  assert.match(app, /pendingScrollRestore\.current = scrollOffset\.current/);
+  assert.match(app, /pendingScrollRestore\.current !== null/);
+  assert.match(app, /disabled=\{busy\}\s+accessibilityLabel="Открыть панель эмодзи"/);
+  assert.match(app, /pinnedMessages\.map\(item =>/);
+  assert.match(app, /Перейти к закреплённому сообщению/);
+  assert.match(app, /Открепить сообщение/);
+  assert.match(app, /activeTopicId !== pinned\.topic_id/);
+  assert.match(app, /pendingPinnedJumpId\.current = pinned\.message_id/);
+});
+
+test('unread counters follow read-through receipts per topic', () => {
+  assert.match(app, /const markMessagesReadThrough = async/);
+  assert.match(app, /markConversationRead\(activeToken, chatId, messageId, topicId \?\? undefined\)/);
+  assert.match(api, /topicId\?: number/);
+  assert.match(api, /topic_id: topicId/);
 });
 
 

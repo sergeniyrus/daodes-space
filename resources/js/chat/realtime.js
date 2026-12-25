@@ -77,7 +77,7 @@ export function connectChatRealtime(config, poller) {
 
                 // WebSocket delivers new messages immediately. Keep HTTP polling
                 // as a low-frequency fallback instead of reloading chat data every 15s.
-                poller.setPollingInterval(state === 'connected' ? 60000 : 5000);
+                poller.setPollingInterval(state === 'connected' ? 60000 : 10000);
             };
 
             connection.bind('state_change', states => {
@@ -103,7 +103,7 @@ export function connectChatRealtime(config, poller) {
                 window.__daodesChatRealtimeCleanup = null;
             }
 
-            poller.setPollingInterval(3000);
+            poller.setPollingInterval(10000);
         };
 
         window.__daodesChatRealtimeCleanup = cleanup;
@@ -112,7 +112,7 @@ export function connectChatRealtime(config, poller) {
         return cleanup;
     } catch (error) {
         console.error('[Chat realtime] Could not initialize Reverb:', error);
-        poller.setPollingInterval(3000);
+        poller.setPollingInterval(10000);
         return () => {};
     }
 }

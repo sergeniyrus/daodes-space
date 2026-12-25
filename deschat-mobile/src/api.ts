@@ -238,6 +238,7 @@ export type Conversation = {
 export type EncryptedMessage = {
   id: number;
   activity_only: boolean;
+  topic_id?: number | null;
   sender: { id: number; name: string };
   message: string | null;
   ipfs_cid: string | null;
@@ -434,11 +435,12 @@ export async function markConversationRead(
   token: string,
   chatId: number,
   messageId: number,
+  topicId?: number,
 ): Promise<void> {
   await request(`/conversations/${chatId}/read`, {
     method: 'POST',
     token,
-    body: { message_id: messageId },
+    body: { message_id: messageId, ...(topicId ? { topic_id: topicId } : {}) },
   });
 }
 

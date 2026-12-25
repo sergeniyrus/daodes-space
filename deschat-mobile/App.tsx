@@ -4,7 +4,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
-  Keyboard,
   Modal,
   Image,
   Platform,
@@ -152,6 +151,7 @@ import {
   type MessengerMeeting,
   type ModerationReport,
   type PollResults,
+  type PinnedMessage,
   type ScheduledMessage,
 } from './src/api';
 import {
@@ -320,7 +320,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [allowAdminStories, setAllowAdminStories] = useState(false);
   const [allowModeratorStories, setAllowModeratorStories] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
+  const scrollOffset = useRef(0);
+  const pendingScrollRestore = useRef<number | null>(null);
+  const pendingPinnedJumpId = useRef<number | null>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
   const messageSyncAt = useRef(new Date().toISOString());
@@ -335,6 +339,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [pollResults, setPollResults] = useState<Map<number, PollResults>>(new Map());
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<number>>(new Set());
   const [canUnpinMessageIds, setCanUnpinMessageIds] = useState<Set<number>>(new Set());
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
+  const messagePositions = useRef<Map<number, number>>(new Map());
   const [pollComposer, setPollComposer] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
@@ -370,7 +376,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
   const [videoNoteMode, setVideoNoteMode] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('Часто');
   const [videoNoteCameraOpen, setVideoNoteCameraOpen] = useState(false);
   const [videoNoteCameraReady, setVideoNoteCameraReady] = useState(false);
@@ -461,12 +467,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return () => { active = false; };
   }, [screen, token, deviceId]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
-
   const isSeedMigration = !user?.public_key || user.seed_version !== 2;
 
   const updateThemePreferences = async (patch: Partial<ThemePreferences>) => {
@@ -488,6 +488,24 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     ]);
     setConversations(list);
     setFolders(userFolders);
+  };
+
+  const refreshConversationUnreadCount = async (activeToken: string, chatId: number) => {
+    const list = await getConversations(activeToken);
+    const unreadCount = list.find(item => item.id === chatId)?.unread_count ?? 0;
+    setConversations(previous => previous.map(item => item.id === chatId ? { ...item, unread_count: unreadCount } : item));
+  };
+
+  const markMessagesReadThrough = async (activeToken: string, chatId: number, encryptedMessages: EncryptedMessage[]) => {
+    const readThroughByTopic = new Map<number | null, number>();
+    encryptedMessages.filter(message => !message.activity_only).forEach(message => {
+      const topicId = message.topic_id ?? null;
+      readThroughByTopic.set(topicId, Math.max(readThroughByTopic.get(topicId) ?? 0, message.id));
+    });
+    await Promise.all([...readThroughByTopic.entries()].map(([topicId, messageId]) =>
+      markConversationRead(activeToken, chatId, messageId, topicId ?? undefined),
+    ));
+    if (readThroughByTopic.size) await refreshConversationUnreadCount(activeToken, chatId);
   };
 
   const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
@@ -933,10 +951,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       await refreshScheduledMessages(conversation.id, token, keys);
       await refreshMeetings(conversation.id, token, keys, epoch);
       const pinned = await getPinnedMessages(token, conversation.id);
+      setPinnedMessages(pinned);
+      messagePositions.current.clear();
       setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
       setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
-      const lastMessageId = encryptedMessages.at(-1)?.id;
-      if (lastMessageId) await markConversationRead(token, conversation.id, lastMessageId);
+      await markMessagesReadThrough(token, conversation.id, encryptedMessages);
       setScreen('conversation');
       return true;
     } catch (exception) {
@@ -1089,6 +1108,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         setMessages(previous => previous.filter(message => !deletedMessageIds.has(message.id)));
       }
 
+      if (deletedMessageIds.size || syncEvents.some(event => event.event_type === 'message.pin_changed')) {
+        const pinned = await getPinnedMessages(token, selectedConversation.id);
+        setPinnedMessages(pinned);
+        setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
+        setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
+      }
+
       if (syncEvents.some(event => event.event_type === 'chat.key_epoch_changed')) {
         const reopened = await openConversation(selectedConversation);
         if (!reopened) return;
@@ -1149,8 +1175,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           pollEntries.forEach(entry => { if (entry) updated.set(entry[0], entry[1]); });
           return updated;
         });
-        const lastMessageId = encryptedMessages.filter(message => !message.activity_only).at(-1)?.id;
-        if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+        await markMessagesReadThrough(token, selectedConversation.id, encryptedMessages);
       }
 
       messageSyncCursor.current = nextSyncCursor;
@@ -1168,6 +1193,23 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
     return () => clearInterval(interval);
   }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId, messages]);
+
+  useEffect(() => {
+    if (screen !== 'chats' || !token) return;
+    let active = true;
+    const refreshUnreadCounts = () => {
+      void Promise.all([getConversations(token), getChatFolders(token)])
+        .then(([list, userFolders]) => {
+          if (!active) return;
+          setConversations(list);
+          setFolders(userFolders);
+        })
+        .catch(() => undefined);
+    };
+    refreshUnreadCounts();
+    const interval = setInterval(refreshUnreadCounts, 10000);
+    return () => { active = false; clearInterval(interval); };
+  }, [screen, token]);
 
   useEffect(() => {
     if (screen !== 'conversation' || !selectedConversation || !token) return;
@@ -1319,16 +1361,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
-  const handleSelectTopic = async (topicId: number | null) => {
+  const handleSelectTopic = async (topicId: number | null, jumpToMessageId?: number) => {
     if (!token || !selectedConversation) return;
     setActiveTopicId(topicId);
     setBusy(true);
     try {
-      const encryptedMessages = await getMessages(token, selectedConversation.id, undefined, topicId);
+      const encryptedMessages = await getMessages(token, selectedConversation.id, jumpToMessageId ? jumpToMessageId + 1 : undefined, topicId ?? undefined);
+      messagePositions.current.clear();
+      if (jumpToMessageId) pendingPinnedJumpId.current = jumpToMessageId;
       setMessages(encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload)));
       setPollResults(new Map());
-      const lastMessageId = encryptedMessages.at(-1)?.id;
-      if (lastMessageId) await markConversationRead(token, selectedConversation.id, lastMessageId);
+      await markMessagesReadThrough(token, selectedConversation.id, encryptedMessages);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть тему.');
     } finally {
@@ -1573,6 +1616,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setReplyingTo(null);
     setEditingMessage(message);
     setDraft(message.plaintext);
+    setDraftSelection({ start: message.plaintext.length, end: message.plaintext.length });
   };
 
   const handleReportMessage = async (message: UiMessage, reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other') => {
@@ -1594,6 +1638,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     try {
       await deleteMessage(token, message.id);
       setMessages(previous => previous.filter(item => item.id !== message.id));
+      setPinnedMessages(previous => previous.filter(item => item.message_id !== message.id));
       setPinnedMessageIds(previous => {
         const updated = new Set(previous);
         updated.delete(message.id);
@@ -1621,15 +1666,166 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         else updated.add(messageId);
         return updated;
       });
-      setCanUnpinMessageIds(previous => {
-        const updated = new Set(previous);
-        if (currentlyPinned) updated.delete(messageId);
-        else updated.add(messageId);
-        return updated;
-      });
+      const pinned = await getPinnedMessages(token, selectedConversation.id);
+      setPinnedMessages(pinned);
+      setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
+      setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось изменить закрепление.');
     }
+  };
+
+  const handleForwardMessage = async (target: Conversation, message: UiMessage | null) => {
+    if (!token || !deviceId || !devicePrivateKey || !message || !selectedConversation) return;
+    if (message.view_once) {
+      setError('Одноразовые сообщения нельзя пересылать.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    try {
+      const keyData = await getChatKey(token, target.id, deviceId);
+      const targetEpoch = Number(keyData.key_epoch || 1);
+      const envelopes = Array.isArray(keyData.key_epochs) && keyData.key_epochs.length
+        ? keyData.key_epochs
+        : [{
+            key_epoch: keyData.key_epoch,
+            encrypted_key: keyData.encrypted_key,
+            nonce: keyData.nonce,
+            initiator_public_key: keyData.initiator_public_key,
+            key_scope: keyData.key_scope,
+          }];
+      const targetKeys = decryptChatKeyEnvelopes(envelopes, devicePrivateKey, accountSecret ?? undefined);
+      const targetKey = targetKeys.get(targetEpoch);
+      if (!targetKey) throw new Error('Не удалось получить ключ целевого чата.');
+
+      if (message.message_type === 'poll') {
+        const poll = await getPollResults(token, message.id);
+        const encrypted = encryptMessagePayload(message.plaintext, targetKey, targetEpoch);
+        await sendEncryptedPoll(
+          token,
+          target.id,
+          encrypted.message,
+          encrypted.nonce,
+          targetEpoch,
+          poll.is_anonymous,
+          poll.allows_multiple,
+          poll.option_count,
+        );
+      } else {
+        let outgoingPayload = message.plaintext;
+        let attachmentUploadIds: number[] | undefined;
+        const messageType = message.message_type;
+
+        if (['media', 'file', 'video_note', 'voice'].includes(messageType)) {
+          const attachment = message.attachments?.[0];
+          const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+          const sourceNonce = message.voiceData?.audio_nonce ?? message.attachmentData?.file_nonce;
+          if (!attachment || !sourceKey || !sourceNonce) {
+            throw new Error('Не удалось подготовить вложение для пересылки.');
+          }
+
+          const encryptedSource = await downloadEncryptedAttachment(
+            token,
+            selectedConversation.id,
+            message.id,
+            attachment.id,
+          );
+          if (encryptedSource.byteLength > 250 * 1024 * 1024) {
+            throw new Error('Размер вложения превышает лимит 250 МБ.');
+          }
+          const plaintextBytes = decryptAttachmentBytes(encryptedSource, sourceNonce, sourceKey);
+          const reencrypted = encryptAttachmentBytes(plaintextBytes, targetKey);
+          const isVoice = messageType === 'voice';
+          const mediaType = (isVoice ? 'audio' : message.attachmentData?.media_type || attachment.media_type || 'file') as 'image' | 'video' | 'audio' | 'file';
+          const fileName = message.voiceData
+            ? `voice-${message.id}.webm`
+            : message.attachmentData?.file_name || `forwarded-${message.id}`;
+          const uploaded = await uploadEncryptedAttachment(token, target.id, {
+            encryptedBytes: reencrypted.encryptedBytes,
+            name: fileName,
+            mediaType,
+          });
+          attachmentUploadIds = [uploaded.upload_id];
+
+          outgoingPayload = JSON.stringify(isVoice
+            ? {
+                type: 'voice',
+                audio_nonce: reencrypted.fileNonce,
+                duration: message.voiceData?.duration ?? 0,
+                mime_type: message.voiceData?.mime_type || 'audio/webm',
+              }
+            : {
+                type: 'attachment',
+                file_nonce: reencrypted.fileNonce,
+                file_name: fileName,
+                media_type: mediaType,
+                mime_type: message.attachmentData?.mime_type || 'application/octet-stream',
+              });
+        } else if (messageType !== 'text') {
+          throw new Error('Этот тип сообщения пока нельзя переслать из мобильного приложения.');
+        }
+
+        const encrypted = encryptMessagePayload(outgoingPayload, targetKey, targetEpoch);
+        await sendEncryptedMessage(
+          token,
+          target.id,
+          encrypted.message,
+          encrypted.nonce,
+          targetEpoch,
+          messageType,
+          attachmentUploadIds,
+        );
+      }
+
+      await loadChatList(token);
+      setNotice(`Сообщение переслано в «${target.name}».`);
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось переслать сообщение.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleJumpToPinnedMessage = async (pinned: PinnedMessage) => {
+    if (!token || !selectedConversation) return;
+    setError('');
+
+    if (activeTopicId !== pinned.topic_id) {
+      await handleSelectTopic(pinned.topic_id, pinned.message_id);
+      return;
+    }
+
+    let waitingForHistoryLayout = false;
+    if (!messages.some(message => message.id === pinned.message_id)) {
+      setBusy(true);
+      try {
+        // Load the page ending at the pinned message inside its own topic.
+        const aroundPinned = await getMessages(token, selectedConversation.id, pinned.message_id + 1, pinned.topic_id ?? undefined);
+        const decoded = aroundPinned.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        messagePositions.current.clear();
+        pendingPinnedJumpId.current = pinned.message_id;
+        waitingForHistoryLayout = true;
+        setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть закреплённое сообщение.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    if (waitingForHistoryLayout) return;
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const offset = messagePositions.current.get(pinned.message_id);
+      if (offset !== undefined) {
+        messagesScrollRef.current?.scrollTo({ y: Math.max(0, offset - 24), animated: true });
+      } else {
+        setNotice('Сообщение закреплено, но не удалось определить его позицию в истории.');
+      }
+    }));
   };
 
   const handleToggleReaction = async (messageId: number, reaction: string) => {
@@ -1982,6 +2178,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const encrypted = encryptMessagePayload(draft.trim(), key, currentEpoch);
       if (editingMessage) {
         if (editingMessage.key_epoch !== currentEpoch) throw new Error('Сообщение зашифровано старой версией ключа. Его нельзя редактировать после ротации.');
+        pendingScrollRestore.current = scrollOffset.current;
         await updateEncryptedMessage(token, editingMessage.id, encrypted.message, encrypted.nonce, currentEpoch);
       } else {
         const mentionAll = ['group', 'channel'].includes(selectedConversation.type)
@@ -1993,7 +2190,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           .map(item => item.id);
         await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
       }
-      scrollToLatestAfterUpdate.current = true;
+      if (!editingMessage) scrollToLatestAfterUpdate.current = true;
       setDraft('');
       setReplyingTo(null);
       setEditingMessage(null);
@@ -3968,6 +4165,32 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <Pressable style={styles.chatHeaderTool} onPress={refreshMessages}><Text style={styles.chatHeaderAction}>↻</Text></Pressable>
           </ScrollView>
         </View>
+        {pinnedMessages.length ? (
+          <View style={{ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 7 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.eyebrow}>📌 ЗАКРЕПЛЁННЫЕ · {pinnedMessages.length}</Text>
+              <Text style={styles.muted}>Нажмите для перехода</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+              {pinnedMessages.map(item => {
+                const pinnedPreview = messages.find(message => message.id === item.message_id);
+                return (
+                  <View key={item.message_id} style={{ flexDirection: 'row', alignItems: 'center', maxWidth: 270, minHeight: 42, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, overflow: 'hidden' }}>
+                    <Pressable onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy} style={{ paddingLeft: 11, paddingRight: 7, paddingVertical: 8, flexShrink: 1 }} accessibilityRole="button" accessibilityLabel={`Перейти к закреплённому сообщению ${item.message_id}`}>
+                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>{pinnedPreview?.plaintext || `Сообщение #${item.message_id}`}</Text>
+                      <Text style={{ color: colors.muted, fontSize: 10 }} numberOfLines={1}>{item.sender_name} · {new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
+                    </Pressable>
+                    {item.can_unpin ? (
+                      <Pressable onPress={() => void handleTogglePin(item.message_id)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Открепить сообщение ${item.message_id}`} style={{ width: 34, height: 42, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: colors.border }}>
+                        <Text style={{ color: colors.muted, fontSize: 21, fontWeight: '500' }}>×</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
         {chatInfoOpen ? (
           <View style={styles.meetingPanel}>
             <Text style={styles.eyebrow}>УЧАСТНИКИ И НАСТРОЙКИ</Text>
@@ -4119,7 +4342,30 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           extraContentPadding={composerExtraContentPadding}
           style={styles.messages}
           contentContainerStyle={styles.messagesContent}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+          scrollEventThrottle={16}
+          onScroll={event => {
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            scrollOffset.current = contentOffset.y;
+            setShowScrollToBottom(contentSize.height - contentOffset.y - layoutMeasurement.height > 160);
+          }}
           onContentSizeChange={() => {
+            if (pendingPinnedJumpId.current !== null) {
+              const messageId = pendingPinnedJumpId.current;
+              pendingPinnedJumpId.current = null;
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                const offset = messagePositions.current.get(messageId);
+                if (offset !== undefined) messagesScrollRef.current?.scrollTo({ y: Math.max(0, offset - 24), animated: true });
+                else setNotice('Сообщение закреплено, но не удалось определить его позицию в истории.');
+              }));
+              return;
+            }
+            if (pendingScrollRestore.current !== null) {
+              const offset = pendingScrollRestore.current;
+              pendingScrollRestore.current = null;
+              requestAnimationFrame(() => messagesScrollRef.current?.scrollTo({ y: offset, animated: false }));
+              return;
+            }
             if (scrollToLatestAfterUpdate.current) {
               scrollToLatestAfterUpdate.current = false;
               messagesScrollRef.current?.scrollToEnd({ animated: true });
@@ -4132,7 +4378,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             </Pressable>
           ) : null}
           {visibleMessages.map(message => (
-            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLongPress={() => setMessageMenuFor(message)}>
+            <Pressable key={message.id} style={[styles.messageBubble, message.sender.id === user?.id ? styles.myMessage : null]} accessibilityRole="button" accessibilityLabel={`Сообщение от ${message.sender.name}, ${new Date(message.created_at).toLocaleString('ru-RU')}. Удерживайте для действий.`} onLayout={event => messagePositions.current.set(message.id, event.nativeEvent.layout.y)} onLongPress={() => setMessageMenuFor(message)}>
               {message.reply_to_message_id ? (() => {
                 const parent = messages.find(item => item.id === message.reply_to_message_id);
                 return (
@@ -4223,6 +4469,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           {messages.length === 0 ? <Text style={styles.muted}>Сообщений пока нет.</Text> : null}
           {messages.length > 0 && visibleMessages.length === 0 ? <Text style={styles.muted}>Совпадений в загруженной истории нет. Загрузите предыдущие сообщения и повторите поиск.</Text> : null}
         </KeyboardChatScrollView>
+        {showScrollToBottom ? (
+          <Pressable
+            style={{ position: 'absolute', right: 18, bottom: 184, zIndex: 30, width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 8 }}
+            onPress={() => messagesScrollRef.current?.scrollToEnd({ animated: true })}
+            accessibilityRole="button"
+            accessibilityLabel="Перейти к последнему сообщению"
+          >
+            <Text style={{ color: colors.accent, fontSize: 27, fontWeight: '800', lineHeight: 30 }}>↓</Text>
+          </Pressable>
+        ) : null}
         <KeyboardStickyView offset={{ opened: Math.max(0, insets.bottom - 4) }}>
           <View style={{ backgroundColor: colors.background, flexShrink: 0 }}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -4282,45 +4538,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('strike')}><Text style={styles.formatButtonStrike}>S</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('code')}><Text style={styles.formatButtonCode}>{'</>'}</Text></Pressable>
           <Pressable style={styles.formatButton} onPress={() => applyDraftFormat('normal')}><Text style={styles.formatButtonText}>T</Text></Pressable>
+          <Pressable style={[styles.formatButton, attachmentMenuOpen ? styles.chatHeaderToolActive : null]} onPress={() => setAttachmentMenuOpen(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Дополнительные действия и вложения">
+            <Text style={{ color: colors.accent, fontSize: 20, fontWeight: '800' }}>📎</Text>
+          </Pressable>
         </ScrollView>
-        {!keyboardVisible ? <ScrollView
-          horizontal
-          style={styles.composerTools}
-          contentContainerStyle={styles.composerToolsContent}
-          keyboardShouldPersistTaps="always"
-          showsHorizontalScrollIndicator={false}
-        >
-          <Pressable style={styles.attachButton} onPress={handlePickAttachment} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Прикрепить файл"><Text style={styles.attachButtonText}>＋</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setSchedulePanelOpen(!schedulePanelOpen)} disabled={busy || recorderState.isRecording || voiceRecordingActive} accessibilityRole="button" accessibilityLabel="Отложенное сообщение"><Text style={styles.attachButtonText}>◷</Text></Pressable>
-          <Pressable style={styles.attachButton} onPress={() => setPollComposer(!pollComposer)} disabled={busy} accessibilityRole="button" accessibilityLabel="Создать опрос"><Text style={styles.attachButtonText}>▤</Text></Pressable>
-          <Pressable
-            style={[styles.attachButton, messageExpiry ? styles.folderChipActive : null]}
-            onPress={() => setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0)}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Срок жизни сообщения"
-          >
-            <Text style={styles.attachButtonText}>{messageExpiry === 0 ? '∞' : messageExpiry === 60 ? '1м' : messageExpiry === 3600 ? '1ч' : messageExpiry === 86400 ? '1д' : '7д'}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.attachButton, viewOnceAttachments ? styles.folderChipActive : null]}
-            onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}
-            disabled={busy || Boolean(editingMessage)}
-            accessibilityRole="button"
-            accessibilityLabel="Вложение для однократного просмотра"
-          >
-            <Text style={styles.attachButtonText}>{viewOnceAttachments ? '1×' : '↻'}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.attachButton}
-            onPress={() => { void handleOpenVideoNoteCamera(); setViewOnceAttachments(false); setVideoNoteMode(false); }}
-            disabled={busy || Boolean(editingMessage) || rotationRequired}
-            accessibilityRole="button"
-            accessibilityLabel="Записать видеосообщение"
-          >
-            <Text style={styles.attachButtonText}>◉</Text>
-          </Pressable>
-        </ScrollView> : null}
         <View style={styles.composerInputRow}>
           <IconButton
             icon={() => <Text style={styles.attachButtonText}>😀</Text>}
@@ -4338,7 +4559,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               }
               setEmojiCategory('Часто');
             }}
-            disabled={busy || Boolean(editingMessage)}
+            disabled={busy}
             accessibilityLabel="Открыть панель эмодзи"
           />
           <TextInput
@@ -4346,8 +4567,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             value={draft}
             selection={draftSelection}
             onSelectionChange={event => setDraftSelection(event.nativeEvent.selection)}
-            onFocus={() => { setKeyboardVisible(true); setEmojiPickerOpen(false); }}
-            onBlur={() => setKeyboardVisible(false)}
+            onFocus={() => setEmojiPickerOpen(false)}
             onChangeText={value => {
               setDraft(value);
               const match = value.match(/(?:^|\s)@([a-zA-Z0-9_]{0,32})$/);
@@ -4364,15 +4584,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             returnKeyType="default"
             accessibilityLabel="Текст сообщения"
           />
-          <Pressable
-            style={[styles.attachButton, (recorderState.isRecording || voiceRecordingActive) ? styles.folderChipActive : null]}
-            onPress={() => { void handleVoiceRecording(); }}
-            disabled={busy || Boolean(editingMessage) || rotationRequired}
-            accessibilityRole="button"
-            accessibilityLabel={recorderState.isRecording || voiceRecordingActive ? 'Завершить и отправить голосовое сообщение' : 'Записать голосовое сообщение'}
-          >
-            <Text style={styles.attachButtonText}>{recorderState.isRecording || voiceRecordingActive ? '■ ' + Math.floor(recorderState.durationMillis / 1000) + 'с' : '🎙'}</Text>
-          </Pressable>
+          {(recorderState.isRecording || voiceRecordingActive) ? (
+            <Pressable
+              style={[styles.attachButton, styles.folderChipActive]}
+              onPress={() => { void handleVoiceRecording(); }}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Завершить и отправить голосовое сообщение"
+            >
+              <Text style={styles.attachButtonText}>■ {Math.floor(recorderState.durationMillis / 1000)}с</Text>
+            </Pressable>
+          ) : null}
           <IconButton
             icon={() => <Text style={styles.sendButtonText}>➤</Text>}
             size={24}
@@ -4385,6 +4607,36 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           />
         </View>
         </View>
+        <Modal transparent animationType="slide" visible={attachmentMenuOpen} onRequestClose={() => setAttachmentMenuOpen(false)}>
+          <View style={styles.messageMenuBackdrop}>
+            <Pressable style={{ flex: 1 }} onPress={() => setAttachmentMenuOpen(false)} />
+            <View style={styles.messageActionSheet}>
+              <Text style={styles.messageActionTitle}>ВЛОЖЕНИЯ И ДОПОЛНИТЕЛЬНО</Text>
+              <Pressable style={styles.messageActionItem} disabled={busy || recorderState.isRecording || voiceRecordingActive} onPress={() => { setAttachmentMenuOpen(false); void handlePickAttachment(); }}>
+                <Text style={styles.messageActionIcon}>＋</Text><Text style={styles.messageActionText}>Фото, видео и файлы</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage) || rotationRequired} onPress={() => { setAttachmentMenuOpen(false); void handleVoiceRecording(); }}>
+                <Text style={styles.messageActionIcon}>🎙</Text><Text style={styles.messageActionText}>Записать голосовое сообщение</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage) || rotationRequired} onPress={() => { setAttachmentMenuOpen(false); setViewOnceAttachments(false); setVideoNoteMode(false); void handleOpenVideoNoteCamera(); }}>
+                <Text style={styles.messageActionIcon}>◉</Text><Text style={styles.messageActionText}>Записать видеосообщение</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy} onPress={() => { setAttachmentMenuOpen(false); setPollComposer(value => !value); }}>
+                <Text style={styles.messageActionIcon}>▤</Text><Text style={styles.messageActionText}>Создать опрос</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || recorderState.isRecording || voiceRecordingActive} onPress={() => { setAttachmentMenuOpen(false); setSchedulePanelOpen(value => !value); }}>
+                <Text style={styles.messageActionIcon}>◷</Text><Text style={styles.messageActionText}>Отложенная отправка</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage)} onPress={() => { setMessageExpiry(current => current === 0 ? 60 : current === 60 ? 3600 : current === 3600 ? 86400 : current === 86400 ? 604800 : 0); }}>
+                <Text style={styles.messageActionIcon}>∞</Text><Text style={styles.messageActionText}>Срок жизни: {messageExpiry === 0 ? 'без ограничения' : messageExpiry === 60 ? '1 минута' : messageExpiry === 3600 ? '1 час' : messageExpiry === 86400 ? '1 день' : '7 дней'}</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionItem} disabled={busy || Boolean(editingMessage)} onPress={() => { setViewOnceAttachments(value => !value); setVideoNoteMode(false); }}>
+                <Text style={styles.messageActionIcon}>1×</Text><Text style={styles.messageActionText}>{viewOnceAttachments ? 'Однократный просмотр: включён' : 'Однократный просмотр: выключен'}</Text>
+              </Pressable>
+              <Pressable style={styles.messageActionCancel} onPress={() => setAttachmentMenuOpen(false)}><Text style={styles.messageActionCancelText}>Закрыть</Text></Pressable>
+            </View>
+          </View>
+        </Modal>
         <Modal transparent animationType="slide" visible={emojiPickerOpen} onRequestClose={() => setEmojiPickerOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
             <Pressable style={{ flex: 1 }} onPress={() => setEmojiPickerOpen(false)} />
@@ -4508,7 +4760,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                   {allowForwardMessages && !messageMenuFor.view_once ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; void handleSaveMessageToSaved(target); }}><Text style={styles.messageActionIcon}>☆</Text><Text style={styles.messageActionText}>Сохранить в Избранное</Text></Pressable> : null}
                   {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
                   {allowCopyMessages ? <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable> : null}
-                  {allowForwardMessages && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
+                  {allowForwardMessages && !messageMenuFor.view_once && ['text', 'poll', 'media', 'file', 'video_note', 'voice'].includes(messageMenuFor.message_type) ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
                   {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(messageMenuFor.id)) ? <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable> : null}
                   {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { setReportingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
                   {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
@@ -4522,17 +4774,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.messageMenuBackdrop} onPress={() => setForwardingMessage(null)}>
             <View style={styles.messageActionSheet}>
               <Text style={styles.messageActionTitle}>ПЕРЕСЛАТЬ СООБЩЕНИЕ</Text>
-              <Text style={styles.muted}>Выберите чат. Текст будет перенесён в поле ввода — проверьте его и нажмите «Отправить».</Text>
+              <Text style={styles.muted}>Выберите чат. Сообщение будет заново зашифровано ключом получателя; вложения будут перенесены в зашифрованном виде.</Text>
               <ScrollView style={styles.forwardTargets} keyboardShouldPersistTaps="always">
                 {conversations.filter(item => item.id !== selectedConversation?.id).map(item => (
-                  <Pressable key={item.id} style={styles.forwardTarget} onPress={async () => {
-                    const forwardedText = forwardingMessage?.plaintext || '';
+                  <Pressable key={item.id} style={styles.forwardTarget} disabled={busy} onPress={() => {
+                    const source = forwardingMessage;
                     setForwardingMessage(null);
-                    await openConversation(item);
-                    setDraft(forwardedText);
-                    setReplyingTo(null);
-                    setEditingMessage(null);
-                    setNotice('Сообщение подготовлено для пересылки. Нажмите «Отправить».');
+                    void handleForwardMessage(item, source);
                   }}>
                     <View style={styles.avatar}><Text style={styles.avatarText}>{item.name.slice(0, 1).toUpperCase()}</Text></View>
                     <View style={styles.conversationCopy}><Text style={styles.conversationName}>{item.name}</Text><Text style={styles.muted}>{item.type === 'personal' ? 'Личный чат' : item.type === 'channel' ? 'Канал' : item.type === 'saved' ? 'Сохранённое' : 'Группа'}</Text></View>
