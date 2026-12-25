@@ -4,7 +4,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
-  Keyboard,
   Modal,
   Image,
   Platform,
