@@ -423,6 +423,41 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('server_watermark', 0);
     }
 
+    public function test_expired_message_pruning_appends_a_deletion_tombstone(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $message = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $user->id,
+            'ipfs_cid' => 'bafy-sync-expired',
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $this->mock(\App\Services\IPFSService::class)
+            ->shouldReceive('unpinFile')
+            ->once()
+            ->with('bafy-sync-expired');
+
+        $this->artisan('chat:prune-expired-messages')->assertExitCode(0);
+
+        $this->assertDatabaseMissing('messages', ['id' => $message->id]);
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'event_type' => 'message.deleted',
+            'actor_user_id' => null,
+            'subject_id' => $message->id,
+        ]);
+
+        $this->withToken($this->messengerToken($user))
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonPath('events.0.event_type', 'message.deleted')
+            ->assertJsonPath('events.0.subject_id', $message->id);
+    }
+
     public function test_unreadable_cursor_requests_a_full_resync(): void
     {
         $user = $this->createUser();
