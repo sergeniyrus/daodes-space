@@ -341,7 +341,7 @@ class MessengerSyncTest extends TestCase
             );
         });
 
-        $this->withToken($this->messengerToken($member))
+        $firstMembershipSync = $this->withToken($this->messengerToken($member))
             ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
             ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
             ->assertOk()
@@ -349,8 +349,13 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('events.0.sequence', 2)
             ->assertJsonPath('events.0.event_type', 'chat.member_changed')
             ->assertJsonPath('events.0.subject_id', $member->id);
+        $oldMembershipCursor = $firstMembershipSync->json('next_cursor');
 
         DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', $member->id)->delete();
+        $this->withToken($this->messengerToken($member))
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($oldMembershipCursor))
+            ->assertNotFound();
         DB::transaction(function () use ($chat, $member, $owner) {
             $lockedChat = DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first(['messenger_sync_sequence']);
             DB::table('chat_user')->insert([
@@ -371,7 +376,7 @@ class MessengerSyncTest extends TestCase
 
         $this->withToken($this->messengerToken($member))
             ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
-            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($oldMembershipCursor))
             ->assertOk()
             ->assertJsonCount(1, 'events')
             ->assertJsonPath('events.0.sequence', 3)
