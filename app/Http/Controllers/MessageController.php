@@ -1213,7 +1213,7 @@ class MessageController extends Controller
                     'updated_at' => now(),
                 ]);
 
-                app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
                     $chatId,
                     'message.pin_changed',
                     (int) Auth::id(),
@@ -1270,7 +1270,7 @@ class MessageController extends Controller
                 ->where('message_id', $message->id)
                 ->delete();
 
-            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
                 $chatId,
                 'message.pin_changed',
                 (int) Auth::id(),
