@@ -438,7 +438,8 @@ class MessengerSyncTest extends TestCase
         $this->mock(\App\Services\IPFSService::class)
             ->shouldReceive('unpinFile')
             ->once()
-            ->with('bafy-sync-expired');
+            ->with('bafy-sync-expired')
+            ->andReturn(true);
 
         $this->artisan('chat:prune-expired-messages')->assertExitCode(0);
 
