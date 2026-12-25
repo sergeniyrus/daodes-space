@@ -423,6 +423,22 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('server_watermark', 0);
     }
 
+    public function test_unreadable_cursor_requests_a_full_resync(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=not-an-encrypted-cursor")
+            ->assertOk()
+            ->assertJsonPath('status', 'resync_required')
+            ->assertJsonPath('reason', 'cursor_unreadable')
+            ->assertJsonPath('server_watermark', 0);
+    }
+
     public function test_membership_boundary_is_reconciled_after_server_watermark_restore(): void
     {
         $user = $this->createUser();
