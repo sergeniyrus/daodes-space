@@ -1742,6 +1742,25 @@ class MessageController extends Controller
                     }
                 });
 
+            // Chat list badges are calculated from unread message notifications.
+            // Keep them in sync with the authoritative read-through receipt.
+            $readMessageIds = Message::query()
+                ->where('chat_id', $chat->id)
+                ->where('id', '<=', $target->id)
+                ->where('sender_id', '!=', Auth::id())
+                ->when(
+                    $topicId !== null,
+                    fn ($query) => $query->where('topic_id', $topicId),
+                    fn ($query) => $query->whereNull('topic_id')
+                )
+                ->select('id');
+
+            DB::table('notifications')
+                ->where('user_id', Auth::id())
+                ->whereIn('message_id', $readMessageIds)
+                ->where('is_read', false)
+                ->update(['is_read' => true, 'updated_at' => now()]);
+
             if ((int) $target->id > $previousReadThrough) {
                 app(\App\Services\MessengerSyncEventWriter::class)->record(
                     (int) $chat->id,
