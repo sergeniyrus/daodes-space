@@ -196,6 +196,17 @@ class ChatKeyEpochController extends Controller
                     'updated_at' => $now,
                 ]);
 
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $chat->id,
+                'chat.key_epoch_changed',
+                (int) auth()->id(),
+                $nextEpoch,
+                [
+                    'current_epoch' => $nextEpoch,
+                    'rotation_required' => false,
+                ]
+            );
+
             // Pending ciphertext was encrypted with the previous key. Keep it
             // available for the sender to edit, but never deliver it after rotation.
             if (DB::getSchemaBuilder()->hasTable('chat_scheduled_messages')) {
