@@ -191,6 +191,7 @@ import {
   saveAccessToken,
   saveDeviceIdentity,
   saveConversationSyncCursor,
+  clearConversationSyncCursor,
   saveThemePreferences,
 } from './src/storage';
 import {
@@ -1085,6 +1086,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           deviceId,
           pageCursor,
         );
+        if (page.status === 'resync_required') {
+          await clearConversationSyncCursor(user.id, deviceId, selectedConversation.id);
+          const reopened = await openConversation(selectedConversation);
+          if (!reopened) {
+            throw new Error('Не удалось восстановить снимок чата после сброса курсора.');
+          }
+          return;
+        }
         syncEvents.push(...page.events);
         if (page.next_cursor) nextSyncCursor = page.next_cursor;
         if (!page.has_more) {
@@ -1153,7 +1162,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const syncSince = messageSyncAt.current;
       const requestStartedAt = new Date().toISOString();
       const lastLoadedId = messages.at(-1)?.id;
-      const encryptedMessages = await getMessages(
+      const deltaMessages = await getMessages(
         token,
         selectedConversation.id,
         undefined,
@@ -1162,6 +1171,35 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         syncSince,
         syncSince,
       );
+
+      // Reconcile loaded edits and reactions directly from durable journal subjects.
+      const loadedMessageIds = new Set(messages.map(message => message.id));
+      const changedMessageIds = [...new Set(syncEvents
+        .filter(event =>
+          (event.event_type === 'message.edited' || event.event_type === 'message.reaction_changed')
+          && event.subject_id !== null,
+        )
+        .map(event => Number(event.subject_id))
+        .filter(id => Number.isInteger(id) && id > 0 && loadedMessageIds.has(id)))];
+
+      const targetedMessages: EncryptedMessage[] = [];
+      for (let offset = 0; offset < changedMessageIds.length; offset += 500) {
+        const batch = changedMessageIds.slice(offset, offset + 500);
+        targetedMessages.push(...await getMessages(
+          token,
+          selectedConversation.id,
+          undefined,
+          activeTopicId,
+          undefined,
+          undefined,
+          undefined,
+          batch,
+        ));
+      }
+
+      const encryptedMessages = [...new Map(
+        [...deltaMessages, ...targetedMessages].map(message => [message.id, message]),
+      ).values()].sort((left, right) => left.id - right.id);
 
       if (encryptedMessages.length) {
         const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
