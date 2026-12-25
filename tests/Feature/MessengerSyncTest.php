@@ -67,6 +67,42 @@ class MessengerSyncTest extends TestCase
         return $user->createToken('DESChat sync test', ['messenger:access'])->plainTextToken;
     }
 
+    public function test_poll_changes_are_supported_by_the_durable_sync_journal(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'poll.changed',
+                $user->id,
+                501,
+                ['action' => 'vote_changed'],
+            );
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'poll.changed',
+                $user->id,
+                501,
+                ['action' => 'closed'],
+            );
+        });
+
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 1,
+            'event_type' => 'poll.changed',
+            'subject_id' => 501,
+        ]);
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 2,
+            'event_type' => 'poll.changed',
+            'subject_id' => 501,
+        ]);
+    }
+
     public function test_sync_pages_are_ordered_and_resume_from_device_bound_encrypted_cursor(): void
     {
         $user = $this->createUser();
