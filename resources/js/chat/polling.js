@@ -305,7 +305,8 @@ export class MessagePoller {
         if (events.some(event =>
             event.event_type === 'chat.key_epoch_changed'
             || event.event_type === 'chat.member_changed'
-            || event.event_type === 'chat.topic_changed',
+            || event.event_type === 'chat.topic_changed'
+            || event.event_type === 'poll.changed',
         )) {
             window.dispatchEvent(new CustomEvent('deschat:sync-state-changed', {
                 detail: { chatId: this.config.chatId },
