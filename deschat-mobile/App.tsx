@@ -4172,19 +4172,22 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               <Text style={styles.muted}>Нажмите для перехода</Text>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
-              {pinnedMessages.map(item => (
-                <View key={item.message_id} style={{ flexDirection: 'row', alignItems: 'center', maxWidth: 250, minHeight: 40, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, overflow: 'hidden' }}>
-                  <Pressable onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy} style={{ paddingLeft: 11, paddingRight: 7, paddingVertical: 8, flexShrink: 1 }} accessibilityRole="button" accessibilityLabel={`Перейти к закреплённому сообщению ${item.message_id}`}>
-                    <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>#{item.message_id} · {item.sender_name}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 10 }} numberOfLines={1}>{new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
-                  </Pressable>
-                  {item.can_unpin ? (
-                    <Pressable onPress={() => void handleTogglePin(item.message_id)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Открепить сообщение ${item.message_id}`} style={{ width: 34, height: 40, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: colors.border }}>
-                      <Text style={{ color: colors.muted, fontSize: 21, fontWeight: '500' }}>×</Text>
+              {pinnedMessages.map(item => {
+                const pinnedPreview = messages.find(message => message.id === item.message_id);
+                return (
+                  <View key={item.message_id} style={{ flexDirection: 'row', alignItems: 'center', maxWidth: 270, minHeight: 42, borderRadius: 13, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised, overflow: 'hidden' }}>
+                    <Pressable onPress={() => void handleJumpToPinnedMessage(item)} disabled={busy} style={{ paddingLeft: 11, paddingRight: 7, paddingVertical: 8, flexShrink: 1 }} accessibilityRole="button" accessibilityLabel={`Перейти к закреплённому сообщению ${item.message_id}`}>
+                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>{pinnedPreview?.plaintext || `Сообщение #${item.message_id}`}</Text>
+                      <Text style={{ color: colors.muted, fontSize: 10 }} numberOfLines={1}>{item.sender_name} · {new Date(item.pinned_at).toLocaleString('ru-RU')}</Text>
                     </Pressable>
-                  ) : null}
-                </View>
-              ))}
+                    {item.can_unpin ? (
+                      <Pressable onPress={() => void handleTogglePin(item.message_id)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Открепить сообщение ${item.message_id}`} style={{ width: 34, height: 42, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: colors.border }}>
+                        <Text style={{ color: colors.muted, fontSize: 21, fontWeight: '500' }}>×</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })}
             </ScrollView>
           </View>
         ) : null}
