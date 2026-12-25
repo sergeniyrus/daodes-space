@@ -33,7 +33,8 @@ test('web emoji insertion restores the saved selection after picker focus change
 test('Android emoji picker restores the pre-keyboard viewport, not a transient offset', () => {
     assert.ok(mobile.includes('const pendingEmojiScrollRestore = useRef<number | null>(null);'));
     assert.ok(mobile.includes('pendingEmojiScrollRestore.current = scrollOffset.current;'));
-    assert.ok(mobile.includes('if (pendingEmojiScrollRestore.current !== null && !emojiPickerOpen)'));
+    assert.ok(mobile.includes('if (emojiPickerOpen || pendingEmojiScrollRestore.current === null) return;'));
+    assert.ok(mobile.includes('}, 350);'));
     assert.ok(mobile.includes('const offset = pendingEmojiScrollRestore.current;'));
     assert.ok(mobile.includes('pendingEmojiScrollRestore.current = null;'));
     assert.ok(mobile.includes('messagesScrollRef.current?.scrollTo({ y: offset, animated: false })'));
