@@ -179,6 +179,33 @@ class MessageController extends Controller
                 ->values();
         }
 
+        // Refresh exact changed messages from the durable journal, independent of clock drift.
+        $changedIds = request()->validate([
+            'changed_ids' => ['sometimes', 'array', 'max:500'],
+            'changed_ids.*' => ['integer', 'min:1'],
+        ])['changed_ids'] ?? [];
+        $changedIds = array_values(array_unique(array_map('intval', $changedIds)));
+
+        if ($beforeId === 0 && $changedIds) {
+            $changedMessages = $chat->messages()
+                ->when($topicId > 0, fn ($query) => $query->where('topic_id', $topicId))
+                ->whereIn('id', $changedIds)
+                ->with([
+                    'sender:id,name',
+                    'attachments:id,message_id,ipfs_cid,media_type,byte_size,position',
+                    'reactions:id,message_id,user_id,reaction,created_at',
+                    'mentions:id,message_id,user_id',
+                ])
+                ->get();
+
+            $changedIdLookup = array_fill_keys($changedIds, true);
+            $messagesMeta = $messagesMeta
+                ->reject(fn ($message) => isset($changedIdLookup[(int) $message->id]))
+                ->merge($changedMessages)
+                ->sortBy('id')
+                ->values();
+        }
+
         // Дополнительно проверяем новые реакции на собственные сообщения.
         // Этот запрос не использует кэш, чтобы реакция отображалась в текущем polling.
         $activitySince = request('activity_since');

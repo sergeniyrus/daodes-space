@@ -333,13 +333,19 @@ export type ConversationSyncEvent = {
   created_at: string;
 };
 
-export type ConversationSyncPage = {
-  status: 'success';
-  events: ConversationSyncEvent[];
-  next_cursor: string | null;
-  has_more: boolean;
-  server_watermark: number;
-};
+export type ConversationSyncPage =
+  | {
+      status: 'success';
+      events: ConversationSyncEvent[];
+      next_cursor: string | null;
+      has_more: boolean;
+      server_watermark: number;
+    }
+  | {
+      status: 'resync_required';
+      reason: string;
+      server_watermark: number;
+    };
 
 export async function getConversationSync(
   token: string,
@@ -385,13 +391,14 @@ export async function getChatKey(token: string, chatId: number, deviceId: string
   };
 }
 
-export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null, lastId?: number, editedSince?: string, activitySince?: string): Promise<EncryptedMessage[]> {
+export async function getMessages(token: string, chatId: number, beforeId?: number, topicId?: number | null, lastId?: number, editedSince?: string, activitySince?: string, changedIds: number[] = []): Promise<EncryptedMessage[]> {
   const params = [
     beforeId ? 'before_id=' + beforeId : '',
     topicId ? 'topic_id=' + topicId : '',
     lastId ? 'last_id=' + lastId : '',
     editedSince ? 'edited_since=' + encodeURIComponent(editedSince) : '',
     activitySince ? 'activity_since=' + encodeURIComponent(activitySince) : '',
+    ...changedIds.slice(0, 500).map(id => 'changed_ids[]=' + encodeURIComponent(String(id))),
   ].filter(Boolean).join('&');
   const suffix = params ? '?' + params : '';
   return request<EncryptedMessage[]>('/conversations/' + chatId + '/messages' + suffix, { token });

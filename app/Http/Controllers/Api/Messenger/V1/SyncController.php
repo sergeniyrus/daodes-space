@@ -70,6 +70,35 @@ class SyncController extends Controller
                 (int) $chat->id
             );
 
+            if ($after < 0) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'cursor_unreadable',
+                    'server_watermark' => (int) $chatRow->messenger_sync_sequence,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+
+            $watermark = (int) $chatRow->messenger_sync_sequence;
+            $joinedSequence = (int) ($membership->sync_joined_sequence ?? 0);
+            if ($joinedSequence > $watermark) {
+                // A restored DB can roll the chat watermark back while retaining a
+                // newer membership row. Move the boundary to the restored watermark:
+                // older rows stay hidden and future events remain deliverable.
+                DB::table('chat_user')
+                    ->where('chat_id', $chat->id)
+                    ->where('user_id', $userId)
+                    ->update(['sync_joined_sequence' => $watermark]);
+                $membership->sync_joined_sequence = $watermark;
+            }
+
+            if ($after > $watermark) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'cursor_ahead_of_server',
+                    'server_watermark' => $watermark,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+
             // The first snapshot is loaded separately by the client. Bootstrap a
             // cursor at the current watermark before that snapshot, so changes
             // racing with the snapshot are replayed on the next sync request.
@@ -107,11 +136,33 @@ class SyncController extends Controller
                     'created_at',
                 ]);
     
+            // Sequence gaps mean journal rows were lost/pruned or the database was
+            // restored inconsistently. A full snapshot is safer than silently skipping.
+            $expectedSequence = $after + 1;
+            foreach ($rows as $row) {
+                if ((int) $row->sequence !== $expectedSequence) {
+                    return response()->json([
+                        'status' => 'resync_required',
+                        'reason' => 'journal_gap',
+                        'server_watermark' => $watermark,
+                    ])->header('Cache-Control', 'private, no-store, max-age=0');
+                }
+                $expectedSequence++;
+            }
+
             $hasMore = $rows->count() > $limit;
             $events = $rows->take($limit)->values();
             $lastSequence = $events->isNotEmpty()
                 ? (int) $events->last()->sequence
                 : $after;
+
+            if (!$hasMore && $lastSequence < $watermark) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'journal_gap',
+                    'server_watermark' => $watermark,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
     
             $nextCursor = $lastSequence > 0
                 ? $this->encodeCursor($userId, $deviceUuid, (int) $chat->id, $lastSequence)
@@ -147,7 +198,9 @@ class SyncController extends Controller
         try {
             $payload = json_decode(Crypt::decryptString($cursor), true, 16, JSON_THROW_ON_ERROR);
         } catch (Throwable) {
-            abort(422, 'Некорректный курсор синхронизации.');
+            // APP_KEY rotation or an older restored key makes the opaque cursor
+            // unreadable. The caller must rebuild its snapshot, not retry forever.
+            return -1;
         }
 
         abort_unless(

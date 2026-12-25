@@ -191,6 +191,7 @@ import {
   saveAccessToken,
   saveDeviceIdentity,
   saveConversationSyncCursor,
+  clearConversationSyncCursor,
   saveThemePreferences,
 } from './src/storage';
 import {
@@ -888,6 +889,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       let initialSyncCursor = storedSyncState.cursor;
       if (!storedSyncState.initialized) {
         const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
+        if (bootstrap.status === 'resync_required') {
+          throw new Error('Сервер запросил повторную загрузку снимка чата.');
+        }
         initialSyncCursor = bootstrap.next_cursor;
       }
       const [details, keyData] = await Promise.all([
@@ -1074,10 +1078,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const syncEvents: ConversationSyncEvent[] = [];
       let nextSyncCursor = messageSyncCursor.current;
       let pageCursor = messageSyncCursor.current;
-      let completedSync = false;
-
-      // Drain every page before advancing the durable cursor. If a request fails,
-      // the previous cursor remains intact and the same events are replayed.
+      // Drain a bounded batch before advancing the durable cursor. If more pages
+      // remain, the next poll continues from this batch after its changes are applied.
       for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
         const page = await getConversationSync(
           token,
@@ -1085,21 +1087,22 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           deviceId,
           pageCursor,
         );
+        if (page.status === 'resync_required') {
+          await clearConversationSyncCursor(user.id, deviceId, selectedConversation.id);
+          const reopened = await openConversation(selectedConversation);
+          if (!reopened) {
+            throw new Error('Не удалось восстановить снимок чата после сброса курсора.');
+          }
+          return;
+        }
         syncEvents.push(...page.events);
         if (page.next_cursor) nextSyncCursor = page.next_cursor;
-        if (!page.has_more) {
-          completedSync = true;
-          break;
-        }
+        if (!page.has_more) break;
         if (!page.next_cursor || page.next_cursor === pageCursor) {
           throw new Error('Сервер вернул некорректный курсор синхронизации.');
         }
         pageCursor = page.next_cursor;
       }
-      if (!completedSync) {
-        throw new Error('Слишком много событий для одного цикла синхронизации. Повторите попытку.');
-      }
-
       const deletedMessageIds = new Set(
         syncEvents
           .filter(event => event.event_type === 'message.deleted' && event.subject_id !== null)
@@ -1153,7 +1156,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const syncSince = messageSyncAt.current;
       const requestStartedAt = new Date().toISOString();
       const lastLoadedId = messages.at(-1)?.id;
-      const encryptedMessages = await getMessages(
+      const deltaMessages = await getMessages(
         token,
         selectedConversation.id,
         undefined,
@@ -1162,6 +1165,38 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         syncSince,
         syncSince,
       );
+
+      // Reconcile loaded edits and reactions directly from durable journal subjects.
+      const loadedMessageIds = new Set(messages.map(message => message.id));
+      const changedMessageIds = [...new Set(syncEvents
+        .filter(event =>
+          (event.event_type === 'message.edited' || event.event_type === 'message.reaction_changed')
+          && event.subject_id !== null,
+        )
+        .map(event => Number(event.subject_id))
+        .filter(id => Number.isInteger(id) && id > 0 && loadedMessageIds.has(id)))];
+
+      const targetedMessages: EncryptedMessage[] = [];
+      for (let offset = 0; offset < changedMessageIds.length; offset += 500) {
+        const batch = changedMessageIds.slice(offset, offset + 500);
+        targetedMessages.push(...await getMessages(
+          token,
+          selectedConversation.id,
+          undefined,
+          activeTopicId,
+          undefined,
+          undefined,
+          undefined,
+          batch,
+        ));
+      }
+
+      const refreshedMessagesById = new Map<number, EncryptedMessage>();
+      [...deltaMessages, ...targetedMessages].forEach(message => {
+        refreshedMessagesById.set(message.id, message);
+      });
+      const encryptedMessages = [...refreshedMessagesById.values()]
+        .sort((left, right) => left.id - right.id);
 
       if (encryptedMessages.length) {
         const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
