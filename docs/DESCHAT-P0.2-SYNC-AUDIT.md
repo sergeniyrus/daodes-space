@@ -2,6 +2,7 @@
 
 Status: source audit complete; implementation not started  
 Audited baseline: `1f8bc43ac331282501a7fe7b9dd886f6810ddbec`  
+Current main reviewed: `5f461a5d56dcfee08d62303dd8541a640fd6da76`  
 Audit date: 2026-12-25
 
 ## Executive finding
@@ -22,11 +23,13 @@ In `app/Http/Controllers/MessageController.php`, the message-list path:
 
 This is useful for incremental UI refresh, but it is not a single monotonic cursor. Timestamp cursors can be ambiguous at equal timestamp boundaries and do not represent all state changes.
 
+The current web `MessagePoller` initializes `activitySince` once in its constructor and sends that same value on every polling request. The server reaction-activity query therefore keeps scanning the whole activity window since the page was opened. Client-side `seenActivityKeys` and `latestActivityTimestamp` reduce duplicate UI prompts, but they do not make this a durable cursor and do not prevent repeated server/client processing. The event journal should replace this timestamp-window dependency rather than merely moving the timestamp forward without a server-issued ordering guarantee.
+
 ### 2. Deletes are not represented as durable tombstones
 
 `MessageController::destroy()` authorizes the sender or a moderator and then calls `$message->delete()`. There is no deletion event/tombstone written in that method. Once a row disappears, a client that missed the change cannot learn which message was deleted from the message list alone.
 
-A separate `getMessageIds()` endpoint returns current message IDs and is documented as a deletion check. This is a snapshot reconciliation fallback, not a resumable event history.
+A separate `getMessageIds()` endpoint returns current message IDs and is documented as a deletion check. The web poller invokes this snapshot check on a 30-second interval and removes locally rendered IDs that are absent from the returned set. This is a useful fallback, but it is not a resumable event history and cannot represent why or when a row disappeared.
 
 ### 3. Edit and reaction mutations do not publish a common event contract
 
