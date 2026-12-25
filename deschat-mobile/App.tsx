@@ -1194,7 +1194,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (screen !== 'chats' || !token) return;
     let active = true;
     const refreshUnreadCounts = () => {
-      if (active) void loadChatList(token).catch(() => undefined);
+      void Promise.all([getConversations(token), getChatFolders(token)])
+        .then(([list, userFolders]) => {
+          if (!active) return;
+          setConversations(list);
+          setFolders(userFolders);
+        })
+        .catch(() => undefined);
     };
     refreshUnreadCounts();
     const interval = setInterval(refreshUnreadCounts, 10000);
@@ -1605,6 +1611,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setReplyingTo(null);
     setEditingMessage(message);
     setDraft(message.plaintext);
+    setDraftSelection({ start: message.plaintext.length, end: message.plaintext.length });
   };
 
   const handleReportMessage = async (message: UiMessage, reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other') => {
