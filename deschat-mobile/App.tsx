@@ -324,6 +324,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
   const scrollOffset = useRef(0);
   const pendingScrollRestore = useRef<number | null>(null);
+  const pendingEmojiScrollRestore = useRef<number | null>(null);
   const pendingPinnedJumpId = useRef<number | null>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
@@ -2032,9 +2033,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   const insertComposerEmoji = (emoji: string) => {
-    // Capture the current viewport before closing the picker and reopening the
-    // keyboard; Android reports transient scroll offsets during that transition.
-    pendingScrollRestore.current = scrollOffset.current;
+    // Keep the offset captured before the picker opened. While Android switches
+    // between the emoji panel and IME, onScroll can report transient offsets.
+    if (pendingEmojiScrollRestore.current === null) {
+      pendingEmojiScrollRestore.current = scrollOffset.current;
+    }
     const start = Math.max(0, Math.min(draftSelection.start, draft.length));
     const end = Math.max(start, Math.min(draftSelection.end, draft.length));
     const nextDraft = draft.slice(0, start) + emoji + draft.slice(end);
@@ -4353,6 +4356,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             setShowScrollToBottom(contentSize.height - contentOffset.y - layoutMeasurement.height > 160);
           }}
           onContentSizeChange={() => {
+            if (pendingEmojiScrollRestore.current !== null && !emojiPickerOpen) {
+              const offset = pendingEmojiScrollRestore.current;
+              pendingEmojiScrollRestore.current = null;
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                messagesScrollRef.current?.scrollTo({ y: offset, animated: false });
+              }));
+              return;
+            }
             if (pendingPinnedJumpId.current !== null) {
               const messageId = pendingPinnedJumpId.current;
               pendingPinnedJumpId.current = null;
@@ -4553,12 +4564,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             containerColor={colors.surface}
             style={styles.attachButton}
             onPress={() => {
-              // Save the viewport before keyboard/picker layout changes.
-              pendingScrollRestore.current = scrollOffset.current;
               if (emojiPickerOpen) {
                 setEmojiPickerOpen(false);
                 requestAnimationFrame(() => composerInputRef.current?.focus());
               } else {
+                // Snapshot before blur: subsequent Android keyboard/picker layout
+                // events may temporarily report y=0 and must not replace this value.
+                pendingEmojiScrollRestore.current = scrollOffset.current;
                 composerInputRef.current?.blur();
                 setEmojiPickerOpen(true);
               }
