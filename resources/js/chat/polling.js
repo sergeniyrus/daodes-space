@@ -29,6 +29,10 @@ export class MessagePoller {
         this.seenActivityKeys = new Set();
         this.scrollButton = document.getElementById('chatScrollToBottom');
         this.lastReadReceiptsRefreshAt = 0;
+        this.pendingChangedMessageIds = new Set();
+        this.pendingSyncCursor = null;
+        this.pendingSyncStorageKey = null;
+        this.pendingSyncCursorReady = false;
 
         window.__chatPoller = this;
     }
@@ -256,14 +260,19 @@ export class MessagePoller {
 
         if (!storedState.initialized) {
             const bootstrap = await fetchPage(null, true);
-            // The Blade snapshot predates this client bootstrap. Reconcile deletions
-            // once before acknowledging the watermark, closing the first-load race.
+            if (bootstrap.status === 'resync_required') {
+                sessionStorage.removeItem(storageKey);
+                window.location.reload();
+                return true;
+            }
+            // The Blade snapshot predates this client bootstrap. Reconcile tombstones
+            // and refresh the currently rendered rows before acknowledging its watermark.
             const snapshotReconciled = await this.checkDeletedMessages();
             if (!snapshotReconciled) throw new Error('Initial message snapshot could not be reconciled; bootstrap cursor was not acknowledged.');
-            sessionStorage.setItem(storageKey, JSON.stringify({
-                initialized: true,
-                cursor: bootstrap.next_cursor ?? null,
-            }));
+            this.allMessageIds.forEach(id => this.pendingChangedMessageIds.add(id));
+            this.pendingSyncCursor = bootstrap.next_cursor ?? null;
+            this.pendingSyncStorageKey = storageKey;
+            this.pendingSyncCursorReady = true;
             return false;
         }
 
@@ -302,26 +311,44 @@ export class MessagePoller {
             this.allMessageIds.delete(messageId);
         }
 
-        // Persist only after applying tombstones to the rendered conversation.
-        sessionStorage.setItem(storageKey, JSON.stringify({
-            initialized: true,
-            cursor: nextCursor,
-        }));
+        const changedMessageIds = events
+            .filter(event =>
+                (event.event_type === 'message.edited' || event.event_type === 'message.reaction_changed')
+                && event.subject_id !== null,
+            )
+            .map(event => Number(event.subject_id))
+            .filter(id => Number.isInteger(id) && id > 0 && this.allMessageIds.has(id));
+        changedMessageIds.forEach(id => this.pendingChangedMessageIds.add(id));
 
-        if (events.some(event =>
+        const requiresReload = events.some(event =>
             event.event_type === 'chat.key_epoch_changed'
             || event.event_type === 'chat.member_changed'
             || event.event_type === 'chat.topic_changed'
             || event.event_type === 'poll.changed'
             || event.event_type === 'message.pin_changed'
             || event.event_type === 'message.deleted',
-        )) {
+        );
+        if (requiresReload) {
+            // The reload rebuilds the authoritative DOM snapshot, so this cursor
+            // can be acknowledged after tombstones have been applied.
+            sessionStorage.setItem(storageKey, JSON.stringify({
+                initialized: true,
+                cursor: nextCursor,
+            }));
+            this.pendingChangedMessageIds.clear();
+            this.pendingSyncCursorReady = false;
+            this.pendingSyncStorageKey = null;
             window.dispatchEvent(new CustomEvent('deschat:sync-state-changed', {
                 detail: { chatId: this.config.chatId },
             }));
             return true;
         }
 
+        // Defer cursor persistence until the fallback message delta (including
+        // exact edited/reaction subjects) has been fetched and applied successfully.
+        this.pendingSyncCursor = nextCursor;
+        this.pendingSyncStorageKey = storageKey;
+        this.pendingSyncCursorReady = true;
         return false;
     }
 
@@ -349,6 +376,8 @@ export class MessagePoller {
                 activity_since: this.activitySince,
                 edited_since: this.editedSince,
             });
+            const requestedChangedMessageIds = [...this.pendingChangedMessageIds];
+            requestedChangedMessageIds.forEach(id => params.append('changed_ids[]', String(id)));
             if (this.config.topicId) {
                 params.set('topic_id', String(this.config.topicId));
             }
@@ -505,6 +534,16 @@ export class MessagePoller {
                 this.pendingReadThroughId = 0;
             }
             await this.refreshReadReceipts();
+
+            if (this.pendingSyncCursorReady && this.pendingSyncStorageKey) {
+                sessionStorage.setItem(this.pendingSyncStorageKey, JSON.stringify({
+                    initialized: true,
+                    cursor: this.pendingSyncCursor,
+                }));
+                this.pendingSyncCursorReady = false;
+                this.pendingSyncStorageKey = null;
+            }
+            requestedChangedMessageIds.forEach(id => this.pendingChangedMessageIds.delete(id));
 
             const muteIsActive = this.config.mutedUntil
                 && new Date(this.config.mutedUntil).getTime() > Date.now();
