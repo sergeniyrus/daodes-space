@@ -324,6 +324,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const messagesScrollRef = useRef<React.ElementRef<typeof KeyboardChatScrollView>>(null);
   const scrollOffset = useRef(0);
   const pendingScrollRestore = useRef<number | null>(null);
+  const pendingEmojiScrollRestore = useRef<number | null>(null);
   const pendingPinnedJumpId = useRef<number | null>(null);
   const composerExtraContentPadding = useSharedValue(0);
   const scrollToLatestAfterUpdate = useRef(false);
@@ -2031,7 +2032,26 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
+  useEffect(() => {
+    if (emojiPickerOpen || pendingEmojiScrollRestore.current === null) return;
+
+    // Let Android finish the keyboard/picker resize before restoring the chat.
+    const timeout = setTimeout(() => {
+      const offset = pendingEmojiScrollRestore.current;
+      if (offset === null) return;
+      pendingEmojiScrollRestore.current = null;
+      messagesScrollRef.current?.scrollTo({ y: offset, animated: false });
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [emojiPickerOpen]);
+
   const insertComposerEmoji = (emoji: string) => {
+    // Keep the offset captured before the picker opened. While Android switches
+    // between the emoji panel and IME, onScroll can report transient offsets.
+    if (pendingEmojiScrollRestore.current === null) {
+      pendingEmojiScrollRestore.current = scrollOffset.current;
+    }
     const start = Math.max(0, Math.min(draftSelection.start, draft.length));
     const end = Math.max(start, Math.min(draftSelection.end, draft.length));
     const nextDraft = draft.slice(0, start) + emoji + draft.slice(end);
@@ -4554,6 +4574,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                 setEmojiPickerOpen(false);
                 requestAnimationFrame(() => composerInputRef.current?.focus());
               } else {
+                // Snapshot before blur: subsequent Android keyboard/picker layout
+                // events may temporarily report y=0 and must not replace this value.
+                pendingEmojiScrollRestore.current = scrollOffset.current;
                 composerInputRef.current?.blur();
                 setEmojiPickerOpen(true);
               }
