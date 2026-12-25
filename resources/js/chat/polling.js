@@ -261,7 +261,7 @@ export class MessagePoller {
                 initialized: true,
                 cursor: bootstrap.next_cursor ?? null,
             }));
-            return;
+            return false;
         }
 
         const events = [];
@@ -308,7 +308,10 @@ export class MessagePoller {
             window.dispatchEvent(new CustomEvent('deschat:sync-state-changed', {
                 detail: { chatId: this.config.chatId },
             }));
+            return true;
         }
+
+        return false;
     }
 
     async load() {
@@ -322,7 +325,7 @@ export class MessagePoller {
 
         try {
             try {
-                await this.syncJournal();
+                if (await this.syncJournal()) return;
             } catch (syncError) {
                 // Journal failures must not stop the existing message delta fallback.
                 console.warn('[Poller] Durable sync failed; retaining previous cursor:', syncError);
