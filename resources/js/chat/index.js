@@ -1,4 +1,5 @@
 import { initChatStories } from './stories.js';
+import { updateChatAudioDebug, attachChatAudioDebug } from './audio-debug.js';
 import nacl from 'tweetnacl';
 window.nacl = nacl;
 
@@ -2284,9 +2285,15 @@ const initializeChatPage = async () => {
         if (audioUnlocked) return;
         const sound = document.getElementById('notificationSound');
         if (sound) {
-            // Unlock playback silently. The old implementation briefly played
-            // the notification during the first user gesture, which sounded
-            // like a single notification followed by silence.
+            attachChatAudioDebug(sound);
+            updateChatAudioDebug('unlock-gesture', {
+                audioUnlocked,
+                audioPaused: sound.paused,
+                audioMuted: sound.muted,
+                audioReadyState: sound.readyState,
+                audioCurrentSrc: sound.currentSrc || sound.querySelector('source')?.src || '',
+            });
+            // Keep the unlock attempt silent while recording the browser's actual result.
             const previousMuted = sound.muted;
             sound.muted = true;
             sound.currentTime = 0;
@@ -2295,9 +2302,25 @@ const initializeChatPage = async () => {
                 sound.currentTime = 0;
                 sound.muted = previousMuted;
                 audioUnlocked = true;
-            }).catch(() => {
+                updateChatAudioDebug('unlock-resolved', {
+                    audioUnlocked,
+                    audioPaused: sound.paused,
+                    audioMuted: sound.muted,
+                    audioReadyState: sound.readyState,
+                });
+            }).catch(error => {
                 sound.muted = previousMuted;
+                updateChatAudioDebug('unlock-rejected', {
+                    audioUnlocked,
+                    unlockErrorName: error?.name || 'UnknownError',
+                    unlockErrorMessage: error?.message || String(error),
+                    audioPaused: sound.paused,
+                    audioMuted: sound.muted,
+                    audioReadyState: sound.readyState,
+                });
             });
+        } else {
+            updateChatAudioDebug('unlock-audio-element-missing', { audioElementFound: false });
         }
     };
     ['click', 'keydown', 'touchstart'].forEach(evt =>
