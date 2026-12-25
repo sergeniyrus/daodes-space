@@ -1764,23 +1764,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setPinnedPanelOpen(false);
     setError('');
 
-    let loaded = messages;
-    if (!loaded.some(message => message.id === pinned.message_id)) {
+    if (!messages.some(message => message.id === pinned.message_id)) {
       setBusy(true);
       try {
-        let beforeId = loaded.length ? loaded[0].id : undefined;
-        let pages = 0;
-        while (beforeId && pinned.message_id < beforeId && pages < 40) {
-          const older = await getMessages(token, selectedConversation.id, beforeId);
-          if (!older.length) break;
-          const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
-          loaded = mergeMessagesPreservingHistory(loaded, decoded);
-          const nextBeforeId = Math.min(...older.map(message => message.id));
-          if (older.length < 50 || !nextBeforeId || nextBeforeId >= beforeId) break;
-          beforeId = nextBeforeId;
-          pages += 1;
-        }
-        setMessages(loaded);
+        // Load the page ending at the pinned message even when it belongs to
+        // another topic or falls between the currently loaded history pages.
+        const aroundPinned = await getMessages(token, selectedConversation.id, pinned.message_id + 1);
+        const decoded = aroundPinned.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+        setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
       } catch (exception) {
         setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть закреплённое сообщение.');
         return;
