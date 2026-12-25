@@ -88,6 +88,11 @@ class MessengerSyncTest extends TestCase
             ]);
         });
 
+        $this->assertDatabaseHas('chats', [
+            'id' => $chat->id,
+            'messenger_sync_sequence' => 3,
+        ]);
+
         $token = $this->messengerToken($user);
         $first = $this->withToken($token)
             ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
@@ -217,5 +222,9 @@ class MessengerSyncTest extends TestCase
         }
 
         $this->assertDatabaseCount('messenger_sync_events', 0);
+        $this->assertDatabaseHas('chats', [
+            'id' => $chat->id,
+            'messenger_sync_sequence' => 0,
+        ]);
     }
 }
