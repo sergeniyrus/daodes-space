@@ -423,6 +423,33 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('server_watermark', 0);
     }
 
+    public function test_missing_journal_sequence_requests_a_full_resync(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            $writer = app(MessengerSyncEventWriter::class);
+            $writer->record($chat->id, 'message.deleted', $user->id, 601, ['topic_id' => null]);
+            $writer->record($chat->id, 'message.deleted', $user->id, 602, ['topic_id' => null]);
+        });
+
+        DB::table('messenger_sync_events')
+            ->where('chat_id', $chat->id)
+            ->where('sequence', 1)
+            ->delete();
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonPath('status', 'resync_required')
+            ->assertJsonPath('reason', 'journal_gap')
+            ->assertJsonPath('server_watermark', 2);
+    }
+
     public function test_expired_message_pruning_appends_a_deletion_tombstone(): void
     {
         $user = $this->createUser();
