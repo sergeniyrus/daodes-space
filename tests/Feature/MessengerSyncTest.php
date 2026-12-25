@@ -307,6 +307,53 @@ class MessengerSyncTest extends TestCase
         ]);
     }
 
+
+    public function test_bootstrap_cursor_starts_at_watermark_and_does_not_skip_racing_events(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        DB::transaction(function () use ($chat, $user) {
+            $writer = app(MessengerSyncEventWriter::class);
+            $writer->record($chat->id, 'message.created', $user->id, 201, [
+                'topic_id' => null, 'message_type' => 'text', 'key_epoch' => 1,
+            ]);
+            $writer->record($chat->id, 'message.edited', $user->id, 201, [
+                'topic_id' => null, 'key_epoch' => 1,
+            ]);
+        });
+
+        $bootstrap = $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?bootstrap=1")
+            ->assertOk()
+            ->assertJsonCount(0, 'events')
+            ->assertJsonPath('server_watermark', 2)
+            ->assertJsonPath('has_more', false);
+        $cursor = $bootstrap->json('next_cursor');
+        $this->assertNotEmpty($cursor);
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.created',
+                $user->id,
+                202,
+                ['topic_id' => null, 'message_type' => 'text', 'key_epoch' => 1]
+            );
+        });
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?cursor=" . urlencode($cursor))
+            ->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.sequence', 3)
+            ->assertJsonPath('events.0.subject_id', 202);
+    }
+
     public function test_new_or_rejoining_member_cannot_read_events_from_before_joining(): void
     {
         $owner = $this->createUser();
