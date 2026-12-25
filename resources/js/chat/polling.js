@@ -211,6 +211,102 @@ export class MessagePoller {
         }
     }
 
+    async syncJournal() {
+        if (typeof this.config.getDeviceContext !== 'function' || !this.config.userId) return;
+
+        const deviceContext = await this.config.getDeviceContext();
+        const deviceId = deviceContext?.deviceId;
+        if (!deviceId) return;
+
+        const storageKey = `deschat.sync.v1.${this.config.userId}.${deviceId}.${this.config.chatId}`;
+        let storedState = { initialized: false, cursor: null };
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.initialized === true
+                    && (parsed.cursor === null || typeof parsed.cursor === 'string')) {
+                    storedState = parsed;
+                }
+            }
+        } catch {
+            // A malformed local cursor is discarded and safely bootstrapped again.
+        }
+
+        const fetchPage = async (cursor, bootstrap = false) => {
+            const params = new URLSearchParams({ limit: '200' });
+            if (cursor) params.set('cursor', cursor);
+            if (bootstrap) params.set('bootstrap', '1');
+
+            const response = await fetch(`/chats/${this.config.chatId}/sync?${params.toString()}`, {
+                headers: {
+                    'X-CSRF-TOKEN': this.config.csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-DAODES-DEVICE-ID': deviceId,
+                },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error(`Sync journal request failed: HTTP ${response.status}`);
+            return response.json();
+        };
+
+        if (!storedState.initialized) {
+            const bootstrap = await fetchPage(null, true);
+            localStorage.setItem(storageKey, JSON.stringify({
+                initialized: true,
+                cursor: bootstrap.next_cursor ?? null,
+            }));
+            return;
+        }
+
+        const events = [];
+        let requestCursor = storedState.cursor;
+        let nextCursor = storedState.cursor;
+        let completed = false;
+
+        for (let pageNumber = 0; pageNumber < 50; pageNumber += 1) {
+            const page = await fetchPage(requestCursor);
+            events.push(...(Array.isArray(page.events) ? page.events : []));
+            if (page.next_cursor) nextCursor = page.next_cursor;
+            if (!page.has_more) {
+                completed = true;
+                break;
+            }
+            if (!page.next_cursor || page.next_cursor === requestCursor) {
+                throw new Error('Sync journal returned a non-advancing cursor.');
+            }
+            requestCursor = page.next_cursor;
+        }
+
+        if (!completed) throw new Error('Sync journal page limit reached; cursor was not advanced.');
+
+        const deletedIds = new Set(events
+            .filter(event => event.event_type === 'message.deleted' && event.subject_id !== null)
+            .map(event => Number(event.subject_id)));
+
+        for (const messageId of deletedIds) {
+            document.querySelector(`.message[data-id="${messageId}"]`)?.remove();
+            this.allMessageIds.delete(messageId);
+        }
+
+        // Persist only after applying tombstones to the rendered conversation.
+        localStorage.setItem(storageKey, JSON.stringify({
+            initialized: true,
+            cursor: nextCursor,
+        }));
+
+        if (events.some(event =>
+            event.event_type === 'chat.key_epoch_changed'
+            || event.event_type === 'chat.member_changed'
+            || event.event_type === 'chat.topic_changed',
+        )) {
+            window.dispatchEvent(new CustomEvent('deschat:sync-state-changed', {
+                detail: { chatId: this.config.chatId },
+            }));
+        }
+    }
+
     async load() {
         if (this.isLoading) return;
         this.isLoading = true;
@@ -221,6 +317,13 @@ export class MessagePoller {
         }
 
         try {
+            try {
+                await this.syncJournal();
+            } catch (syncError) {
+                // Journal failures must not stop the existing message delta fallback.
+                console.warn('[Poller] Durable sync failed; retaining previous cursor:', syncError);
+            }
+
             const lastId = this.initialLoadDone ? this.highestKnownMessageId : 0;
             const requestStartedAt = new Date().toISOString();
             const params = new URLSearchParams({
