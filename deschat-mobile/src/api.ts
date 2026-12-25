@@ -434,11 +434,12 @@ export async function markConversationRead(
   token: string,
   chatId: number,
   messageId: number,
+  topicId?: number,
 ): Promise<void> {
   await request(`/conversations/${chatId}/read`, {
     method: 'POST',
     token,
-    body: { message_id: messageId },
+    body: { message_id: messageId, ...(topicId ? { topic_id: topicId } : {}) },
   });
 }
 
