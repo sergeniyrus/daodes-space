@@ -306,6 +306,7 @@ class MessengerSyncTest extends TestCase
             'messenger_sync_sequence' => 0,
         ]);
     }
+
     public function test_new_or_rejoining_member_cannot_read_events_from_before_joining(): void
     {
         $owner = $this->createUser();
