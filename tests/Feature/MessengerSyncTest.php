@@ -423,6 +423,49 @@ class MessengerSyncTest extends TestCase
             ->assertJsonPath('server_watermark', 0);
     }
 
+    public function test_membership_boundary_is_reconciled_after_server_watermark_restore(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        DB::table('chat_user')
+            ->where('chat_id', $chat->id)
+            ->where('user_id', $user->id)
+            ->update(['sync_joined_sequence' => 5]);
+
+        $bootstrap = $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?bootstrap=1")
+            ->assertOk()
+            ->assertJsonPath('server_watermark', 0);
+        $this->assertNull($bootstrap->json('next_cursor'));
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.created',
+                $user->id,
+                505,
+                ['topic_id' => null, 'message_type' => 'text', 'key_epoch' => 1],
+            );
+        });
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonPath('events.0.sequence', 1)
+            ->assertJsonPath('events.0.subject_id', 505);
+
+        $this->assertDatabaseHas('chat_user', [
+            'chat_id' => $chat->id,
+            'user_id' => $user->id,
+            'sync_joined_sequence' => 0,
+        ]);
+    }
+
     public function test_event_writer_rejects_unapproved_metadata_and_rolls_back_with_mutation(): void
     {
         $user = $this->createUser();
