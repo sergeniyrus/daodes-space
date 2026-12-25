@@ -238,6 +238,7 @@ export type Conversation = {
 export type EncryptedMessage = {
   id: number;
   activity_only: boolean;
+  topic_id?: number | null;
   sender: { id: number; name: string };
   message: string | null;
   ipfs_cid: string | null;
