@@ -20,7 +20,17 @@ class SyncController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
-        return DB::transaction(function () use ($request, $chat, $validated) {
+        $userId = (int) $request->user()->id;
+        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+
+        abort_unless($deviceUuid !== '', 403, 'Текущее устройство не указано.');
+        abort_unless(
+            $chat->users()->where('users.id', $userId)->exists(),
+            404,
+            'Чат не найден.'
+        );
+
+        return DB::transaction(function () use ($request, $chat, $validated, $userId, $deviceUuid) {
             // Match device revocation lock order: chat first, then device.
             $chatRow = DB::table('chats')
                 ->where('id', $chat->id)
@@ -28,25 +38,21 @@ class SyncController extends Controller
                 ->first(['id', 'messenger_sync_sequence']);
             abort_unless($chatRow, 404, 'Чат не найден.');
 
-        $userId = (int) $request->user()->id;
-        $deviceUuid = (string) $request->header('X-DAODES-DEVICE-ID', '');
+            $device = DB::table('chat_devices')
+                ->where('user_id', $userId)
+                ->where('device_uuid', $deviceUuid)
+                ->whereNull('revoked_at')
+                ->lockForUpdate()
+                ->first(['id']);
 
-        abort_unless($deviceUuid !== '', 403, 'Текущее устройство не указано.');
+            abort_unless($device, 403, 'Устройство не зарегистрировано или отозвано.');
 
-        $device = DB::table('chat_devices')
-            ->where('user_id', $userId)
-            ->where('device_uuid', $deviceUuid)
-            ->whereNull('revoked_at')
-            ->lockForUpdate()
-            ->first(['id']);
-
-        abort_unless($device, 403, 'Устройство не зарегистрировано или отозвано.');
-
-        abort_unless(
-            $chat->users()->where('users.id', $userId)->exists(),
-            404,
-            'Чат не найден.'
-        );
+            // Re-check membership after taking the chat lock to serialize with member removal.
+            abort_unless(
+                $chat->users()->where('users.id', $userId)->exists(),
+                404,
+                'Чат не найден.'
+            );
 
         $after = $this->decodeCursor(
             $validated['cursor'] ?? null,
