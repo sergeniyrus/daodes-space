@@ -306,4 +306,75 @@ class MessengerSyncTest extends TestCase
             'messenger_sync_sequence' => 0,
         ]);
     }
+    public function test_new_or_rejoining_member_cannot_read_events_from_before_joining(): void
+    {
+        $owner = $this->createUser();
+        $member = $this->createUser();
+        $chat = $this->createChat($owner);
+        $deviceUuid = $this->createDevice($member);
+
+        DB::transaction(function () use ($chat, $owner) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.created',
+                $owner->id,
+                501,
+                ['topic_id' => null, 'message_type' => 'text', 'key_epoch' => 1]
+            );
+        });
+
+        DB::transaction(function () use ($chat, $member, $owner) {
+            $lockedChat = DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first(['messenger_sync_sequence']);
+            DB::table('chat_user')->insert([
+                'chat_id' => $chat->id,
+                'user_id' => $member->id,
+                'role' => 'member',
+                'joined_at' => now(),
+                'sync_joined_sequence' => (int) $lockedChat->messenger_sync_sequence,
+            ]);
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'chat.member_changed',
+                $owner->id,
+                $member->id,
+                ['action' => 'added', 'role' => 'member']
+            );
+        });
+
+        $this->withToken($this->messengerToken($member))
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.sequence', 2)
+            ->assertJsonPath('events.0.event_type', 'chat.member_changed')
+            ->assertJsonPath('events.0.subject_id', $member->id);
+
+        DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', $member->id)->delete();
+        DB::transaction(function () use ($chat, $member, $owner) {
+            $lockedChat = DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first(['messenger_sync_sequence']);
+            DB::table('chat_user')->insert([
+                'chat_id' => $chat->id,
+                'user_id' => $member->id,
+                'role' => 'member',
+                'joined_at' => now(),
+                'sync_joined_sequence' => (int) $lockedChat->messenger_sync_sequence,
+            ]);
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'chat.member_changed',
+                $owner->id,
+                $member->id,
+                ['action' => 'added', 'role' => 'member']
+            );
+        });
+
+        $this->withToken($this->messengerToken($member))
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.sequence', 3)
+            ->assertJsonPath('events.0.event_type', 'chat.member_changed');
+    }
 }
