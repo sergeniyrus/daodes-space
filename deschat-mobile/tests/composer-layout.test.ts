@@ -58,6 +58,24 @@ test('Android conversation resizes when the keyboard opens', () => {
   assert.doesNotMatch(styles, /StatusBar\.currentHeight/);
 });
 
+test('editing preserves scroll, emoji and pinned-message navigation', () => {
+  assert.match(app, /pendingScrollRestore\.current = scrollOffset\.current/);
+  assert.match(app, /pendingScrollRestore\.current !== null/);
+  assert.match(app, /disabled=\{busy\}\s+accessibilityLabel="Открыть панель эмодзи"/);
+  assert.match(app, /pinnedMessages\.map\(item =>/);
+  assert.match(app, /Перейти к закреплённому сообщению/);
+  assert.match(app, /Открепить сообщение/);
+  assert.match(app, /activeTopicId !== pinned\.topic_id/);
+  assert.match(app, /pendingPinnedJumpId\.current = pinned\.message_id/);
+});
+
+test('unread counters follow read-through receipts per topic', () => {
+  assert.match(app, /const markMessagesReadThrough = async/);
+  assert.match(app, /markConversationRead\(activeToken, chatId, messageId, topicId \?\? undefined\)/);
+  assert.match(api, /topicId\?: number/);
+  assert.match(api, /topic_id: topicId/);
+});
+
 
 test('native encrypted uploads avoid React Native Blob/FormData file transport', () => {
   assert.match(api, /new ExpoFile\(Paths\.cache/);
