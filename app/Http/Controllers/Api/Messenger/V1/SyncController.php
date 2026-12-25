@@ -70,6 +70,15 @@ class SyncController extends Controller
                 (int) $chat->id
             );
 
+            $watermark = (int) $chatRow->messenger_sync_sequence;
+            if ($after > $watermark) {
+                return response()->json([
+                    'status' => 'resync_required',
+                    'reason' => 'cursor_ahead_of_server',
+                    'server_watermark' => $watermark,
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+
             // The first snapshot is loaded separately by the client. Bootstrap a
             // cursor at the current watermark before that snapshot, so changes
             // racing with the snapshot are replayed on the next sync request.
