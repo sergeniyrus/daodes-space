@@ -356,6 +356,11 @@ class DeviceController extends Controller
                 'updated_at' => $now,
             ]);
 
+            DB::table('messenger_push_devices')
+                ->where('user_id', $userId)
+                ->where('device_uuid', $record->device_uuid)
+                ->update(['is_active' => false, 'updated_at' => $now]);
+
             return DB::table('chat_device_keys')->where('device_id', $record->id)->delete();
         });
 

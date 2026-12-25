@@ -63,6 +63,62 @@ class FirebaseMessagingService
             $unregistered
         );
     }
+    /**
+     * Send an E2EE-safe FCM data message. No notification or plaintext content is included.
+     * The Android client fetches the authoritative message and decrypts it locally.
+     */
+    public function sendDataOnly(string $deviceToken, array $data): void
+    {
+        if (!$this->isConfigured()) {
+            throw new FirebaseMessagingException('Firebase Cloud Messaging is not configured.');
+        }
+
+        $stringData = [];
+        foreach ($data as $key => $value) {
+            if (is_scalar($value)) {
+                $stringData[(string) $key] = (string) $value;
+            }
+        }
+
+        $payload = [
+            'message' => [
+                'token' => $deviceToken,
+                'data' => $stringData,
+                'android' => ['priority' => 'HIGH'],
+                'apns' => [
+                    'headers' => ['apns-priority' => '5', 'apns-push-type' => 'background'],
+                    'payload' => ['aps' => ['content-available' => 1]],
+                ],
+            ],
+        ];
+
+        $response = Http::acceptJson()
+            ->withToken($this->accessToken())
+            ->timeout(20)
+            ->post(
+                'https://fcm.googleapis.com/v1/projects/' . rawurlencode(config('services.firebase.project_id')) . '/messages:send',
+                $payload
+            );
+
+        if ($response->successful()) {
+            return;
+        }
+
+        $details = $response->json('error.details', []);
+        $unregistered = $response->status() === 404;
+        foreach (is_array($details) ? $details : [] as $detail) {
+            if (($detail['errorCode'] ?? null) === 'UNREGISTERED') {
+                $unregistered = true;
+                break;
+            }
+        }
+
+        throw new FirebaseMessagingException(
+            'Firebase Cloud Messaging data-only delivery returned HTTP ' . $response->status() . '.',
+            $unregistered
+        );
+    }
+
     private function accessToken(): string
     {
         $email = (string) config('services.firebase.client_email');

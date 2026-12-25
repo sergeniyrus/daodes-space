@@ -232,6 +232,14 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        $deviceUuid = $request->header('X-DAODES-DEVICE-ID');
+        if (is_string($deviceUuid) && Str::isUuid($deviceUuid)) {
+            DB::table('messenger_push_devices')
+                ->where('user_id', $request->user()->id)
+                ->where('device_uuid', $deviceUuid)
+                ->update(['is_active' => false, 'updated_at' => now()]);
+        }
+
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['status' => 'success']);

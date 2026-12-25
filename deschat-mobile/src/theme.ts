@@ -31,6 +31,55 @@ export interface ThemeColors {
   overlay: string;
 }
 
+export const DES_SPACING = {
+  xxs: 2,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+} as const;
+
+export const DES_RADIUS = {
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 28,
+  pill: 999,
+} as const;
+
+export const DES_LAYOUT = {
+  compactAppBar: 44,
+  appBar: 56,
+  navigationBar: 64,
+  composerControl: 46,
+  composerMaxHeight: 112,
+} as const;
+
+export const DES_TYPE = {
+  labelSmall: 10,
+  bodySmall: 12,
+  body: 14,
+  titleSmall: 16,
+  title: 20,
+  headline: 24,
+} as const;
+
+export const DES_ELEVATION = {
+  flat: 0,
+  card: 2,
+  floating: 6,
+  modal: 10,
+} as const;
+
+export const DES_MOTION = {
+  fast: 120,
+  standard: 200,
+  slow: 320,
+} as const;
+
 export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   theme: 'midnight',
   accent: 'cyan',

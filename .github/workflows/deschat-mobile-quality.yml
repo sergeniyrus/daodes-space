@@ -5,6 +5,11 @@ on:
     branches:
       - feature/deschat-reliability-foundation
       - feature/deschat-mainline-integration
+      - fix/deschat-1.0.12-composer-stories-video
+      - fix/deschat-1.0.13-keyboard-voice-focus
+      - fix/deschat-1.0.14-message-position-no-autofocus
+      - fix/deschat-1.0.15-keyboard-chat-layout
+      - feat/deschat-push-1.0.16-mainline
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
@@ -86,10 +91,40 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
+      - name: Prepare CI-only Firebase config when secret is unavailable
+        run: |
+          if [ ! -s google-services.json ]; then
+            cat > google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "daodes-ci-placeholder",
+              "storage_bucket": "daodes-ci-placeholder.firebasestorage.app"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                "android_client_info": {
+                  "package_name": "space.daodes.chat"
+                }
+              },
+              "api_key": [{
+                "current_key": "CI_ONLY_NOT_A_REAL_FIREBASE_API_KEY"
+              }],
+              "services": {}
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+            echo "Created CI-only Firebase placeholder; never use this APK for distribution."
+          else
+            echo "Using provided Firebase configuration."
+          fi
+
       - name: Generate Android native project
         run: |
           set -o pipefail
-          npx expo prebuild --platform android --non-interactive 2>&1 | tee -a deschat-mobile-quality.log
+          CI=1 npx expo prebuild --platform android 2>&1 | tee -a deschat-mobile-quality.log
 
       - name: Build standalone Android APK
         run: |
