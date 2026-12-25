@@ -1646,30 +1646,58 @@ class MessageController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Message does not belong to this topic'], 422);
         }
 
-        Message::query()
-            ->where('chat_id', $chat->id)
-            ->where('id', '<=', $target->id)
-            ->where('sender_id', '!=', Auth::id())
-            ->when(
-                $topicId !== null,
-                fn ($query) => $query->where('topic_id', $topicId),
-                fn ($query) => $query->whereNull('topic_id')
-            )
-            ->orderBy('id')
-            ->chunkById(500, function ($messages) {
-                $now = now();
-                $rows = $messages->map(fn ($message) => [
-                    'message_id' => $message->id,
-                    'user_id' => Auth::id(),
-                    'read_at' => $now,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ])->all();
+        DB::transaction(function () use ($chat, $target, $topicId) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
 
-                if ($rows) {
-                    DB::table('message_reads')->insertOrIgnore($rows);
-                }
-            });
+            $previousReadThrough = (int) DB::table('message_reads')
+                ->join('messages', 'messages.id', '=', 'message_reads.message_id')
+                ->where('messages.chat_id', $chat->id)
+                ->where('message_reads.user_id', Auth::id())
+                ->when(
+                    $topicId !== null,
+                    fn ($query) => $query->where('messages.topic_id', $topicId),
+                    fn ($query) => $query->whereNull('messages.topic_id')
+                )
+                ->max('messages.id');
+
+            Message::query()
+                ->where('chat_id', $chat->id)
+                ->where('id', '<=', $target->id)
+                ->where('sender_id', '!=', Auth::id())
+                ->when(
+                    $topicId !== null,
+                    fn ($query) => $query->where('topic_id', $topicId),
+                    fn ($query) => $query->whereNull('topic_id')
+                )
+                ->orderBy('id')
+                ->chunkById(500, function ($messages) {
+                    $now = now();
+                    $rows = $messages->map(fn ($message) => [
+                        'message_id' => $message->id,
+                        'user_id' => Auth::id(),
+                        'read_at' => $now,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])->all();
+
+                    if ($rows) {
+                        DB::table('message_reads')->insertOrIgnore($rows);
+                    }
+                });
+
+            if ((int) $target->id > $previousReadThrough) {
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $chat->id,
+                    'message.read_through',
+                    (int) Auth::id(),
+                    (int) $target->id,
+                    [
+                        'topic_id' => $topicId,
+                        'read_through' => (int) $target->id,
+                    ]
+                );
+            }
+        });
 
         return response()->json([
             'status' => 'success',
