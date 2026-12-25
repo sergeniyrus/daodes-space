@@ -1097,7 +1097,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         setMessages(previous => previous.filter(message => !deletedMessageIds.has(message.id)));
       }
 
-      if (syncEvents.some(event => event.event_type === 'message.pin_changed')) {
+      if (deletedMessageIds.size || syncEvents.some(event => event.event_type === 'message.pin_changed')) {
         const pinned = await getPinnedMessages(token, selectedConversation.id);
         setPinnedMessages(pinned);
         setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
