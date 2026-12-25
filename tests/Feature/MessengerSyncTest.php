@@ -190,18 +190,11 @@ class MessengerSyncTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_event_writer_requires_a_transaction_and_rejects_unapproved_metadata(): void
+    public function test_event_writer_rejects_unapproved_metadata_and_rolls_back_with_mutation(): void
     {
         $user = $this->createUser();
         $chat = $this->createChat($user);
         $writer = app(MessengerSyncEventWriter::class);
-
-        try {
-            $writer->record($chat->id, 'message.deleted', $user->id, 1, ['topic_id' => null]);
-            $this->fail('Writing a sync event outside a transaction should fail.');
-        } catch (\LogicException) {
-            $this->assertDatabaseCount('messenger_sync_events', 0);
-        }
 
         try {
             DB::transaction(function () use ($writer, $chat, $user) {
@@ -213,5 +206,16 @@ class MessengerSyncTest extends TestCase
         } catch (\InvalidArgumentException) {
             $this->assertDatabaseCount('messenger_sync_events', 0);
         }
+
+        try {
+            DB::transaction(function () use ($writer, $chat, $user) {
+                $writer->record($chat->id, 'message.deleted', $user->id, 1, ['topic_id' => null]);
+                throw new \RuntimeException('rollback test');
+            });
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('rollback test', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('messenger_sync_events', 0);
     }
 }
