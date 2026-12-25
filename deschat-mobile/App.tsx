@@ -1791,6 +1791,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       return;
     }
 
+    let waitingForHistoryLayout = false;
     if (!messages.some(message => message.id === pinned.message_id)) {
       setBusy(true);
       try {
@@ -1799,6 +1800,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         const decoded = aroundPinned.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
         messagePositions.current.clear();
         pendingPinnedJumpId.current = pinned.message_id;
+        waitingForHistoryLayout = true;
         setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
       } catch (exception) {
         setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть закреплённое сообщение.');
@@ -1807,6 +1809,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         setBusy(false);
       }
     }
+
+    if (waitingForHistoryLayout) return;
 
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const offset = messagePositions.current.get(pinned.message_id);
