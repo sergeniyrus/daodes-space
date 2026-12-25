@@ -49,15 +49,19 @@ class MessengerSyncEventWriter
         $chat = DB::table('chats')
             ->where('id', $chatId)
             ->lockForUpdate()
-            ->first(['id']);
+            ->first(['id', 'messenger_sync_sequence']);
 
         if (!$chat) {
             throw new LogicException('Cannot append a sync event for a missing chat.');
         }
 
-        $sequence = (int) DB::table('messenger_sync_events')
-            ->where('chat_id', $chatId)
-            ->max('sequence') + 1;
+        // The chat-row counter is read under the same row lock as every writer.
+        // Unlike MAX(sequence), this remains correct under InnoDB repeatable-read snapshots.
+        $sequence = (int) $chat->messenger_sync_sequence + 1;
+
+        DB::table('chats')
+            ->where('id', $chatId)
+            ->update(['messenger_sync_sequence' => $sequence]);
 
         return MessengerSyncEvent::query()->create([
             'chat_id' => $chatId,
