@@ -253,3 +253,14 @@ Latest PR #212 head after web integration: `d14b43555ebe31ecb26906e5d6fd5862ec21
 Web bootstrap acknowledgement was tightened in commit `5543c88d7494b3798a481ff7d4b2158a3163e25c`: the browser now acknowledges the initial watermark only after its existing message-ID snapshot reconciliation succeeds. If the reconciliation request fails, the cursor remains uninitialized and the bootstrap is retried rather than silently skipping a deletion race.
 
 The backend feature suite also now covers an empty bootstrap (watermark 0 / null cursor) followed by the first future event, ensuring clients can persist an initialized-but-null cursor without skipping that event.
+
+
+## Latest CI snapshot for PR #212
+
+For head `2a7ef33e6eec29c82c4d49308df449f12579062b`:
+- Messenger quality checks passed, including PHP syntax, route checks, mobile TypeScript, DESChat crypto, Seed v2 crypto, JavaScript syntax, frontend build, Messenger feature tests and primary-account QR lifecycle tests.
+- DAODES Mobile API checks passed, including PHP syntax and mobile API feature tests.
+- DAODES TV4 menu checks passed.
+- DESChat standalone Android APK build and the remaining broad CI workflows were still running at the time of this update.
+
+A successful CI workflow does not replace browser/device runtime testing. Do not treat this draft as deployed or release-ready.
