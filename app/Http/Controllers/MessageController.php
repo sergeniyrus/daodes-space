@@ -1402,6 +1402,14 @@ class MessageController extends Controller
                     'updated_at' => now(),
                 ]);
             }
+
+            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+                (int) $message->chat_id,
+                'poll.changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                ['action' => 'vote_changed'],
+            );
         });
 
         return response()->json($this->buildPollResults($poll));
@@ -1425,9 +1433,19 @@ class MessageController extends Controller
         $canModerate = in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true);
         abort_unless((int) $message->sender_id === (int) Auth::id() || $canModerate, 403);
 
-        DB::table('chat_polls')
-            ->where('id', $poll->id)
-            ->update(['closed_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($poll, $message) {
+            DB::table('chat_polls')
+                ->where('id', $poll->id)
+                ->update(['closed_at' => now(), 'updated_at' => now()]);
+
+            app(\\App\\Services\\MessengerSyncEventWriter::class)->record(
+                (int) $message->chat_id,
+                'poll.changed',
+                (int) Auth::id(),
+                (int) $message->id,
+                ['action' => 'closed'],
+            );
+        });
 
         $poll->closed_at = now();
 
