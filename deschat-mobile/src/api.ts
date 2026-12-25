@@ -333,13 +333,19 @@ export type ConversationSyncEvent = {
   created_at: string;
 };
 
-export type ConversationSyncPage = {
-  status: 'success';
-  events: ConversationSyncEvent[];
-  next_cursor: string | null;
-  has_more: boolean;
-  server_watermark: number;
-};
+export type ConversationSyncPage =
+  | {
+      status: 'success';
+      events: ConversationSyncEvent[];
+      next_cursor: string | null;
+      has_more: boolean;
+      server_watermark: number;
+    }
+  | {
+      status: 'resync_required';
+      reason: string;
+      server_watermark: number;
+    };
 
 export async function getConversationSync(
   token: string,
