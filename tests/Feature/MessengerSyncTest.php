@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Chat;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\MessengerSyncEventWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,6 +194,74 @@ class MessengerSyncTest extends TestCase
             ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
             ->getJson("/api/messenger/v1/conversations/{$otherChat->id}/sync?cursor=" . urlencode($cursor))
             ->assertForbidden();
+    }
+
+    public function test_message_delete_reaction_and_read_mutations_append_durable_events(): void
+    {
+        $reader = $this->createUser();
+        $sender = $this->createUser();
+        $chat = $this->createChat($reader);
+        $chat->users()->attach($sender->id, ['role' => 'member', 'joined_at' => now()]);
+
+        $deletedMessage = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $reader->id,
+            'ipfs_cid' => 'bafy-sync-delete',
+        ]);
+        $reactionMessage = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $sender->id,
+            'ipfs_cid' => 'bafy-sync-reaction',
+        ]);
+        $readMessage = Message::create([
+            'chat_id' => $chat->id,
+            'sender_id' => $sender->id,
+            'ipfs_cid' => 'bafy-sync-read',
+        ]);
+
+        $token = $this->messengerToken($reader);
+
+        $this->withToken($token)
+            ->deleteJson("/api/messenger/v1/messages/{$deletedMessage->id}")
+            ->assertOk()
+            ->assertJsonPath('status', 'success');
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/messages/{$reactionMessage->id}/reactions", [
+                'reaction' => '👍',
+            ])
+            ->assertOk()
+            ->assertJsonPath('active', true);
+
+        $this->withToken($token)
+            ->postJson("/api/messenger/v1/conversations/{$chat->id}/read", [
+                'message_id' => $readMessage->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('read_through', $readMessage->id);
+
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 1,
+            'event_type' => 'message.deleted',
+            'subject_id' => $deletedMessage->id,
+        ]);
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 2,
+            'event_type' => 'message.reaction_changed',
+            'subject_id' => $reactionMessage->id,
+        ]);
+        $this->assertDatabaseHas('messenger_sync_events', [
+            'chat_id' => $chat->id,
+            'sequence' => 3,
+            'event_type' => 'message.read_through',
+            'subject_id' => $readMessage->id,
+        ]);
+        $this->assertDatabaseHas('chats', [
+            'id' => $chat->id,
+            'messenger_sync_sequence' => 3,
+        ]);
     }
 
     public function test_event_writer_rejects_unapproved_metadata_and_rolls_back_with_mutation(): void
