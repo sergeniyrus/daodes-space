@@ -1026,7 +1026,7 @@ class ChatController extends Controller
             abort(403);
         }
 
-        DB::transaction(function () use ($chat, $user) {
+        DB::transaction(function () use ($chat, $user, $target) {
             DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
             $epoch = DB::table('chat_key_epochs')->where('chat_id', $chat->id)->lockForUpdate()->first();
 
