@@ -2032,6 +2032,20 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
+  useEffect(() => {
+    if (emojiPickerOpen || pendingEmojiScrollRestore.current === null) return;
+
+    // Let Android finish the keyboard/picker resize before restoring the chat.
+    const timeout = setTimeout(() => {
+      const offset = pendingEmojiScrollRestore.current;
+      if (offset === null) return;
+      pendingEmojiScrollRestore.current = null;
+      messagesScrollRef.current?.scrollTo({ y: offset, animated: false });
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [emojiPickerOpen]);
+
   const insertComposerEmoji = (emoji: string) => {
     // Keep the offset captured before the picker opened. While Android switches
     // between the emoji panel and IME, onScroll can report transient offsets.
@@ -4356,14 +4370,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             setShowScrollToBottom(contentSize.height - contentOffset.y - layoutMeasurement.height > 160);
           }}
           onContentSizeChange={() => {
-            if (pendingEmojiScrollRestore.current !== null && !emojiPickerOpen) {
-              const offset = pendingEmojiScrollRestore.current;
-              pendingEmojiScrollRestore.current = null;
-              requestAnimationFrame(() => requestAnimationFrame(() => {
-                messagesScrollRef.current?.scrollTo({ y: offset, animated: false });
-              }));
-              return;
-            }
             if (pendingPinnedJumpId.current !== null) {
               const messageId = pendingPinnedJumpId.current;
               pendingPinnedJumpId.current = null;
