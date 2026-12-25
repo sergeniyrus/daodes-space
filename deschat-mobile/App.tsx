@@ -1664,69 +1664,85 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       const targetKey = targetKeys.get(targetEpoch);
       if (!targetKey) throw new Error('Не удалось получить ключ целевого чата.');
 
-      let outgoingPayload = message.plaintext;
-      let attachmentUploadIds: number[] | undefined;
-      const messageType = message.message_type;
-
-      if (['media', 'file', 'video_note', 'voice'].includes(messageType)) {
-        const attachment = message.attachments?.[0];
-        const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
-        const sourceNonce = message.voiceData?.audio_nonce ?? message.attachmentData?.file_nonce;
-        if (!attachment || !sourceKey || !sourceNonce) {
-          throw new Error('Не удалось подготовить вложение для пересылки.');
-        }
-
-        const encryptedSource = await downloadEncryptedAttachment(
+      if (message.message_type === 'poll') {
+        const poll = await getPollResults(token, message.id);
+        const encrypted = encryptMessagePayload(message.plaintext, targetKey, targetEpoch);
+        await sendEncryptedPoll(
           token,
-          selectedConversation.id,
-          message.id,
-          attachment.id,
+          target.id,
+          encrypted.message,
+          encrypted.nonce,
+          targetEpoch,
+          poll.is_anonymous,
+          poll.allows_multiple,
+          poll.option_count,
         );
-        if (encryptedSource.byteLength > 250 * 1024 * 1024) {
-          throw new Error('Размер вложения превышает лимит 250 МБ.');
-        }
-        const plaintextBytes = decryptAttachmentBytes(encryptedSource, sourceNonce, sourceKey);
-        const reencrypted = encryptAttachmentBytes(plaintextBytes, targetKey);
-        const isVoice = messageType === 'voice';
-        const mediaType = (isVoice ? 'audio' : message.attachmentData?.media_type || attachment.media_type || 'file') as 'image' | 'video' | 'audio' | 'file';
-        const fileName = message.voiceData
-          ? `voice-${message.id}.webm`
-          : message.attachmentData?.file_name || `forwarded-${message.id}`;
-        const uploaded = await uploadEncryptedAttachment(token, target.id, {
-          encryptedBytes: reencrypted.encryptedBytes,
-          name: fileName,
-          mediaType,
-        });
-        attachmentUploadIds = [uploaded.upload_id];
+      } else {
+        let outgoingPayload = message.plaintext;
+        let attachmentUploadIds: number[] | undefined;
+        const messageType = message.message_type;
 
-        outgoingPayload = JSON.stringify(isVoice
-          ? {
-              type: 'voice',
-              audio_nonce: reencrypted.fileNonce,
-              duration: message.voiceData?.duration ?? 0,
-              mime_type: message.voiceData?.mime_type || 'audio/webm',
-            }
-          : {
-              type: 'attachment',
-              file_nonce: reencrypted.fileNonce,
-              file_name: fileName,
-              media_type: mediaType,
-              mime_type: message.attachmentData?.mime_type || 'application/octet-stream',
-            });
-      } else if (messageType !== 'text') {
-        throw new Error('Этот тип сообщения пока нельзя переслать из мобильного приложения.');
+        if (['media', 'file', 'video_note', 'voice'].includes(messageType)) {
+          const attachment = message.attachments?.[0];
+          const sourceKey = chatKeys.get(Number(message.key_epoch) || 1);
+          const sourceNonce = message.voiceData?.audio_nonce ?? message.attachmentData?.file_nonce;
+          if (!attachment || !sourceKey || !sourceNonce) {
+            throw new Error('Не удалось подготовить вложение для пересылки.');
+          }
+
+          const encryptedSource = await downloadEncryptedAttachment(
+            token,
+            selectedConversation.id,
+            message.id,
+            attachment.id,
+          );
+          if (encryptedSource.byteLength > 250 * 1024 * 1024) {
+            throw new Error('Размер вложения превышает лимит 250 МБ.');
+          }
+          const plaintextBytes = decryptAttachmentBytes(encryptedSource, sourceNonce, sourceKey);
+          const reencrypted = encryptAttachmentBytes(plaintextBytes, targetKey);
+          const isVoice = messageType === 'voice';
+          const mediaType = (isVoice ? 'audio' : message.attachmentData?.media_type || attachment.media_type || 'file') as 'image' | 'video' | 'audio' | 'file';
+          const fileName = message.voiceData
+            ? `voice-${message.id}.webm`
+            : message.attachmentData?.file_name || `forwarded-${message.id}`;
+          const uploaded = await uploadEncryptedAttachment(token, target.id, {
+            encryptedBytes: reencrypted.encryptedBytes,
+            name: fileName,
+            mediaType,
+          });
+          attachmentUploadIds = [uploaded.upload_id];
+
+          outgoingPayload = JSON.stringify(isVoice
+            ? {
+                type: 'voice',
+                audio_nonce: reencrypted.fileNonce,
+                duration: message.voiceData?.duration ?? 0,
+                mime_type: message.voiceData?.mime_type || 'audio/webm',
+              }
+            : {
+                type: 'attachment',
+                file_nonce: reencrypted.fileNonce,
+                file_name: fileName,
+                media_type: mediaType,
+                mime_type: message.attachmentData?.mime_type || 'application/octet-stream',
+              });
+        } else if (messageType !== 'text') {
+          throw new Error('Этот тип сообщения пока нельзя переслать из мобильного приложения.');
+        }
+
+        const encrypted = encryptMessagePayload(outgoingPayload, targetKey, targetEpoch);
+        await sendEncryptedMessage(
+          token,
+          target.id,
+          encrypted.message,
+          encrypted.nonce,
+          targetEpoch,
+          messageType,
+          attachmentUploadIds,
+        );
       }
 
-      const encrypted = encryptMessagePayload(outgoingPayload, targetKey, targetEpoch);
-      await sendEncryptedMessage(
-        token,
-        target.id,
-        encrypted.message,
-        encrypted.nonce,
-        targetEpoch,
-        messageType,
-        attachmentUploadIds,
-      );
       await loadChatList(token);
       setNotice(`Сообщение переслано в «${target.name}».`);
     } catch (exception) {
@@ -4628,7 +4644,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                   {allowForwardMessages && !messageMenuFor.view_once ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; void handleSaveMessageToSaved(target); }}><Text style={styles.messageActionIcon}>☆</Text><Text style={styles.messageActionText}>Сохранить в Избранное</Text></Pressable> : null}
                   {messageMenuFor.sender.id === user?.id && messageMenuFor.message_type === 'text' ? <Pressable style={styles.messageActionItem} onPress={() => { handleEditMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>✎</Text><Text style={styles.messageActionText}>Редактировать</Text></Pressable> : null}
                   {allowCopyMessages ? <Pressable style={styles.messageActionItem} onPress={() => { void Clipboard.setStringAsync(messageMenuFor.plaintext).then(() => setNotice('Сообщение скопировано')).catch(() => setError('Не удалось скопировать сообщение.')); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>▢</Text><Text style={styles.messageActionText}>Копировать</Text></Pressable> : null}
-                  {allowForwardMessages && !messageMenuFor.view_once && ['text', 'media', 'file', 'video_note', 'voice'].includes(messageMenuFor.message_type) ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
+                  {allowForwardMessages && !messageMenuFor.view_once && ['text', 'poll', 'media', 'file', 'video_note', 'voice'].includes(messageMenuFor.message_type) ? <Pressable style={styles.messageActionItem} onPress={() => { setForwardingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>➦</Text><Text style={styles.messageActionText}>Переслать</Text></Pressable> : null}
                   {(selectedConversation.type === 'personal' || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') || canUnpinMessageIds.has(messageMenuFor.id)) ? <Pressable style={styles.messageActionItem} onPress={() => { void handleTogglePin(messageMenuFor.id); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⌖</Text><Text style={styles.messageActionText}>{pinnedMessageIds.has(messageMenuFor.id) ? 'Открепить' : 'Закрепить'}</Text></Pressable> : null}
                   {messageMenuFor.sender.id !== user?.id && ['group', 'channel'].includes(selectedConversation.type) ? <Pressable style={styles.messageActionItem} onPress={() => { setReportingMessage(messageMenuFor); setMessageMenuFor(null); }}><Text style={styles.messageActionIcon}>⚑</Text><Text style={styles.messageActionText}>Пожаловаться</Text></Pressable> : null}
                   {(messageMenuFor.sender.id === user?.id || ['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '')) ? <Pressable style={styles.messageActionItem} onPress={() => { const target = messageMenuFor; setMessageMenuFor(null); Alert.alert('Удалить сообщение?', 'Это действие нельзя отменить.', [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => { void handleDeleteMessage(target); } }]); }}><Text style={[styles.messageActionIcon, { color: colors.danger }]}>⌫</Text><Text style={[styles.messageActionText, { color: colors.danger }]}>Удалить</Text></Pressable> : null}
