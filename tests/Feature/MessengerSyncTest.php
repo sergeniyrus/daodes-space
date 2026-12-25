@@ -308,6 +308,41 @@ class MessengerSyncTest extends TestCase
     }
 
 
+
+    public function test_empty_bootstrap_cursor_does_not_skip_the_first_future_event(): void
+    {
+        $user = $this->createUser();
+        $chat = $this->createChat($user);
+        $deviceUuid = $this->createDevice($user);
+        $token = $this->messengerToken($user);
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync?bootstrap=1")
+            ->assertOk()
+            ->assertJsonCount(0, 'events')
+            ->assertJsonPath('next_cursor', null)
+            ->assertJsonPath('server_watermark', 0);
+
+        DB::transaction(function () use ($chat, $user) {
+            app(MessengerSyncEventWriter::class)->record(
+                $chat->id,
+                'message.created',
+                $user->id,
+                303,
+                ['topic_id' => null, 'message_type' => 'text', 'key_epoch' => 1]
+            );
+        });
+
+        $this->withToken($token)
+            ->withHeader('X-DAODES-DEVICE-ID', $deviceUuid)
+            ->getJson("/api/messenger/v1/conversations/{$chat->id}/sync")
+            ->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.sequence', 1)
+            ->assertJsonPath('events.0.subject_id', 303);
+    }
+
     public function test_bootstrap_cursor_starts_at_watermark_and_does_not_skip_racing_events(): void
     {
         $user = $this->createUser();
