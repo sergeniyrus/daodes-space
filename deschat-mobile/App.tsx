@@ -889,6 +889,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       let initialSyncCursor = storedSyncState.cursor;
       if (!storedSyncState.initialized) {
         const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
+        if (bootstrap.status === 'resync_required') {
+          throw new Error('Сервер запросил повторную загрузку снимка чата.');
+        }
         initialSyncCursor = bootstrap.next_cursor;
       }
       const [details, keyData] = await Promise.all([
