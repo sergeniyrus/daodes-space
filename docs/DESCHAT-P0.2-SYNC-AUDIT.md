@@ -1,6 +1,6 @@
 # DESChat P0.2 — background sync audit
 
-Status: source audit complete; implementation not started  
+Status: source audit complete; backend journal implementation in draft PR #212  
 Audited baseline: `1f8bc43ac331282501a7fe7b9dd886f6810ddbec`  
 Current main reviewed: `5f461a5d56dcfee08d62303dd8541a640fd6da76`  
 Audit date: 2026-12-25
@@ -143,9 +143,9 @@ Web should use the same event contract and cursor semantics, so a change made on
 - Releasing a new Android signing certificate.
 - Broad UI redesign.
 
-## Next implementation gate
+## Implementation status
 
-Before code changes, inspect the complete route and middleware definitions for the current mobile messenger API, all message mutation endpoints (including moderation/member/key changes), existing device registration/revocation schema, and migration naming conventions. Then implement the journal in a dedicated feature branch with migration rollback and tests. Do not deploy or run production migrations as part of this audit.
+Backend journal, device-scoped sync endpoint, message lifecycle events, membership/topic/key-epoch events, and focused feature tests are in draft PR #212: https://github.com/sergeniyrus/daodes-space/pull/212. That implementation is not merged and has not been deployed. Android/web clients do not yet consume the cursor API; end-to-end offline/reconnect convergence, retention/resync behavior, and cryptographic device proof-of-possession remain follow-up gates. Do not run production migrations or deploy this draft.
 
 
 ## Expanded route, device and mutation-path audit (2026-12-25)
