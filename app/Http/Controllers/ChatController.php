@@ -956,6 +956,13 @@ class ChatController extends Controller
             if ($currentEpoch !== (int) ($validated['key_epoch'] ?? 1)) return ['write_blocked' => 'stale_epoch'];
 
             $chat->users()->attach($userId, ['role' => 'member', 'joined_at' => now()]);
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $chat->id,
+                'chat.member_changed',
+                (int) Auth::id(),
+                $userId,
+                ['action' => 'added', 'role' => 'member']
+            );
             $payloadByDevice = collect($validated['encrypted_device_keys'])->keyBy(fn ($item) => (int) $item['device_id']);
 
             foreach ($devices as $device) {
@@ -1047,6 +1054,13 @@ class ChatController extends Controller
                 ->delete();
 
             $chat->users()->detach($user->id);
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $chat->id,
+                'chat.member_changed',
+                (int) Auth::id(),
+                (int) $user->id,
+                ['action' => 'removed', 'role' => (string) ($target->role ?? 'member')]
+            );
         });
 
         return response()->json([
@@ -1087,10 +1101,21 @@ class ChatController extends Controller
             return response()->json(['status' => 'error', 'message' => 'The owner role cannot be changed'], 422);
         }
 
-        DB::table('chat_user')
-            ->where('chat_id', $chat->id)
-            ->where('user_id', $user->id)
-            ->update(['role' => $validated['role']]);
+        DB::transaction(function () use ($chat, $user, $validated) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+            DB::table('chat_user')
+                ->where('chat_id', $chat->id)
+                ->where('user_id', $user->id)
+                ->update(['role' => $validated['role']]);
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $chat->id,
+                'chat.member_changed',
+                (int) Auth::id(),
+                (int) $user->id,
+                ['action' => 'role_changed', 'role' => $validated['role']]
+            );
+        });
 
         return response()->json(['status' => 'success', 'role' => $validated['role']]);
     }
@@ -1172,11 +1197,25 @@ class ChatController extends Controller
             abort(403);
         }
 
-        $topic = $chat->topics()->create([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'created_by' => Auth::id(),
-        ]);
+        $topic = DB::transaction(function () use ($chat, $validated) {
+            DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+
+            $topic = $chat->topics()->create([
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+
+            app(\App\Services\MessengerSyncEventWriter::class)->record(
+                (int) $chat->id,
+                'chat.topic_changed',
+                (int) Auth::id(),
+                (int) $topic->id,
+                ['action' => 'created']
+            );
+
+            return $topic;
+        });
 
         return response()->json([
             'status' => 'success',
