@@ -61,6 +61,8 @@ test('Android conversation resizes when the keyboard opens', () => {
 test('editing preserves scroll, emoji and pinned-message navigation', () => {
   assert.match(app, /pendingScrollRestore\.current = scrollOffset\.current/);
   assert.match(app, /pendingScrollRestore\.current !== null/);
+  assert.match(app, /const insertComposerEmoji = \(emoji: string\) => \{[\s\S]*?pendingScrollRestore\.current = scrollOffset\.current/);
+  assert.match(app, /onPress=\{\(\) => \{[\s\S]*?pendingScrollRestore\.current = scrollOffset\.current;[\s\S]*?setEmojiPickerOpen\(true\)/);
   assert.match(app, /disabled=\{busy\}\s+accessibilityLabel="Открыть панель эмодзи"/);
   assert.match(app, /pinnedMessages\.map\(item =>/);
   assert.match(app, /Перейти к закреплённому сообщению/);
