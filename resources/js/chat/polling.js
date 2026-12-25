@@ -255,7 +255,8 @@ export class MessagePoller {
             const bootstrap = await fetchPage(null, true);
             // The Blade snapshot predates this client bootstrap. Reconcile deletions
             // once before acknowledging the watermark, closing the first-load race.
-            await this.checkDeletedMessages();
+            const snapshotReconciled = await this.checkDeletedMessages();
+            if (!snapshotReconciled) throw new Error('Initial message snapshot could not be reconciled; bootstrap cursor was not acknowledged.');
             localStorage.setItem(storageKey, JSON.stringify({
                 initialized: true,
                 cursor: bootstrap.next_cursor ?? null,
@@ -839,7 +840,7 @@ export class MessagePoller {
                 },
                 credentials: 'same-origin',
             });
-            if (!res.ok) return;
+            if (!res.ok) return false;
 
             const serverIds = new Set(await res.json());
 
@@ -852,8 +853,10 @@ export class MessagePoller {
                     }
                 }
             });
+            return true;
         } catch (err) {
             console.error('Failed to check deleted:', err);
+            return false;
         }
     }
 
