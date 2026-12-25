@@ -38,11 +38,13 @@ class SyncController extends Controller
                 ->first(['id', 'messenger_sync_sequence']);
             abort_unless($chatRow, 404, 'Чат не найден.');
 
+            // A shared device-row lock permits parallel chat syncs from this device.
+            // Revocation takes the same row exclusively after locking affected chats.
             $device = DB::table('chat_devices')
                 ->where('user_id', $userId)
                 ->where('device_uuid', $deviceUuid)
                 ->whereNull('revoked_at')
-                ->lockForUpdate()
+                ->sharedLock()
                 ->first(['id']);
 
             abort_unless($device, 403, 'Устройство не зарегистрировано или отозвано.');
