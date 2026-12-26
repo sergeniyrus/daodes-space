@@ -91,6 +91,7 @@ export type ApiFailureKind = 'network' | 'http';
 
 export function captureApiRequestFailure(
   apiArea: string,
+  apiOperation: string,
   method: string,
   kind: ApiFailureKind,
   status: number | null,
@@ -104,6 +105,7 @@ export function captureApiRequestFailure(
       daodes_release: `deschat@${release}`,
       daodes_platform: 'android',
       api_area: apiArea,
+      api_operation: apiOperation,
       http_method: method,
       failure_kind: kind,
       ...(status === null ? {} : { http_status: status }),
@@ -114,7 +116,7 @@ export function captureApiRequestFailure(
   }
 }
 
-export function captureApiRequestSlow(apiArea: string, method: string, durationBucket: string): void {
+export function captureApiRequestSlow(apiArea: string, apiOperation: string, method: string, durationBucket: string): void {
   if (!client) return;
   try {
     client.capture('daodes_api_request_slow', {
@@ -123,6 +125,7 @@ export function captureApiRequestSlow(apiArea: string, method: string, durationB
       daodes_release: `deschat@${release}`,
       daodes_platform: 'android',
       api_area: apiArea,
+      api_operation: apiOperation,
       http_method: method,
       duration_bucket: durationBucket,
     });
