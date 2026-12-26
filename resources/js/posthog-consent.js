@@ -160,6 +160,60 @@
         });
     }
 
+    function sanitizeException(error) {
+        const source = error instanceof Error ? error : null;
+        const safe = new Error('Unhandled application exception');
+        const name = source && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(source.name)
+            ? source.name
+            : 'ApplicationError';
+        safe.name = name;
+
+        if (source && typeof source.stack === 'string') {
+            safe.stack = source.stack
+                .split('\\n')
+                .slice(0, 20)
+                .map((line) => line
+                    .replace(/https?:\\/\\/[^/\\s)]+/g, '<origin>')
+                    .replace(/\\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\b/gi, '<id>')
+                    .replace(/\\b[0-9]{5,}\\b/g, '<id>')
+                    .replace(/[?#][^\\s)]*/g, ''))
+                .join('\\n');
+        }
+
+        return safe;
+    }
+
+    function captureEngineeringException(error, component) {
+        if (!hasAnalyticsConsent() || !window.posthog || typeof window.posthog.captureException !== 'function') {
+            return;
+        }
+
+        try {
+            window.posthog.captureException(sanitizeException(error), {
+                daodes_service: 'daodes-web',
+                daodes_component: component || 'browser',
+                daodes_release: document.querySelector('meta[name="app-release"]')?.content || 'daodes-web@unknown',
+                daodes_platform: 'web',
+            });
+        } catch (_) {
+            // Telemetry must never interfere with the user's current work.
+        }
+    }
+
+    // Global handlers observe only uncaught JS errors and rejected promises.
+    // They never forward the original message, request data or arbitrary properties.
+    window.addEventListener('error', function (event) {
+        if (event.error) captureEngineeringException(event.error, 'browser');
+    });
+
+    window.addEventListener('unhandledrejection', function (event) {
+        captureEngineeringException(event.reason, 'promise');
+    });
+
+    window.reportDAODESError = function (error, component) {
+        captureEngineeringException(error, component || 'manual');
+    };
+
     window.initializePostHogAnalytics = initializePostHogAnalytics;
 
     if (document.readyState === 'loading') {
