@@ -25,11 +25,13 @@
 - `routes/api.php`
 - `deschat-mobile/App.tsx`
 - `deschat-mobile/src/api.ts`
+- `deschat-mobile/src/call-signaling.ts`
 - `deschat-mobile/src/push.ts`
 - `deschat-mobile/src/components/NativeDirectCallScreen.tsx`
 - `deschat-mobile/src/components/NativeGroupCallScreen.tsx`
 - `deschat-mobile/src/components/NativeCallRoomContent.tsx`
 - `deschat-mobile/tests/livekit-e2ee-compat.test.ts`
+- `deschat-mobile/tests/call-signaling.test.ts`
 - `tests/Feature/MessengerCallsTest.php`
 - `tests/Feature/MessengerCallPushNotificationsTest.php`
 - `.github/workflows/deschat-mobile-quality.yml`
