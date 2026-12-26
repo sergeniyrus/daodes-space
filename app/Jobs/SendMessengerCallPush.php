@@ -41,6 +41,7 @@ class SendMessengerCallPush implements ShouldQueue
                     ->on('chat_devices.device_uuid', '=', 'messenger_push_devices.device_uuid');
             })
             ->where('messenger_push_devices.id', $this->deviceId)
+            ->where('messenger_push_devices.platform', 'android')
             ->where('messenger_push_devices.is_active', true)
             ->whereNull('chat_devices.revoked_at')
             ->first(['messenger_push_devices.*']);
