@@ -37,6 +37,7 @@ export function NativeCallRoomContent({
       if (next && Platform.OS === 'android') {
         const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
         if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          captureCallEngineeringEvent('media_failed', 'livekit', 'group', { role: 'participant', media: 'camera', reason: 'permission_denied' });
           Alert.alert('Камера', 'Разрешите доступ к камере в настройках DESChat, чтобы включить видео.');
           return;
         }
