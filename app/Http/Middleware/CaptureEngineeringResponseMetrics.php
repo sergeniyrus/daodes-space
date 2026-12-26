@@ -13,6 +13,10 @@ final class CaptureEngineeringResponseMetrics
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->is('up')) {
+            return $next($request);
+        }
+
         $startedAt = hrtime(true);
         $response = $next($request);
         $durationMs = (int) ((hrtime(true) - $startedAt) / 1_000_000);
