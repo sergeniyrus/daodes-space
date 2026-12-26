@@ -20,14 +20,22 @@ export function NativeCallRoomContent({
 
   const toggleMic = async () => {
     const next = !micEnabled;
-    await room.localParticipant.setMicrophoneEnabled(next);
-    setMicEnabled(next);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(next);
+      setMicEnabled(next);
+    } catch (exception) {
+      Alert.alert('Микрофон', exception instanceof Error ? exception.message : 'Не удалось изменить состояние микрофона.');
+    }
   };
 
   const toggleCamera = async () => {
     const next = !cameraEnabled;
-    await room.localParticipant.setCameraEnabled(next);
-    setCameraEnabled(next);
+    try {
+      await room.localParticipant.setCameraEnabled(next);
+      setCameraEnabled(next);
+    } catch (exception) {
+      Alert.alert('Камера', exception instanceof Error ? exception.message : 'Не удалось изменить состояние камеры.');
+    }
   };
 
   const toggleScreenShare = async () => {
@@ -42,8 +50,11 @@ export function NativeCallRoomContent({
   };
 
   const leave = async () => {
-    await room.disconnect();
-    onLeave();
+    try {
+      await room.disconnect();
+    } finally {
+      onLeave();
+    }
   };
 
   return (
