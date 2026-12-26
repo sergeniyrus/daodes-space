@@ -1,3 +1,5 @@
+import { acquireCallMedia } from './call-media.js';
+
 export function initChatCalls(config, crypto) {
     if (config.chatType !== 'personal') return;
 
@@ -131,18 +133,11 @@ export function initChatCalls(config, crypto) {
     };
 
     const createPeer = async video => {
-        localVideoUnavailable = false;
-        try {
-            localStream = await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
-            });
-        } catch (error) {
-            if (!video) throw error;
-            // A missing or unavailable camera must not prevent an audio/video call from connecting.
-            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-            localVideoUnavailable = true;
-            console.info('[ChatCall] Camera unavailable; continuing with microphone only:', error);
+        const media = await acquireCallMedia(navigator.mediaDevices, video);
+        localStream = media.stream;
+        localVideoUnavailable = media.videoUnavailable;
+        if (localVideoUnavailable) {
+            console.info('[ChatCall] Camera unavailable; continuing with microphone only.');
         }
         if (localVideo) {
             localVideo.srcObject = localStream;
