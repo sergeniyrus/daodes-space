@@ -348,18 +348,29 @@ class ChatCallController extends Controller
 
         if ($validated['signal_type'] === 'answer') {
             abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
-            abort_unless($callRow->status === 'ringing', 409);
 
-            DB::table('chat_calls')->where('id', $call)->update([
-                'status' => 'accepted',
-                'last_activity_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $accepted = DB::transaction(function () use ($call) {
+                $lockedCall = DB::table('chat_calls')->where('id', $call)->lockForUpdate()->first();
+                if (!$lockedCall || $lockedCall->status !== 'ringing') {
+                    return false;
+                }
+
+                DB::table('chat_calls')->where('id', $call)->update([
+                    'status' => 'accepted',
+                    'last_activity_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return true;
+            });
+
+            abort_unless($accepted, 409, 'Звонок уже принят или завершён на другом устройстве.');
         }
 
         if (in_array($validated['signal_type'], ['end', 'reject'], true)) {
             if ($validated['signal_type'] === 'reject') {
                 abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
+                abort_unless($callRow->status === 'ringing', 409, 'Звонок уже принят на другом устройстве.');
             }
 
             DB::table('chat_calls')->where('id', $call)->update([
