@@ -1026,8 +1026,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           }
 
           if (conversation && active && selectedConversation?.id !== call.chat_id) {
-            const opened = await openConversation(conversation);
-            if (!opened) incomingCallId.current = null;
+            await openConversation(conversation);
           }
         }
       } catch {
