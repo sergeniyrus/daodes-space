@@ -76,6 +76,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const cameraTrackRef = useRef<any>(null);
   const lastSignalId = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectionRecoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLocalCandidates = useRef<SignalPayload[]>([]);
   const pendingRemoteCandidates = useRef<SignalPayload[]>([]);
   const processingSignals = useRef(false);
@@ -121,6 +122,8 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       audioSessionStarted.current = false;
       void AudioSession.stopAudioSession().catch(() => undefined);
     }
+    if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+    connectionRecoveryTimer.current = null;
     pendingLocalCandidates.current = [];
     pendingRemoteCandidates.current = [];
     answering.current = false;
@@ -194,13 +197,27 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     };
     peer.onconnectionstatechange = () => {
       const state = peer.connectionState;
-      if (state === 'connected') setStatus('Защищённое соединение установлено');
-      else if (state === 'connecting') setStatus('Устанавливаем соединение…');
-      else if (state === 'failed') setStatus('Не удалось установить соединение. Проверьте сеть и TURN/STUN.');
-      else if (state === 'disconnected') setStatus('Связь прервана. Пытаемся восстановить…');
+      if (state === 'connected') {
+        if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+        connectionRecoveryTimer.current = null;
+        setStatus('Защищённое соединение установлено');
+      } else if (state === 'connecting') {
+        setStatus('Устанавливаем соединение…');
+      } else if (state === 'failed') {
+        setStatus('Не удалось установить соединение. Проверяем сеть и TURN/STUN…');
+        void sendSignal('end').catch(() => undefined).finally(() => finish('Не удалось установить соединение'));
+      } else if (state === 'disconnected') {
+        setStatus('Связь прервана. Пытаемся восстановить…');
+        if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+        connectionRecoveryTimer.current = setTimeout(() => {
+          if (peerRef.current === peer && peer.connectionState !== 'connected') {
+            void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно'));
+          }
+        }, 10000);
+      }
     };
     return peer;
-  }, [chatId, sendSignal, token]);
+  }, [chatId, finish, sendSignal, token]);
 
   const processSignals = useCallback(async () => {
     const active = callRef.current;
