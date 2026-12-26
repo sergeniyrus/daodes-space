@@ -14,6 +14,7 @@ export async function enablePostHog(): Promise<PostHog | null> {
     client = new PostHog(projectToken, {
       host,
       defaultOptIn: false,
+      persistence: 'memory',
       captureAppLifecycleEvents: false,
       enableSessionReplay: false,
       disableRemoteFeatureFlags: true,
@@ -26,10 +27,10 @@ export async function enablePostHog(): Promise<PostHog | null> {
 }
 
 /** Stop capturing immediately and discard the in-memory client reference. */
-export function disablePostHog(): void {
-  if (!client) return;
-  void client.optOut();
+export async function disablePostHog(): Promise<void> {
+  const current = client;
   client = null;
+  if (current) await current.optOut().catch(() => undefined);
 }
 
 export function getPostHog(): PostHog | null {
