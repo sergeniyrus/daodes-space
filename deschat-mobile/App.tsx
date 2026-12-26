@@ -31,7 +31,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { KeyboardChatScrollView, KeyboardProvider, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
-import { PostHogErrorBoundary, PostHogProvider, type PostHogErrorBoundaryFallbackProps } from 'posthog-react-native';
+import { PostHogProvider } from 'posthog-react-native';
 import { posthog } from './src/posthog';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
@@ -516,8 +516,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
-    // Every sign-in path and session restore passes through here.
-    posthog?.identify(String(activeUser.id), { $set: { name: activeUser.name } });
+    // Keep analytics anonymous: never send account IDs or account names.
     setToken(activeToken);
     setUser(activeUser);
     const registeredDevices = await getDevices(activeToken);
@@ -5096,20 +5095,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   );
 }
 
-// Shown instead of a blank screen when rendering fails. It sits outside the app's
-// theme providers, so it resolves the default colors itself.
-function RenderErrorFallback({ resetError }: PostHogErrorBoundaryFallbackProps) {
-  const colors = resolveThemeColors(DEFAULT_THEME_PREFERENCES, useColorScheme());
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.background }}>
-      <Text style={{ color: colors.text, fontSize: 17, textAlign: 'center' }}>Что-то пошло не так</Text>
-      <Pressable accessibilityRole="button" onPress={resetError} style={{ padding: 16 }}>
-        <Text style={{ color: colors.accent, fontSize: 17, fontWeight: '700' }}>Попробовать снова</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 export default function App() {
   const systemColorScheme = useColorScheme();
   const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
@@ -5154,19 +5139,8 @@ export default function App() {
   );
 
   return posthog ? (
-    <PostHogProvider
-      client={posthog}
-      autocapture={{
-        captureScreens: false,
-        captureTouches: true,
-        // Leave out text content: it can hold decrypted messages and names.
-        propsToCapture: ['testID'],
-      }}
-    >
-      {/* React does not route render errors to the global handler, so catch them here. */}
-      <PostHogErrorBoundary fallback={RenderErrorFallback}>
-        {app}
-      </PostHogErrorBoundary>
+    <PostHogProvider client={posthog} autocapture={false}>
+      {app}
     </PostHogProvider>
   ) : (
     app
