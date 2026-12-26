@@ -6,6 +6,10 @@ use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\UpdateLastSeenAt;
 use App\Http\Middleware\CreatorReleaseAccess;
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\CaptureEngineeringResponseMetrics;
+use App\Jobs\SendPostHogEngineeringEvent;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
 )
     ->withBroadcasting(__DIR__.'/../routes/channels.php')
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->append(CaptureEngineeringResponseMetrics::class);
 
         $middleware->web([
             \App\Http\Middleware\VerifyCsrfToken::class,
