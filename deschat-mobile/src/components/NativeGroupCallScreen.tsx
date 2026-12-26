@@ -39,6 +39,11 @@ export function NativeGroupCallScreen({
   const sharedKey = encodeBase64(chatKey);
 
   useEffect(() => {
+    onLeaveRef.current = onLeave;
+    onErrorRef.current = onError;
+  }, [onLeave, onError]);
+
+  useEffect(() => {
     let active = true;
     let currentRoom: Room | null = null;
     let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
@@ -181,7 +186,7 @@ export function NativeGroupCallScreen({
       <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
       <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
       <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
-        <NativeCallRoomContent onLeave={onLeave} styles={styles} />
+        <NativeCallRoomContent onLeave={() => onLeaveRef.current()} styles={styles} initialCameraEnabled={cameraInitiallyEnabled} />
       </LiveKitRoom>
     </View>
   );
