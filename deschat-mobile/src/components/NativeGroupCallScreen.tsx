@@ -153,7 +153,7 @@ export function NativeGroupCallScreen({
         roomToConnect.on(RoomEvent.Reconnected, () => {
           if (active) captureCallEngineeringEvent('reconnected', 'livekit', 'group', { role: 'participant', connectionState: 'reconnected' });
         });
-        roomToConnect.on(RoomEvent.ConnectionQualityChanged, (_qualityParticipant, quality) => {
+        roomToConnect.on(RoomEvent.ConnectionQualityChanged, (quality, _qualityParticipant) => {
           if (!active) return;
           const safeQuality = ['excellent', 'good', 'poor', 'lost'].includes(String(quality))
             ? String(quality) as 'excellent' | 'good' | 'poor' | 'lost'
