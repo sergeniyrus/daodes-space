@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import nacl from 'tweetnacl';
 import { AudioSession } from '@livekit/react-native';
 import {
   RTCPeerConnection,
@@ -86,18 +85,11 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
-    const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-    const bytes = new TextEncoder().encode(JSON.stringify(value));
-    const encrypted = nacl.secretbox(bytes, nonce, chatKey);
-    if (!encrypted) throw new Error('Не удалось зашифровать сигнал звонка.');
-    return JSON.stringify({ nonce: encodeBase64(nonce), ciphertext: encodeBase64(encrypted) });
+    return encryptCallSignal(value, chatKey);
   }, [chatKey]);
 
   const decodeSignal = useCallback((value: string): SignalPayload => {
-    const packet = JSON.parse(value) as { nonce: string; ciphertext: string };
-    const plaintext = nacl.secretbox.open(decodeBase64(packet.ciphertext), decodeBase64(packet.nonce), chatKey);
-    if (!plaintext) throw new Error('Не удалось проверить зашифрованный сигнал звонка.');
-    return JSON.parse(new TextDecoder().decode(plaintext)) as SignalPayload;
+    return decryptCallSignal(value, chatKey) as SignalPayload;
   }, [chatKey]);
 
   const closeMedia = useCallback(() => {
