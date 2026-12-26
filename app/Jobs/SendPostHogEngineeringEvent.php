@@ -8,6 +8,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 final class SendPostHogEngineeringEvent implements ShouldQueue
 {
@@ -44,7 +45,7 @@ final class SendPostHogEngineeringEvent implements ShouldQueue
             ->post($host.'/capture/', [
                 'api_key' => $token,
                 'event' => $this->eventName,
-                'distinct_id' => 'daodes-engineering-'.(string) str()->uuid(),
+                'distinct_id' => 'daodes-engineering-'.(string) Str::uuid(),
                 'timestamp' => now()->toIso8601String(),
                 'properties' => array_merge($this->properties, [
                     '$process_person_profile' => false,
