@@ -15,27 +15,27 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('customer')->name('customer.')->group(function () {
     Route::get('/login', [CustomerAuthController::class, 'create'])->name('login');
     Route::post('/login', [CustomerAuthController::class, 'store'])
-        ->middleware('throttle:10,1')->name('login.store');
+        ->middleware('throttle.route:10,1')->name('login.store');
 
     Route::post('/login/qr', [CustomerQrLoginController::class, 'create'])
-        ->middleware('throttle:10,1')->name('login.qr.create');
+        ->middleware('throttle.route:10,1')->name('login.qr.create');
     Route::get('/login/qr/{challenge}/status', [CustomerQrLoginController::class, 'status'])
-        ->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
+        ->whereUuid('challenge')->middleware('throttle.route:60,1')->name('login.qr.status');
     Route::post('/login/qr/{challenge}/complete', [CustomerQrLoginController::class, 'complete'])
-        ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
+        ->whereUuid('challenge')->middleware('throttle.route:10,1')->name('login.qr.complete');
     Route::middleware('auth:customer')->group(function () {
         Route::get('/login/qr/{challenge}', [CustomerQrLoginController::class, 'confirm'])
             ->whereUuid('challenge')->name('login.qr.confirm');
         Route::post('/login/qr/{challenge}/approve', [CustomerQrLoginController::class, 'approve'])
-            ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.approve');
+            ->whereUuid('challenge')->middleware('throttle.route:10,1')->name('login.qr.approve');
     });
 
     Route::get('/password/forgot', [CustomerPasswordRecoveryController::class, 'create'])
         ->name('password.request');
     Route::post('/password/forgot', [CustomerPasswordRecoveryController::class, 'sendCode'])
-        ->middleware('throttle:5,1')->name('password.email');
+        ->middleware('throttle.route:5,1')->name('password.email');
     Route::post('/password/reset', [CustomerPasswordRecoveryController::class, 'reset'])
-        ->middleware('throttle:10,1')->name('password.update');
+        ->middleware('throttle.route:10,1')->name('password.update');
 
     Route::post('/logout', [CustomerAuthController::class, 'destroy'])
         ->middleware('auth:customer')->name('logout');
@@ -57,7 +57,7 @@ Route::prefix('customer')->name('customer.')->group(function () {
     Route::get('/checkout', [CustomerCheckoutController::class, 'create'])->name('checkout');
     Route::post('/checkout', [CustomerCheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/receipt/{token}', [CustomerOrderController::class, 'receipt'])
-        ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:30,1')->name('receipt');
+        ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle.route:30,1')->name('receipt');
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('/feedback', [CustomerFeedbackController::class, 'index'])->middleware('auth:customer')->name('feedback.index');
 
@@ -68,12 +68,12 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::post('/settings/addresses', [\App\Http\Controllers\Customer\CustomerSettingsController::class, 'storeAddress'])->name('settings.addresses.store');
         Route::put('/settings/addresses/{address}', [\App\Http\Controllers\Customer\CustomerSettingsController::class, 'updateAddress'])->whereNumber('address')->name('settings.addresses.update');
         Route::delete('/settings/addresses/{address}', [\App\Http\Controllers\Customer\CustomerSettingsController::class, 'destroyAddress'])->whereNumber('address')->name('settings.addresses.destroy');
-        Route::post('/feedback/organizations/{organization}', [CustomerFeedbackController::class, 'storeFeedback'])->middleware('throttle:5,1')->name('feedback.store');
-        Route::post('/orders/{order}/review', [CustomerFeedbackController::class, 'storeReview'])->middleware('throttle:5,1')->name('orders.review.store');
+        Route::post('/feedback/organizations/{organization}', [CustomerFeedbackController::class, 'storeFeedback'])->middleware('throttle.route:5,1')->name('feedback.store');
+        Route::post('/orders/{order}/review', [CustomerFeedbackController::class, 'storeReview'])->middleware('throttle.route:5,1')->name('orders.review.store');
         Route::post('/push/devices', [CustomerPushController::class, 'store'])
-            ->middleware('throttle:10,1')->name('push.devices.store');
+            ->middleware('throttle.route:10,1')->name('push.devices.store');
         Route::delete('/push/devices', [CustomerPushController::class, 'destroy'])
-            ->middleware('throttle:20,1')->name('push.devices.destroy');
+            ->middleware('throttle.route:20,1')->name('push.devices.destroy');
         Route::get('/orders/notifications', [OrderNotificationController::class, 'customerIndex'])
             ->name('orders.notifications');
         Route::post('/orders/{order}/pickup/confirm', [CustomerOrderController::class, 'confirmPickup'])
