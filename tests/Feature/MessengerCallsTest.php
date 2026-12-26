@@ -96,6 +96,98 @@ class MessengerCallsTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_callee_can_discover_an_incoming_call_without_opening_the_chat(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Incoming call discovery', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $created = $this->actingAs($caller)
+            ->postJson("/chats/{$chat->id}/calls", [
+                'call_type' => 'video',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        $this->actingAs($callee)
+            ->getJson('/calls/active')
+            ->assertOk()
+            ->assertJsonPath('call.id', $created->json('call.id'))
+            ->assertJsonPath('call.chat_id', $chat->id)
+            ->assertJsonPath('call.call_type', 'video')
+            ->assertJsonPath('call.is_caller', false);
+    }
+
+    public function test_a_user_cannot_join_overlapping_calls_in_different_personal_chats(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $other = $this->createUser();
+
+        $firstChat = Chat::create(['name' => 'First call', 'type' => 'personal']);
+        $firstChat->users()->attach($caller->id, ['role' => 'member']);
+        $firstChat->users()->attach($callee->id, ['role' => 'member']);
+
+        $secondChat = Chat::create(['name' => 'Second call', 'type' => 'personal']);
+        $secondChat->users()->attach($caller->id, ['role' => 'member']);
+        $secondChat->users()->attach($other->id, ['role' => 'member']);
+
+        $this->actingAs($caller)
+            ->postJson("/chats/{$firstChat->id}/calls", [
+                'call_type' => 'audio',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        $this->actingAs($caller)
+            ->postJson("/chats/{$secondChat->id}/calls", [
+                'call_type' => 'video',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertStatus(409);
+    }
+
+    public function test_expired_ringing_call_does_not_block_a_new_call(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $other = $this->createUser();
+
+        $firstChat = Chat::create(['name' => 'Expired call', 'type' => 'personal']);
+        $firstChat->users()->attach($caller->id, ['role' => 'member']);
+        $firstChat->users()->attach($callee->id, ['role' => 'member']);
+
+        $secondChat = Chat::create(['name' => 'Replacement call', 'type' => 'personal']);
+        $secondChat->users()->attach($caller->id, ['role' => 'member']);
+        $secondChat->users()->attach($other->id, ['role' => 'member']);
+
+        $created = $this->actingAs($caller)
+            ->postJson("/chats/{$firstChat->id}/calls", [
+                'call_type' => 'audio',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        DB::table('chat_calls')->where('id', $created->json('call.id'))->update([
+            'created_at' => now()->subSeconds(61),
+            'last_activity_at' => now()->subSeconds(61),
+        ]);
+
+        $this->actingAs($caller)
+            ->postJson("/chats/{$secondChat->id}/calls", [
+                'call_type' => 'video',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('chat_calls', [
+            'id' => $created->json('call.id'),
+            'status' => 'missed',
+        ]);
+    }
+
     private function createUser(): User
     {
         $user = new User();
