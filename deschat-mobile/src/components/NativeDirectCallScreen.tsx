@@ -180,7 +180,14 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       if (withVideo) permissions.push(PermissionsAndroid.PERMISSIONS.CAMERA);
       const result = await PermissionsAndroid.requestMultiple(permissions);
       const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
-      if (denied) throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
+      if (denied) {
+        captureCallEngineeringEvent('failed', 'webrtc', withVideo ? 'video' : 'audio', {
+          role: callRoleForTelemetry.current,
+          reason: 'permission_denied',
+        });
+        terminalEventSent.current = true;
+        throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
+      }
     }
 
     await AudioSession.startAudioSession();
@@ -280,6 +287,12 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
         connectionRecoveryTimer.current = setTimeout(() => {
           if (peerRef.current === peer && peer.connectionState !== 'connected') {
+            captureCallEngineeringEvent('failed', 'webrtc', callTypeForTelemetry.current, {
+              role: callRoleForTelemetry.current,
+              reason: 'connection_lost',
+              connectionState: 'failed',
+              durationBucket: callDurationBucket(Date.now() - (callStartedAt.current || Date.now())),
+            });
             terminalEventSent.current = true;
             void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно', 'failed', 'connection_lost'));
           }
@@ -374,8 +387,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         lastSignalId.current = 0;
       }
       closeMedia();
-      captureCallEngineeringEvent('failed', 'webrtc', type, { role: 'caller', reason: 'media_device_error' });
-      terminalEventSent.current = true;
+      if (!terminalEventSent.current) {
+        captureCallEngineeringEvent('failed', 'webrtc', type, { role: 'caller', reason: 'media_device_error' });
+        terminalEventSent.current = true;
+      }
       setStatus(error instanceof Error ? error.message : 'Не удалось начать звонок.');
       Alert.alert('DESChat', error instanceof Error ? error.message : 'Не удалось начать звонок.');
     } finally {
@@ -399,8 +414,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       setStatus('Принимаем защищённый звонок…');
       await processSignals();
     } catch (error) {
-      captureCallEngineeringEvent('failed', 'webrtc', active.call_type, { role: 'callee', reason: 'media_device_error' });
-      terminalEventSent.current = true;
+      if (!terminalEventSent.current) {
+        captureCallEngineeringEvent('failed', 'webrtc', active.call_type, { role: 'callee', reason: 'media_device_error' });
+        terminalEventSent.current = true;
+      }
       setStatus(error instanceof Error ? error.message : 'Не удалось принять звонок.');
       await sendSignal('reject').catch(() => undefined);
       finish('Не удалось принять звонок', 'failed', 'media_device_error');
