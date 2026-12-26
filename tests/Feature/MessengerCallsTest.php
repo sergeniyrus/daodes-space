@@ -121,6 +121,49 @@ class MessengerCallsTest extends TestCase
             ->assertJsonPath('call.is_caller', false);
     }
 
+    public function test_only_one_recipient_device_can_accept_and_late_reject_cannot_end_the_call(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Single recipient acceptance', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $created = $this->actingAs($caller)
+            ->postJson("/chats/{$chat->id}/calls", [
+                'call_type' => 'audio',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        $callId = $created->json('call.id');
+
+        $this->actingAs($callee)
+            ->postJson("/calls/{$callId}/signals", [
+                'signal_type' => 'answer',
+                'encrypted_payload' => 'encrypted-answer',
+            ])
+            ->assertOk();
+
+        $this->actingAs($callee)
+            ->postJson("/calls/{$callId}/signals", [
+                'signal_type' => 'answer',
+                'encrypted_payload' => 'second-device-answer',
+            ])
+            ->assertStatus(409);
+
+        $this->actingAs($callee)
+            ->postJson("/calls/{$callId}/signals", [
+                'signal_type' => 'reject',
+            ])
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('chat_calls', [
+            'id' => $callId,
+            'status' => 'accepted',
+        ]);
+    }
+
     public function test_caller_does_not_discover_its_own_outgoing_call_as_incoming(): void
     {
         $caller = $this->createUser();
