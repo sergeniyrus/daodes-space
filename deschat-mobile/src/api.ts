@@ -1,4 +1,4 @@
-import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';
+import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';\nimport { captureApiRequestFailure, captureApiRequestSlow } from './posthog';
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1').replace(/\/+$/, '');
 
@@ -16,6 +16,20 @@ type LoginResponse = {
   user: MessengerUser;
 };
 
+const SAFE_API_AREAS = new Set([
+  'auth', 'conversations', 'messages', 'chats', 'contacts', 'devices',
+  'users', 'push', 'stories', 'meetings', 'notifications', 'files',
+  'uploads', 'realtime', 'polls', 'chat-folders', 'scheduled-messages',
+]);
+
+function apiDurationBucket(durationMs: number): string {
+  if (durationMs < 250) return 'lt_250ms';
+  if (durationMs < 1000) return '250_999ms';
+  if (durationMs < 3000) return '1_2_9s';
+  if (durationMs < 10000) return '3_9_9s';
+  return 'gte_10s';
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -25,16 +39,35 @@ async function request<T>(
     headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      Accept: 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-      ...(options.headers ?? {}),
-    },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-  });
+  const startedAt = Date.now();
+  const method = options.method ?? 'GET';
+  const firstPathSegment = path.split(/[/?#]/, 1)[0] || '';
+  const apiArea = SAFE_API_AREAS.has(firstPathSegment) ? firstPathSegment : 'other';
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(options.headers ?? {}),
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+  } catch (error) {
+    captureApiRequestFailure(apiArea, method, 'network', null, apiDurationBucket(Date.now() - startedAt));
+    throw error;
+  }
+
+  const durationMs = Date.now() - startedAt;
+  const durationBucket = apiDurationBucket(durationMs);
+  if (!response.ok) {
+    captureApiRequestFailure(apiArea, method, 'http', response.status, durationBucket);
+  } else if (durationMs >= 3000) {
+    captureApiRequestSlow(apiArea, method, durationBucket);
+  }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
