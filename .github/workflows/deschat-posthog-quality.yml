@@ -1,0 +1,55 @@
+name: DESChat analytics consent quality
+
+on:
+  push:
+    branches:
+      - feat/deschat-posthog-consent-1.0.22
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-posthog-quality.yml'
+  pull_request:
+    branches:
+      - main
+      - fix/deschat-native-calls-1.0.22
+    paths:
+      - 'deschat-mobile/**'
+      - '.github/workflows/deschat-posthog-quality.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deschat-posthog-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deschat-mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: deschat-mobile/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Crypto compatibility tests
+        run: npm run test:crypto
+
+      - name: Validate Expo public configuration
+        run: npx expo config --type public
+
+      - name: Expo dependency diagnostics
+        run: npx expo-doctor --verbose
