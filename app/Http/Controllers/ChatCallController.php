@@ -293,6 +293,7 @@ class ChatCallController extends Controller
                         ->on('chat_devices.device_uuid', '=', 'messenger_push_devices.device_uuid');
                 })
                 ->where('messenger_push_devices.user_id', $calleeId)
+                ->where('messenger_push_devices.platform', 'android')
                 ->where('messenger_push_devices.is_active', true)
                 ->whereNull('chat_devices.revoked_at')
                 ->pluck('messenger_push_devices.id')
