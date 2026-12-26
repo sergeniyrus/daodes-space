@@ -68,7 +68,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
           sound: 'default',
           priority: Notifications.AndroidNotificationPriority.MAX,
         },
-        trigger: null,
+        trigger: { channelId: CALL_CHANNEL },
       });
       return;
     }
