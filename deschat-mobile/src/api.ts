@@ -23,6 +23,16 @@ const SAFE_API_AREAS = new Set([
   'uploads', 'realtime', 'polls', 'chat-folders', 'scheduled-messages',
 ]);
 
+const SAFE_API_OPERATIONS = new Set([
+  'login', 'logout', 'register', 'mobile', 'complete', 'sync', 'key',
+  'messages', 'contacts', 'read', 'requests', 'accept', 'decline',
+  'seed', 'challenge', 'enroll', 'migrate', 'recovery-backup',
+  'favorite', 'folder', 'rotate', 'rotation-context', 'stories',
+  'view', 'reactions', 'media', 'polls', 'results', 'vote', 'close',
+  'upload', 'download', 'meetings', 'moderation', 'reports', 'topics',
+  'realtime', 'config', 'devices', 'push', 'saved', 'search',
+]);
+
 function apiDurationBucket(durationMs: number): string {
   if (durationMs < 250) return 'lt_250ms';
   if (durationMs < 1000) return '250_999ms';
@@ -42,8 +52,12 @@ async function request<T>(
 ): Promise<T> {
   const startedAt = Date.now();
   const method = options.method ?? 'GET';
-  const firstPathSegment = path.split(/[/?#]/, 1)[0] || '';
+  const pathWithoutQuery = path.split(/[?#]/, 1)[0] || '';
+  const pathSegments = pathWithoutQuery.split('/').filter(Boolean);
+  const firstPathSegment = pathSegments[0] || '';
+  const lastPathSegment = pathSegments[pathSegments.length - 1] || '';
   const apiArea = SAFE_API_AREAS.has(firstPathSegment) ? firstPathSegment : 'other';
+  const apiOperation = SAFE_API_OPERATIONS.has(lastPathSegment) ? lastPathSegment : 'resource';
   let response: Response;
 
   try {
@@ -58,16 +72,16 @@ async function request<T>(
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
     });
   } catch (error) {
-    captureApiRequestFailure(apiArea, method, 'network', null, apiDurationBucket(Date.now() - startedAt));
+    captureApiRequestFailure(apiArea, apiOperation, method, 'network', null, apiDurationBucket(Date.now() - startedAt));
     throw error;
   }
 
   const durationMs = Date.now() - startedAt;
   const durationBucket = apiDurationBucket(durationMs);
   if (response.status >= 500 || response.status === 429) {
-    captureApiRequestFailure(apiArea, method, 'http', response.status, durationBucket);
+    captureApiRequestFailure(apiArea, apiOperation, method, 'http', response.status, durationBucket);
   } else if (response.ok && durationMs >= 3000) {
-    captureApiRequestSlow(apiArea, method, durationBucket);
+    captureApiRequestSlow(apiArea, apiOperation, method, durationBucket);
   }
 
   const data = await response.json().catch(() => ({}));
