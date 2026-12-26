@@ -28,14 +28,5 @@ export const posthog: PostHog | null = projectToken && host
         serviceVersion: Constants.expoConfig?.version,
         environment: __DEV__ ? 'development' : 'production',
       },
-      errorTracking: {
-        autocapture: {
-          uncaughtExceptions: true,
-          unhandledRejections: true,
-          // Off: console output could carry decrypted content, and render errors
-          // caught by PostHogErrorBoundary would be captured twice.
-          console: [],
-        },
-      },
     })
   : null;
