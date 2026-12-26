@@ -93,6 +93,7 @@
     @endunless
     @unless ($isDeschatStandalone)
         @include('components.cookie-consent')
+        @vite('resources/js/posthog-consent.js')
     @endunless
 
     {{-- Скрипты из дочерних шаблонов (в конце body — правильно!) --}}
