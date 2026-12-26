@@ -305,6 +305,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       setStatus('Вызываем собеседника…');
       await flushLocalCandidates();
     } catch (error) {
+      setRinging(false);
       if (callRef.current) {
         await sendSignal('end').catch(() => undefined);
         callRef.current = null;
