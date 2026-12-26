@@ -28,6 +28,7 @@ import {
   type ChatCall,
 } from '../api';
 import { decryptCallSignal, encryptCallSignal } from '../call-signaling';
+import { captureCallEngineeringEvent, type CallEngineeringType } from '../posthog';
 
 type Props = {
   token: string;
@@ -39,6 +40,14 @@ type Props = {
 };
 
 type SignalPayload = Record<string, unknown>;
+
+function callDurationBucket(durationMs: number): 'lt_5s' | '5_29s' | '30_119s' | '2_9m' | 'gte_10m' {
+  if (durationMs < 5000) return 'lt_5s';
+  if (durationMs < 30000) return '5_29s';
+  if (durationMs < 120000) return '30_119s';
+  if (durationMs < 600000) return '2_9m';
+  return 'gte_10m';
+}
 
 const styles = {
   overlay: { flex: 1, backgroundColor: '#080d18', padding: 20, justifyContent: 'center' as const },
@@ -82,6 +91,12 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const processingSignals = useRef(false);
   const answering = useRef(false);
   const onCloseRef = useRef(onClose);
+  const callStartedAt = useRef(0);
+  const callConnectedAt = useRef(0);
+  const callTypeForTelemetry = useRef<CallEngineeringType>('audio');
+  const callRoleForTelemetry = useRef<'caller' | 'callee'>('caller');
+  const terminalEventSent = useRef(false);
+  const lastConnectionState = useRef<string>('new');
 
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
@@ -129,7 +144,16 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     answering.current = false;
   }, []);
 
-  const finish = useCallback((message: string) => {
+  const finish = useCallback((message: string, terminal: 'ended' | 'failed' | 'rejected' = 'ended', reason: 'permission_denied' | 'media_device_error' | 'ice_failed' | 'connection_lost' | 'signaling_error' | 'server_error' | 'encryption_setup_failed' | 'user_action' | 'remote_action' | 'unknown' = 'user_action') => {
+    if (!terminalEventSent.current) {
+      terminalEventSent.current = true;
+      const elapsed = Date.now() - (callConnectedAt.current || callStartedAt.current || Date.now());
+      captureCallEngineeringEvent(terminal, 'webrtc', callTypeForTelemetry.current, {
+        role: callRoleForTelemetry.current,
+        reason,
+        ...(callStartedAt.current ? { durationBucket: callDurationBucket(elapsed) } : {}),
+      });
+    }
     closeMedia();
     callRef.current = null;
     setCall(null);
@@ -156,7 +180,14 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       if (withVideo) permissions.push(PermissionsAndroid.PERMISSIONS.CAMERA);
       const result = await PermissionsAndroid.requestMultiple(permissions);
       const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
-      if (denied) throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
+      if (denied) {
+        captureCallEngineeringEvent('failed', 'webrtc', withVideo ? 'video' : 'audio', {
+          role: callRoleForTelemetry.current,
+          reason: 'permission_denied',
+        });
+        terminalEventSent.current = true;
+        throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
+      }
     }
 
     await AudioSession.startAudioSession();
@@ -198,6 +229,50 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     peer.onconnectionstatechange = () => {
       if (peerRef.current !== peer || !callRef.current) return;
       const state = peer.connectionState;
+      if (lastConnectionState.current !== state) {
+        lastConnectionState.current = state;
+        if (state === 'connecting') {
+          captureCallEngineeringEvent('connecting', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, connectionState: 'connecting' });
+        } else if (state === 'connected') {
+          callConnectedAt.current = Date.now();
+          void (async () => {
+            let iceRoute: 'host' | 'srflx' | 'relay' | 'unknown' = 'unknown';
+            let rttBucket: 'lt_100ms' | '100_299ms' | '300_999ms' | 'gte_1s' | 'unknown' = 'unknown';
+            try {
+              const stats = await peer.getStats();
+              let selectedPair: any = null;
+              stats.forEach((report: any) => {
+                if (report.type === 'candidate-pair' && (report as any).state === 'succeeded' && ((report as any).selected || (report as any).nominated)) {
+                  selectedPair = report as any;
+                }
+              });
+              if (selectedPair) {
+                const rttSeconds = Number(selectedPair.currentRoundTripTime);
+                if (Number.isFinite(rttSeconds) && rttSeconds >= 0) {
+                  const rttMs = rttSeconds * 1000;
+                  rttBucket = rttMs < 100 ? 'lt_100ms' : rttMs < 300 ? '100_299ms' : rttMs < 1000 ? '300_999ms' : 'gte_1s';
+                }
+                const localCandidate = selectedPair.localCandidateId ? stats.get(selectedPair.localCandidateId) as any : null;
+                if (['host', 'srflx', 'relay'].includes(localCandidate?.candidateType)) iceRoute = localCandidate.candidateType;
+              }
+            } catch {
+              // Candidate diagnostics are optional; never interrupt a call.
+            }
+            captureCallEngineeringEvent('connected', 'webrtc', callTypeForTelemetry.current, {
+              role: callRoleForTelemetry.current,
+              connectionState: 'connected',
+              durationBucket: callDurationBucket(Date.now() - (callStartedAt.current || Date.now())),
+              iceRoute,
+              rttBucket,
+            });
+          })();
+        } else if (state === 'disconnected') {
+          captureCallEngineeringEvent('disconnected', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, connectionState: 'disconnected' });
+        } else if (state === 'failed') {
+          captureCallEngineeringEvent('failed', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, reason: 'ice_failed', connectionState: 'failed' });
+          terminalEventSent.current = true;
+        }
+      }
       if (state === 'connected') {
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
         connectionRecoveryTimer.current = null;
@@ -206,13 +281,20 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         setStatus('Устанавливаем соединение…');
       } else if (state === 'failed') {
         setStatus('Не удалось установить соединение. Проверяем сеть и TURN/STUN…');
-        void sendSignal('end').catch(() => undefined).finally(() => finish('Не удалось установить соединение'));
+        void sendSignal('end').catch(() => undefined).finally(() => finish('Не удалось установить соединение', 'failed', 'ice_failed'));
       } else if (state === 'disconnected') {
         setStatus('Связь прервана. Пытаемся восстановить…');
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
         connectionRecoveryTimer.current = setTimeout(() => {
           if (peerRef.current === peer && peer.connectionState !== 'connected') {
-            void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно'));
+            captureCallEngineeringEvent('failed', 'webrtc', callTypeForTelemetry.current, {
+              role: callRoleForTelemetry.current,
+              reason: 'connection_lost',
+              connectionState: 'failed',
+              durationBucket: callDurationBucket(Date.now() - (callStartedAt.current || Date.now())),
+            });
+            terminalEventSent.current = true;
+            void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно', 'failed', 'connection_lost'));
           }
         }, 10000);
       }
@@ -230,7 +312,11 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       for (const signal of response.signals || []) {
         lastSignalId.current = Math.max(lastSignalId.current, Number(signal.id));
         if (signal.signal_type === 'end' || signal.signal_type === 'reject') {
-          finish(signal.signal_type === 'reject' ? 'Звонок отклонён' : 'Звонок завершён');
+          finish(
+            signal.signal_type === 'reject' ? 'Звонок отклонён' : 'Звонок завершён',
+            signal.signal_type === 'reject' ? 'rejected' : 'ended',
+            'remote_action',
+          );
           return;
         }
         if (!signal.encrypted_payload) continue;
@@ -273,6 +359,13 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
   const start = useCallback(async (type: 'audio' | 'video') => {
     if (callRef.current || working) return;
+    callStartedAt.current = Date.now();
+    callConnectedAt.current = 0;
+    callTypeForTelemetry.current = type;
+    callRoleForTelemetry.current = 'caller';
+    terminalEventSent.current = false;
+    lastConnectionState.current = 'new';
+    captureCallEngineeringEvent('attempted', 'webrtc', type, { role: 'caller' });
     setWorking(true);
     setStatus('Запрашиваем доступ к микрофону и камере…');
     try {
@@ -294,6 +387,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         lastSignalId.current = 0;
       }
       closeMedia();
+      if (!terminalEventSent.current) {
+        captureCallEngineeringEvent('failed', 'webrtc', type, { role: 'caller', reason: 'media_device_error' });
+        terminalEventSent.current = true;
+      }
       setStatus(error instanceof Error ? error.message : 'Не удалось начать звонок.');
       Alert.alert('DESChat', error instanceof Error ? error.message : 'Не удалось начать звонок.');
     } finally {
@@ -306,13 +403,24 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     if (!active || active.is_caller || working) return;
     setWorking(true);
     try {
+      callStartedAt.current = callStartedAt.current || Date.now();
+      callConnectedAt.current = 0;
+      callTypeForTelemetry.current = active.call_type;
+      callRoleForTelemetry.current = 'callee';
+      terminalEventSent.current = false;
+      lastConnectionState.current = 'new';
+      captureCallEngineeringEvent('connecting', 'webrtc', active.call_type, { role: 'callee' });
       await createPeer(active.call_type === 'video');
       setStatus('Принимаем защищённый звонок…');
       await processSignals();
     } catch (error) {
+      if (!terminalEventSent.current) {
+        captureCallEngineeringEvent('failed', 'webrtc', active.call_type, { role: 'callee', reason: 'media_device_error' });
+        terminalEventSent.current = true;
+      }
       setStatus(error instanceof Error ? error.message : 'Не удалось принять звонок.');
       await sendSignal('reject').catch(() => undefined);
-      finish('Не удалось принять звонок');
+      finish('Не удалось принять звонок', 'failed', 'media_device_error');
     } finally {
       setWorking(false);
     }
@@ -320,7 +428,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
   const end = useCallback(async (reject = false) => {
     if (callRef.current) await sendSignal(reject ? 'reject' : 'end').catch(() => undefined);
-    finish(reject ? 'Вызов отклонён' : 'Звонок завершён');
+    finish(reject ? 'Вызов отклонён' : 'Звонок завершён', reject ? 'rejected' : 'ended', 'user_action');
   }, [finish, sendSignal]);
 
   useEffect(() => {
@@ -332,6 +440,13 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         if (response.call && !callRef.current) {
           if (!response.call.is_caller && response.call.status === 'ringing') {
             callRef.current = response.call;
+            callStartedAt.current = Date.now();
+            callConnectedAt.current = 0;
+            callTypeForTelemetry.current = response.call.call_type;
+            callRoleForTelemetry.current = 'callee';
+            terminalEventSent.current = false;
+            lastConnectionState.current = 'new';
+            captureCallEngineeringEvent('incoming', 'webrtc', response.call.call_type, { role: 'callee' });
             setCall(response.call);
             setVideoCall(response.call.call_type === 'video');
             setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
@@ -413,11 +528,14 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const toggleScreenShare = async () => {
     if (screenSharing) {
       await stopScreenShare();
+      captureCallEngineeringEvent('media_disabled', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, media: 'screen_share', enabled: false });
       return;
     }
     try {
       await startScreenShare();
+      captureCallEngineeringEvent('media_enabled', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, media: 'screen_share', enabled: true });
     } catch (exception) {
+      captureCallEngineeringEvent('media_failed', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, media: 'screen_share', reason: 'media_device_error' });
       setStatus(exception instanceof Error ? exception.message : 'Не удалось начать демонстрацию экрана.');
       Alert.alert('Демонстрация экрана', exception instanceof Error ? exception.message : 'Не удалось начать демонстрацию экрана.');
     }
@@ -428,6 +546,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     if (!tracks.length) return;
     const enabled = !tracks[0].enabled;
     tracks.forEach(track => { track.enabled = enabled; });
+    captureCallEngineeringEvent(enabled ? 'media_enabled' : 'media_disabled', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, media: 'microphone', enabled });
     setMicrophoneEnabled(enabled);
   };
 
@@ -436,6 +555,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     if (!tracks.length) return;
     const enabled = !tracks[0].enabled;
     tracks.forEach(track => { track.enabled = enabled; });
+    captureCallEngineeringEvent(enabled ? 'media_enabled' : 'media_disabled', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, media: 'camera', enabled });
     setCameraEnabled(enabled);
   };
 

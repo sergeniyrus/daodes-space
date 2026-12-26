@@ -9,9 +9,18 @@ import {
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { encodeBase64 } from '../crypto';
 import { localizedError } from '../presentation';
+import { captureCallEngineeringEvent } from '../posthog';
 import { createStyles } from '../styles';
 import type { ThemeColors, ThemePreferences } from '../theme';
 import { NativeCallRoomContent } from './NativeCallRoomContent';
+
+function callDurationBucket(durationMs: number): 'lt_5s' | '5_29s' | '30_119s' | '2_9m' | 'gte_10m' {
+  if (durationMs < 5000) return 'lt_5s';
+  if (durationMs < 30000) return '5_29s';
+  if (durationMs < 120000) return '30_119s';
+  if (durationMs < 600000) return '2_9m';
+  return 'gte_10m';
+}
 
 export function NativeGroupCallScreen({
   serverUrl,
@@ -48,6 +57,10 @@ export function NativeGroupCallScreen({
     let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
     let audioSessionStarted = false;
     let disposed = false;
+    let connectionStage: 'permissions' | 'audio' | 'encryption' | 'connect' | 'microphone' = 'permissions';
+    const callStartedAt = Date.now();
+    let callConnectedAt = 0;
+    let callTerminalSent = false;
 
     const dispose = async () => {
       if (disposed && !currentRoom && !keyProvider && !audioSessionStarted) return;
@@ -71,10 +84,19 @@ export function NativeGroupCallScreen({
     };
 
     const disconnected = () => {
-      if (active) onLeaveRef.current();
+      if (active) {
+        captureCallEngineeringEvent('disconnected', 'livekit', 'group', {
+          role: 'participant',
+          connectionState: 'disconnected',
+          durationBucket: callDurationBucket(Date.now() - (callConnectedAt || callStartedAt)),
+        });
+        callTerminalSent = true;
+        onLeaveRef.current();
+      }
     };
 
     const connect = async () => {
+      captureCallEngineeringEvent('attempted', 'livekit', 'group', { role: 'participant' });
       try {
         if (Platform.OS === 'android') {
           const microphonePermission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
@@ -87,6 +109,7 @@ export function NativeGroupCallScreen({
           }
         }
 
+        connectionStage = 'audio';
         await AudioSession.startAudioSession();
         audioSessionStarted = true;
         if (!active) {
@@ -94,6 +117,7 @@ export function NativeGroupCallScreen({
           return;
         }
 
+        connectionStage = 'encryption';
         const provider = new RNKeyProvider({
           sharedKey: true,
           ratchetSalt: 'LKFrameEncryptionKey',
@@ -121,14 +145,34 @@ export function NativeGroupCallScreen({
           return;
         }
 
+        connectionStage = 'connect';
         roomToConnect.on(RoomEvent.Disconnected, disconnected);
+        roomToConnect.on(RoomEvent.Reconnecting, () => {
+          if (active) captureCallEngineeringEvent('reconnecting', 'livekit', 'group', { role: 'participant', connectionState: 'reconnecting' });
+        });
+        roomToConnect.on(RoomEvent.Reconnected, () => {
+          if (active) captureCallEngineeringEvent('reconnected', 'livekit', 'group', { role: 'participant', connectionState: 'reconnected' });
+        });
+        roomToConnect.on(RoomEvent.ConnectionQualityChanged, (quality, _qualityParticipant) => {
+          if (!active) return;
+          const safeQuality = ['excellent', 'good', 'poor', 'lost'].includes(String(quality))
+            ? String(quality) as 'excellent' | 'good' | 'poor' | 'lost'
+            : 'unknown';
+          captureCallEngineeringEvent('quality_changed', 'livekit', 'group', {
+            role: 'participant',
+            connectionQuality: safeQuality,
+          });
+        });
         setRoom(roomToConnect);
         await roomToConnect.connect(serverUrl, token);
+        callConnectedAt = Date.now();
+        captureCallEngineeringEvent('connected', 'livekit', 'group', { role: 'participant', connectionState: 'connected' });
         if (!active) {
           await dispose();
           return;
         }
 
+        connectionStage = 'microphone';
         await roomToConnect.localParticipant.setMicrophoneEnabled(true);
         if (!active) {
           await dispose();
@@ -136,6 +180,18 @@ export function NativeGroupCallScreen({
         }
 
       } catch (exception) {
+        if (!callTerminalSent) {
+          callTerminalSent = true;
+          captureCallEngineeringEvent('failed', 'livekit', 'group', {
+            role: 'participant',
+            reason: connectionStage === 'permissions' ? 'permission_denied'
+              : connectionStage === 'connect' ? 'server_error'
+                : connectionStage === 'microphone' || connectionStage === 'audio' ? 'media_device_error'
+                  : 'encryption_setup_failed',
+            connectionState: 'failed',
+            durationBucket: callDurationBucket(Date.now() - callStartedAt),
+          });
+        }
         await dispose();
         if (active) {
           onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');

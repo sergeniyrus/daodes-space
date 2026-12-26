@@ -115,3 +115,5 @@ export async function clearConversationSyncCursor(
 ): Promise<void> {
   await SecureStore.deleteItemAsync(syncCursorKey(userId, deviceId, chatId));
 }
+
+

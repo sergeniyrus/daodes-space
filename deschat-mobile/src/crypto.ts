@@ -1,7 +1,8 @@
 import 'fast-text-encoding';
 import nacl from 'tweetnacl';
 import { getRandomBytes } from 'expo-crypto';
-import { fromByteArray, toByteArray } from 'base64-js';
+import { decodeBase64, encodeBase64 } from './encoding';
+export { decodeBase64, encodeBase64 } from './encoding';
 
 nacl.setPRNG((target, length) => {
   target.set(getRandomBytes(length));
@@ -10,8 +11,6 @@ nacl.setPRNG((target, length) => {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export const encodeBase64 = (bytes: Uint8Array): string => fromByteArray(bytes);
-export const decodeBase64 = (value: string): Uint8Array => toByteArray(value);
 
 export function createDeviceUuid(): string {
   const bytes = getRandomBytes(16);

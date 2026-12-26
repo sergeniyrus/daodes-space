@@ -205,6 +205,8 @@ import {
 } from './src/theme';
 
 import { createDESPaperTheme } from './src/paper-theme';
+import { loadAnalyticsConsent, saveAnalyticsConsent } from './src/analytics-consent';
+import { captureEngineeringException, disablePostHog, enablePostHog, getPostHog } from './src/posthog';
 
 type AppContentProps = {
   themePreferences: ThemePreferences;
@@ -266,7 +268,88 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const recorderState = useAudioRecorderState(audioRecorder);
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
+  useEffect(() => {
+    const runtime = globalThis as typeof globalThis & {
+      ErrorUtils?: {
+        getGlobalHandler?: () => ((error: Error, isFatal?: boolean) => void) | undefined;
+        setGlobalHandler?: (handler: (error: Error, isFatal?: boolean) => void) => void;
+      };
+    };
+    const errorUtils = runtime.ErrorUtils;
+    if (!errorUtils?.getGlobalHandler || !errorUtils.setGlobalHandler) return;
+
+    const previousHandler = errorUtils.getGlobalHandler();
+    if (!previousHandler) return;
+
+    const engineeringHandler = (error: Error, isFatal?: boolean) => {
+      captureEngineeringException(error, 'react_native');
+      previousHandler?.(error, isFatal);
+    };
+
+    errorUtils.setGlobalHandler(engineeringHandler);
+    return () => {
+      if (previousHandler) errorUtils.setGlobalHandler?.(previousHandler);
+    };
+  }, []);
+  const [analyticsConsent, setAnalyticsConsent] = useState(false);
+  const [analyticsConsentReady, setAnalyticsConsentReady] = useState(false);
+  const [analyticsClientReady, setAnalyticsClientReady] = useState(false);
+  const [analyticsUpdating, setAnalyticsUpdating] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadAnalyticsConsent().then(enabled => {
+      if (!active) return;
+      setAnalyticsConsent(enabled);
+      setAnalyticsConsentReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (!analyticsConsentReady) return () => { active = false; };
+    if (!analyticsConsent) {
+      void disablePostHog();
+      setAnalyticsClientReady(false);
+      return () => { active = false; };
+    }
+    setAnalyticsClientReady(false);
+    setAnalyticsUpdating(true);
+    void enablePostHog().then(() => {
+      if (active) setAnalyticsClientReady(true);
+    }).catch(() => {
+      if (active) setAnalyticsClientReady(false);
+    }).finally(() => {
+      if (active) setAnalyticsUpdating(false);
+    });
+    return () => { active = false; };
+  }, [analyticsConsent, analyticsConsentReady]);
+  const handleAnalyticsConsentToggle = async () => {
+    if (analyticsUpdating) return;
+    setAnalyticsUpdating(true);
+    const next = !analyticsConsent;
+    let persisted = false;
+    if (!next) {
+      await disablePostHog();
+      setAnalyticsClientReady(false);
+    }
+    try {
+      await saveAnalyticsConsent(next);
+      persisted = true;
+      setAnalyticsConsent(next);
+      if (next) setAnalyticsClientReady(false);
+    } catch {
+      if (!next && analyticsConsent) {
+        void enablePostHog().then(() => setAnalyticsClientReady(true));
+      }
+      Alert.alert('Аналитика', 'Не удалось сохранить настройку согласия. Изменение не применено.');
+    } finally {
+      if (!next || !persisted) setAnalyticsUpdating(false);
+    }
+  };
   const [screen, setScreen] = useState<Screen>('login');
+  useEffect(() => {
+    if (analyticsClientReady && analyticsConsent) void getPostHog()?.screen(screen);
+  }, [screen, analyticsConsent, analyticsClientReady]);
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -4062,6 +4145,30 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                 <Text style={styles.settingsOptionCheck}>{themePreferences.reduceMotion ? '✓' : '○'}</Text>
               </Pressable>
             </View>
+          </View>
+          <View style={styles.settingsSection}>
+            <Text style={styles.eyebrow}>АНАЛИТИКА</Text>
+            <Pressable
+              style={[styles.settingsOption, analyticsConsent ? styles.settingsOptionActive : null]}
+              onPress={() => { void handleAnalyticsConsentToggle(); }}
+              disabled={!analyticsConsentReady || analyticsUpdating}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady || analyticsUpdating }}
+              accessibilityLabel="Разрешить аналитику использования"
+            >
+              <View style={styles.settingsOptionCopy}>
+                <Text style={styles.settingsOptionText}>Аналитика использования</Text>
+                <Text style={styles.settingsOptionDescription}>
+                  {analyticsConsentReady
+                    ? 'Помогает улучшать приложение. По умолчанию выключена; согласие можно отозвать в любой момент.'
+                    : 'Загружаем сохранённую настройку…'}
+                </Text>
+              </View>
+              <Text style={styles.settingsOptionCheck}>{analyticsConsent ? '✓' : '○'}</Text>
+            </Pressable>
+            <Text style={styles.muted}>
+              Передаются только названия экранов и технические сведения приложения. Случайный ID существует только в памяти текущего запуска и не связывается с аккаунтом. Тексты сообщений, пароли, ключи, имена и ID аккаунтов не передаются. Запись экранов, автосбор, геоопределение и профили пользователей отключены.
+            </Text>
           </View>
           <View style={styles.settingsSection}>
             <Text style={styles.eyebrow}>АККАУНТ И БЕЗОПАСНОСТЬ</Text>

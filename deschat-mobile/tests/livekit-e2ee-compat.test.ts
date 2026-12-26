@@ -19,7 +19,7 @@ test('web and native group calls keep the same LiveKit shared-key derivation con
   const webSource = readFileSync(new URL('../../resources/js/chat/group-calls.js', import.meta.url), 'utf8');
 
   assert.match(nativeSource, /const sharedKey = encodeBase64\(chatKey\)/);
-  assert.match(nativeSource, /await keyProvider\.setSharedKey\(sharedKey\)/);
+  assert.match(nativeSource, /await provider\.setSharedKey\(sharedKey\)/);
   assert.match(nativeSource, /ratchetSalt: 'LKFrameEncryptionKey'/);
   assert.match(nativeSource, /ratchetWindowSize: 0/);
   assert.match(nativeSource, /failureTolerance: -1/);

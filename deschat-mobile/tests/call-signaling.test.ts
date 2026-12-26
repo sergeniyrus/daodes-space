@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { randomFillSync } from 'node:crypto';
+import nacl from 'tweetnacl';
+
+nacl.setPRNG((target, length) => { randomFillSync(target, 0, length); });
 import { decryptCallSignal, encryptCallSignal } from '../src/call-signaling';
 
 test('direct-call signaling is encrypted and round-trips with the chat key', () => {
