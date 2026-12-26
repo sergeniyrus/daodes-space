@@ -129,7 +129,16 @@ export function NativeGroupCallScreen({
         }
 
         await currentRoom.localParticipant.setMicrophoneEnabled(true);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
         await currentRoom.localParticipant.setCameraEnabled(true);
+        if (!active) {
+          await dispose();
+          return;
+        }
       } catch (exception) {
         await dispose();
         if (active) {
