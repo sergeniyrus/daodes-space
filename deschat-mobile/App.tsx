@@ -284,7 +284,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     let active = true;
     if (!analyticsConsentReady) return () => { active = false; };
     if (!analyticsConsent) {
-      disablePostHog();
+      void disablePostHog();
       setAnalyticsClientReady(false);
       return () => { active = false; };
     }
@@ -299,7 +299,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const handleAnalyticsConsentToggle = async () => {
     const next = !analyticsConsent;
     if (!next) {
-      disablePostHog();
+      await disablePostHog();
       setAnalyticsClientReady(false);
     }
     try {
