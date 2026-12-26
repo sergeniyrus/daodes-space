@@ -319,9 +319,15 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
           }
         }
-        if (callRef.current && peerRef.current) await processSignals();
-        else if (!response.call && callRef.current && !peerRef.current) finish('Звонок не состоялся');
-        else if (!response.call && callRef.current && peerRef.current) await processSignals();
+        if (callRef.current && !callRef.current.is_caller && !peerRef.current && response.call?.status === 'accepted') {
+          finish('Звонок принят на другом устройстве');
+        } else if (callRef.current && peerRef.current) {
+          await processSignals();
+        } else if (!response.call && callRef.current && !peerRef.current) {
+          finish('Звонок не состоялся');
+        } else if (!response.call && callRef.current && peerRef.current) {
+          await processSignals();
+        }
       } catch {
         // Retry on the next polling tick; transient network errors must not terminate the call.
       }
@@ -331,7 +337,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     return () => {
       active = false;
       if (pollTimer.current) clearTimeout(pollTimer.current);
-      if (callRef.current) void sendChatCallSignal(token, callRef.current.id, 'end').catch(() => undefined);
+      const activeCall = callRef.current;
+      if (activeCall && (activeCall.is_caller || peerRef.current)) {
+        void sendChatCallSignal(token, activeCall.id, 'end').catch(() => undefined);
+      }
       closeMedia();
       callRef.current = null;
     };
