@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\SendChatCallPushNotification;
+use App\Jobs\SendMessengerCallPush;
 use App\Models\Chat;
+use App\Models\MessengerPushDevice;
 use App\Models\UserPushDevice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -102,6 +104,64 @@ class ChatCallController extends Controller
         ]);
     }
 
+    public function activeForUser()
+    {
+        $userId = (int) Auth::id();
+        $staleRingingAt = now()->subSeconds(60);
+        $staleActiveAt = now()->subSeconds(25);
+
+        DB::table('chat_calls')
+            ->where('status', 'ringing')
+            ->where('created_at', '<=', $staleRingingAt)
+            ->where(function ($query) use ($userId) {
+                $query->where('caller_id', $userId)->orWhere('callee_id', $userId);
+            })
+            ->update([
+                'status' => 'missed',
+                'ended_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        DB::table('chat_calls')
+            ->where('status', 'accepted')
+            ->where(function ($query) use ($staleActiveAt) {
+                $query->whereNull('last_activity_at')
+                    ->orWhere('last_activity_at', '<=', $staleActiveAt);
+            })
+            ->where(function ($query) use ($userId) {
+                $query->where('caller_id', $userId)->orWhere('callee_id', $userId);
+            })
+            ->update([
+                'status' => 'ended',
+                'ended_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        $call = DB::table('chat_calls')
+            ->where('status', 'ringing')
+            ->where('callee_id', $userId)
+            ->where('created_at', '>', now()->subSeconds(60))
+            ->orderByDesc('id')
+            ->first();
+
+        if ($call) {
+            $this->ensureCallParticipant((int) $call->id);
+        }
+
+        return response()->json([
+            'call' => $call ? [
+                'id' => (int) $call->id,
+                'chat_id' => (int) $call->chat_id,
+                'caller_id' => (int) $call->caller_id,
+                'callee_id' => (int) $call->callee_id,
+                'call_type' => $call->call_type,
+                'status' => $call->status,
+                'is_caller' => (int) $call->caller_id === $userId,
+                'created_at' => $call->created_at,
+            ] : null,
+        ]);
+    }
+
     public function start(Request $request, Chat $chat)
     {
         $this->ensurePersonalMember($chat);
@@ -138,14 +198,50 @@ class ChatCallController extends Controller
             }
         }
 
-        $callId = DB::transaction(function () use ($chat, $calleeId, $validated) {
-            // Serialize concurrent start requests by locking the shared chat row.
+        $callerId = (int) Auth::id();
+
+        $callId = DB::transaction(function () use ($chat, $callerId, $calleeId, $validated) {
+            // Lock both users in a stable order so they cannot join overlapping calls from different chats.
+            DB::table('users')
+                ->whereIn('id', [$callerId, $calleeId])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
             DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
 
+            $participantIds = [$callerId, $calleeId];
+            $staleRingingAt = now()->subSeconds(60);
+            $staleActiveAt = now()->subSeconds(25);
+
+            DB::table('chat_calls')
+                ->where('status', 'ringing')
+                ->where('created_at', '<=', $staleRingingAt)
+                ->where(function ($query) use ($participantIds) {
+                    $query->whereIn('caller_id', $participantIds)
+                        ->orWhereIn('callee_id', $participantIds);
+                })
+                ->update(['status' => 'missed', 'ended_at' => now(), 'updated_at' => now()]);
+
+            DB::table('chat_calls')
+                ->where('status', 'accepted')
+                ->where(function ($query) use ($staleActiveAt) {
+                    $query->whereNull('last_activity_at')
+                        ->orWhere('last_activity_at', '<=', $staleActiveAt);
+                })
+                ->where(function ($query) use ($participantIds) {
+                    $query->whereIn('caller_id', $participantIds)
+                        ->orWhereIn('callee_id', $participantIds);
+                })
+                ->update(['status' => 'ended', 'ended_at' => now(), 'updated_at' => now()]);
+
             $existing = DB::table('chat_calls')
-                ->where('chat_id', $chat->id)
                 ->whereIn('status', ['ringing', 'accepted'])
                 ->where('created_at', '>', now()->subHours(2))
+                ->where(function ($query) use ($participantIds) {
+                    $query->whereIn('caller_id', $participantIds)
+                        ->orWhereIn('callee_id', $participantIds);
+                })
                 ->exists();
 
             if ($existing) {
@@ -175,7 +271,7 @@ class ChatCallController extends Controller
         });
 
         if (!$callId) {
-            return response()->json(['status' => 'error', 'message' => 'В этом чате уже есть активный звонок.'], 409);
+            return response()->json(['status' => 'error', 'message' => 'У вас или собеседника уже есть активный звонок.'], 409);
         }
 
         // Push не блокирует создание звонка: отправка выполняется через очередь.
@@ -186,6 +282,20 @@ class ChatCallController extends Controller
                 ->pluck('id')
                 ->each(function ($deviceId) use ($callId) {
                     SendChatCallPushNotification::dispatch((int) $deviceId, (int) $callId);
+                });
+
+            MessengerPushDevice::query()
+                ->join('chat_devices', function ($join) {
+                    $join->on('chat_devices.user_id', '=', 'messenger_push_devices.user_id')
+                        ->on('chat_devices.device_uuid', '=', 'messenger_push_devices.device_uuid');
+                })
+                ->where('messenger_push_devices.user_id', $calleeId)
+                ->where('messenger_push_devices.platform', 'android')
+                ->where('messenger_push_devices.is_active', true)
+                ->whereNull('chat_devices.revoked_at')
+                ->pluck('messenger_push_devices.id')
+                ->each(function ($deviceId) use ($callId) {
+                    SendMessengerCallPush::dispatch((int) $deviceId, (int) $callId);
                 });
         }
 
@@ -236,34 +346,43 @@ class ChatCallController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Звонок уже завершён.'], 409);
         }
 
-        if ($validated['signal_type'] === 'answer') {
+        $signalType = $validated['signal_type'];
+        if (in_array($signalType, ['answer', 'reject'], true)) {
             abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
-            abort_unless($callRow->status === 'ringing', 409);
-
-            DB::table('chat_calls')->where('id', $call)->update([
-                'status' => 'accepted',
-                'last_activity_at' => now(),
-                'updated_at' => now(),
-            ]);
         }
 
-        if (in_array($validated['signal_type'], ['end', 'reject'], true)) {
-            if ($validated['signal_type'] === 'reject') {
-                abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
+        $transitioned = DB::transaction(function () use ($call, $signalType) {
+            $lockedCall = DB::table('chat_calls')->where('id', $call)->lockForUpdate()->first();
+            if (!$lockedCall || !in_array($lockedCall->status, ['ringing', 'accepted'], true)) {
+                return false;
             }
 
-            DB::table('chat_calls')->where('id', $call)->update([
-                'status' => $validated['signal_type'] === 'reject' ? 'rejected' : 'ended',
-                'ended_at' => now(),
+            if (in_array($signalType, ['answer', 'reject'], true) && $lockedCall->status !== 'ringing') {
+                return false;
+            }
+
+            $changes = [
                 'last_activity_at' => now(),
                 'updated_at' => now(),
-            ]);
-        } else {
-            DB::table('chat_calls')->where('id', $call)->update([
-                'last_activity_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+            ];
+
+            if ($signalType === 'answer') {
+                $changes['status'] = 'accepted';
+            } elseif ($signalType === 'reject') {
+                $changes['status'] = 'rejected';
+                $changes['ended_at'] = now();
+            } elseif ($signalType === 'end') {
+                $changes['status'] = 'ended';
+                $changes['ended_at'] = now();
+            }
+
+            DB::table('chat_calls')->where('id', $call)->update($changes);
+
+            return true;
+        });
+
+        abort_unless($transitioned, 409, 'Звонок уже принят или завершён на другом устройстве.');
+
 
         DB::table('chat_call_signals')->insert([
             'call_id' => $call,

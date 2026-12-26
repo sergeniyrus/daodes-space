@@ -802,6 +802,10 @@ export async function getChatCallIceServers(token: string, chatId: number): Prom
 export async function getActiveChatCall(token: string, chatId: number): Promise<{ call: ChatCall | null }> {
   return request('/chats/' + chatId + '/calls/active', { token });
 }
+
+export async function getActiveMessengerCall(token: string): Promise<{ call: ChatCall | null }> {
+  return request('/calls/active', { token });
+}
 export async function startChatCall(token: string, chatId: number, callType: 'audio' | 'video', encryptedOffer: string): Promise<{ status: string; call: ChatCall }> {
   return request('/chats/' + chatId + '/calls', { method: 'POST', token, body: { call_type: callType, encrypted_offer: encryptedOffer } });
 }

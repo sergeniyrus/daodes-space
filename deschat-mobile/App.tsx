@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -68,6 +69,7 @@ import {
   getConversationSync,
   getChatMentionUsers,
   getConversations,
+  getActiveMessengerCall,
   getChatFolders,
   getDevices,
   getDeviceRecoveryStatus,
@@ -310,6 +312,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [directCallOpen, setDirectCallOpen] = useState(false);
+  const incomingCallId = useRef<number | null>(null);
   const [messageSearch, setMessageSearch] = useState('');
   const [participantQuery, setParticipantQuery] = useState('');
   const [participantCandidates, setParticipantCandidates] = useState<MessengerContact[]>([]);
@@ -990,11 +993,73 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   useEffect(() => {
-    if (!token || screen !== 'chats') return;
+    if (!token || !deviceId || ['login', 'register', 'seedLogin', 'qrLogin', 'setup'].includes(screen)) return;
+
+    let active = true;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const pollIncomingCall = async () => {
+      if (!active) return;
+      if (AppState.currentState !== 'active' || inFlight) {
+        timer = setTimeout(pollIncomingCall, 3500);
+        return;
+      }
+
+      inFlight = true;
+      try {
+        const response = await getActiveMessengerCall(token);
+        if (!active) return;
+
+        const call = response.call;
+        if (!call) {
+          incomingCallId.current = null;
+        } else if (!call.is_caller && incomingCallId.current !== call.id) {
+          incomingCallId.current = call.id;
+
+          let conversation = conversations.find(item => item.id === call.chat_id);
+          if (!conversation) {
+            const latest = await getConversations(token);
+            if (!active) return;
+            setConversations(latest);
+            conversation = latest.find(item => item.id === call.chat_id);
+          }
+
+          if (conversation && active && selectedConversation?.id !== call.chat_id) {
+            await openConversation(conversation);
+          }
+        }
+      } catch {
+        // Polling is a foreground fallback for devices without reliable push services.
+      } finally {
+        inFlight = false;
+        if (active) timer = setTimeout(pollIncomingCall, 3500);
+      }
+    };
+
+    const appStateListener = AppState.addEventListener('change', state => {
+      if (state === 'active' && active) {
+        if (timer) clearTimeout(timer);
+        void pollIncomingCall();
+      }
+    });
+
+    void pollIncomingCall();
+
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      appStateListener.remove();
+    };
+  }, [token, deviceId, screen, conversations, selectedConversation?.id]);
+
+  useEffect(() => {
+    if (!token || !['chats', 'conversation'].includes(screen)) return;
     let active = true;
 
     const openFromNotification = async (response: Notifications.NotificationResponse) => {
-      const data = response.notification.request.content.data as { chat_id?: string | number };
+      const data = response.notification.request.content.data as { chat_id?: string | number; event?: string; call_id?: string };
+      if (data.event === 'call.incoming') return;
       const chatId = Number(data.chat_id);
       if (!Number.isInteger(chatId) || chatId <= 0) return;
 
@@ -1006,7 +1071,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setConversations(latest);
           conversation = latest.find(item => item.id === chatId);
         }
-        if (active && conversation) await openConversation(conversation);
+        if (active && conversation && selectedConversation?.id !== chatId) await openConversation(conversation);
       } catch (exception) {
         if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть чат из уведомления.');
       } finally {
@@ -1025,7 +1090,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       active = false;
       responseListener.remove();
     };
-  }, [screen, token, conversations]);
+  }, [screen, token, conversations, selectedConversation?.id]);
 
   const refreshRecoveryStatus = async () => {
     if (!token || !deviceId) return;
@@ -4200,14 +4265,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             {selectedConversation.type === 'group' ? (
               <Pressable style={[styles.chatHeaderTool, topicPanelOpen ? styles.chatHeaderToolActive : null]} onPress={() => setTopicPanelOpen(!topicPanelOpen)}><Text style={styles.chatHeaderAction}>▤</Text></Pressable>
             ) : null}
-            <Pressable style={styles.chatHeaderTool} onPress={() => {
-              if (selectedConversation.type === 'personal') {
-                if (!chatKeys.get(currentEpoch)) setError('Ключ текущего чата недоступен для защищённого звонка.');
-                else setDirectCallOpen(true);
-              } else {
-                void handleStartInstantCall();
-              }
-            }} disabled={busy}><Text style={styles.chatHeaderAction}>☎</Text></Pressable>
+            {selectedConversation.type !== 'channel' ? (
+              <Pressable style={styles.chatHeaderTool} onPress={() => {
+                if (selectedConversation.type === 'personal') {
+                  if (!chatKeys.get(currentEpoch)) setError('Ключ текущего чата недоступен для защищённого звонка.');
+                  else setDirectCallOpen(true);
+                } else {
+                  void handleStartInstantCall();
+                }
+              }} disabled={busy}><Text style={styles.chatHeaderAction}>☎</Text></Pressable>
+            ) : null}
             <Pressable style={styles.chatHeaderTool} onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}><Text style={styles.chatHeaderAction}>ⓘ</Text></Pressable>
             {['owner', 'admin', 'moderator'].includes(selectedConversation.current_role || '') ? (
               <Pressable style={styles.chatHeaderTool} onPress={openModeration}><Text style={styles.chatHeaderAction}>!</Text></Pressable>

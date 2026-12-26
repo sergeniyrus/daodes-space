@@ -67,7 +67,7 @@ class FirebaseMessagingService
      * Send an E2EE-safe FCM data message. No notification or plaintext content is included.
      * The Android client fetches the authoritative message and decrypts it locally.
      */
-    public function sendDataOnly(string $deviceToken, array $data): void
+    public function sendDataOnly(string $deviceToken, array $data, ?int $ttlSeconds = null): void
     {
         if (!$this->isConfigured()) {
             throw new FirebaseMessagingException('Firebase Cloud Messaging is not configured.');
@@ -80,13 +80,21 @@ class FirebaseMessagingService
             }
         }
 
+        $android = ['priority' => 'HIGH'];
+        $apnsHeaders = ['apns-priority' => '5', 'apns-push-type' => 'background'];
+        if ($ttlSeconds !== null) {
+            $ttl = max(0, $ttlSeconds);
+            $android['ttl'] = $ttl . 's';
+            $apnsHeaders['apns-expiration'] = (string) (now()->timestamp + $ttl);
+        }
+
         $payload = [
             'message' => [
                 'token' => $deviceToken,
                 'data' => $stringData,
-                'android' => ['priority' => 'HIGH'],
+                'android' => $android,
                 'apns' => [
-                    'headers' => ['apns-priority' => '5', 'apns-push-type' => 'background'],
+                    'headers' => $apnsHeaders,
                     'payload' => ['aps' => ['content-available' => 1]],
                 ],
             ],
