@@ -46,6 +46,8 @@ final class PostHogEngineeringTelemetryTest extends TestCase
             return $job->eventName === 'daodes_backend_exception'
                 && ($job->properties['error_type'] ?? null) === RuntimeException::class
                 && ($job->properties['route_name'] ?? null) === 'engineering.test.exception'
+                && isset($job->properties['exception_file'])
+                && is_int($job->properties['exception_line'] ?? null)
                 && !array_key_exists('message', $job->properties)
                 && !array_key_exists('stack', $job->properties);
         });
