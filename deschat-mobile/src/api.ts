@@ -1,4 +1,5 @@
-import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';\nimport { captureApiRequestFailure, captureApiRequestSlow } from './posthog';
+import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';
+import { captureApiRequestFailure, captureApiRequestSlow } from './posthog';
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1').replace(/\/+$/, '');
 
