@@ -49,6 +49,7 @@ final class SendPostHogEngineeringEvent implements ShouldQueue
                 'timestamp' => now()->toIso8601String(),
                 'properties' => array_merge($this->properties, [
                     '$process_person_profile' => false,
+                    '$geoip_disable' => true,
                 ]),
             ])
             ->throw();
