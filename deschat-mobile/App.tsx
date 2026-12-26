@@ -290,10 +290,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       return () => { active = false; };
     }
     setAnalyticsClientReady(false);
+    setAnalyticsUpdating(true);
     void enablePostHog().then(() => {
       if (active) setAnalyticsClientReady(true);
     }).catch(() => {
       if (active) setAnalyticsClientReady(false);
+    }).finally(() => {
+      if (active) setAnalyticsUpdating(false);
     });
     return () => { active = false; };
   }, [analyticsConsent, analyticsConsentReady]);
@@ -301,12 +304,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (analyticsUpdating) return;
     setAnalyticsUpdating(true);
     const next = !analyticsConsent;
+    let persisted = false;
     if (!next) {
       await disablePostHog();
       setAnalyticsClientReady(false);
     }
     try {
       await saveAnalyticsConsent(next);
+      persisted = true;
       setAnalyticsConsent(next);
       if (next) setAnalyticsClientReady(false);
     } catch {
@@ -315,7 +320,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       }
       Alert.alert('Аналитика', 'Не удалось сохранить настройку согласия. Изменение не применено.');
     } finally {
-      setAnalyticsUpdating(false);
+      if (!next || !persisted) setAnalyticsUpdating(false);
     }
   };
   const [screen, setScreen] = useState<Screen>('login');
@@ -4123,9 +4128,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <Pressable
               style={[styles.settingsOption, analyticsConsent ? styles.settingsOptionActive : null]}
               onPress={() => { void handleAnalyticsConsentToggle(); }}
-              disabled={!analyticsConsentReady || analyticsUpdating || (analyticsConsent && !analyticsClientReady)}
+              disabled={!analyticsConsentReady || analyticsUpdating}
               accessibilityRole="switch"
-              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady || analyticsUpdating || (analyticsConsent && !analyticsClientReady) }}
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady || analyticsUpdating }}
               accessibilityLabel="Разрешить аналитику использования"
             >
               <View style={styles.settingsOptionCopy}>
