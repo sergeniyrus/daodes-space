@@ -58,6 +58,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 $routeName = 'unmatched';
             }
 
+            $exceptionFile = $exception->getFile();
+            $basePath = base_path().DIRECTORY_SEPARATOR;
+            $relativeExceptionFile = str_starts_with($exceptionFile, $basePath)
+                ? substr($exceptionFile, strlen($basePath))
+                : 'vendor_or_runtime';
+            $relativeExceptionFile = preg_replace('/\\b[0-9]{5,}\\b/', '<id>', $relativeExceptionFile) ?? 'unknown';
+
             $method = strtoupper(request()->method());
             if (!in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'], true)) {
                 $method = 'OTHER';
@@ -68,6 +75,8 @@ return Application::configure(basePath: dirname(__DIR__))
                     'daodes_service' => 'daodes-web',
                     'daodes_component' => 'laravel',
                     'error_type' => class_basename($exception),
+                    'exception_file' => $relativeExceptionFile,
+                    'exception_line' => $exception->getLine(),
                     'route_name' => $routeName,
                     'http_method' => $method,
                     'environment' => app()->environment(),
