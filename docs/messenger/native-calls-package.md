@@ -1,11 +1,11 @@
 # DESChat native calls package passport
 
-- Package ID: `DESCHAT-CALLS-2026-12-26-01`
+- Package ID: `DESCHAT-CALLS-2026-12-26-02`
 - Owner: Sergey / independent product branch
 - Repository: `sergeniyrus/daodes-space`
-- Base source pin: `139f11d43ab36b0b68ed342b1e3053798127615b`
-- Working branch: `fix/deschat-native-calls-1.0.22`
-- Scope: personal WebRTC audio/video calls, LiveKit group audio/video calls, Android incoming-call discovery, media permissions/audio-session lifecycle, call admission and test evidence.
+- Base source pin: `ae67f730381b3c755a313674ab301b2e7adb31f3` + native-call implementation `ea4887055cf07e47af175cbfdd6e6ec97cf4afc2`
+- Working branch: `feat/deschat-call-history-incoming-v1`
+- Scope: personal WebRTC audio/video calls, LiveKit group calls, global incoming-call discovery in Web and Android foreground, call lifecycle states (ringing/accepted/rejected/cancelled/missed/ended), accepted-call duration, per-user call history, Web navigation and Android Calls tab.
 - Out of scope: unrelated messenger UI, E2EE journal, key recovery, unrelated product branches, server deployment, iOS implementation, Android background/force-stopped call service.
 - No production secrets, push tokens, SDP, ICE credentials, chat keys, or LiveKit secrets belong in this package.
 
@@ -48,6 +48,13 @@ The current DES DevKit v0.1 references in team issue #52 describe laboratory pro
 - `docs/messenger/group-calls.md`
 - `docs/messenger/native-calls-verification.md`
 - `docs/messenger/native-calls-package.md`
+- `database/migrations/2026_12_26_000001_add_accepted_at_to_chat_calls_table.php`
+- `resources/views/chats/calls.blade.php`
+- `resources/js/chat/incoming-call-monitor.js`
+- `resources/js/chat/calls-history.js`
+- `resources/js/deschat-command-palette.js`
+- `resources/views/template.blade.php`
+- `resources/views/chats/partials/standalone-nav.blade.php`
 
 ## Portability index
 
@@ -69,10 +76,12 @@ The current DES DevKit v0.1 references in team issue #52 describe laboratory pro
 
 ## Current status
 
-- Source edits and tests are committed to the independent branch; no merge or production deployment.
-- Automated test files are authored but NOT_RUN in this environment.
+- Existing native-call implementation was integrated with the production route-isolated throttle fix on a new feature branch. The branch is based on main commit `ae67f730381b3c755a313674ab301b2e7adb31f3` and preserves native-call commit `ea4887055cf07e47af175cbfdd6e6ec97cf4afc2` as a merge parent.
+- Call history API, accepted-call timestamp, caller-cancelled state, Web incoming-call monitor, Web call-history page, Android Calls tab, repeat-call action, and feature tests are authored on `feat/deschat-call-history-incoming-v1`.
+- Automated PHP and TypeScript tests are authored but NOT_RUN in this environment.
 - CI is NOT_RUN: the current team workflow prohibits paid CI without separate owner authorization.
-- Git copy exists; independent source-only archive in Library is NOT_CONFIRMED. Per Workflow v1.3 this is HOLD and blocks dependent local build/physical testing.
-- Local A-PRO Release APK 1.0.22: NOT_STARTED; only after independent archive verification and local test gates.
-- Physical two-device call acceptance: NOT_RUN.
+- Git branch copy exists; independent source-only archive in Library is NOT_CONFIRMED. Per Workflow v1.3 this remains HOLD for local build and physical acceptance.
+- Production migration/deployment: NOT_RUN. No production files or database have been changed by this package.
+- Local A-PRO Release APK: NOT_STARTED. Physical Web ↔ Android audio/video acceptance: NOT_RUN.
+- Huawei devices without Google Play Services: foreground polling is supported; background ringing remains provider-dependent and is not accepted as guaranteed.
 - Do not interpret source review or authored tests as PASS.

@@ -47,3 +47,19 @@ For each physical run record: APK SHA-256/version/signer, Android model and OS v
 
 - Any E2EE decryption failure, one-way audio/video, TURN relay failure on restrictive NAT, permission crash, stale call that blocks new calls, or Metro/dev-server dependency blocks acceptance.
 - A successful CI APK build is not physical call acceptance. Physical device-to-device verification is still required before declaring audio/video calls production-ready.
+
+## Call history and cross-surface incoming-call extension
+
+| Scenario | Expected result |
+|---|---|
+| Web user on chats list receives incoming call | Global monitor opens the matching personal chat and existing incoming-call modal offers Accept/Reject |
+| Web user on Contacts, Stories, Devices or Calls receives incoming call | Global monitor routes to the call's chat; no dependency on the chat being open beforehand |
+| Android app foreground on any main tab receives incoming call | Authenticated global poll opens the matching conversation and NativeDirectCallScreen shows Accept/Reject |
+| Caller cancels while ringing | Server records `cancelled`; callee modal closes and caller sees the cancelled state |
+| Callee rejects while ringing | Server records `rejected`; caller modal closes |
+| Accepted call ends | Server records `accepted_at` and `ended_at`; history duration is calculated from accepted time, not ringing time |
+| User opens Calls tab/page | Only calls involving the authenticated user are returned; incoming/outgoing, type, status, timestamp and duration are visible |
+| User repeats a call on Android | Existing personal conversation is opened, chat key is loaded, and the direct-call panel opens |
+| User repeats a call on Web | History opens the corresponding chat; user starts audio/video from the existing call controls |
+
+Additional automated coverage is authored for caller cancellation, per-user history isolation, peer direction and accepted-call duration. These tests remain NOT_RUN until the local test gate is executed.
