@@ -1060,6 +1060,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
     const openFromNotification = async (response: Notifications.NotificationResponse) => {
       const data = response.notification.request.content.data as { chat_id?: string | number; event?: string; call_id?: string };
+      if (data.event === 'call.incoming') return;
       const chatId = Number(data.chat_id);
       if (!Number.isInteger(chatId) || chatId <= 0) return;
 
