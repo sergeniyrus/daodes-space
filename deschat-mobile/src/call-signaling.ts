@@ -1,5 +1,10 @@
 import nacl from 'tweetnacl';
-import { decodeBase64, encodeBase64 } from './crypto';
+import { fromByteArray, toByteArray } from 'base64-js';
+
+// Keep signaling's pure codec independent from crypto.ts, which initializes
+// Expo Crypto and React Native-specific runtime dependencies.
+const encodeBase64 = (bytes: Uint8Array): string => fromByteArray(bytes);
+const decodeBase64 = (value: string): Uint8Array => toByteArray(value);
 
 export function encryptCallSignal(value: unknown, chatKey: Uint8Array): string {
   if (!(chatKey instanceof Uint8Array) || chatKey.byteLength !== 32) {
