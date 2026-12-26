@@ -1,16 +1,15 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
-use Illuminate\\Http\\Request;
-use Illuminate\\Routing\\Middleware\\ThrottleRequests;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 /**
- * Applies the configured numeric throttle limit to an individual route.
+ * Applies numeric throttle limits to individual routes.
  *
- * Laravel's numeric throttle middleware keys authenticated requests only by
- * user ID. This middleware adds the route identity and HTTP method so busy
- * polling/signaling endpoints cannot consume another action's allowance.
+ * Laravel's numeric throttle signature for authenticated requests contains
+ * only the user ID. Include route identity and HTTP method to prevent busy
+ * endpoints from consuming another route's allowance.
  */
 class ThrottleRequestsByRoute extends ThrottleRequests
 {
