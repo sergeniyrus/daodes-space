@@ -270,6 +270,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [analyticsConsent, setAnalyticsConsent] = useState(false);
   const [analyticsConsentReady, setAnalyticsConsentReady] = useState(false);
+  const [analyticsClientReady, setAnalyticsClientReady] = useState(false);
   useEffect(() => {
     let active = true;
     void loadAnalyticsConsent().then(enabled => {
@@ -280,26 +281,42 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!analyticsConsentReady) return;
-    if (analyticsConsent) enablePostHog();
-    else disablePostHog();
+    let active = true;
+    if (!analyticsConsentReady) return () => { active = false; };
+    if (!analyticsConsent) {
+      disablePostHog();
+      setAnalyticsClientReady(false);
+      return () => { active = false; };
+    }
+    setAnalyticsClientReady(false);
+    void enablePostHog().then(() => {
+      if (active) setAnalyticsClientReady(true);
+    }).catch(() => {
+      if (active) setAnalyticsClientReady(false);
+    });
+    return () => { active = false; };
   }, [analyticsConsent, analyticsConsentReady]);
   const handleAnalyticsConsentToggle = async () => {
     const next = !analyticsConsent;
-    if (!next) disablePostHog();
+    if (!next) {
+      disablePostHog();
+      setAnalyticsClientReady(false);
+    }
     try {
       await saveAnalyticsConsent(next);
       setAnalyticsConsent(next);
-      if (next) enablePostHog();
+      if (next) setAnalyticsClientReady(false);
     } catch {
-      if (!next && analyticsConsent) enablePostHog();
+      if (!next && analyticsConsent) {
+        void enablePostHog().then(() => setAnalyticsClientReady(true));
+      }
       Alert.alert('Аналитика', 'Не удалось сохранить настройку согласия. Изменение не применено.');
     }
   };
   const [screen, setScreen] = useState<Screen>('login');
   useEffect(() => {
-    if (analyticsConsentReady && analyticsConsent) void getPostHog()?.screen(screen);
-  }, [screen, analyticsConsent, analyticsConsentReady]);
+    if (analyticsClientReady && analyticsConsent) void getPostHog()?.screen(screen);
+  }, [screen, analyticsConsent, analyticsClientReady]);
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
