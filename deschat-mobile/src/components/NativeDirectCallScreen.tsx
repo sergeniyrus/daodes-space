@@ -119,7 +119,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     setRemoteStream(null);
     if (audioSessionStarted.current) {
       audioSessionStarted.current = false;
-      void AudioSession.stopAudioSession();
+      void AudioSession.stopAudioSession().catch(() => undefined);
     }
     pendingLocalCandidates.current = [];
     pendingRemoteCandidates.current = [];
