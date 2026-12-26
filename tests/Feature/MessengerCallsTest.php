@@ -121,6 +121,27 @@ class MessengerCallsTest extends TestCase
             ->assertJsonPath('call.is_caller', false);
     }
 
+    public function test_caller_does_not_discover_its_own_outgoing_call_as_incoming(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Outgoing call discovery', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $this->actingAs($caller)
+            ->postJson("/chats/{$chat->id}/calls", [
+                'call_type' => 'audio',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        $this->actingAs($caller)
+            ->getJson('/calls/active')
+            ->assertOk()
+            ->assertJsonPath('call', null);
+    }
+
     public function test_a_user_cannot_join_overlapping_calls_in_different_personal_chats(): void
     {
         $caller = $this->createUser();
