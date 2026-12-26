@@ -95,7 +95,7 @@ export function NativeGroupCallScreen({
           return;
         }
 
-        keyProvider = new RNKeyProvider({
+        const provider = new RNKeyProvider({
           sharedKey: true,
           ratchetSalt: 'LKFrameEncryptionKey',
           ratchetWindowSize: 0,
@@ -103,38 +103,40 @@ export function NativeGroupCallScreen({
           keyringSize: 16,
           keySize: 128,
         });
-        await keyProvider.setSharedKey(sharedKey);
+        keyProvider = provider;
+        await provider.setSharedKey(sharedKey);
         if (!active) {
           await dispose();
           return;
         }
 
-        const e2eeManager = new RNE2EEManager(keyProvider, false);
-        currentRoom = new Room({
+        const e2eeManager = new RNE2EEManager(provider, false);
+        const roomToConnect = new Room({
           adaptiveStream: { pixelDensity: 'screen' },
           encryption: { e2eeManager },
         });
-        await currentRoom.setE2EEEnabled(true);
+        currentRoom = roomToConnect;
+        await roomToConnect.setE2EEEnabled(true);
         if (!active) {
           await dispose();
           return;
         }
 
-        currentRoom.on(RoomEvent.Disconnected, disconnected);
-        setRoom(currentRoom);
-        await currentRoom.connect(serverUrl, token);
+        roomToConnect.on(RoomEvent.Disconnected, disconnected);
+        setRoom(roomToConnect);
+        await roomToConnect.connect(serverUrl, token);
         if (!active) {
           await dispose();
           return;
         }
 
-        await currentRoom.localParticipant.setMicrophoneEnabled(true);
+        await roomToConnect.localParticipant.setMicrophoneEnabled(true);
         if (!active) {
           await dispose();
           return;
         }
 
-        await currentRoom.localParticipant.setCameraEnabled(true);
+        await roomToConnect.localParticipant.setCameraEnabled(true);
         if (!active) {
           await dispose();
           return;
