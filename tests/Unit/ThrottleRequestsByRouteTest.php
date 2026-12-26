@@ -1,16 +1,13 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Http\\Middleware\\ThrottleRequestsByRoute;
-use Illuminate\\Http\\Request;
-use Illuminate\\Http\\Response;
-use Illuminate\\Routing\\Route;
-use Illuminate\\Routing\\UrlGenerator;
-use Illuminate\\Cache\\RateLimiter;
-use Illuminate\\Http\\Response as HttpResponse;
-use Illuminate\\Contracts\\Routing\\ResponseFactory;
-use Tests\\TestCase;
+use App\Http\Middleware\ThrottleRequestsByRoute;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\TestCase;
 
 class ThrottleRequestsByRouteTest extends TestCase
 {
