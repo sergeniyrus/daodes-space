@@ -206,7 +206,7 @@ import {
 
 import { createDESPaperTheme } from './src/paper-theme';
 import { loadAnalyticsConsent, saveAnalyticsConsent } from './src/analytics-consent';
-import { disablePostHog, enablePostHog, getPostHog } from './src/posthog';
+import { captureEngineeringException, disablePostHog, enablePostHog, getPostHog } from './src/posthog';
 
 type AppContentProps = {
   themePreferences: ThemePreferences;
@@ -268,6 +268,27 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const recorderState = useAudioRecorderState(audioRecorder);
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
+  useEffect(() => {
+    const runtime = globalThis as typeof globalThis & {
+      ErrorUtils?: {
+        getGlobalHandler?: () => ((error: Error, isFatal?: boolean) => void) | undefined;
+        setGlobalHandler?: (handler: (error: Error, isFatal?: boolean) => void) => void;
+      };
+    };
+    const errorUtils = runtime.ErrorUtils;
+    if (!errorUtils?.getGlobalHandler || !errorUtils.setGlobalHandler) return;
+
+    const previousHandler = errorUtils.getGlobalHandler();
+    const engineeringHandler = (error: Error, isFatal?: boolean) => {
+      captureEngineeringException(error, 'react_native');
+      previousHandler?.(error, isFatal);
+    };
+
+    errorUtils.setGlobalHandler(engineeringHandler);
+    return () => {
+      if (previousHandler) errorUtils.setGlobalHandler?.(previousHandler);
+    };
+  }, []);
   const [analyticsConsent, setAnalyticsConsent] = useState(false);
   const [analyticsConsentReady, setAnalyticsConsentReady] = useState(false);
   const [analyticsClientReady, setAnalyticsClientReady] = useState(false);
