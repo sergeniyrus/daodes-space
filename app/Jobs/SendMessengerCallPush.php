@@ -67,7 +67,7 @@ class SendMessengerCallPush implements ShouldQueue
                 'call_id' => (string) $call->id,
                 'chat_id' => (string) $call->chat_id,
                 'call_type' => (string) $call->call_type,
-            ]);
+            ], 60);
         } catch (FirebaseMessagingException $exception) {
             if ($exception->isUnregisteredToken()) {
                 DB::table('messenger_push_devices')
