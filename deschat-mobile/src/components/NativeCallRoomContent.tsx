@@ -8,14 +8,16 @@ type NativeCallStyles = Record<string, any>;
 export function NativeCallRoomContent({
   onLeave,
   styles,
+  initialCameraEnabled = true,
 }: {
   onLeave: () => void;
   styles: NativeCallStyles;
+  initialCameraEnabled?: boolean;
 }) {
   const room = useRoomContext();
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
   const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(initialCameraEnabled);
   const [screenShareEnabled, setScreenShareEnabled] = useState(false);
 
   const toggleMic = async () => {
