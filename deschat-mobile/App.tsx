@@ -31,6 +31,8 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { KeyboardChatScrollView, KeyboardProvider, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
+import { PostHogErrorBoundary, PostHogProvider, type PostHogErrorBoundaryFallbackProps } from 'posthog-react-native';
+import { posthog } from './src/posthog';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
 import {
@@ -265,6 +267,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
+  // The app switches screens through state, so screen views are tracked by hand.
+  useEffect(() => { void posthog?.screen(screen); }, [screen]);
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -435,6 +439,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         await registerMessengerPushDevice(token, deviceId, pushToken, 'DAODES DESChat · Android');
       } catch (exception) {
         if (active) console.warn('DESChat push registration failed:', exception instanceof Error ? exception.message : 'unknown error');
+        if (active) posthog?.logger.warn('push registration failed');
       }
     };
 
@@ -511,6 +516,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   };
 
   const activateSession = async (activeToken: string, activeUser: MessengerUser) => {
+    // Every sign-in path and session restore passes through here.
+    posthog?.identify(String(activeUser.id), { $set: { name: activeUser.name } });
     setToken(activeToken);
     setUser(activeUser);
     const registeredDevices = await getDevices(activeToken);
@@ -531,6 +538,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
           setScreen('chats');
+          posthog?.logger.info('session activated', { device_ready: true });
           return true;
         }
         privateKey.fill(0);
@@ -540,6 +548,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setDeviceId(null);
     setDevicePrivateKey(null);
     setScreen('setup');
+    posthog?.logger.info('session activated', { device_ready: false });
     return false;
   };
 
@@ -553,6 +562,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         if (!active) return;
         await activateSession(savedToken, currentUser);
       } catch {
+        posthog?.logger.warn('session restore failed');
+        posthog?.reset();
         await clearAccessToken();
         if (active) setScreen('login');
       } finally {
@@ -586,6 +597,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         await saveAccessToken(result.access_token);
         setMobileQr(null);
         await activateSession(result.access_token, result.user);
+        posthog?.capture('user_logged_in', { method: 'qr' });
       } catch (exception) {
         if (active) {
           setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось проверить QR-вход.');
@@ -628,7 +640,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       await saveAccessToken(result.access_token);
       setPassword('');
       await activateSession(result.access_token, result.user);
+      posthog?.capture('user_logged_in', { method: 'password' });
     } catch (exception) {
+      posthog?.logger.warn('sign-in failed', { method: 'password' });
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось войти.');
     } finally {
       setBusy(false);
@@ -645,7 +659,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setRegisterPassword('');
       setRegisterPasswordConfirmation('');
       await activateSession(result.access_token, result.user);
+      posthog?.capture('user_registered');
     } catch (exception) {
+      posthog?.logger.warn('registration failed');
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать аккаунт.');
     } finally {
       setBusy(false);
@@ -669,12 +685,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       });
       await saveAccessToken(result.access_token);
       const deviceReady = await activateSession(result.access_token, result.user);
+      posthog?.capture('user_logged_in', { method: 'seed' });
       if (deviceReady) {
         setAccountSecret(secret.slice());
         setMnemonic('');
         setPassphrase('');
       }
     } catch (exception) {
+      posthog?.logger.warn('sign-in failed', { method: 'seed' });
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось войти по Seed v2.');
     } finally {
       secret?.fill(0);
@@ -723,6 +741,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setUser(null);
       setSelectedConversation(null);
       setMessages([]);
+      posthog?.capture('user_logged_out');
+      posthog?.reset();
       await clearAccessToken();
       setScreen('login');
       setBusy(false);
@@ -839,6 +859,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setMnemonic('');
       setPassphrase('');
       setCurrentPassword('');
+      posthog?.capture('device_setup_completed', {
+        recovered_existing_device: Boolean(selectedDeviceId),
+        seed_migrated: isSeedMigration,
+      });
       setScreen('chats');
     } catch (exception) {
       privateKey?.fill(0);
@@ -1448,6 +1472,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         starts_at: start.toISOString(),
         duration_minutes: duration,
       });
+      posthog?.capture('meeting_created', { conversation_type: selectedConversation.type, duration_minutes: duration });
       const invite = encryptMessagePayload(`📅 Создана встреча «${meetingTitle.trim()}». Откройте раздел «Встречи» в чате.`, key, currentEpoch);
       await sendEncryptedMessage(token, selectedConversation.id, invite.message, invite.nonce, invite.keyEpoch);
       setMeetingTitle('');
@@ -1505,6 +1530,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         token: access.token,
         chatKey: key.slice(),
       });
+      posthog?.capture('call_started', { call_scope: 'group', conversation_type: selectedConversation.type });
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать защищённый звонок.');
     } finally {
@@ -1527,6 +1553,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         token: access.token,
         chatKey: key.slice(),
       });
+      posthog?.capture('call_joined', { call_scope: 'group', conversation_type: selectedConversation.type });
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к встрече.');
     } finally {
@@ -1663,6 +1690,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
     try {
       await reportMessage(token, selectedConversation.id, message.id, message.plaintext, reason);
+      posthog?.capture('message_reported', { reason, conversation_type: selectedConversation.type });
       setNotice('Жалоба отправлена модераторам. Текст сообщения передан для рассмотрения.');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить жалобу.');
@@ -1945,6 +1973,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         messageExpiry || undefined,
         viewOnceAttachments,
       );
+      posthog?.capture('message_sent', {
+        message_type: messageType,
+        conversation_type: selectedConversation.type,
+        is_view_once: viewOnceAttachments,
+        is_disappearing: Boolean(messageExpiry),
+      });
       setViewOnceAttachments(false);
       setVideoNoteMode(false);
       await refreshMessages();
@@ -2023,6 +2057,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         undefined,
         activeTopicId,
       );
+      posthog?.capture('message_sent', { message_type: 'video_note', conversation_type: selectedConversation.type });
       setNotice('Видеосообщение отправлен и зашифрован.');
       await refreshMessages();
       await loadChatList(token);
@@ -2172,6 +2207,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           undefined,
           context.topicId,
         );
+        posthog?.capture('message_sent', {
+          message_type: 'voice',
+          conversation_type: conversations.find(item => item.id === context.chatId)?.type ?? null,
+          duration_seconds: duration,
+        });
       } finally {
         encryptedFile.encryptedBytes.fill(0);
         await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
@@ -2244,6 +2284,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           .filter(item => item.nickname && mentionedNames.has(item.nickname.toLowerCase()))
           .map(item => item.id);
         await sendEncryptedMessage(token, selectedConversation.id, encrypted.message, encrypted.nonce, encrypted.keyEpoch, 'text', undefined, replyingTo?.id, activeTopicId, messageExpiry || undefined, false, mentionAll, mentionedUserIds);
+        posthog?.capture('message_sent', {
+          message_type: 'text',
+          conversation_type: selectedConversation.type,
+          is_reply: Boolean(replyingTo),
+          is_disappearing: Boolean(messageExpiry),
+        });
       }
       if (!editingMessage) scrollToLatestAfterUpdate.current = true;
       setDraft('');
@@ -2371,6 +2417,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         expiresHours: 24,
         keys,
       });
+      posthog?.capture('story_published', { story_scope: 'channel', media_type: mediaType });
       encryptedStoryBytes.fill(0);
       encryptedStoryBytes = null;
       storyKey.fill(0);
@@ -2439,6 +2486,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         expiresHours: 24,
         keys,
       });
+      posthog?.capture('story_published', { story_scope: 'personal', media_type: mediaType });
       encryptedStoryBytes.fill(0);
       encryptedStoryBytes = null;
       storyKey.fill(0);
@@ -3110,6 +3158,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         ...encryptChatKeyForDevice(chatKey as Uint8Array, device.public_key, devicePrivateKey),
       }));
       const chatId = await createPersonalConversation(token, contact.id, deviceId, encryptedDeviceKeys);
+      posthog?.capture('conversation_created', { conversation_type: 'personal', participant_count: 2 });
       chatKey.fill(0);
       chatKey = null;
 
@@ -3304,6 +3353,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         deviceId,
         encryptedDeviceKeys,
       );
+      posthog?.capture('conversation_created', { conversation_type: groupType, participant_count: participantIds.length });
       chatKey.fill(0);
       chatKey = null;
       const updatedList = await getConversations(token);
@@ -3336,6 +3386,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setError('');
     try {
       await sendContactRequest(token, contact.id);
+      posthog?.capture('contact_request_sent');
       await refreshContacts(contactQuery);
       setNotice('Заявка отправлена.');
     } catch (exception) {
@@ -3351,6 +3402,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setError('');
     try {
       await acceptContactRequest(token, requestId);
+      posthog?.capture('contact_request_accepted');
       await refreshContacts(contactQuery);
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось принять заявку.');
@@ -3427,6 +3479,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           encrypted_account_secret: encodeBase64(encrypted),
           account_secret_nonce: encodeBase64(nonce),
         });
+        posthog?.capture('browser_login_approved');
         setPendingQrApproved(true);
       }
 
@@ -4310,7 +4363,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                 const peer = selectedConversation.participants.find(participant => participant.id !== user?.id);
                 if (peer && token) Alert.alert('Заблокировать контакт?', peer.name + ' не сможет отправлять сообщения и звонить.', [
                   { text: 'Отмена', style: 'cancel' },
-                  { text: 'Заблокировать', style: 'destructive', onPress: () => { void blockContact(token, peer.id).then(() => setNotice('Контакт заблокирован.')).catch(exception => setError(localizedError(String(exception)))); } },
+                  { text: 'Заблокировать', style: 'destructive', onPress: () => { void blockContact(token, peer.id).then(() => { posthog?.capture('contact_blocked'); setNotice('Контакт заблокирован.'); }).catch(exception => setError(localizedError(String(exception)))); } },
                 ]);
               }}><Text style={styles.smallActionText}>Заблокировать контакт</Text></Pressable>
             ) : null}
@@ -5043,6 +5096,20 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   );
 }
 
+// Shown instead of a blank screen when rendering fails. It sits outside the app's
+// theme providers, so it resolves the default colors itself.
+function RenderErrorFallback({ resetError }: PostHogErrorBoundaryFallbackProps) {
+  const colors = resolveThemeColors(DEFAULT_THEME_PREFERENCES, useColorScheme());
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.background }}>
+      <Text style={{ color: colors.text, fontSize: 17, textAlign: 'center' }}>Что-то пошло не так</Text>
+      <Pressable accessibilityRole="button" onPress={resetError} style={{ padding: 16 }}>
+        <Text style={{ color: colors.accent, fontSize: 17, fontWeight: '700' }}>Попробовать снова</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function App() {
   const systemColorScheme = useColorScheme();
   const [themePreferences, setThemePreferences] = useState<ThemePreferences>(DEFAULT_THEME_PREFERENCES);
@@ -5067,7 +5134,7 @@ export default function App() {
     [colors, isDark],
   );
 
-  return (
+  const app = (
     <SafeAreaProvider>
       <KeyboardProvider>
       <PaperProvider theme={paperTheme}>
@@ -5084,5 +5151,24 @@ export default function App() {
       </PaperProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
+  );
+
+  return posthog ? (
+    <PostHogProvider
+      client={posthog}
+      autocapture={{
+        captureScreens: false,
+        captureTouches: true,
+        // Leave out text content: it can hold decrypted messages and names.
+        propsToCapture: ['testID'],
+      }}
+    >
+      {/* React does not route render errors to the global handler, so catch them here. */}
+      <PostHogErrorBoundary fallback={RenderErrorFallback}>
+        {app}
+      </PostHogErrorBoundary>
+    </PostHogProvider>
+  ) : (
+    app
   );
 }
