@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { VideoTrack, isTrackReference, useRoomContext, useTracks } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 
@@ -8,16 +8,14 @@ type NativeCallStyles = Record<string, any>;
 export function NativeCallRoomContent({
   onLeave,
   styles,
-  initialCameraEnabled = true,
 }: {
   onLeave: () => void;
   styles: NativeCallStyles;
-  initialCameraEnabled?: boolean;
 }) {
   const room = useRoomContext();
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
   const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(initialCameraEnabled);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [screenShareEnabled, setScreenShareEnabled] = useState(false);
 
   const toggleMic = async () => {
@@ -33,6 +31,13 @@ export function NativeCallRoomContent({
   const toggleCamera = async () => {
     const next = !cameraEnabled;
     try {
+      if (next && Platform.OS === 'android') {
+        const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          Alert.alert('Камера', 'Разрешите доступ к камере в настройках DESChat, чтобы включить видео.');
+          return;
+        }
+      }
       await room.localParticipant.setCameraEnabled(next);
       setCameraEnabled(next);
     } catch (exception) {
