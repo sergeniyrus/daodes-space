@@ -152,7 +152,7 @@ jobs:
             echo "ERROR: Release APK contains a development launcher/client" | tee -a deschat-mobile-quality.log
             exit 1
           fi
-          if unzip -p "$APK" assets/index.android.bundle | grep -aE 'http://(localhost|127\\.0\\.0\\.1):8081|index\\.bundle\\?platform=android&dev=true' >/dev/null; then
+          if unzip -p "$APK" assets/index.android.bundle | grep -aE 'http://(localhost|127[.]0[.]0[.]1):8081|index[.]bundle[?]platform=android&dev=true' >/dev/null; then
             echo "ERROR: Release JS bundle contains a Metro development-server URL" | tee -a deschat-mobile-quality.log
             exit 1
           fi
