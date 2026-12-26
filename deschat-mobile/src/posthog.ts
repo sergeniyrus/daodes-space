@@ -133,3 +133,48 @@ export function captureApiRequestSlow(apiArea: string, apiOperation: string, met
     // Telemetry must never interfere with messenger operation.
   }
 }
+
+export type CallEngineeringEvent =
+  | 'attempted' | 'incoming' | 'connecting' | 'connected'
+  | 'reconnecting' | 'reconnected' | 'disconnected'
+  | 'failed' | 'ended' | 'rejected'
+  | 'media_enabled' | 'media_disabled' | 'media_failed';
+
+export type CallEngineeringTransport = 'webrtc' | 'livekit';
+export type CallEngineeringType = 'audio' | 'video' | 'group';
+export type CallEngineeringReason =
+  | 'permission_denied' | 'media_device_error' | 'ice_failed'
+  | 'connection_lost' | 'signaling_error' | 'server_error'
+  | 'encryption_setup_failed' | 'user_action' | 'remote_action'
+  | 'unknown';
+
+export function captureCallEngineeringEvent(
+  event: CallEngineeringEvent,
+  transport: CallEngineeringTransport,
+  callType: CallEngineeringType,
+  details: {
+    role?: 'caller' | 'callee' | 'participant';
+    reason?: CallEngineeringReason;
+    connectionState?: 'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed' | 'reconnecting' | 'reconnected';
+    media?: 'microphone' | 'camera' | 'screen_share';
+    enabled?: boolean;
+    durationBucket?: 'lt_5s' | '5_29s' | '30_119s' | '2_9m' | 'gte_10m';
+    iceRoute?: 'host' | 'srflx' | 'relay' | 'unknown';
+  } = {},
+): void {
+  if (!client) return;
+  try {
+    client.capture('daodes_call_engineering', {
+      daodes_service: 'deschat',
+      daodes_component: 'calls',
+      daodes_release: `deschat@${release}`,
+      daodes_platform: 'android',
+      call_event: event,
+      call_transport: transport,
+      call_type: callType,
+      ...details,
+    });
+  } catch {
+    // Telemetry must never interfere with messenger operation.
+  }
+}
