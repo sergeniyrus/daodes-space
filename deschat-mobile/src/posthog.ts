@@ -137,7 +137,7 @@ export function captureApiRequestSlow(apiArea: string, apiOperation: string, met
 export type CallEngineeringEvent =
   | 'attempted' | 'incoming' | 'connecting' | 'connected'
   | 'reconnecting' | 'reconnected' | 'disconnected'
-  | 'failed' | 'ended' | 'rejected'
+  | 'failed' | 'ended' | 'rejected' | 'quality_changed'
   | 'media_enabled' | 'media_disabled' | 'media_failed';
 
 export type CallEngineeringTransport = 'webrtc' | 'livekit';
@@ -160,6 +160,8 @@ export function captureCallEngineeringEvent(
     enabled?: boolean;
     durationBucket?: 'lt_5s' | '5_29s' | '30_119s' | '2_9m' | 'gte_10m';
     iceRoute?: 'host' | 'srflx' | 'relay' | 'unknown';
+    rttBucket?: 'lt_100ms' | '100_299ms' | '300_999ms' | 'gte_1s' | 'unknown';
+    connectionQuality?: 'excellent' | 'good' | 'poor' | 'lost' | 'unknown';
   } = {},
 ): void {
   if (!client) return;
