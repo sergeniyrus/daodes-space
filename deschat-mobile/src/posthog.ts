@@ -3,6 +3,7 @@ import PostHog from 'posthog-react-native';
 
 const projectToken = (Constants.expoConfig?.extra?.posthogProjectToken as string | undefined)?.trim();
 const host = (Constants.expoConfig?.extra?.posthogHost as string | undefined)?.trim() || 'https://eu.i.posthog.com';
+const release = Constants.expoConfig?.version || 'unknown';
 
 let client: PostHog | null = null;
 
@@ -38,4 +39,95 @@ export async function disablePostHog(): Promise<void> {
 
 export function getPostHog(): PostHog | null {
   return client;
+}
+
+function safeErrorName(error: unknown): string {
+  if (error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error.name)) {
+    return error.name;
+  }
+  return 'ApplicationError';
+}
+
+function safeStack(stack: string | undefined): string | undefined {
+  if (!stack) return undefined;
+  return stack
+    .split('\n')
+    .slice(0, 20)
+    .map((line) => line
+      .replace(/https?:\/\/[^/\s)]+/g, '<origin>')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '<id>')
+      .replace(/\b[0-9]{5,}\b/g, '<id>')
+      .replace(/[?#][^\s)]*/g, ''))
+    .join('\n');
+}
+
+/**
+ * Send only a normalized exception type and sanitized stack.
+ * The original message, request data, tokens, account identifiers and payloads
+ * are deliberately never forwarded.
+ */
+export function captureEngineeringException(error: unknown, component: 'app' | 'react_native' | 'api' = 'app'): void {
+  if (!client) return;
+
+  const safeError = new Error('Unhandled application exception');
+  safeError.name = safeErrorName(error);
+  if (error instanceof Error) {
+    const stack = safeStack(error.stack);
+    if (stack) safeError.stack = stack;
+  }
+
+  try {
+    client.captureException(safeError, {
+      daodes_service: 'deschat',
+      daodes_component: component,
+      daodes_release: `deschat@${release}`,
+      daodes_platform: 'android',
+    });
+  } catch {
+    // Telemetry must never interfere with messenger operation.
+  }
+}
+
+export type ApiFailureKind = 'network' | 'http';
+
+export function captureApiRequestFailure(
+  apiArea: string,
+  method: string,
+  kind: ApiFailureKind,
+  status: number | null,
+  durationBucket: string,
+): void {
+  if (!client) return;
+  try {
+    client.capture('daodes_api_request_failed', {
+      daodes_service: 'deschat',
+      daodes_component: 'api',
+      daodes_release: `deschat@${release}`,
+      daodes_platform: 'android',
+      api_area: apiArea,
+      http_method: method,
+      failure_kind: kind,
+      ...(status === null ? {} : { http_status: status }),
+      duration_bucket: durationBucket,
+    });
+  } catch {
+    // Telemetry must never interfere with messenger operation.
+  }
+}
+
+export function captureApiRequestSlow(apiArea: string, method: string, durationBucket: string): void {
+  if (!client) return;
+  try {
+    client.capture('daodes_api_request_slow', {
+      daodes_service: 'deschat',
+      daodes_component: 'api',
+      daodes_release: `deschat@${release}`,
+      daodes_platform: 'android',
+      api_area: apiArea,
+      http_method: method,
+      duration_bucket: durationBucket,
+    });
+  } catch {
+    // Telemetry must never interfere with messenger operation.
+  }
 }
