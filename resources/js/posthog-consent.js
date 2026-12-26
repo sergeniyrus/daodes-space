@@ -188,10 +188,13 @@
         }
 
         try {
+            const safeComponent = ['browser', 'promise', 'manual'].includes(component) ? component : 'manual';
+            const configuredRelease = document.querySelector('meta[name="app-release"]')?.content || 'daodes-web@unknown';
+            const safeRelease = /^[A-Za-z0-9._+@-]{1,100}$/.test(configuredRelease) ? configuredRelease : 'daodes-web@unknown';
             window.posthog.captureException(sanitizeException(error), {
                 daodes_service: 'daodes-web',
-                daodes_component: component || 'browser',
-                daodes_release: document.querySelector('meta[name="app-release"]')?.content || 'daodes-web@unknown',
+                daodes_component: safeComponent,
+                daodes_release: safeRelease,
                 daodes_platform: 'web',
             });
         } catch (_) {
