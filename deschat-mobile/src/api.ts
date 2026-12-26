@@ -41,6 +41,48 @@ function apiDurationBucket(durationMs: number): string {
   return 'gte_10s';
 }
 
+async function downloadEncryptedBytes(
+  url: string,
+  token: string,
+  deviceId: string | undefined,
+  apiArea: string,
+  apiOperation: string,
+  unavailableMessage: (status: number) => string,
+): Promise<Uint8Array> {
+  const startedAt = Date.now();
+  let response: Response;
+
+  try {
+    response = await fetch(url, {
+      headers: {
+        Accept: 'application/octet-stream',
+        Authorization: `Bearer ${token}`,
+        ...(deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {}),
+      },
+    });
+  } catch (error) {
+    captureApiRequestFailure(apiArea, apiOperation, 'GET', 'network', null, apiDurationBucket(Date.now() - startedAt));
+    throw error;
+  }
+
+  if (response.status >= 500 || response.status === 429) {
+    captureApiRequestFailure(apiArea, apiOperation, 'GET', 'http', response.status, apiDurationBucket(Date.now() - startedAt));
+  }
+  if (!response.ok) throw new Error(unavailableMessage(response.status));
+
+  try {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const durationMs = Date.now() - startedAt;
+    if (durationMs >= 3000) {
+      captureApiRequestSlow(apiArea, apiOperation, 'GET', apiDurationBucket(durationMs));
+    }
+    return bytes;
+  } catch (error) {
+    captureApiRequestFailure(apiArea, apiOperation, 'GET', 'network', null, apiDurationBucket(Date.now() - startedAt));
+    throw error;
+  }
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -603,6 +645,7 @@ async function uploadEncryptedMultipart(
   encryptedBytes: Uint8Array,
   parameters: Record<string, string>,
   deviceId?: string,
+  operation: 'attachment' | 'story' | 'channel_story' = 'attachment',
 ): Promise<Record<string, unknown>> {
   if (!encryptedBytes.byteLength) throw new Error('Зашифрованный файл пуст.');
   const suffix = Math.random().toString(36).slice(2, 10);
@@ -615,17 +658,31 @@ async function uploadEncryptedMultipart(
       throw new Error('Не удалось полностью записать зашифрованный файл во временное хранилище.');
     }
 
-    const response = await temporaryFile.upload(url, {
-      uploadType: UploadType.MULTIPART,
-      fieldName: 'file',
-      mimeType: 'application/octet-stream',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-        ...(deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {}),
-      },
-      parameters,
-    });
+    const uploadStartedAt = Date.now();
+    let response: Awaited<ReturnType<typeof temporaryFile.upload>>;
+    try {
+      response = await temporaryFile.upload(url, {
+        uploadType: UploadType.MULTIPART,
+        fieldName: 'file',
+        mimeType: 'application/octet-stream',
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+          ...(deviceId ? { 'X-DAODES-DEVICE-ID': deviceId } : {}),
+        },
+        parameters,
+      });
+    } catch (error) {
+      captureApiRequestFailure('uploads', operation, 'POST', 'network', null, apiDurationBucket(Date.now() - uploadStartedAt));
+      throw error;
+    }
+    const uploadDurationMs = Date.now() - uploadStartedAt;
+    const uploadDuration = apiDurationBucket(uploadDurationMs);
+    if (response.status >= 500 || response.status === 429) {
+      captureApiRequestFailure('uploads', operation, 'POST', 'http', response.status, uploadDuration);
+    } else if (response.status >= 200 && response.status < 300 && uploadDurationMs >= 3000) {
+      captureApiRequestSlow('uploads', operation, 'POST', uploadDuration);
+    }
 
     let data: Record<string, unknown> = {};
     try {
@@ -749,19 +806,14 @@ export async function downloadEncryptedAttachment(
   messageId: number,
   attachmentId: number,
 ): Promise<Uint8Array> {
-  const response = await fetch(
+  return downloadEncryptedBytes(
     `${API_BASE}/conversations/${chatId}/messages/${messageId}/attachments/${attachmentId}`,
-    {
-      headers: {
-        Accept: 'application/octet-stream',
-        Authorization: `Bearer ${token}`,
-      },
-    },
+    token,
+    undefined,
+    'conversations',
+    'attachments',
+    status => status === 410 ? 'Одноразовое вложение уже просмотрено.' : `Файл недоступен: ${status}`,
   );
-  if (!response.ok) {
-    throw new Error(response.status === 410 ? 'Одноразовое вложение уже просмотрено.' : `Файл недоступен: ${response.status}`);
-  }
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 export async function createGroupConversation(
@@ -888,19 +940,33 @@ export async function transcribeVoiceMessage(
     throw new Error('Локальный аудиофайл для распознавания не найден.');
   }
 
-  const response = await localAudioFile.upload(
-    `${API_BASE}/messages/${messageId}/transcribe`,
-    {
-      uploadType: UploadType.MULTIPART,
-      fieldName: 'audio',
-      mimeType,
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
+  const transcriptionStartedAt = Date.now();
+  let response: Awaited<ReturnType<typeof localAudioFile.upload>>;
+  try {
+    response = await localAudioFile.upload(
+      `${API_BASE}/messages/${messageId}/transcribe`,
+      {
+        uploadType: UploadType.MULTIPART,
+        fieldName: 'audio',
+        mimeType,
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        parameters: { file_name: fileName },
       },
-      parameters: { file_name: fileName },
-    },
-  );
+    );
+  } catch (error) {
+    captureApiRequestFailure('messages', 'transcribe', 'POST', 'network', null, apiDurationBucket(Date.now() - transcriptionStartedAt));
+    throw error;
+  }
+  const transcriptionDurationMs = Date.now() - transcriptionStartedAt;
+  const transcriptionDuration = apiDurationBucket(transcriptionDurationMs);
+  if (response.status >= 500 || response.status === 429) {
+    captureApiRequestFailure('messages', 'transcribe', 'POST', 'http', response.status, transcriptionDuration);
+  } else if (response.status >= 200 && response.status < 300 && transcriptionDurationMs >= 3000) {
+    captureApiRequestSlow('messages', 'transcribe', 'POST', transcriptionDuration);
+  }
 
   let data: Record<string, unknown> = {};
   try {
@@ -1093,15 +1159,14 @@ export async function getStoryKey(token: string, deviceId: string, storyId: numb
 }
 
 export async function downloadEncryptedStoryMedia(token: string, deviceId: string, storyId: number): Promise<Uint8Array> {
-  const response = await fetch(`${API_BASE}/stories/${storyId}/media`, {
-    headers: {
-      Accept: 'application/octet-stream',
-      Authorization: `Bearer ${token}`,
-      'X-DAODES-DEVICE-ID': deviceId,
-    },
-  });
-  if (!response.ok) throw new Error(`История недоступна: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  return downloadEncryptedBytes(
+    `${API_BASE}/stories/${storyId}/media`,
+    token,
+    deviceId,
+    'stories',
+    'media',
+    status => `История недоступна: ${status}`,
+  );
 }
 
 export async function markStoryViewed(token: string, deviceId: string, storyId: number): Promise<void> {
@@ -1178,6 +1243,7 @@ export async function uploadEncryptedStory(
     file.encryptedBytes,
     parameters,
     deviceId,
+    'story',
   );
 
   if (!Number.isInteger(data.story_id)) {
@@ -1345,15 +1411,14 @@ export async function getChannelStoryKey(token: string, deviceId: string, chatId
 }
 
 export async function downloadEncryptedChannelStoryMedia(token: string, deviceId: string, chatId: number, storyId: number): Promise<Uint8Array> {
-  const response = await fetch(`${API_BASE}/chats/${chatId}/stories/${storyId}/media`, {
-    headers: {
-      Accept: 'application/octet-stream',
-      Authorization: `Bearer ${token}`,
-      'X-DAODES-DEVICE-ID': deviceId,
-    },
-  });
-  if (!response.ok) throw new Error(`История канала недоступна: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  return downloadEncryptedBytes(
+    `${API_BASE}/chats/${chatId}/stories/${storyId}/media`,
+    token,
+    deviceId,
+    'chats',
+    'media',
+    status => `История канала недоступна: ${status}`,
+  );
 }
 
 export async function markChannelStoryViewed(token: string, deviceId: string, chatId: number, storyId: number): Promise<void> {
@@ -1414,6 +1479,7 @@ export async function uploadEncryptedChannelStory(
     file.encryptedBytes,
     parameters,
     deviceId,
+    'channel_story',
   );
 
   if (!Number.isInteger(data.story_id)) {
