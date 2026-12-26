@@ -197,7 +197,8 @@ class MessengerCallPushNotificationsTest extends TestCase
 
         $activeUuid = (string) Str::uuid();
         $revokedUuid = (string) Str::uuid();
-        foreach ([[$activeUuid, null], [$revokedUuid, now()]] as [$uuid, $revokedAt]) {
+        $iosUuid = (string) Str::uuid();
+        foreach ([[$activeUuid, null, 'android'], [$revokedUuid, now(), 'android'], [$iosUuid, null, 'ios']] as [$uuid, $revokedAt, $platform]) {
             DB::table('chat_devices')->insert([
                 'user_id' => $callee->id,
                 'device_uuid' => $uuid,
@@ -215,7 +216,7 @@ class MessengerCallPushNotificationsTest extends TestCase
                 'device_uuid' => $uuid,
                 'token_hash' => hash('sha256', 'mobile-token-' . $uuid),
                 'push_token' => 'mobile-token-' . $uuid,
-                'platform' => 'android',
+                'platform' => $platform,
                 'is_active' => true,
                 'last_seen_at' => now(),
             ]);
@@ -233,7 +234,7 @@ class MessengerCallPushNotificationsTest extends TestCase
         ]);
 
         $messaging = $this->mock(FirebaseMessagingService::class);
-        $messaging->shouldReceive('isConfigured')->twice()->andReturn(true);
+        $messaging->shouldReceive('isConfigured')->times(3)->andReturn(true);
         $messaging->shouldReceive('sendDataOnly')->once()->with('mobile-token-' . $activeUuid, [
             'event' => 'call.incoming',
             'call_id' => (string) $callId,
@@ -243,9 +244,11 @@ class MessengerCallPushNotificationsTest extends TestCase
 
         $activeDevice = MessengerPushDevice::query()->where('device_uuid', $activeUuid)->firstOrFail();
         $revokedDevice = MessengerPushDevice::query()->where('device_uuid', $revokedUuid)->firstOrFail();
+        $iosDevice = MessengerPushDevice::query()->where('device_uuid', $iosUuid)->firstOrFail();
 
         (new SendMessengerCallPush($activeDevice->id, $callId))->handle($messaging);
         (new SendMessengerCallPush($revokedDevice->id, $callId))->handle($messaging);
+        (new SendMessengerCallPush($iosDevice->id, $callId))->handle($messaging);
     }
 
     private function createUser(): User
