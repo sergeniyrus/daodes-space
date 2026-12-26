@@ -319,18 +319,20 @@ class ChatCallController extends Controller
                 $query->where('chat_calls.caller_id', $userId)->orWhere('chat_calls.callee_id', $userId);
             })
             ->orderByDesc('chat_calls.created_at')->orderByDesc('chat_calls.id')->limit(100)
-            ->get([
+            ->select([
                 'chat_calls.id', 'chat_calls.chat_id', 'chat_calls.caller_id', 'chat_calls.callee_id',
                 'chat_calls.call_type', 'chat_calls.status', 'chat_calls.created_at', 'chat_calls.accepted_at', 'chat_calls.ended_at',
             ])
+            ->selectRaw('CASE WHEN chat_calls.caller_id = ? THEN chat_calls.callee_id ELSE chat_calls.caller_id END AS peer_id', [$userId])
+            ->selectRaw('CASE WHEN chat_calls.caller_id = ? THEN callee.name ELSE caller.name END AS peer_name', [$userId])
+            ->get()
             ->map(function ($call) use ($userId) {
                 $outgoing = (int) $call->caller_id === $userId;
                 $call->direction = $outgoing ? 'outgoing' : 'incoming';
-                $call->peer_id = $outgoing ? (int) $call->callee_id : (int) $call->caller_id;
-                $call->peer_name = DB::table('users')->where('id', $call->peer_id)->value('name') ?? 'Пользователь';
+                $call->peer_id = (int) $call->peer_id;
                 $acceptedAt = $call->accepted_at ? \Illuminate\Support\Carbon::parse($call->accepted_at) : null;
                 $endedAt = $call->ended_at ? \Illuminate\Support\Carbon::parse($call->ended_at) : ($acceptedAt && $call->status === 'accepted' ? now() : null);
-                $call->duration_seconds = $acceptedAt && $endedAt ? max(0, (int) $acceptedAt->diffInSeconds($endedAt)) : 0;
+                $call->duration_seconds = $acceptedAt && $endedAt ? max(0, (int) $acceptedAt->diffInSeconds($endedAt, false)) : 0;
                 return $call;
             });
         return response()->json(['calls' => $calls]);

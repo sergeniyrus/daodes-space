@@ -713,6 +713,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setActiveCall(null);
       setScheduledMessages([]);
       setMeetings([]);
+      setCallHistory([]);
+      setCallHistoryLoading(false);
       setPollResults(new Map());
       setPinnedMessageIds(new Set());
       setCanUnpinMessageIds(new Set());
