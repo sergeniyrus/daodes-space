@@ -240,7 +240,7 @@ class MessengerCallPushNotificationsTest extends TestCase
             'call_id' => (string) $callId,
             'chat_id' => (string) $chat->id,
             'call_type' => 'video',
-        ]);
+        ], 60);
 
         $activeDevice = MessengerPushDevice::query()->where('device_uuid', $activeUuid)->firstOrFail();
         $revokedDevice = MessengerPushDevice::query()->where('device_uuid', $revokedUuid)->firstOrFail();
