@@ -230,16 +230,22 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           callConnectedAt.current = Date.now();
           void (async () => {
             let iceRoute: 'host' | 'srflx' | 'relay' | 'unknown' = 'unknown';
+            let rttBucket: 'lt_100ms' | '100_299ms' | '300_999ms' | 'gte_1s' | 'unknown' = 'unknown';
             try {
               const stats = await peer.getStats();
-              let localCandidateId: string | undefined;
+              let selectedPair: any = null;
               stats.forEach(report => {
                 if (report.type === 'candidate-pair' && (report as any).state === 'succeeded' && ((report as any).selected || (report as any).nominated)) {
-                  localCandidateId = (report as any).localCandidateId;
+                  selectedPair = report as any;
                 }
               });
-              if (localCandidateId) {
-                const localCandidate = stats.get(localCandidateId) as any;
+              if (selectedPair) {
+                const rttSeconds = Number(selectedPair.currentRoundTripTime);
+                if (Number.isFinite(rttSeconds) && rttSeconds >= 0) {
+                  const rttMs = rttSeconds * 1000;
+                  rttBucket = rttMs < 100 ? 'lt_100ms' : rttMs < 300 ? '100_299ms' : rttMs < 1000 ? '300_999ms' : 'gte_1s';
+                }
+                const localCandidate = selectedPair.localCandidateId ? stats.get(selectedPair.localCandidateId) as any : null;
                 if (['host', 'srflx', 'relay'].includes(localCandidate?.candidateType)) iceRoute = localCandidate.candidateType;
               }
             } catch {
@@ -250,6 +256,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
               connectionState: 'connected',
               durationBucket: callDurationBucket(Date.now() - (callStartedAt.current || Date.now())),
               iceRoute,
+              rttBucket,
             });
           })();
         } else if (state === 'disconnected') {
