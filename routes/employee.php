@@ -10,32 +10,32 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('staff')->name('employee.')->group(function () {
     Route::get('/login', [EmployeeAuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [EmployeeAuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:10,1')->name('login.store');
+        ->middleware('throttle.route:10,1')->name('login.store');
 
     Route::post('/login/qr', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'create'])
-        ->middleware('throttle:10,1')->name('login.qr.create');
+        ->middleware('throttle.route:10,1')->name('login.qr.create');
     Route::get('/login/qr/{challenge}/status', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'status'])
-        ->whereUuid('challenge')->middleware('throttle:60,1')->name('login.qr.status');
+        ->whereUuid('challenge')->middleware('throttle.route:60,1')->name('login.qr.status');
     Route::post('/login/qr/{challenge}/complete', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'complete'])
-        ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.complete');
+        ->whereUuid('challenge')->middleware('throttle.route:10,1')->name('login.qr.complete');
     // Подтверждение сотрудником через авторизованный мобильный браузер.
     Route::middleware('employee.auth')->group(function () {
         Route::get('/login/qr/{challenge}', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'confirm'])
             ->whereUuid('challenge')->name('login.qr.confirm');
         Route::post('/login/qr/{challenge}/approve', [\App\Http\Controllers\Employee\EmployeeQrLoginController::class, 'approveFromBrowser'])
-            ->whereUuid('challenge')->middleware('throttle:10,1')->name('login.qr.approve');
+            ->whereUuid('challenge')->middleware('throttle.route:10,1')->name('login.qr.approve');
     });
 
     Route::get('/password/forgot', [EmployeePasswordRecoveryController::class, 'create'])
         ->name('password.request');
     Route::post('/password/forgot', [EmployeePasswordRecoveryController::class, 'sendCode'])
-        ->middleware('throttle:5,1')->name('password.email');
+        ->middleware('throttle.route:5,1')->name('password.email');
     Route::post('/password/reset', [EmployeePasswordRecoveryController::class, 'reset'])
-        ->middleware('throttle:10,1')->name('password.update');
+        ->middleware('throttle.route:10,1')->name('password.update');
 
     Route::get('/activate', [EmployeeInvitationController::class, 'create'])->name('activate');
     Route::post('/activate', [EmployeeInvitationController::class, 'store'])
-        ->middleware('throttle:10,1')->name('activate.store');
+        ->middleware('throttle.route:10,1')->name('activate.store');
 
     Route::middleware('employee.auth')->group(function () {
         Route::get('/', [EmployeeDashboardController::class, 'index'])->name('dashboard');
