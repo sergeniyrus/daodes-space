@@ -1,12 +1,6 @@
 name: DESChat analytics consent quality
 
 on:
-  push:
-    branches:
-      - feat/deschat-posthog-consent-1.0.22
-    paths:
-      - 'deschat-mobile/**'
-      - '.github/workflows/deschat-posthog-quality.yml'
   pull_request:
     branches:
       - main
@@ -19,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deschat-posthog-quality-${{ github.ref }}
+  group: deschat-posthog-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
