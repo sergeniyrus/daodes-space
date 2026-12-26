@@ -3,13 +3,33 @@
  *
  * PostHog is initialized only after explicit cookie consent. Autocapture,
  * session recording, page-leave capture, surveys and user identification stay off.
- * Page URLs are sanitized so query strings and fragments are never transmitted.
+ * Only explicitly allowlisted static routes are sent as pageview paths.
  */
 (function () {
     'use strict';
 
     const PROJECT_TOKEN = 'phc_noER5XrZZiGQJue6CazGyeR9zbQRmrkWEEjDknbQdWk9';
     const API_HOST = 'https://eu.i.posthog.com';
+
+    // Exact paths only. Detail pages, IDs, UUIDs, slugs, usernames, query strings
+    // and every unknown route collapse to /other rather than leaking identifiers.
+    const SAFE_PAGE_PATHS = new Set([
+        '/',
+        '/home',
+        '/team',
+        '/white_paper',
+        '/news',
+        '/offers',
+        '/seed',
+        '/organizations',
+        '/wallet',
+        '/tasks',
+        '/users',
+        '/cookie-policy',
+        '/tv1',
+        '/tv2',
+        '/tv3',
+    ]);
 
     function hasAnalyticsConsent() {
         try {
@@ -29,9 +49,8 @@
     }
 
     function getSafePagePath(pathname) {
-        const firstSegment = String(pathname || '/').split('/').filter(Boolean)[0] || '';
-        if (!firstSegment) return '/';
-        return /^\d+$/.test(firstSegment) ? '/:id' : '/' + firstSegment;
+        const normalized = String(pathname || '/').replace(/\\/+$/, '') || '/';
+        return SAFE_PAGE_PATHS.has(normalized) ? normalized : '/other';
     }
 
     function stopAnalytics() {
@@ -105,20 +124,12 @@
             before_send: function (event) {
                 if (!hasAnalyticsConsent()) return null;
 
-                if (event && event.properties && event.properties.$current_url) {
-                    try {
-                        const url = new URL(event.properties.$current_url);
-                        const safePath = getSafePagePath(url.pathname);
-                        event.properties.$current_url = url.origin + safePath;
-                        if (event.properties.$pathname) {
-                            event.properties.$pathname = safePath;
-                        }
-                    } catch (_) {
-                        delete event.properties.$current_url;
-                    }
-                }
-
                 if (event && event.properties) {
+                    const safePath = getSafePagePath(window.location.pathname);
+                    event.properties.$current_url = window.location.origin + safePath;
+                    if ('$pathname' in event.properties) {
+                        event.properties.$pathname = safePath;
+                    }
                     delete event.properties.$referrer;
                     delete event.properties.$referring_domain;
                 }
@@ -136,7 +147,7 @@
                 client.opt_in_capturing();
                 window.__daodesPostHogInitialized = true;
 
-                // Keep only the top-level route; dynamic path segments are excluded.
+                // Only exact allowlisted paths are visible in analytics.
                 const safePath = getSafePagePath(window.location.pathname);
                 client.capture('$pageview', {
                     $current_url: window.location.origin + safePath,
