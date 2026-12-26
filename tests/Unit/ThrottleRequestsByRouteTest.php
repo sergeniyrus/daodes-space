@@ -16,7 +16,7 @@ class ThrottleRequestsByRouteTest extends TestCase
 {
     public function test_numeric_throttle_signatures_are_isolated_by_route(): void
     {
-        $middleware = new class(app(RateLimiter::class), app(ResponseFactory::class)) extends ThrottleRequestsByRoute {
+        $middleware = new class(app(RateLimiter::class)) extends ThrottleRequestsByRoute {
             public function signatureFor(Request $request): string
             {
                 return $this->resolveRequestSignature($request);
@@ -40,7 +40,7 @@ class ThrottleRequestsByRouteTest extends TestCase
     private function requestForRoute(string $name): Request
     {
         $request = Request::create('/api/messenger/v1/action', 'POST');
-        $route = new Route(['POST'], 'api/messenger/v1/action', fn () => new HttpResponse());
+        $route = new Route(['POST'], 'api/messenger/v1/action', fn () => new Response());
         $route->name($name);
         $request->setRouteResolver(fn () => $route);
 
