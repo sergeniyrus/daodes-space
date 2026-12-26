@@ -92,7 +92,7 @@ Use `service coturn status` and `service coturn restart` for service control; do
 
 Android call push is separate from the browser subscription above and uses the authenticated `messenger_push_devices` registry bound to an active, non-revoked cryptographic device.
 
-- A queued `SendMessengerCallPush` job sends a high-priority FCM data-only event `call.incoming` to the callee's active Android devices.
+- A queued `SendMessengerCallPush` job sends a high-priority FCM data-only event `call.incoming` to the callee's active Android devices with a 60-second Android/APNs TTL.
 - The payload contains only `call_id`, `chat_id`, and `call_type`. It never contains the chat key, SDP, ICE candidates, participant message content, or meeting encryption key.
 - The job rechecks that the call is still ringing and younger than 60 seconds when it runs. Revoked devices and unregistered FCM tokens are skipped/deactivated.
 - The Android background task converts the opaque event into a local incoming audio/video call notification. Tapping it opens the personal chat; the normal encrypted signaling flow retrieves the offer.
