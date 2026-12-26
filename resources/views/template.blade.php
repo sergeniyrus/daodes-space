@@ -14,6 +14,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b0c18">
+    <meta name="app-release" content="{{ config('services.posthog.release', 'unknown') }}">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 
     <title>@if ($isDeschatStandalone) DESChat · @endif @yield('title_page')</title>
@@ -93,6 +94,7 @@
     @endunless
     @unless ($isDeschatStandalone)
         @include('components.cookie-consent')
+        @vite('resources/js/posthog-consent.js')
     @endunless
 
     {{-- Скрипты из дочерних шаблонов (в конце body — правильно!) --}}

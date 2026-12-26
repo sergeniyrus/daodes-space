@@ -27,6 +27,7 @@ export default defineConfig({
                 'resources/js/seed-setup.js',
                 'resources/js/password-recovery.js',
                 'resources/js/bt_top.js',
+                'resources/js/posthog-consent.js',
                 'resources/js/chat_index.js',
                 'resources/js/chat/index.js',
                 'resources/js/messenger-theme.js',

@@ -68,6 +68,13 @@ return [
         ],
     ],
 
+    'posthog' => [
+        'project_token' => env('POSTHOG_PROJECT_TOKEN'),
+        'host' => env('POSTHOG_HOST', 'https://eu.i.posthog.com'),
+        'engineering_enabled' => (bool) env('POSTHOG_ENGINEERING_ENABLED', false),
+        'release' => env('APP_RELEASE', 'unknown'),
+    ],
+
     'transcription' => [
         'url' => env('LOCAL_TRANSCRIPTION_URL', 'http://127.0.0.1:8765'),
         'token' => env('LOCAL_TRANSCRIPTION_TOKEN'),

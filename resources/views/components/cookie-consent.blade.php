@@ -306,7 +306,15 @@
                         // 2. Сохраняем выбор в localStorage
                         const choice = this.action.includes('accept') ? 'accepted' : 'rejected';
                         localStorage.setItem('cookie_choice', choice);
-                        
+
+                        // Start analytics only after explicit acceptance. A rejection
+                        // opts out immediately if analytics was active on this page.
+                        if (choice === 'accepted') {
+                            window.initializePostHogAnalytics?.();
+                        } else if (window.posthog && typeof window.posthog.opt_out_capturing === 'function') {
+                            window.posthog.opt_out_capturing();
+                        }
+
                         // 3. Синхронизация между вкладками
                         window.dispatchEvent(new Event('storage'));
                     }
