@@ -241,7 +241,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             try {
               const stats = await peer.getStats();
               let selectedPair: any = null;
-              stats.forEach(report => {
+              stats.forEach((report: any) => {
                 if (report.type === 'candidate-pair' && (report as any).state === 'succeeded' && ((report as any).selected || (report as any).nominated)) {
                   selectedPair = report as any;
                 }
