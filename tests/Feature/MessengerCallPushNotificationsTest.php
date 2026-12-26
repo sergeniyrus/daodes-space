@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendChatCallPushNotification;
+use App\Jobs\SendMessengerCallPush;
 use App\Models\Chat;
+use App\Models\MessengerPushDevice;
 use App\Models\User;
 use App\Models\UserPushDevice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -116,6 +119,54 @@ class MessengerCallPushNotificationsTest extends TestCase
             'is_active' => true,
         ]);
 
+        $calleeDeviceUuid = (string) Str::uuid();
+        DB::table('chat_devices')->insert([
+            'user_id' => $callee->id,
+            'device_uuid' => $calleeDeviceUuid,
+            'device_name' => 'DESChat Android test',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $mobileDevice = MessengerPushDevice::query()->create([
+            'user_id' => $callee->id,
+            'device_uuid' => $calleeDeviceUuid,
+            'token_hash' => hash('sha256', 'callee-mobile-token'),
+            'push_token' => 'callee-mobile-token',
+            'platform' => 'android',
+            'device_name' => 'DESChat Android test',
+            'is_active' => true,
+            'last_seen_at' => now(),
+        ]);
+
+        $callerDeviceUuid = (string) Str::uuid();
+        DB::table('chat_devices')->insert([
+            'user_id' => $caller->id,
+            'device_uuid' => $callerDeviceUuid,
+            'device_name' => 'DESChat Android caller test',
+            'public_key' => base64_encode(random_bytes(32)),
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'last_seen_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        MessengerPushDevice::query()->create([
+            'user_id' => $caller->id,
+            'device_uuid' => $callerDeviceUuid,
+            'token_hash' => hash('sha256', 'caller-mobile-token'),
+            'push_token' => 'caller-mobile-token',
+            'platform' => 'android',
+            'device_name' => 'DESChat Android caller test',
+            'is_active' => true,
+            'last_seen_at' => now(),
+        ]);
+
         $this->actingAs($caller)
             ->postJson('/chats/' . $chat->id . '/calls', [
                 'call_type' => 'audio',
@@ -129,6 +180,71 @@ class MessengerCallPushNotificationsTest extends TestCase
         });
 
         Queue::assertPushed(SendChatCallPushNotification::class, 1);
+        Queue::assertPushed(SendMessengerCallPush::class, function (SendMessengerCallPush $job) use ($mobileDevice) {
+            return $job->deviceId === $mobileDevice->id && $job->callId > 0;
+        });
+        Queue::assertPushed(SendMessengerCallPush::class, 1);
+    }
+
+    public function test_mobile_call_push_contains_only_opaque_call_metadata_and_skips_revoked_devices(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Mobile call push', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $activeUuid = (string) Str::uuid();
+        $revokedUuid = (string) Str::uuid();
+        foreach ([[$activeUuid, null], [$revokedUuid, now()]] as [$uuid, $revokedAt]) {
+            DB::table('chat_devices')->insert([
+                'user_id' => $callee->id,
+                'device_uuid' => $uuid,
+                'device_name' => 'DESChat Android test',
+                'public_key' => base64_encode(random_bytes(32)),
+                'encrypted_private_key' => base64_encode(random_bytes(48)),
+                'nonce' => base64_encode(random_bytes(24)),
+                'last_seen_at' => now(),
+                'revoked_at' => $revokedAt,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            MessengerPushDevice::query()->create([
+                'user_id' => $callee->id,
+                'device_uuid' => $uuid,
+                'token_hash' => hash('sha256', 'mobile-token-' . $uuid),
+                'push_token' => 'mobile-token-' . $uuid,
+                'platform' => 'android',
+                'is_active' => true,
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $callId = DB::table('chat_calls')->insertGetId([
+            'chat_id' => $chat->id,
+            'caller_id' => $caller->id,
+            'callee_id' => $callee->id,
+            'call_type' => 'video',
+            'status' => 'ringing',
+            'last_activity_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $messaging = $this->mock(FirebaseMessagingService::class);
+        $messaging->shouldReceive('isConfigured')->once()->andReturn(true);
+        $messaging->shouldReceive('sendDataOnly')->once()->with('mobile-token-' . $activeUuid, [
+            'event' => 'call.incoming',
+            'call_id' => (string) $callId,
+            'chat_id' => (string) $chat->id,
+            'call_type' => 'video',
+        ]);
+
+        $activeDevice = MessengerPushDevice::query()->where('device_uuid', $activeUuid)->firstOrFail();
+        $revokedDevice = MessengerPushDevice::query()->where('device_uuid', $revokedUuid)->firstOrFail();
+
+        (new SendMessengerCallPush($activeDevice->id, $callId))->handle($messaging);
+        (new SendMessengerCallPush($revokedDevice->id, $callId))->handle($messaging);
     }
 
     private function createUser(): User
