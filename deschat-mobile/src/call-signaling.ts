@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl';
-import { decodeBase64, encodeBase64 } from './crypto';
+import { decodeBase64, encodeBase64 } from './encoding';
 
 export function encryptCallSignal(value: unknown, chatKey: Uint8Array): string {
   if (!(chatKey instanceof Uint8Array) || chatKey.byteLength !== 32) {
