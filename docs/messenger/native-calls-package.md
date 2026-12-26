@@ -9,6 +9,10 @@
 - Out of scope: unrelated messenger UI, E2EE journal, key recovery, unrelated product branches, server deployment, iOS implementation, Android background/force-stopped call service.
 - No production secrets, push tokens, SDP, ICE credentials, chat keys, or LiveKit secrets belong in this package.
 
+## DES DevKit usage
+
+The current DES DevKit v0.1 references in team issue #52 describe laboratory prototypes, not a checked-in executable or a connected CLI available to this workspace. This package therefore applies the documented InputKit passport, BlockerKit HOLD discipline, and TestKit/CommitKit evidence gates in-repository; it does not claim that the DevKit CLI itself was executed or that its synthetic 75/75 result applies to this product. No unavailable tool, test, or acceptance is fabricated.
+
 ## Pinned toolchain and dependencies
 
 - Backend: Laravel 11, PHP 8.2+ project constraint (production runtime currently PHP 8.4).
