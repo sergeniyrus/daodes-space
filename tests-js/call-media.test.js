@@ -53,3 +53,21 @@ test('video call still fails when microphone-only capture also fails', async () 
     await assert.rejects(() => acquireCallMedia(mediaDevices, true), /Microphone denied/);
     assert.equal(calls.length, 2);
 });
+
+test('video call keeps video enabled when camera capture succeeds', async () => {
+    const videoStream = { id: 'audio-video', getVideoTracks: () => [{ id: 'camera' }] };
+    const calls = [];
+    const mediaDevices = {
+        async getUserMedia(constraints) {
+            calls.push(constraints);
+            return videoStream;
+        },
+    };
+
+    const result = await acquireCallMedia(mediaDevices, true);
+
+    assert.equal(result.stream, videoStream);
+    assert.equal(result.videoUnavailable, false);
+    assert.equal(calls.length, 1);
+    assert.notEqual(calls[0].video, false);
+});
