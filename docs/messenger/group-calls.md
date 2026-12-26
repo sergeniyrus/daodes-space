@@ -49,3 +49,12 @@ The current shared chat key means the call's confidentiality boundary is the exi
 Deploy LiveKit separately from Laravel and terminate TLS for `rtc.daodes.space`. Configure the UDP media port range and TCP fallback according to the official LiveKit firewall guide. Do not start the SFU from a Laravel queue worker or PHP-FPM process.
 
 No production service is changed by this application code or its tests.
+
+
+## Android client lifecycle and media permissions
+
+The Android native client uses `@livekit/react-native` with the same current chat key as the browser group-call client. The key is passed as a Base64 string on both platforms, preserving LiveKit's shared-passphrase PBKDF2 derivation path. Keep the shared-key provider options aligned with the browser's `ExternalE2EEKeyProvider`: shared key enabled, `LKFrameEncryptionKey` salt, ratchet window 0, failure tolerance -1, 16-key ring, and 128-bit AES-GCM keys. Do not silently switch one platform to raw `Uint8Array`/HKDF while the other still uses a string/PBKDF2 passphrase.
+
+Before publishing native media, the Android client requests runtime microphone permission and starts the LiveKit `AudioSession` in communication mode. Group calls start audio-first with the camera disabled, matching the web client. Camera permission is requested only when the user explicitly enables video; denial leaves the audio call active and shows a visible explanation. On leave, failed connection, or component teardown it disconnects the room, disposes the E2EE key provider, and stops the audio session. A denied microphone permission must produce a visible error and must not be reported as a connected call.
+
+The current native call screen is foreground-scoped. Background continuity, Android foreground service, iOS CallKit/PushKit, Bluetooth route switching, and reliable incoming call presentation while force-stopped are separate platform-integration work and are not implied by the room token endpoint.

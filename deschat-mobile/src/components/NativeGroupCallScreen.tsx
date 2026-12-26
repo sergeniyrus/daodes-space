@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, PermissionsAndroid, Platform, Text, View } from 'react-native';
 import {
   AudioSession,
   LiveKitRoom,
@@ -37,19 +37,64 @@ export function NativeGroupCallScreen({
   const onErrorRef = useRef(onError);
   const sharedKey = encodeBase64(chatKey);
 
-  useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  useEffect(() => {
+    onLeaveRef.current = onLeave;
+    onErrorRef.current = onError;
+  }, [onLeave, onError]);
 
   useEffect(() => {
     let active = true;
     let currentRoom: Room | null = null;
     let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
-    const disconnected = () => onLeaveRef.current();
+    let audioSessionStarted = false;
+    let disposed = false;
+
+    const dispose = async () => {
+      if (disposed && !currentRoom && !keyProvider && !audioSessionStarted) return;
+      disposed = true;
+
+      const roomToClose = currentRoom;
+      currentRoom = null;
+      if (roomToClose) {
+        roomToClose.removeAllListeners();
+        await roomToClose.disconnect().catch(() => undefined);
+      }
+
+      const providerToDispose = keyProvider;
+      keyProvider = null;
+      providerToDispose?.dispose();
+
+      if (audioSessionStarted) {
+        audioSessionStarted = false;
+        await AudioSession.stopAudioSession().catch(() => undefined);
+      }
+    };
+
+    const disconnected = () => {
+      if (active) onLeaveRef.current();
+    };
 
     const connect = async () => {
       try {
+        if (Platform.OS === 'android') {
+          const microphonePermission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+          if (!active) {
+            await dispose();
+            return;
+          }
+          if (microphonePermission !== PermissionsAndroid.RESULTS.GRANTED) {
+            throw new Error('Для группового звонка разрешите доступ к микрофону в настройках DESChat.');
+          }
+        }
+
         await AudioSession.startAudioSession();
-        keyProvider = new RNKeyProvider({
+        audioSessionStarted = true;
+        if (!active) {
+          await dispose();
+          return;
+        }
+
+        const provider = new RNKeyProvider({
           sharedKey: true,
           ratchetSalt: 'LKFrameEncryptionKey',
           ratchetWindowSize: 0,
@@ -57,32 +102,52 @@ export function NativeGroupCallScreen({
           keyringSize: 16,
           keySize: 128,
         });
-        await keyProvider.setSharedKey(sharedKey);
-        const e2eeManager = new RNE2EEManager(keyProvider, false);
-        currentRoom = new Room({
+        keyProvider = provider;
+        await provider.setSharedKey(sharedKey);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
+        const e2eeManager = new RNE2EEManager(provider, false);
+        const roomToConnect = new Room({
           adaptiveStream: { pixelDensity: 'screen' },
           encryption: { e2eeManager },
         });
-        await currentRoom.setE2EEEnabled(true);
-        currentRoom.on(RoomEvent.Disconnected, disconnected);
-        if (!active) return;
-        setRoom(currentRoom);
-        await currentRoom.connect(serverUrl, token);
-        await currentRoom.localParticipant.setMicrophoneEnabled(true);
-        await currentRoom.localParticipant.setCameraEnabled(true);
+        currentRoom = roomToConnect;
+        await roomToConnect.setE2EEEnabled(true);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
+        roomToConnect.on(RoomEvent.Disconnected, disconnected);
+        setRoom(roomToConnect);
+        await roomToConnect.connect(serverUrl, token);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
+        await roomToConnect.localParticipant.setMicrophoneEnabled(true);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
       } catch (exception) {
-        onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
-        onLeaveRef.current();
+        await dispose();
+        if (active) {
+          onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
+          onLeaveRef.current();
+        }
       }
     };
 
     void connect();
     return () => {
       active = false;
-      currentRoom?.removeAllListeners();
-      void currentRoom?.disconnect();
-      keyProvider?.dispose();
-      void AudioSession.stopAudioSession();
+      void dispose();
     };
   }, [serverUrl, token, sharedKey]);
 
@@ -104,7 +169,7 @@ export function NativeGroupCallScreen({
       <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
       <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
       <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
-        <NativeCallRoomContent onLeave={onLeave} styles={styles} />
+        <NativeCallRoomContent onLeave={() => onLeaveRef.current()} styles={styles} />
       </LiveKitRoom>
     </View>
   );

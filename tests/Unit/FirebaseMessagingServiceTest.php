@@ -46,6 +46,42 @@ class FirebaseMessagingServiceTest extends TestCase
                 && ($message['webpush']['fcm_options']['link'] ?? null) === 'https://daodes.space/customer/orders/123';
         });
     }
+    public function test_it_sends_high_priority_data_only_call_push_with_bounded_ttl(): void
+    {
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'firebase-test-access-token', 'expires_in' => 3600]),
+            'https://fcm.googleapis.com/v1/projects/daodes-test/messages:send' => Http::response(['name' => 'projects/daodes-test/messages/call-message-id']),
+        ]);
+
+        $before = now()->timestamp;
+        app(FirebaseMessagingService::class)->sendDataOnly('android-device-token', [
+            'event' => 'call.incoming',
+            'call_id' => '42',
+            'chat_id' => '7',
+            'call_type' => 'video',
+        ], 60);
+
+        Http::assertSent(function (Request $request) use ($before): bool {
+            if (!str_contains($request->url(), 'messages:send')) {
+                return false;
+            }
+
+            $message = $request->data()['message'] ?? [];
+            $data = $message['data'] ?? [];
+            $apnsExpiration = (int) ($message['apns']['headers']['apns-expiration'] ?? 0);
+
+            return ($message['token'] ?? null) === 'android-device-token'
+                && !array_key_exists('notification', $message)
+                && ($message['android']['priority'] ?? null) === 'HIGH'
+                && ($message['android']['ttl'] ?? null) === '60s'
+                && ($data['event'] ?? null) === 'call.incoming'
+                && ($data['call_id'] ?? null) === '42'
+                && ($data['chat_id'] ?? null) === '7'
+                && ($data['call_type'] ?? null) === 'video'
+                && $apnsExpiration >= $before + 60;
+        });
+    }
+
     public function test_it_marks_unregistered_device_tokens_as_invalid(): void
     {
         Http::fake([

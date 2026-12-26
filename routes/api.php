@@ -323,6 +323,7 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         Route::get('/chats/{chat}/calls/ice-servers', [\App\Http\Controllers\ChatCallController::class, 'iceServers'])->whereNumber('chat')->name('calls.ice');
         Route::get('/chats/{chat}/calls/active', [\App\Http\Controllers\ChatCallController::class, 'active'])->whereNumber('chat')->name('calls.active');
         Route::post('/chats/{chat}/calls', [\App\Http\Controllers\ChatCallController::class, 'start'])->whereNumber('chat')->middleware('throttle.route:10,1')->name('calls.start');
+        Route::get('/calls/active', [\App\Http\Controllers\ChatCallController::class, 'activeForUser'])->middleware('throttle.route:60,1')->name('calls.active-for-user');
         Route::get('/calls/{call}/signals', [\App\Http\Controllers\ChatCallController::class, 'signals'])->whereNumber('call')->name('calls.signals');
         Route::post('/calls/{call}/signals', [\App\Http\Controllers\ChatCallController::class, 'signal'])->whereNumber('call')->name('calls.signal');
         Route::get('/chats/{chat}/meetings', [\App\Http\Controllers\ChatMeetingController::class, 'index'])->whereNumber('chat')->name('meetings.index');
