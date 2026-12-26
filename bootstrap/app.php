@@ -39,7 +39,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'employee.api.organization' => \App\Http\Middleware\EmployeeApiOrganization::class,
             'employee.api.role' => \App\Http\Middleware\EmployeeApiRole::class,
 
-            'creator.release' => CreatorReleaseAccess::class,\n\n            'throttle.route' => \\App\\Http\\Middleware\\ThrottleRequestsByRoute::class,\n\n            'throttle.route' => \\App\\Http\\Middleware\\ThrottleRequestsByRoute::class,
+            'creator.release' => CreatorReleaseAccess::class,
+
+            'throttle.route' => \App\Http\Middleware\ThrottleRequestsByRoute::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
