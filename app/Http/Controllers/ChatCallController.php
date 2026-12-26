@@ -138,12 +138,9 @@ class ChatCallController extends Controller
             ]);
 
         $call = DB::table('chat_calls')
-            ->whereIn('status', ['ringing', 'accepted'])
-            ->where('created_at', '>', now()->subHours(2))
-            ->where(function ($query) use ($userId) {
-                $query->where('caller_id', $userId)
-                    ->orWhere('callee_id', $userId);
-            })
+            ->where('status', 'ringing')
+            ->where('callee_id', $userId)
+            ->where('created_at', '>', now()->subSeconds(60))
             ->orderByDesc('id')
             ->first();
 
