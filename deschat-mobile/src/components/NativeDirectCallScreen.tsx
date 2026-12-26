@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import nacl from 'tweetnacl';
+import { AudioSession } from '@livekit/react-native';
 import {
   RTCPeerConnection,
   RTCIceCandidate,
@@ -72,6 +73,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const localRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenSenderRef = useRef<any>(null);
+  const audioSessionStarted = useRef(false);
   const cameraTrackRef = useRef<any>(null);
   const lastSignalId = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -123,6 +125,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     }
     setLocalStream(null);
     setRemoteStream(null);
+    if (audioSessionStarted.current) {
+      audioSessionStarted.current = false;
+      void AudioSession.stopAudioSession();
+    }
     pendingLocalCandidates.current = [];
     pendingRemoteCandidates.current = [];
     answering.current = false;
@@ -157,6 +163,9 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
       if (denied) throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
     }
+
+    await AudioSession.startAudioSession();
+    audioSessionStarted.current = true;
 
     const stream = await mediaDevices.getUserMedia({
       audio: true,
@@ -268,13 +277,19 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       setStatus('Вызываем собеседника…');
       await flushLocalCandidates();
     } catch (error) {
+      if (callRef.current) {
+        await sendSignal('end').catch(() => undefined);
+        callRef.current = null;
+        setCall(null);
+        lastSignalId.current = 0;
+      }
       closeMedia();
       setStatus(error instanceof Error ? error.message : 'Не удалось начать звонок.');
       Alert.alert('DESChat', error instanceof Error ? error.message : 'Не удалось начать звонок.');
     } finally {
       setWorking(false);
     }
-  }, [chatId, closeMedia, createPeer, encodeSignal, flushLocalCandidates, token, working]);
+  }, [chatId, closeMedia, createPeer, encodeSignal, flushLocalCandidates, sendSignal, token, working]);
 
   const accept = useCallback(async () => {
     const active = callRef.current;
