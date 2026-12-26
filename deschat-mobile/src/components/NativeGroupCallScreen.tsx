@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, PermissionsAndroid, Platform, Text, View } from 'react-native';
 import {
   AudioSession,
   LiveKitRoom,
@@ -37,18 +37,64 @@ export function NativeGroupCallScreen({
   const onErrorRef = useRef(onError);
   const sharedKey = encodeBase64(chatKey);
 
-  useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
-  useEffect(() => { onErrorRef.current = onError; }, [onError]);
-
   useEffect(() => {
     let active = true;
     let currentRoom: Room | null = null;
     let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
-    const disconnected = () => onLeaveRef.current();
+    let audioSessionStarted = false;
+    let disposed = false;
+
+    const dispose = async () => {
+      if (disposed && !currentRoom && !keyProvider && !audioSessionStarted) return;
+      disposed = true;
+
+      const roomToClose = currentRoom;
+      currentRoom = null;
+      if (roomToClose) {
+        roomToClose.removeAllListeners();
+        await roomToClose.disconnect().catch(() => undefined);
+      }
+
+      const providerToDispose = keyProvider;
+      keyProvider = null;
+      providerToDispose?.dispose();
+
+      if (audioSessionStarted) {
+        audioSessionStarted = false;
+        await AudioSession.stopAudioSession().catch(() => undefined);
+      }
+    };
+
+    const disconnected = () => {
+      if (active) onLeaveRef.current();
+    };
 
     const connect = async () => {
       try {
+        if (Platform.OS === 'android') {
+          const permissions = [
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+            PermissionsAndroid.PERMISSIONS.CAMERA,
+          ];
+          const result = await PermissionsAndroid.requestMultiple(permissions);
+          if (!active) {
+            await dispose();
+            return;
+          }
+
+          const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
+          if (denied) {
+            throw new Error('Для группового звонка разрешите доступ к микрофону и камере в настройках DESChat.');
+          }
+        }
+
         await AudioSession.startAudioSession();
+        audioSessionStarted = true;
+        if (!active) {
+          await dispose();
+          return;
+        }
+
         keyProvider = new RNKeyProvider({
           sharedKey: true,
           ratchetSalt: 'LKFrameEncryptionKey',
@@ -58,31 +104,45 @@ export function NativeGroupCallScreen({
           keySize: 128,
         });
         await keyProvider.setSharedKey(sharedKey);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
         const e2eeManager = new RNE2EEManager(keyProvider, false);
         currentRoom = new Room({
           adaptiveStream: { pixelDensity: 'screen' },
           encryption: { e2eeManager },
         });
         await currentRoom.setE2EEEnabled(true);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
         currentRoom.on(RoomEvent.Disconnected, disconnected);
-        if (!active) return;
         setRoom(currentRoom);
         await currentRoom.connect(serverUrl, token);
+        if (!active) {
+          await dispose();
+          return;
+        }
+
         await currentRoom.localParticipant.setMicrophoneEnabled(true);
         await currentRoom.localParticipant.setCameraEnabled(true);
       } catch (exception) {
-        onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
-        onLeaveRef.current();
+        await dispose();
+        if (active) {
+          onErrorRef.current(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к защищённому звонку.');
+          onLeaveRef.current();
+        }
       }
     };
 
     void connect();
     return () => {
       active = false;
-      currentRoom?.removeAllListeners();
-      void currentRoom?.disconnect();
-      keyProvider?.dispose();
-      void AudioSession.stopAudioSession();
+      void dispose();
     };
   }, [serverUrl, token, sharedKey]);
 
