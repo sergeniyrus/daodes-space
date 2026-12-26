@@ -346,45 +346,43 @@ class ChatCallController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Звонок уже завершён.'], 409);
         }
 
-        if ($validated['signal_type'] === 'answer') {
+        $signalType = $validated['signal_type'];
+        if (in_array($signalType, ['answer', 'reject'], true)) {
             abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
-
-            $accepted = DB::transaction(function () use ($call) {
-                $lockedCall = DB::table('chat_calls')->where('id', $call)->lockForUpdate()->first();
-                if (!$lockedCall || $lockedCall->status !== 'ringing') {
-                    return false;
-                }
-
-                DB::table('chat_calls')->where('id', $call)->update([
-                    'status' => 'accepted',
-                    'last_activity_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                return true;
-            });
-
-            abort_unless($accepted, 409, 'Звонок уже принят или завершён на другом устройстве.');
         }
 
-        if (in_array($validated['signal_type'], ['end', 'reject'], true)) {
-            if ($validated['signal_type'] === 'reject') {
-                abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
-                abort_unless($callRow->status === 'ringing', 409, 'Звонок уже принят на другом устройстве.');
+        $transitioned = DB::transaction(function () use ($call, $signalType) {
+            $lockedCall = DB::table('chat_calls')->where('id', $call)->lockForUpdate()->first();
+            if (!$lockedCall || !in_array($lockedCall->status, ['ringing', 'accepted'], true)) {
+                return false;
             }
 
-            DB::table('chat_calls')->where('id', $call)->update([
-                'status' => $validated['signal_type'] === 'reject' ? 'rejected' : 'ended',
-                'ended_at' => now(),
+            if (in_array($signalType, ['answer', 'reject'], true) && $lockedCall->status !== 'ringing') {
+                return false;
+            }
+
+            $changes = [
                 'last_activity_at' => now(),
                 'updated_at' => now(),
-            ]);
-        } else {
-            DB::table('chat_calls')->where('id', $call)->update([
-                'last_activity_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+            ];
+
+            if ($signalType === 'answer') {
+                $changes['status'] = 'accepted';
+            } elseif ($signalType === 'reject') {
+                $changes['status'] = 'rejected';
+                $changes['ended_at'] = now();
+            } elseif ($signalType === 'end') {
+                $changes['status'] = 'ended';
+                $changes['ended_at'] = now();
+            }
+
+            DB::table('chat_calls')->where('id', $call)->update($changes);
+
+            return true;
+        });
+
+        abort_unless($transitioned, 409, 'Звонок уже принят или завершён на другом устройстве.');
+
 
         DB::table('chat_call_signals')->insert([
             'call_id' => $call,
