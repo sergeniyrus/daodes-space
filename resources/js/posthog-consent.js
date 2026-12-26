@@ -49,7 +49,10 @@
     }
 
     function getSafePagePath(pathname) {
-        const normalized = String(pathname || '/').replace(/\\/+$/, '') || '/';
+        let normalized = String(pathname || '/') || '/';
+        while (normalized.length > 1 && normalized.endsWith('/')) {
+            normalized = normalized.slice(0, -1);
+        }
         return SAFE_PAGE_PATHS.has(normalized) ? normalized : '/other';
     }
 
