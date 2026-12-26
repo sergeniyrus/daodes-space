@@ -70,6 +70,7 @@ import {
   getChatMentionUsers,
   getConversations,
   getActiveMessengerCall,
+  getCallHistory,
   getChatFolders,
   getDevices,
   getDeviceRecoveryStatus,
@@ -149,6 +150,7 @@ import {
   type MessengerUser,
   type MobileQrChallenge,
   type MessengerNotification,
+  type MessengerCallHistoryItem,
   type MessengerStory,
   type MessengerMeeting,
   type ModerationReport,
@@ -212,7 +214,7 @@ type AppContentProps = {
   systemColorScheme: 'light' | 'dark' | null;
 };
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -313,6 +315,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [directCallOpen, setDirectCallOpen] = useState(false);
   const incomingCallId = useRef<number | null>(null);
+  const [callHistory, setCallHistory] = useState<MessengerCallHistoryItem[]>([]);
+  const [callHistoryLoading, setCallHistoryLoading] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [participantQuery, setParticipantQuery] = useState('');
   const [participantCandidates, setParticipantCandidates] = useState<MessengerContact[]>([]);
@@ -1052,6 +1056,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       appStateListener.remove();
     };
   }, [token, deviceId, screen, conversations, selectedConversation?.id]);
+
+  useEffect(() => {
+    if (screen !== 'calls' || !token) return;
+    let active = true;
+    setCallHistoryLoading(true);
+    getCallHistory(token)
+      .then(result => { if (active) setCallHistory(result.calls); })
+      .catch(exception => { if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю звонков.'); })
+      .finally(() => { if (active) setCallHistoryLoading(false); });
+    return () => { active = false; };
+  }, [screen, token]);
 
   useEffect(() => {
     if (!token || !['chats', 'conversation'].includes(screen)) return;
@@ -3142,6 +3157,26 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
+  const repeatCallFromHistory = async (item: MessengerCallHistoryItem) => {
+    if (!token) return;
+    let conversation = conversations.find(candidate => candidate.id === item.chat_id);
+    if (!conversation) {
+      try {
+        const latest = await getConversations(token);
+        setConversations(latest);
+        conversation = latest.find(candidate => candidate.id === item.chat_id);
+      } catch (exception) {
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть чат для повторного звонка.');
+        return;
+      }
+    }
+    if (!conversation) {
+      setError('Чат для этого звонка больше недоступен.');
+      return;
+    }
+    if (await openConversation(conversation)) setDirectCallOpen(true);
+  };
+
   const openContacts = async () => {
     setScreen('contacts');
     await refreshContacts('');
@@ -3887,7 +3922,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         </ScrollView>
         {storyViewerElement}
         <MainTabBar
-        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
         onNavigate={target => {
           setError('');
@@ -3924,7 +3959,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           {!notifications.length ? <Text style={styles.muted}>Новых уведомлений нет.</Text> : null}
         </ScrollView>
         <MainTabBar
-        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
         onNavigate={target => {
           setError('');
@@ -4072,7 +4107,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           </View>
         </ScrollView>
         <MainTabBar
-        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
         onNavigate={target => {
           setError('');
@@ -4134,6 +4169,55 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           ))}
           {!devices.length ? <Text style={styles.muted}>Зарегистрированных устройств нет.</Text> : null}
         </ScrollView>
+      </View>
+    );
+  }
+
+  if (screen === 'calls' && user) {
+    const callStatusLabels: Record<string, string> = {
+      ringing: 'Вызываем', accepted: 'Состоялся', rejected: 'Отклонён',
+      ended: 'Завершён', missed: 'Пропущен', cancelled: 'Отменён',
+    };
+    return (
+      <View style={styles.container}>
+        <View style={styles.chatHeader}>
+          <Pressable onPress={() => setScreen('chats')}><Text style={styles.backText}>‹ Чаты</Text></Pressable>
+          <Text style={styles.chatTitle}>Звонки</Text>
+          <Pressable onPress={() => {
+            if (!token) return;
+            setCallHistoryLoading(true);
+            getCallHistory(token).then(result => setCallHistory(result.calls))
+              .catch(exception => setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить звонки.'))
+              .finally(() => setCallHistoryLoading(false));
+          }}><Text style={styles.backText}>Обновить</Text></Pressable>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {callHistoryLoading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} /> : null}
+        <ScrollView style={styles.chatList} contentContainerStyle={{ paddingBottom: 18 }}>
+          {callHistory.map(call => {
+            const duration = Math.max(0, Number(call.duration_seconds) || 0);
+            const durationLabel = duration > 0 ? ' · ' + Math.floor(duration / 60) + ' мин ' + (duration % 60) + ' сек' : '';
+            return (
+              <View key={call.id} style={styles.contactRow}>
+                <View style={styles.avatar}><Text style={styles.avatarText}>{call.call_type === 'video' ? '▣' : '☎'}</Text></View>
+                <View style={styles.conversationCopy}>
+                  <Text style={styles.conversationName}>{call.peer_name || 'Пользователь'}</Text>
+                  <Text style={styles.muted}>{call.direction === 'outgoing' ? 'Исходящий' : 'Входящий'} · {callStatusLabels[call.status] || 'Звонок'}</Text>
+                  <Text style={styles.muted}>{new Date(call.created_at).toLocaleString('ru-RU')}{durationLabel}</Text>
+                </View>
+                <Pressable onPress={() => { void repeatCallFromHistory(call); }} accessibilityRole="button" accessibilityLabel={'Повторить звонок: ' + call.peer_name}>
+                  <Text style={styles.backText}>Позвонить</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+          {!callHistoryLoading && !callHistory.length ? <Text style={styles.muted}>История звонков пока пуста.</Text> : null}
+        </ScrollView>
+        <MainTabBar
+          screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
+          styles={styles}
+          onNavigate={target => { setError(''); setNotice(''); if (target === 'contacts') openContacts(); else if (target === 'stories') openStories(); else setScreen(target); }}
+        />
       </View>
     );
   }
@@ -4232,7 +4316,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           {contacts && !contacts.contacts.length && !contacts.incoming_requests.length && !contacts.outgoing_requests.length && !contacts.search_results.length ? <Text style={styles.muted}>Контактов пока нет. Найдите пользователя по логину.</Text> : null}
         </ScrollView>
         <MainTabBar
-        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
         onNavigate={target => {
           setError('');
@@ -5033,7 +5117,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           {conversations.length === 0 ? <Text style={styles.muted}>Диалогов пока нет.</Text> : null}
         </ScrollView>
         <MainTabBar
-        screen={screen as 'chats' | 'contacts' | 'stories' | 'settings'}
+        screen={screen as 'chats' | 'calls' | 'contacts' | 'stories' | 'settings'}
         styles={styles}
         onNavigate={target => {
           setError('');

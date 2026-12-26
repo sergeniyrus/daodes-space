@@ -761,8 +761,14 @@ export async function createChannelConversation(
 export type ChatMentionUser = { id: number; name: string; nickname: string | null };
 export type ChatCall = {
   id: number; chat_id: number; caller_id: number; callee_id: number;
-  call_type: 'audio' | 'video'; status: 'ringing' | 'accepted' | 'rejected' | 'ended' | 'missed';
+  call_type: 'audio' | 'video'; status: 'ringing' | 'accepted' | 'rejected' | 'ended' | 'missed' | 'cancelled';
   is_caller: boolean; created_at: string;
+};
+export type MessengerCallHistoryItem = {
+  id: number; chat_id: number; caller_id: number; callee_id: number; peer_id: number; peer_name: string;
+  call_type: 'audio' | 'video'; status: 'ringing' | 'accepted' | 'rejected' | 'ended' | 'missed' | 'cancelled';
+  direction: 'incoming' | 'outgoing'; created_at: string; accepted_at: string | null; ended_at: string | null;
+  duration_seconds: number;
 };
 
 export async function addChatParticipant(token: string, chatId: number, userId: number, deviceId: string, encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>): Promise<void> {
@@ -805,6 +811,9 @@ export async function getActiveChatCall(token: string, chatId: number): Promise<
 
 export async function getActiveMessengerCall(token: string): Promise<{ call: ChatCall | null }> {
   return request('/calls/active', { token });
+}
+export async function getCallHistory(token: string): Promise<{ calls: MessengerCallHistoryItem[] }> {
+  return request('/calls/history', { token });
 }
 export async function startChatCall(token: string, chatId: number, callType: 'audio' | 'video', encryptedOffer: string): Promise<{ status: string; call: ChatCall }> {
   return request('/chats/' + chatId + '/calls', { method: 'POST', token, body: { call_type: callType, encrypted_offer: encryptedOffer } });

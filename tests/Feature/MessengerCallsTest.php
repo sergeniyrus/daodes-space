@@ -284,6 +284,59 @@ class MessengerCallsTest extends TestCase
         ]);
     }
 
+    public function test_caller_can_cancel_a_ringing_call_and_history_records_the_cancelled_state(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Cancelled call history', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $created = $this->actingAs($caller)->postJson("/chats/{$chat->id}/calls", [
+            'call_type' => 'audio',
+            'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+        ])->assertCreated();
+        $callId = $created->json('call.id');
+
+        $this->actingAs($caller)->postJson("/calls/{$callId}/signals", ['signal_type' => 'end'])->assertOk();
+        $this->assertDatabaseHas('chat_calls', ['id' => $callId, 'status' => 'cancelled']);
+
+        $this->actingAs($caller)->getJson('/calls/history')->assertOk()
+            ->assertJsonPath('calls.0.id', $callId)
+            ->assertJsonPath('calls.0.status', 'cancelled')
+            ->assertJsonPath('calls.0.direction', 'outgoing')
+            ->assertJsonPath('calls.0.peer_id', $callee->id);
+        $this->actingAs($callee)->getJson('/calls/history')->assertOk()
+            ->assertJsonPath('calls.0.id', $callId)
+            ->assertJsonPath('calls.0.direction', 'incoming');
+    }
+
+    public function test_call_history_calculates_duration_only_from_accepted_call_time(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Call duration history', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+        $acceptedAt = now()->subMinutes(3);
+        $endedAt = now()->subMinutes(2);
+
+        $callId = DB::table('chat_calls')->insertGetId([
+            'chat_id' => $chat->id, 'caller_id' => $caller->id, 'callee_id' => $callee->id,
+            'call_type' => 'video', 'status' => 'ended', 'accepted_at' => $acceptedAt,
+            'ended_at' => $endedAt, 'last_activity_at' => $endedAt,
+            'created_at' => now()->subMinutes(4), 'updated_at' => $endedAt,
+        ]);
+
+        $this->actingAs($caller)->getJson('/calls/history')->assertOk()
+            ->assertJsonPath('calls.0.id', $callId)
+            ->assertJsonPath('calls.0.duration_seconds', 60)
+            ->assertJsonPath('calls.0.call_type', 'video');
+
+        $outsider = $this->createUser();
+        $this->actingAs($outsider)->getJson('/calls/history')->assertOk()->assertJsonCount(0, 'calls');
+    }
+
     private function createUser(): User
     {
         $user = new User();

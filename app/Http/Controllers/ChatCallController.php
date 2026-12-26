@@ -309,6 +309,33 @@ class ChatCallController extends Controller
         ], 201);
     }
 
+    public function history()
+    {
+        $userId = (int) Auth::id();
+        $calls = DB::table('chat_calls')
+            ->join('users as caller', 'caller.id', '=', 'chat_calls.caller_id')
+            ->join('users as callee', 'callee.id', '=', 'chat_calls.callee_id')
+            ->where(function ($query) use ($userId) {
+                $query->where('chat_calls.caller_id', $userId)->orWhere('chat_calls.callee_id', $userId);
+            })
+            ->orderByDesc('chat_calls.created_at')->orderByDesc('chat_calls.id')->limit(100)
+            ->get([
+                'chat_calls.id', 'chat_calls.chat_id', 'chat_calls.caller_id', 'chat_calls.callee_id',
+                'chat_calls.call_type', 'chat_calls.status', 'chat_calls.created_at', 'chat_calls.accepted_at', 'chat_calls.ended_at',
+            ])
+            ->map(function ($call) use ($userId) {
+                $outgoing = (int) $call->caller_id === $userId;
+                $call->direction = $outgoing ? 'outgoing' : 'incoming';
+                $call->peer_id = $outgoing ? (int) $call->callee_id : (int) $call->caller_id;
+                $call->peer_name = DB::table('users')->where('id', $call->peer_id)->value('name') ?? 'Пользователь';
+                $acceptedAt = $call->accepted_at ? \Illuminate\Support\Carbon::parse($call->accepted_at) : null;
+                $endedAt = $call->ended_at ? \Illuminate\Support\Carbon::parse($call->ended_at) : ($acceptedAt && $call->status === 'accepted' ? now() : null);
+                $call->duration_seconds = $acceptedAt && $endedAt ? max(0, (int) $acceptedAt->diffInSeconds($endedAt)) : 0;
+                return $call;
+            });
+        return response()->json(['calls' => $calls]);
+    }
+
     public function signals(Request $request, int $call)
     {
         $callRow = $this->ensureCallParticipant($call);
@@ -351,33 +378,25 @@ class ChatCallController extends Controller
             abort_unless((int) $callRow->callee_id === (int) Auth::id(), 403);
         }
 
-        $transitioned = DB::transaction(function () use ($call, $signalType) {
+        $userId = (int) Auth::id();
+        $transitioned = DB::transaction(function () use ($call, $signalType, $userId) {
             $lockedCall = DB::table('chat_calls')->where('id', $call)->lockForUpdate()->first();
-            if (!$lockedCall || !in_array($lockedCall->status, ['ringing', 'accepted'], true)) {
-                return false;
-            }
-
-            if (in_array($signalType, ['answer', 'reject'], true) && $lockedCall->status !== 'ringing') {
-                return false;
-            }
-
-            $changes = [
-                'last_activity_at' => now(),
-                'updated_at' => now(),
-            ];
-
+            if (!$lockedCall || !in_array($lockedCall->status, ['ringing', 'accepted'], true)) return false;
+            if (in_array($signalType, ['answer', 'reject'], true) && $lockedCall->status !== 'ringing') return false;
+            $changes = ['last_activity_at' => now(), 'updated_at' => now()];
             if ($signalType === 'answer') {
                 $changes['status'] = 'accepted';
+                $changes['accepted_at'] = now();
             } elseif ($signalType === 'reject') {
                 $changes['status'] = 'rejected';
                 $changes['ended_at'] = now();
             } elseif ($signalType === 'end') {
-                $changes['status'] = 'ended';
+                $changes['status'] = $lockedCall->status === 'ringing'
+                    ? ((int) $lockedCall->caller_id === $userId ? 'cancelled' : 'rejected')
+                    : 'ended';
                 $changes['ended_at'] = now();
             }
-
             DB::table('chat_calls')->where('id', $call)->update($changes);
-
             return true;
         });
 

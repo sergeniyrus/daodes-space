@@ -222,7 +222,7 @@ export function initChatCalls(config, crypto) {
                 }
             }
         }
-        if (data.status === 'ended' || data.status === 'rejected' || data.status === 'missed') {
+        if (data.status === 'ended' || data.status === 'rejected' || data.status === 'missed' || data.status === 'cancelled') {
             finish('Звонок завершён');
         }
     };

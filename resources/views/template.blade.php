@@ -3,8 +3,9 @@
         'chats.*',
         'contacts.*',
         'stories.*',
+        'calls.*',
         'messenger.devices.*'
-    ) || request()->is('chats*', 'contacts*', 'stories*', 'messenger/devices*');
+    ) || request()->is('chats*', 'contacts*', 'stories*', 'calls*', 'messenger/devices*');
 @endphp
 
 <!DOCTYPE html>

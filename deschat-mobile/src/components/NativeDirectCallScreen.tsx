@@ -263,7 +263,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           }
         }
       }
-      if (['ended', 'rejected', 'missed'].includes(response.status)) finish('Звонок завершён');
+      if (['ended', 'rejected', 'missed', 'cancelled'].includes(response.status)) finish('Звонок завершён');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Ошибка обработки сигнала звонка.');
     } finally {

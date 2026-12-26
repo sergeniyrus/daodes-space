@@ -616,6 +616,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/chats/{chat}/calls/ice-servers', [ChatCallController::class, 'iceServers'])
         ->middleware('throttle.route:20,1')->name('chats.calls.iceServers');
 
+    // Global incoming-call discovery and private call history.
+    Route::get('/calls', fn () => view('chats.calls'))->name('calls.index');
+    Route::get('/calls/active', [ChatCallController::class, 'activeForUser'])->middleware('throttle.route:60,1')->name('calls.activeForUser');
+    Route::get('/calls/history', [ChatCallController::class, 'history'])->middleware('throttle.route:60,1')->name('calls.history');
+
     // WebRTC signaling: SDP и ICE передаются только в зашифрованном виде.
     Route::get('/chats/{chat}/calls/active', [ChatCallController::class, 'active'])
         ->middleware('throttle.route:60,1')->name('chats.calls.active');
