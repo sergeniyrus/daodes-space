@@ -28,6 +28,12 @@
         }
     }
 
+    function getSafePagePath(pathname) {
+        const firstSegment = String(pathname || '/').split('/').filter(Boolean)[0] || '';
+        if (!firstSegment) return '/';
+        return /^\\d+$/.test(firstSegment) ? '/:id' : '/' + firstSegment;
+    }
+
     function stopAnalytics() {
         if (window.posthog && typeof window.posthog.opt_out_capturing === 'function') {
             window.posthog.opt_out_capturing();
@@ -102,7 +108,11 @@
                 if (event && event.properties && event.properties.$current_url) {
                     try {
                         const url = new URL(event.properties.$current_url);
-                        event.properties.$current_url = url.origin + url.pathname;
+                        const safePath = getSafePagePath(url.pathname);
+                        event.properties.$current_url = url.origin + safePath;
+                        if (event.properties.$pathname) {
+                            event.properties.$pathname = safePath;
+                        }
                     } catch (_) {
                         delete event.properties.$current_url;
                     }
@@ -126,10 +136,11 @@
                 client.opt_in_capturing();
                 window.__daodesPostHogInitialized = true;
 
-                // Send only a sanitized page path; never include query/hash.
+                // Keep only the top-level route; dynamic path segments are excluded.
+                const safePath = getSafePagePath(window.location.pathname);
                 client.capture('$pageview', {
-                    $current_url: window.location.origin + window.location.pathname,
-                    $pathname: window.location.pathname,
+                    $current_url: window.location.origin + safePath,
+                    $pathname: safePath,
                 });
             },
         });
