@@ -106,35 +106,46 @@ class ChatCallController extends Controller
 
     public function activeForUser()
     {
-        $call = DB::table('chat_calls')
-            ->whereIn('status', ['ringing', 'accepted'])
-            ->where('created_at', '>', now()->subHours(2))
-            ->where(function ($query) {
-                $query->where('caller_id', Auth::id())
-                    ->orWhere('callee_id', Auth::id());
-            })
-            ->orderByDesc('id')
-            ->first();
+        $userId = (int) Auth::id();
+        $staleRingingAt = now()->subSeconds(60);
+        $staleActiveAt = now()->subSeconds(25);
 
-        if ($call && $call->status === 'ringing' && \Illuminate\Support\Carbon::parse($call->created_at)->lt(now()->subSeconds(60))) {
-            DB::table('chat_calls')->where('id', $call->id)->update([
+        DB::table('chat_calls')
+            ->where('status', 'ringing')
+            ->where('created_at', '<=', $staleRingingAt)
+            ->where(function ($query) use ($userId) {
+                $query->where('caller_id', $userId)->orWhere('callee_id', $userId);
+            })
+            ->update([
                 'status' => 'missed',
                 'ended_at' => now(),
                 'updated_at' => now(),
             ]);
-            $call = null;
-        } elseif (
-            $call
-            && $call->status === 'accepted'
-            && (!$call->last_activity_at || \Illuminate\Support\Carbon::parse($call->last_activity_at)->lt(now()->subSeconds(25)))
-        ) {
-            DB::table('chat_calls')->where('id', $call->id)->update([
+
+        DB::table('chat_calls')
+            ->where('status', 'accepted')
+            ->where(function ($query) use ($staleActiveAt) {
+                $query->whereNull('last_activity_at')
+                    ->orWhere('last_activity_at', '<=', $staleActiveAt);
+            })
+            ->where(function ($query) use ($userId) {
+                $query->where('caller_id', $userId)->orWhere('callee_id', $userId);
+            })
+            ->update([
                 'status' => 'ended',
                 'ended_at' => now(),
                 'updated_at' => now(),
             ]);
-            $call = null;
-        }
+
+        $call = DB::table('chat_calls')
+            ->whereIn('status', ['ringing', 'accepted'])
+            ->where('created_at', '>', now()->subHours(2))
+            ->where(function ($query) use ($userId) {
+                $query->where('caller_id', $userId)
+                    ->orWhere('callee_id', $userId);
+            })
+            ->orderByDesc('id')
+            ->first();
 
         if ($call) {
             $this->ensureCallParticipant((int) $call->id);
@@ -148,7 +159,7 @@ class ChatCallController extends Controller
                 'callee_id' => (int) $call->callee_id,
                 'call_type' => $call->call_type,
                 'status' => $call->status,
-                'is_caller' => (int) $call->caller_id === (int) Auth::id(),
+                'is_caller' => (int) $call->caller_id === $userId,
                 'created_at' => $call->created_at,
             ] : null,
         ]);
