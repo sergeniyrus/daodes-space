@@ -4121,10 +4121,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               disabled={!analyticsConsentReady}
               accessibilityRole="switch"
               accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady }}
-              accessibilityLabel="Разрешить анонимную аналитику"
+              accessibilityLabel="Разрешить аналитику использования"
             >
               <View style={styles.settingsOptionCopy}>
-                <Text style={styles.settingsOptionText}>Анонимная аналитика</Text>
+                <Text style={styles.settingsOptionText}>Аналитика использования</Text>
                 <Text style={styles.settingsOptionDescription}>
                   {analyticsConsentReady
                     ? 'Помогает улучшать приложение. По умолчанию выключена; согласие можно отозвать в любой момент.'
@@ -4134,7 +4134,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               <Text style={styles.settingsOptionCheck}>{analyticsConsent ? '✓' : '○'}</Text>
             </Pressable>
             <Text style={styles.muted}>
-              Не передаются тексты сообщений, пароли, ключи, имена и идентификаторы аккаунтов. Запись экранов и автосбор данных отключены.
+              Передаются только названия экранов и технические сведения приложения. Используется случайный ID только в памяти текущего запуска; он не связывается с аккаунтом. Тексты сообщений, пароли, ключи, имена и ID аккаунтов не передаются. Запись экранов, автосбор и геоопределение отключены.
             </Text>
           </View>
           <View style={styles.settingsSection}>
