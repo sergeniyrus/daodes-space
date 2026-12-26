@@ -196,6 +196,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       else void sendSignal('ice', candidate as SignalPayload).catch(error => setStatus(error instanceof Error ? error.message : 'Ошибка ICE.'));
     };
     peer.onconnectionstatechange = () => {
+      if (peerRef.current !== peer || !callRef.current) return;
       const state = peer.connectionState;
       if (state === 'connected') {
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
