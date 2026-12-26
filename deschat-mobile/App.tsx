@@ -205,6 +205,8 @@ import {
 } from './src/theme';
 
 import { createDESPaperTheme } from './src/paper-theme';
+import { loadAnalyticsConsent, saveAnalyticsConsent } from './src/analytics-consent';
+import { disablePostHog, enablePostHog, getPostHog } from './src/posthog';
 
 type AppContentProps = {
   themePreferences: ThemePreferences;
@@ -266,7 +268,38 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const recorderState = useAudioRecorderState(audioRecorder);
 
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
+  const [analyticsConsent, setAnalyticsConsent] = useState(false);
+  const [analyticsConsentReady, setAnalyticsConsentReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadAnalyticsConsent().then(enabled => {
+      if (!active) return;
+      setAnalyticsConsent(enabled);
+      setAnalyticsConsentReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!analyticsConsentReady) return;
+    if (analyticsConsent) enablePostHog();
+    else disablePostHog();
+  }, [analyticsConsent, analyticsConsentReady]);
+  const handleAnalyticsConsentToggle = async () => {
+    const next = !analyticsConsent;
+    if (!next) disablePostHog();
+    try {
+      await saveAnalyticsConsent(next);
+      setAnalyticsConsent(next);
+      if (next) enablePostHog();
+    } catch {
+      if (!next && analyticsConsent) enablePostHog();
+      Alert.alert('Аналитика', 'Не удалось сохранить настройку согласия. Изменение не применено.');
+    }
+  };
   const [screen, setScreen] = useState<Screen>('login');
+  useEffect(() => {
+    if (analyticsConsentReady && analyticsConsent) void getPostHog()?.screen(screen);
+  }, [screen, analyticsConsent, analyticsConsentReady]);
   const [user, setUser] = useState<MessengerUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -4062,6 +4095,30 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                 <Text style={styles.settingsOptionCheck}>{themePreferences.reduceMotion ? '✓' : '○'}</Text>
               </Pressable>
             </View>
+          </View>
+          <View style={styles.settingsSection}>
+            <Text style={styles.eyebrow}>АНАЛИТИКА</Text>
+            <Pressable
+              style={[styles.settingsOption, analyticsConsent ? styles.settingsOptionActive : null]}
+              onPress={() => { void handleAnalyticsConsentToggle(); }}
+              disabled={!analyticsConsentReady}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady }}
+              accessibilityLabel="Разрешить анонимную аналитику"
+            >
+              <View style={styles.settingsOptionCopy}>
+                <Text style={styles.settingsOptionText}>Анонимная аналитика</Text>
+                <Text style={styles.settingsOptionDescription}>
+                  {analyticsConsentReady
+                    ? 'Помогает улучшать приложение. По умолчанию выключена; согласие можно отозвать в любой момент.'
+                    : 'Загружаем сохранённую настройку…'}
+                </Text>
+              </View>
+              <Text style={styles.settingsOptionCheck}>{analyticsConsent ? '✓' : '○'}</Text>
+            </Pressable>
+            <Text style={styles.muted}>
+              Не передаются тексты сообщений, пароли, ключи, имена и идентификаторы аккаунтов. Запись экранов и автосбор данных отключены.
+            </Text>
           </View>
           <View style={styles.settingsSection}>
             <Text style={styles.eyebrow}>АККАУНТ И БЕЗОПАСНОСТЬ</Text>
