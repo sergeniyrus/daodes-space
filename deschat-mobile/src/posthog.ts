@@ -18,6 +18,9 @@ export async function enablePostHog(): Promise<PostHog | null> {
       captureAppLifecycleEvents: false,
       enableSessionReplay: false,
       disableRemoteFeatureFlags: true,
+      preloadFeatureFlags: false,
+      disableSurveys: true,
+      disableGeoip: true,
       personProfiles: 'never',
     });
   }
