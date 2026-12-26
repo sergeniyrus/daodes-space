@@ -51,14 +51,14 @@ function safeErrorName(error: unknown): string {
 function safeStack(stack: string | undefined): string | undefined {
   if (!stack) return undefined;
   return stack
-    .split('\\n')
+    .split('\n')
     .slice(0, 20)
     .map((line) => line
-      .replace(/https?:\\/\\/[^/\\s)]+/g, '<origin>')
-      .replace(/\\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\b/gi, '<id>')
-      .replace(/\\b[0-9]{5,}\\b/g, '<id>')
-      .replace(/[?#][^\\s)]*/g, ''))
-    .join('\\n');
+      .replace(/https?:\/\/[^/\s)]+/g, '<origin>')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '<id>')
+      .replace(/\b[0-9]{5,}\b/g, '<id>')
+      .replace(/[?#][^\s)]*/g, ''))
+    .join('\n');
 }
 
 /**
