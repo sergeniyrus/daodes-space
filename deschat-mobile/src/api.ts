@@ -64,9 +64,9 @@ async function request<T>(
 
   const durationMs = Date.now() - startedAt;
   const durationBucket = apiDurationBucket(durationMs);
-  if (!response.ok) {
+  if (response.status >= 500 || response.status === 429) {
     captureApiRequestFailure(apiArea, method, 'http', response.status, durationBucket);
-  } else if (durationMs >= 3000) {
+  } else if (response.ok && durationMs >= 3000) {
     captureApiRequestSlow(apiArea, method, durationBucket);
   }
 
