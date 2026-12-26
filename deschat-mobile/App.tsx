@@ -279,6 +279,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (!errorUtils?.getGlobalHandler || !errorUtils.setGlobalHandler) return;
 
     const previousHandler = errorUtils.getGlobalHandler();
+    if (!previousHandler) return;
+
     const engineeringHandler = (error: Error, isFatal?: boolean) => {
       captureEngineeringException(error, 'react_native');
       previousHandler?.(error, isFatal);
