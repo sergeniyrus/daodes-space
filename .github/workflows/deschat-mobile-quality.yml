@@ -138,10 +138,17 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           APK="android/app/build/outputs/apk/release/app-release.apk"
           EXPECTED_PACKAGE="space.daodes.chat"
+          EXPECTED_VERSION="$(node -p "require('./app.json').expo.version")"
+          EXPECTED_VERSION_CODE="$(node -p "require('./app.json').expo.android.versionCode")"
           test -s "$APK"
-          PACKAGE="$("$AAPT" dump badging "$APK" | awk -F"'" '/^package:/{if (!found) {print $2; found=1}}')"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          PACKAGE="$(printf '%s\n' "$BADGING" | awk -F"'" '/^package:/{if (!found) {print $2; found=1}}')"
           if [ "$PACKAGE" != "$EXPECTED_PACKAGE" ]; then
             echo "ERROR: Release APK package is '$PACKAGE', expected '$EXPECTED_PACKAGE'" | tee -a deschat-mobile-quality.log
+            exit 1
+          fi
+          if ! printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION'" >/dev/null; then
+            echo "ERROR: Release APK version does not match app.json ($EXPECTED_VERSION / $EXPECTED_VERSION_CODE)" | tee -a deschat-mobile-quality.log
             exit 1
           fi
           if ! unzip -Z1 "$APK" | awk '$0 == "assets/index.android.bundle" {found=1} END {exit !found}'; then
