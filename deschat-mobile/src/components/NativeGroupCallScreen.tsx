@@ -33,6 +33,7 @@ export function NativeGroupCallScreen({
   const colors = themeColors;
   const styles = useMemo(() => createStyles(themeColors, themePreferences), [themeColors, themePreferences]);
   const [room, setRoom] = useState<Room | null>(null);
+  const [cameraInitiallyEnabled, setCameraInitiallyEnabled] = useState(true);
   const onLeaveRef = useRef(onLeave);
   const onErrorRef = useRef(onError);
   const sharedKey = encodeBase64(chatKey);
@@ -71,6 +72,7 @@ export function NativeGroupCallScreen({
 
     const connect = async () => {
       try {
+        let cameraGranted = true;
         if (Platform.OS === 'android') {
           const permissions = [
             PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
@@ -82,9 +84,11 @@ export function NativeGroupCallScreen({
             return;
           }
 
-          const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
-          if (denied) {
-            throw new Error('Для группового звонка разрешите доступ к микрофону и камере в настройках DESChat.');
+          const microphoneGranted = result[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED;
+          cameraGranted = result[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED;
+          setCameraInitiallyEnabled(cameraGranted);
+          if (!microphoneGranted) {
+            throw new Error('Для группового звонка разрешите доступ к микрофону в настройках DESChat.');
           }
         }
 
@@ -136,10 +140,12 @@ export function NativeGroupCallScreen({
           return;
         }
 
-        await roomToConnect.localParticipant.setCameraEnabled(true);
-        if (!active) {
-          await dispose();
-          return;
+        if (cameraGranted) {
+          await roomToConnect.localParticipant.setCameraEnabled(true);
+          if (!active) {
+            await dispose();
+            return;
+          }
         }
       } catch (exception) {
         await dispose();
