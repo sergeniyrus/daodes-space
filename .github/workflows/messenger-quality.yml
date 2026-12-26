@@ -84,6 +84,9 @@ jobs:
           php -l app/Services/FirebaseMessagingService.php
           php -l database/migrations/2026_12_25_000001_create_messenger_push_devices_table.php
           php -l tests/Feature/MessengerPushDeviceTest.php
+          php -l tests/Feature/MessengerCallPushNotificationsTest.php
+          php -l tests/Feature/MessengerCallsTest.php
+          php -l tests/Unit/FirebaseMessagingServiceTest.php
           php -l app/Http/Controllers/Auth/QrLoginController.php
           php -l app/Http/Middleware/EnsureMessengerApiAbility.php
           php -l app/Console/Commands/PruneExpiredChatMessages.php
@@ -164,6 +167,11 @@ jobs:
           mkdir -p build/test-reports
           set -o pipefail
           php artisan test --filter=Messenger --stop-on-failure 2>&1 | tee build/test-reports/messenger-tests.log
+
+      - name: Verify Firebase data-only call push TTL
+        run: |
+          set -o pipefail
+          php artisan test tests/Unit/FirebaseMessagingServiceTest.php 2>&1 | tee -a build/test-reports/messenger-tests.log
 
       - name: Primary account QR login lifecycle tests
         env:
