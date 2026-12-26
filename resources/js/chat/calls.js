@@ -34,6 +34,22 @@ export function initChatCalls(config, crypto) {
     let answering = false;
     let videoSender = null;
     let screenTrack = null;
+    let localVideoUnavailable = false;
+
+    const ringtone = new Audio('/sounds/notification.mp3');
+    ringtone.loop = true;
+    ringtone.preload = 'auto';
+    ringtone.volume = 0.8;
+    const startRingtone = () => {
+        if (!ringtone.paused) return;
+        ringtone.currentTime = 0;
+        const playback = ringtone.play();
+        if (playback?.catch) playback.catch(error => console.warn('[ChatCall] Ringtone playback blocked:', error));
+    };
+    const stopRingtone = () => {
+        ringtone.pause();
+        ringtone.currentTime = 0;
+    };
 
     const encode = value => {
         const nonce = window.nacl.randomBytes(window.nacl.secretbox.nonceLength);
@@ -103,6 +119,7 @@ export function initChatCalls(config, crypto) {
     };
 
     const finish = message => {
+        stopRingtone();
         closeMedia();
         call = null;
         lastSignalId = 0;
@@ -114,13 +131,22 @@ export function initChatCalls(config, crypto) {
     };
 
     const createPeer = async video => {
-        localStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
-        });
+        localVideoUnavailable = false;
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+            });
+        } catch (error) {
+            if (!video) throw error;
+            // A missing or unavailable camera must not prevent an audio/video call from connecting.
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            localVideoUnavailable = true;
+            console.info('[ChatCall] Camera unavailable; continuing with microphone only:', error);
+        }
         if (localVideo) {
             localVideo.srcObject = localStream;
-            localVideo.hidden = !video;
+            localVideo.hidden = !localStream.getVideoTracks().length;
         }
         let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
         try {
@@ -159,6 +185,7 @@ export function initChatCalls(config, crypto) {
         };
         pc.onconnectionstatechange = () => {
             if (pc?.connectionState === 'connected') {
+                stopRingtone();
                 status.textContent = 'Соединение установлено';
                 if (micButton) micButton.hidden = false;
                 if (cameraButton) cameraButton.hidden = !localStream?.getVideoTracks().length;
@@ -204,6 +231,7 @@ export function initChatCalls(config, crypto) {
                     status.textContent = 'Соединение устанавливается…';
                 }
             } else if (signal.signal_type === 'answer') {
+                stopRingtone();
                 await pc.setRemoteDescription(new RTCSessionDescription(payload));
                 for (const candidate of pendingRemoteCandidates.splice(0)) {
                     await pc.addIceCandidate(new RTCIceCandidate(candidate));
@@ -250,6 +278,7 @@ export function initChatCalls(config, crypto) {
                         rejectButton.hidden = false;
                         endButton.hidden = true;
                         modal.hidden = false;
+                        startRingtone();
                     }
                 }
 
@@ -297,7 +326,10 @@ export function initChatCalls(config, crypto) {
             if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось начать звонок');
             call = { ...data.call, is_caller: true };
             title.textContent = type === 'video' ? 'Видеозвонок' : 'Аудиозвонок';
-            status.textContent = 'Вызов…';
+            status.textContent = localVideoUnavailable
+                ? 'Вызов… Камера недоступна — вы подключены без своего видео.'
+                : 'Вызов…';
+            startRingtone();
             acceptButton.hidden = true;
             rejectButton.hidden = true;
             endButton.hidden = false;
@@ -319,12 +351,14 @@ export function initChatCalls(config, crypto) {
     const accept = async () => {
         if (!call || call.is_caller) return;
         acceptButton.disabled = true;
+        stopRingtone();
         try {
             await createPeer(call.call_type === 'video');
             await processSignals();
             acceptButton.hidden = true;
             rejectButton.hidden = true;
             endButton.hidden = false;
+            if (localVideoUnavailable) status.textContent = 'Камера недоступна — звонок продолжается без вашего видео.';
         } catch (error) {
             finish(error.message);
             window.alert(error.message || 'Не удалось принять звонок');
