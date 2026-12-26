@@ -139,20 +139,20 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           EXPECTED_PACKAGE="space.daodes.chat"
           test -s "$APK"
-          PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          PACKAGE="$("$AAPT" dump badging "$APK" | awk -F"'" '/^package:/{if (!found) {print $2; found=1}}')"
           if [ "$PACKAGE" != "$EXPECTED_PACKAGE" ]; then
             echo "ERROR: Release APK package is '$PACKAGE', expected '$EXPECTED_PACKAGE'" | tee -a deschat-mobile-quality.log
             exit 1
           fi
-          if ! unzip -l "$APK" | grep -q 'assets/index.android.bundle'; then
+          if ! unzip -Z1 "$APK" | awk '$0 == "assets/index.android.bundle" {found=1} END {exit !found}'; then
             echo "ERROR: Release APK has no embedded React Native bundle" | tee -a deschat-mobile-quality.log
             exit 1
           fi
-          if unzip -l "$APK" | grep -Eiq 'devlauncher|dev-menu|expo-dev-client'; then
+          if unzip -Z1 "$APK" | awk 'tolower($0) ~ /(devlauncher|dev-menu|expo-dev-client)/ {found=1} END {exit found ? 0 : 1}'; then
             echo "ERROR: Release APK contains a development launcher/client" | tee -a deschat-mobile-quality.log
             exit 1
           fi
-          if unzip -p "$APK" assets/index.android.bundle | grep -aEiq 'http://(localhost|127\\.0\\.0\\.1):8081|index\\.bundle\\?platform=android&dev=true'; then
+          if unzip -p "$APK" assets/index.android.bundle | grep -aE 'http://(localhost|127\\.0\\.0\\.1):8081|index\\.bundle\\?platform=android&dev=true' >/dev/null; then
             echo "ERROR: Release JS bundle contains a Metro development-server URL" | tee -a deschat-mobile-quality.log
             exit 1
           fi
@@ -161,7 +161,7 @@ jobs:
           sha256sum "$APK" | tee -a deschat-mobile-quality.log
           "$AAPT" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | tee -a deschat-mobile-quality.log
 
-      - name: Upload DESChat standalone APKs
+      - name: Upload DESChat standalone Release APK
         uses: actions/upload-artifact@v4
         with:
           name: deschat-android-apks
