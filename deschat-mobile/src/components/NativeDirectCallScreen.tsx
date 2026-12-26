@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAudioPlayer } from 'expo-audio';
 import {
   ActivityIndicator,
   Alert,
@@ -66,6 +67,8 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const [screenSharing, setScreenSharing] = useState(false);
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [working, setWorking] = useState(false);
+  const [ringing, setRinging] = useState(false);
+  const ringtonePlayer = useAudioPlayer('https://daodes.space/sounds/notification.mp3');
 
   const callRef = useRef<ChatCall | null>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -84,6 +87,17 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const onCloseRef = useRef(onClose);
 
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    if (!ringing || !visible) {
+      ringtonePlayer.pause();
+      return;
+    }
+    ringtonePlayer.loop = true;
+    ringtonePlayer.volume = 0.8;
+    ringtonePlayer.play();
+    return () => ringtonePlayer.pause();
+  }, [ringing, visible, ringtonePlayer]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
     return encryptCallSignal(value, chatKey);
@@ -130,6 +144,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   }, []);
 
   const finish = useCallback((message: string) => {
+    setRinging(false);
     closeMedia();
     callRef.current = null;
     setCall(null);
@@ -199,6 +214,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       if (peerRef.current !== peer || !callRef.current) return;
       const state = peer.connectionState;
       if (state === 'connected') {
+        setRinging(false);
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
         connectionRecoveryTimer.current = null;
         setStatus('Защищённое соединение установлено');
@@ -249,6 +265,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             setStatus('Соединение устанавливается…');
           }
         } else if (signal.signal_type === 'answer') {
+          setRinging(false);
           await peer.setRemoteDescription(new RTCSessionDescription(payload as never));
           for (const candidate of pendingRemoteCandidates.current.splice(0)) {
             await peer.addIceCandidate(new RTCIceCandidate(candidate as never));
@@ -284,6 +301,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       const active = { ...result.call, is_caller: true };
       callRef.current = active;
       setCall(active);
+      setRinging(true);
       setStatus('Вызываем собеседника…');
       await flushLocalCandidates();
     } catch (error) {
@@ -304,6 +322,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const accept = useCallback(async () => {
     const active = callRef.current;
     if (!active || active.is_caller || working) return;
+    setRinging(false);
     setWorking(true);
     try {
       await createPeer(active.call_type === 'video');
@@ -333,6 +352,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           if (!response.call.is_caller && response.call.status === 'ringing') {
             callRef.current = response.call;
             setCall(response.call);
+            setRinging(true);
             setVideoCall(response.call.call_type === 'video');
             setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
           }
