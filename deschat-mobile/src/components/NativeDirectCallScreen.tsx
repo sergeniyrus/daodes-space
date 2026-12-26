@@ -228,11 +228,35 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           captureCallEngineeringEvent('connecting', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, connectionState: 'connecting' });
         } else if (state === 'connected') {
           callConnectedAt.current = Date.now();
-          captureCallEngineeringEvent('connected', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, connectionState: 'connected' });
+          void (async () => {
+            let iceRoute: 'host' | 'srflx' | 'relay' | 'unknown' = 'unknown';
+            try {
+              const stats = await peer.getStats();
+              let localCandidateId: string | undefined;
+              stats.forEach(report => {
+                if (report.type === 'candidate-pair' && (report as any).state === 'succeeded' && ((report as any).selected || (report as any).nominated)) {
+                  localCandidateId = (report as any).localCandidateId;
+                }
+              });
+              if (localCandidateId) {
+                const localCandidate = stats.get(localCandidateId) as any;
+                if (['host', 'srflx', 'relay'].includes(localCandidate?.candidateType)) iceRoute = localCandidate.candidateType;
+              }
+            } catch {
+              // Candidate diagnostics are optional; never interrupt a call.
+            }
+            captureCallEngineeringEvent('connected', 'webrtc', callTypeForTelemetry.current, {
+              role: callRoleForTelemetry.current,
+              connectionState: 'connected',
+              durationBucket: callDurationBucket(Date.now() - (callStartedAt.current || Date.now())),
+              iceRoute,
+            });
+          })();
         } else if (state === 'disconnected') {
           captureCallEngineeringEvent('disconnected', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, connectionState: 'disconnected' });
         } else if (state === 'failed') {
           captureCallEngineeringEvent('failed', 'webrtc', callTypeForTelemetry.current, { role: callRoleForTelemetry.current, reason: 'ice_failed', connectionState: 'failed' });
+          terminalEventSent.current = true;
         }
       }
       if (state === 'connected') {
@@ -249,6 +273,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
         connectionRecoveryTimer.current = setTimeout(() => {
           if (peerRef.current === peer && peer.connectionState !== 'connected') {
+            terminalEventSent.current = true;
             void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно', 'failed', 'connection_lost'));
           }
         }, 10000);
@@ -267,7 +292,11 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       for (const signal of response.signals || []) {
         lastSignalId.current = Math.max(lastSignalId.current, Number(signal.id));
         if (signal.signal_type === 'end' || signal.signal_type === 'reject') {
-          finish(signal.signal_type === 'reject' ? 'Звонок отклонён' : 'Звонок завершён');
+          finish(
+            signal.signal_type === 'reject' ? 'Звонок отклонён' : 'Звонок завершён',
+            signal.signal_type === 'reject' ? 'rejected' : 'ended',
+            'remote_action',
+          );
           return;
         }
         if (!signal.encrypted_payload) continue;
