@@ -9,6 +9,7 @@ use App\Models\MessengerPushDevice;
 use App\Models\User;
 use App\Models\UserPushDevice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Services\FirebaseMessagingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -232,7 +233,7 @@ class MessengerCallPushNotificationsTest extends TestCase
         ]);
 
         $messaging = $this->mock(FirebaseMessagingService::class);
-        $messaging->shouldReceive('isConfigured')->once()->andReturn(true);
+        $messaging->shouldReceive('isConfigured')->twice()->andReturn(true);
         $messaging->shouldReceive('sendDataOnly')->once()->with('mobile-token-' . $activeUuid, [
             'event' => 'call.incoming',
             'call_id' => (string) $callId,
