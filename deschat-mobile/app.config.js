@@ -5,6 +5,6 @@ module.exports = ({ config }) => ({
   extra: {
     ...config.extra,
     posthogProjectToken: process.env.POSTHOG_PROJECT_TOKEN || config.extra?.posthogProjectToken,
-    posthogHost: process.env.POSTHOG_HOST,
+    posthogHost: process.env.POSTHOG_HOST || 'https://eu.i.posthog.com',
   },
 });
