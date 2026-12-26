@@ -19,18 +19,18 @@ type LoginResponse = {
 
 const SAFE_API_AREAS = new Set([
   'auth', 'conversations', 'messages', 'chats', 'contacts', 'devices',
-  'users', 'push', 'stories', 'meetings', 'notifications', 'files',
+  'users', 'push', 'stories', 'meetings', 'notifications', 'files', 'calls',
   'uploads', 'realtime', 'polls', 'chat-folders', 'scheduled-messages',
 ]);
 
 const SAFE_API_OPERATIONS = new Set([
-  'login', 'logout', 'register', 'mobile', 'complete', 'sync', 'key',
+  'login', 'logout', 'register', 'mobile', 'complete', 'sync', 'key', 'conversations',
   'messages', 'contacts', 'read', 'requests', 'accept', 'decline',
   'seed', 'challenge', 'enroll', 'migrate', 'recovery-backup',
   'favorite', 'folder', 'rotate', 'rotation-context', 'stories',
   'view', 'reactions', 'media', 'polls', 'results', 'vote', 'close',
-  'upload', 'download', 'meetings', 'moderation', 'reports', 'topics',
-  'realtime', 'config', 'devices', 'push', 'saved', 'search',
+  'upload', 'download', 'meetings', 'moderation', 'reports', 'topics', 'attachments', 'transcribe',
+  'realtime', 'config', 'devices', 'push', 'saved', 'search', 'active', 'signals', 'ice-servers', 'poll-results', 'poll-votes', 'poll-close',
 ]);
 
 function apiDurationBucket(durationMs: number): string {
