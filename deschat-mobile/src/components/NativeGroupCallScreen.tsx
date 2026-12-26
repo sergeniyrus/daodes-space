@@ -57,6 +57,7 @@ export function NativeGroupCallScreen({
     let keyProvider: InstanceType<typeof RNKeyProvider> | null = null;
     let audioSessionStarted = false;
     let disposed = false;
+    let connectionStage: 'permissions' | 'audio' | 'encryption' | 'connect' | 'microphone' = 'permissions';
     const callStartedAt = Date.now();
     let callConnectedAt = 0;
     let callTerminalSent = false;
@@ -108,6 +109,7 @@ export function NativeGroupCallScreen({
           }
         }
 
+        connectionStage = 'audio';
         await AudioSession.startAudioSession();
         audioSessionStarted = true;
         if (!active) {
@@ -115,6 +117,7 @@ export function NativeGroupCallScreen({
           return;
         }
 
+        connectionStage = 'encryption';
         const provider = new RNKeyProvider({
           sharedKey: true,
           ratchetSalt: 'LKFrameEncryptionKey',
@@ -142,6 +145,7 @@ export function NativeGroupCallScreen({
           return;
         }
 
+        connectionStage = 'connect';
         roomToConnect.on(RoomEvent.Disconnected, disconnected);
         roomToConnect.on(RoomEvent.Reconnecting, () => {
           if (active) captureCallEngineeringEvent('reconnecting', 'livekit', 'group', { role: 'participant', connectionState: 'reconnecting' });
@@ -158,6 +162,7 @@ export function NativeGroupCallScreen({
           return;
         }
 
+        connectionStage = 'microphone';
         await roomToConnect.localParticipant.setMicrophoneEnabled(true);
         if (!active) {
           await dispose();
@@ -169,7 +174,10 @@ export function NativeGroupCallScreen({
           callTerminalSent = true;
           captureCallEngineeringEvent('failed', 'livekit', 'group', {
             role: 'participant',
-            reason: 'encryption_setup_failed',
+            reason: connectionStage === 'permissions' ? 'permission_denied'
+              : connectionStage === 'connect' ? 'server_error'
+                : connectionStage === 'microphone' || connectionStage === 'audio' ? 'media_device_error'
+                  : 'encryption_setup_failed',
             connectionState: 'failed',
             durationBucket: callDurationBucket(Date.now() - callStartedAt),
           });
