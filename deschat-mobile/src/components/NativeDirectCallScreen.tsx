@@ -108,6 +108,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   }, [chatKey]);
 
   const closeMedia = useCallback(() => {
+    setRinging(false);
     const peer = peerRef.current;
     if (peer) {
       peer.onicecandidate = null;
