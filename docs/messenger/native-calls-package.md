@@ -25,9 +25,11 @@ The current DES DevKit v0.1 references in team issue #52 describe laboratory pro
 ## Changed paths
 
 - `app/Jobs/SendMessengerCallPush.php`
+- `app/Services/FirebaseMessagingService.php`
 - `app/Http/Controllers/ChatCallController.php`
 - `routes/api.php`
 - `deschat-mobile/App.tsx`
+- `deschat-mobile/app.json`
 - `deschat-mobile/src/api.ts`
 - `deschat-mobile/src/call-signaling.ts`
 - `deschat-mobile/src/push.ts`
@@ -38,12 +40,21 @@ The current DES DevKit v0.1 references in team issue #52 describe laboratory pro
 - `deschat-mobile/tests/call-signaling.test.ts`
 - `tests/Feature/MessengerCallsTest.php`
 - `tests/Feature/MessengerCallPushNotificationsTest.php`
+- `tests/Unit/FirebaseMessagingServiceTest.php`
 - `.github/workflows/deschat-mobile-quality.yml`
 - `.github/workflows/messenger-quality.yml`
 - `AGENTS.md`
 - `docs/messenger/call-notifications.md`
 - `docs/messenger/group-calls.md`
 - `docs/messenger/native-calls-verification.md`
+- `docs/messenger/native-calls-package.md`
+
+## Portability index
+
+- Android native calls: scoped implementation is in this package; runtime and physical acceptance remain NOT_RUN.
+- Web: existing personal WebRTC and group LiveKit clients are the interoperability reference; only the shared-key contract was inspected, not changed.
+- iOS: INDEXED/HOLD — shared wire/E2EE contract can be reused, but PushKit/CallKit, iOS audio routing, permissions, and physical acceptance are not in this Android package.
+- Windows/macOS/Linux: HOLD — no target runtime or native call adapter is in scope. Do not treat web or Node tests as desktop acceptance.
 
 ## Acceptance gates
 
@@ -58,8 +69,10 @@ The current DES DevKit v0.1 references in team issue #52 describe laboratory pro
 
 ## Current status
 
-- Code and tests: in progress on the pinned independent branch.
-- CI: not run yet.
-- Production deploy: not requested and not performed.
-- Local A-PRO Release APK: intentionally not started until source/CI gates pass.
-- Physical two-device call acceptance: NOT_RUN until the local Release APK is built and installed.
+- Source edits and tests are committed to the independent branch; no merge or production deployment.
+- Automated test files are authored but NOT_RUN in this environment.
+- CI is NOT_RUN: the current team workflow prohibits paid CI without separate owner authorization.
+- Git copy exists; independent source-only archive in Library is NOT_CONFIRMED. Per Workflow v1.3 this is HOLD and blocks dependent local build/physical testing.
+- Local A-PRO Release APK 1.0.22: NOT_STARTED; only after independent archive verification and local test gates.
+- Physical two-device call acceptance: NOT_RUN.
+- Do not interpret source review or authored tests as PASS.
