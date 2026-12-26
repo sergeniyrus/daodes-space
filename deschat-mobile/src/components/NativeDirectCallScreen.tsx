@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import nacl from 'tweetnacl';
+import { AudioSession } from '@livekit/react-native';
 import {
   RTCPeerConnection,
   RTCIceCandidate,
@@ -27,7 +27,7 @@ import {
   startChatCall,
   type ChatCall,
 } from '../api';
-import { decodeBase64, encodeBase64 } from '../crypto';
+import { decryptCallSignal, encryptCallSignal } from '../call-signaling';
 
 type Props = {
   token: string;
@@ -72,9 +72,11 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const localRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenSenderRef = useRef<any>(null);
+  const audioSessionStarted = useRef(false);
   const cameraTrackRef = useRef<any>(null);
   const lastSignalId = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectionRecoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLocalCandidates = useRef<SignalPayload[]>([]);
   const pendingRemoteCandidates = useRef<SignalPayload[]>([]);
   const processingSignals = useRef(false);
@@ -84,18 +86,11 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
-    const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-    const bytes = new TextEncoder().encode(JSON.stringify(value));
-    const encrypted = nacl.secretbox(bytes, nonce, chatKey);
-    if (!encrypted) throw new Error('Не удалось зашифровать сигнал звонка.');
-    return JSON.stringify({ nonce: encodeBase64(nonce), ciphertext: encodeBase64(encrypted) });
+    return encryptCallSignal(value, chatKey);
   }, [chatKey]);
 
   const decodeSignal = useCallback((value: string): SignalPayload => {
-    const packet = JSON.parse(value) as { nonce: string; ciphertext: string };
-    const plaintext = nacl.secretbox.open(decodeBase64(packet.ciphertext), decodeBase64(packet.nonce), chatKey);
-    if (!plaintext) throw new Error('Не удалось проверить зашифрованный сигнал звонка.');
-    return JSON.parse(new TextDecoder().decode(plaintext)) as SignalPayload;
+    return decryptCallSignal(value, chatKey) as SignalPayload;
   }, [chatKey]);
 
   const closeMedia = useCallback(() => {
@@ -123,6 +118,12 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     }
     setLocalStream(null);
     setRemoteStream(null);
+    if (audioSessionStarted.current) {
+      audioSessionStarted.current = false;
+      void AudioSession.stopAudioSession().catch(() => undefined);
+    }
+    if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+    connectionRecoveryTimer.current = null;
     pendingLocalCandidates.current = [];
     pendingRemoteCandidates.current = [];
     answering.current = false;
@@ -158,6 +159,9 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       if (denied) throw new Error('Разрешите доступ к микрофону' + (withVideo ? ' и камере.' : '.'));
     }
 
+    await AudioSession.startAudioSession();
+    audioSessionStarted.current = true;
+
     const stream = await mediaDevices.getUserMedia({
       audio: true,
       video: withVideo ? { facingMode: 'user', width: 1280, height: 720, frameRate: 24 } : false,
@@ -192,14 +196,29 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       else void sendSignal('ice', candidate as SignalPayload).catch(error => setStatus(error instanceof Error ? error.message : 'Ошибка ICE.'));
     };
     peer.onconnectionstatechange = () => {
+      if (peerRef.current !== peer || !callRef.current) return;
       const state = peer.connectionState;
-      if (state === 'connected') setStatus('Защищённое соединение установлено');
-      else if (state === 'connecting') setStatus('Устанавливаем соединение…');
-      else if (state === 'failed') setStatus('Не удалось установить соединение. Проверьте сеть и TURN/STUN.');
-      else if (state === 'disconnected') setStatus('Связь прервана. Пытаемся восстановить…');
+      if (state === 'connected') {
+        if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+        connectionRecoveryTimer.current = null;
+        setStatus('Защищённое соединение установлено');
+      } else if (state === 'connecting') {
+        setStatus('Устанавливаем соединение…');
+      } else if (state === 'failed') {
+        setStatus('Не удалось установить соединение. Проверяем сеть и TURN/STUN…');
+        void sendSignal('end').catch(() => undefined).finally(() => finish('Не удалось установить соединение'));
+      } else if (state === 'disconnected') {
+        setStatus('Связь прервана. Пытаемся восстановить…');
+        if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
+        connectionRecoveryTimer.current = setTimeout(() => {
+          if (peerRef.current === peer && peer.connectionState !== 'connected') {
+            void sendSignal('end').catch(() => undefined).finally(() => finish('Соединение потеряно'));
+          }
+        }, 10000);
+      }
     };
     return peer;
-  }, [chatId, sendSignal, token]);
+  }, [chatId, finish, sendSignal, token]);
 
   const processSignals = useCallback(async () => {
     const active = callRef.current;
@@ -244,7 +263,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           }
         }
       }
-      if (['ended', 'rejected', 'missed'].includes(response.status)) finish('Звонок завершён');
+      if (['ended', 'rejected', 'missed', 'cancelled'].includes(response.status)) finish('Звонок завершён');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Ошибка обработки сигнала звонка.');
     } finally {
@@ -268,13 +287,19 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       setStatus('Вызываем собеседника…');
       await flushLocalCandidates();
     } catch (error) {
+      if (callRef.current) {
+        await sendSignal('end').catch(() => undefined);
+        callRef.current = null;
+        setCall(null);
+        lastSignalId.current = 0;
+      }
       closeMedia();
       setStatus(error instanceof Error ? error.message : 'Не удалось начать звонок.');
       Alert.alert('DESChat', error instanceof Error ? error.message : 'Не удалось начать звонок.');
     } finally {
       setWorking(false);
     }
-  }, [chatId, closeMedia, createPeer, encodeSignal, flushLocalCandidates, token, working]);
+  }, [chatId, closeMedia, createPeer, encodeSignal, flushLocalCandidates, sendSignal, token, working]);
 
   const accept = useCallback(async () => {
     const active = callRef.current;
@@ -305,16 +330,22 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       try {
         const response = await getActiveChatCall(token, chatId);
         if (response.call && !callRef.current) {
-          callRef.current = response.call;
-          setCall(response.call);
-          if (!response.call.is_caller) {
+          if (!response.call.is_caller && response.call.status === 'ringing') {
+            callRef.current = response.call;
+            setCall(response.call);
             setVideoCall(response.call.call_type === 'video');
             setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
           }
         }
-        if (callRef.current && peerRef.current) await processSignals();
-        else if (!response.call && callRef.current && !peerRef.current) finish('Звонок не состоялся');
-        else if (!response.call && callRef.current && peerRef.current) await processSignals();
+        if (callRef.current && !callRef.current.is_caller && !peerRef.current && response.call?.status === 'accepted') {
+          finish('Звонок принят на другом устройстве');
+        } else if (callRef.current && peerRef.current) {
+          await processSignals();
+        } else if (!response.call && callRef.current && !peerRef.current) {
+          finish('Звонок не состоялся');
+        } else if (!response.call && callRef.current && peerRef.current) {
+          await processSignals();
+        }
       } catch {
         // Retry on the next polling tick; transient network errors must not terminate the call.
       }
@@ -324,7 +355,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     return () => {
       active = false;
       if (pollTimer.current) clearTimeout(pollTimer.current);
-      if (callRef.current) void sendChatCallSignal(token, callRef.current.id, 'end').catch(() => undefined);
+      const activeCall = callRef.current;
+      if (activeCall && (activeCall.is_caller || peerRef.current)) {
+        void sendChatCallSignal(token, activeCall.id, 'end').catch(() => undefined);
+      }
       closeMedia();
       callRef.current = null;
     };

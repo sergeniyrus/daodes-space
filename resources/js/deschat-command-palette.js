@@ -1,3 +1,6 @@
+import './chat/calls-history.js';
+import './chat/incoming-call-monitor.js';
+
 /**
  * DESChat command palette: fast, keyboard-first navigation across existing routes.
  * It only uses links already rendered by the Messenger shell; no API or data access.

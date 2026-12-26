@@ -1,6 +1,7 @@
 @php
     $deschatNavigation = [
         ['label' => 'Чаты', 'route' => 'chats.index', 'icon' => '◫'],
+        ['label' => 'Звонки', 'route' => 'calls.index', 'icon' => '☎'],
         ['label' => 'Контакты', 'route' => 'contacts.index', 'icon' => '♙'],
         ['label' => 'Истории', 'route' => 'stories.index', 'icon' => '◉'],
         ['label' => 'Уведомления', 'route' => 'chats.notifications', 'icon' => '♢'],

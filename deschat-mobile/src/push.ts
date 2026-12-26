@@ -4,12 +4,15 @@ import { Platform } from 'react-native';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
+const CALL_CHANNEL = 'calls';
 
 type MessengerPushData = {
   event?: string;
   chat_id?: string;
   message_id?: string;
   sender_id?: string;
+  call_id?: string;
+  call_type?: 'audio' | 'video';
 };
 
 Notifications.setNotificationHandler({
@@ -48,7 +51,29 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
     if (error || !data || typeof data !== 'object') return;
 
     const payload = readMessengerPushData(data);
-    if (!payload || payload.event !== 'message.created' || !payload.chat_id || !payload.message_id) return;
+    if (!payload || !payload.chat_id) return;
+
+    if (payload.event === 'call.incoming' && payload.call_id && (payload.call_type === 'audio' || payload.call_type === 'video')) {
+      const video = payload.call_type === 'video';
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: video ? 'Входящий видеозвонок' : 'Входящий аудиозвонок',
+          body: 'Вам звонят в DAODES DESChat',
+          data: {
+            event: payload.event,
+            chat_id: payload.chat_id,
+            call_id: payload.call_id,
+            call_type: payload.call_type,
+          },
+          sound: 'default',
+          priority: Notifications.AndroidNotificationPriority.MAX,
+        },
+        trigger: { channelId: CALL_CHANNEL },
+      });
+      return;
+    }
+
+    if (payload.event !== 'message.created' || !payload.message_id) return;
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -79,6 +104,13 @@ export async function getMessengerDevicePushToken(): Promise<string | null> {
     name: 'Сообщения',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 180, 120, 180],
+    sound: 'default',
+  });
+
+  await Notifications.setNotificationChannelAsync(CALL_CHANNEL, {
+    name: 'Звонки',
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 100, 250],
     sound: 'default',
   });
 

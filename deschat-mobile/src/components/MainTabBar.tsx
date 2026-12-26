@@ -1,11 +1,12 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-type MainTab = 'chats' | 'contacts' | 'stories' | 'settings';
+type MainTab = 'chats' | 'calls' | 'contacts' | 'stories' | 'settings';
 type MainTabStyles = Record<string, any>;
 
 const TABS: Array<{ screen: MainTab; label: string; glyph: string }> = [
   { screen: 'chats', label: 'Чаты', glyph: '◉' },
+  { screen: 'calls', label: 'Звонки', glyph: '☎' },
   { screen: 'contacts', label: 'Контакты', glyph: '◎' },
   { screen: 'stories', label: 'Истории', glyph: '◌' },
   { screen: 'settings', label: 'Профиль', glyph: '⚙' },

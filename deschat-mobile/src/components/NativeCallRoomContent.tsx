@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { VideoTrack, isTrackReference, useRoomContext, useTracks } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 
@@ -15,19 +15,34 @@ export function NativeCallRoomContent({
   const room = useRoomContext();
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
   const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [screenShareEnabled, setScreenShareEnabled] = useState(false);
 
   const toggleMic = async () => {
     const next = !micEnabled;
-    await room.localParticipant.setMicrophoneEnabled(next);
-    setMicEnabled(next);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(next);
+      setMicEnabled(next);
+    } catch (exception) {
+      Alert.alert('Микрофон', exception instanceof Error ? exception.message : 'Не удалось изменить состояние микрофона.');
+    }
   };
 
   const toggleCamera = async () => {
     const next = !cameraEnabled;
-    await room.localParticipant.setCameraEnabled(next);
-    setCameraEnabled(next);
+    try {
+      if (next && Platform.OS === 'android') {
+        const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          Alert.alert('Камера', 'Разрешите доступ к камере в настройках DESChat, чтобы включить видео.');
+          return;
+        }
+      }
+      await room.localParticipant.setCameraEnabled(next);
+      setCameraEnabled(next);
+    } catch (exception) {
+      Alert.alert('Камера', exception instanceof Error ? exception.message : 'Не удалось изменить состояние камеры.');
+    }
   };
 
   const toggleScreenShare = async () => {
@@ -42,8 +57,11 @@ export function NativeCallRoomContent({
   };
 
   const leave = async () => {
-    await room.disconnect();
-    onLeave();
+    try {
+      await room.disconnect();
+    } finally {
+      onLeave();
+    }
   };
 
   return (

@@ -217,3 +217,14 @@
 
 Эта проверка обязательна для debug и release сборок, включая DESChat и DAODES Employee.
 
+
+
+## DESChat Android production APK — Metro запрещён
+
+- Для production и пользовательской установки собирай только Release APK: `cd deschat-mobile/android && ./gradlew :app:assembleRelease --no-daemon`. Не выдавай Debug APK за готовый продукт.
+- Release APK обязан содержать встроенный `assets/index.android.bundle`. Приложение должно запускаться и работать без Metro, dev server, LAN URL или открытой рабочей станции разработчика.
+- В Release APK не должны попадать Expo Dev Launcher, Dev Menu и expo-dev-client. Проверяй содержимое APK до установки.
+- CI APK с Firebase placeholder-конфигурацией предназначен только для проверки сборки и никогда не устанавливается/не распространяется. Пользовательский APK собирается локально на A-PRO с настоящим `google-services.json`, который не выводится в терминал, логи или коммиты.
+- Перед установкой сверяй applicationId, versionCode/versionName, встроенный JS bundle, V2 подпись и отпечаток прежнего сертификата; сохраняй пользовательские данные через `adb install -r`.
+- Проверяй запуск Release APK без Metro и отсутствие ошибок `No bundle URL`, `Unable to load script` и фатальных исключений.
+- Для A-PRO всегда явно задавай `ANDROID_HOME="$HOME/Android/Sdk"`, `ANDROID_SDK_ROOT="$ANDROID_HOME"`, PATH с platform-tools/cmdline-tools и после Expo prebuild создавай абсолютный `android/local.properties` с `sdk.dir`.
