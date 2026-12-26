@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Http\Middleware\ThrottleRequestsByRoute;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class MobileApiAuthTest extends TestCase
     {
         parent::setUp();
 
-        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsByRoute::class]);
 
         RateLimiter::shouldReceive('tooManyAttempts')->andReturnFalse();
         RateLimiter::shouldReceive('hit');

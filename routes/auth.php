@@ -33,33 +33,33 @@ Route::middleware('guest')->group(function () {
                 ->name('password.request');
 
     Route::post('forgot-password/challenge', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'challenge'])
-                ->middleware('throttle:5,1')
+                ->middleware('throttle.route:5,1')
                 ->name('partner.password.submit');
 
     Route::post('forgot-password/verify', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'verify'])
-                ->middleware('throttle:5,1')
+                ->middleware('throttle.route:5,1')
                 ->name('partner.password.verify');
 
     Route::get('reset-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'showResetForm'])
                 ->name('partner.password.reset');
 
     Route::post('reset-password', [\App\Http\Controllers\SeedPasswordRecoveryController::class, 'updatePassword'])
-                ->middleware('throttle:5,1')
+                ->middleware('throttle.route:5,1')
                 ->name('partner.password.update');
 });
 
 Route::post('login/qr', [QrLoginController::class, 'create'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle.route:10,1')
     ->name('login.qr.create');
 
 Route::get('login/qr/{challenge}/status', [QrLoginController::class, 'status'])
     ->whereUuid('challenge')
-    ->middleware('throttle:60,1')
+    ->middleware('throttle.route:60,1')
     ->name('login.qr.status');
 
 Route::post('login/qr/{challenge}/complete', [QrLoginController::class, 'complete'])
     ->whereUuid('challenge')
-    ->middleware('throttle:10,1')
+    ->middleware('throttle.route:10,1')
     ->name('login.qr.complete');
 
 Route::middleware('auth')->group(function () {
@@ -69,7 +69,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('login/qr/{challenge}/approve', [QrLoginController::class, 'approve'])
         ->whereUuid('challenge')
-        ->middleware('throttle:10,1')
+        ->middleware('throttle.route:10,1')
         ->name('login.qr.approve');
 
     // Route::get('verify-email', EmailVerificationPromptController::class)

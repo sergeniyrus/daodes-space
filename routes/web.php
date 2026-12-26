@@ -247,41 +247,41 @@ Route::middleware('auth')->group(function () {
 
     // Одноразовый challenge для доказательства владения приватным ключом.
     Route::post('/setup-keys/challenge', [SeedSetupController::class, 'challenge'])
-        ->middleware('throttle:10,1')->name('setup-keys.challenge');
+        ->middleware('throttle.route:10,1')->name('setup-keys.challenge');
 
     // Проверка seed-фразы через расшифрованный клиентом challenge.
     Route::post(
         '/setup-keys/verify',
         [SeedSetupController::class, 'verifySeedPhrase']
-    )->middleware('throttle:10,1')->name('setup-keys.verify');
+    )->middleware('throttle.route:10,1')->name('setup-keys.verify');
 
     // Зашифрованные ключи и реестр устройств Messenger.
     Route::get('/messenger/devices', [ChatDeviceController::class, 'index'])
-        ->middleware('throttle:30,1')->name('messenger.devices.index');
+        ->middleware('throttle.route:30,1')->name('messenger.devices.index');
     Route::get('/messenger/devices/manage', [ChatDeviceController::class, 'manage'])
-        ->middleware('throttle:30,1')->name('messenger.devices.manage');
+        ->middleware('throttle.route:30,1')->name('messenger.devices.manage');
     Route::get('/messenger/devices/{deviceUuid}/recovery-backup', [ChatDeviceController::class, 'recoveryBackup'])
-        ->whereUuid('deviceUuid')->middleware('throttle:5,1')->name('messenger.devices.recovery-backup');
+        ->whereUuid('deviceUuid')->middleware('throttle.route:5,1')->name('messenger.devices.recovery-backup');
     Route::get('/messenger/devices/recovery-status', [ChatDeviceController::class, 'recoveryStatus'])
-        ->middleware('throttle:30,1')->name('messenger.devices.recovery-status');
+        ->middleware('throttle.route:30,1')->name('messenger.devices.recovery-status');
     Route::get('/messenger/devices/shareable-chats', [ChatDeviceController::class, 'shareableChats'])
-        ->middleware('throttle:30,1')->name('messenger.devices.shareable-chats');
+        ->middleware('throttle.route:30,1')->name('messenger.devices.shareable-chats');
     Route::post('/messenger/devices/{device}/chat-keys', [ChatDeviceController::class, 'shareKeys'])
-        ->whereNumber('device')->middleware('throttle:30,1')->name('messenger.devices.share-keys');
+        ->whereNumber('device')->middleware('throttle.route:30,1')->name('messenger.devices.share-keys');
     Route::get('/messenger/devices/rotation-pending', [ChatDeviceController::class, 'pendingRotations'])
-        ->middleware('throttle:30,1')->name('messenger.devices.rotation-pending');
+        ->middleware('throttle.route:30,1')->name('messenger.devices.rotation-pending');
     Route::post('/messenger/devices', [ChatDeviceController::class, 'store'])
-        ->middleware('throttle:10,1')->name('messenger.devices.store');
+        ->middleware('throttle.route:10,1')->name('messenger.devices.store');
     Route::delete('/messenger/devices/{device}', [ChatDeviceController::class, 'revoke'])
-        ->whereNumber('device')->middleware('throttle:5,1')->name('messenger.devices.revoke');
+        ->whereNumber('device')->middleware('throttle.route:5,1')->name('messenger.devices.revoke');
 
     Route::get('/chats/{chat}/keys/rotation-context', [ChatKeyEpochController::class, 'rotationContext'])
-        ->whereNumber('chat')->middleware('throttle:30,1')->name('chats.keys.rotation-context');
+        ->whereNumber('chat')->middleware('throttle.route:30,1')->name('chats.keys.rotation-context');
     Route::post('/chats/{chat}/keys/rotate', [ChatKeyEpochController::class, 'rotate'])
-        ->whereNumber('chat')->middleware('throttle:10,1')->name('chats.keys.rotate');
+        ->whereNumber('chat')->middleware('throttle.route:10,1')->name('chats.keys.rotate');
 
     Route::post('/users/device-public-keys', [UserKeyController::class, 'getDevicePublicKeys'])
-        ->middleware('throttle:30,1')->name('users.device-public-keys');
+        ->middleware('throttle.route:30,1')->name('users.device-public-keys');
 });
 
 
@@ -596,54 +596,54 @@ Route::middleware('auth')->group(function () {
 
     // Отложенные зашифрованные сообщения.
     Route::get('/chats/{chat}/scheduled-messages', [ChatScheduledMessageController::class, 'index'])
-        ->middleware('throttle:60,1')->name('chats.scheduledMessages.index');
+        ->middleware('throttle.route:60,1')->name('chats.scheduledMessages.index');
     Route::post('/chats/{chat}/scheduled-messages', [ChatScheduledMessageController::class, 'store'])
-        ->middleware('throttle:20,1')->name('chats.scheduledMessages.store');
+        ->middleware('throttle.route:20,1')->name('chats.scheduledMessages.store');
     Route::patch('/chats/{chat}/scheduled-messages/{scheduledMessage}', [ChatScheduledMessageController::class, 'update'])
-        ->middleware('throttle:30,1')->name('chats.scheduledMessages.update');
+        ->middleware('throttle.route:30,1')->name('chats.scheduledMessages.update');
     Route::delete('/chats/{chat}/scheduled-messages/{scheduledMessage}', [ChatScheduledMessageController::class, 'destroy'])
-        ->middleware('throttle:30,1')->name('chats.scheduledMessages.destroy');
+        ->middleware('throttle.route:30,1')->name('chats.scheduledMessages.destroy');
 
     // Подписка пользователя на push-уведомления о входящих личных звонках.
     Route::post('/chat-call-push/devices/status', [ChatCallPushDeviceController::class, 'status'])
-        ->middleware('throttle:30,1')->name('chat.callPush.devices.status');
+        ->middleware('throttle.route:30,1')->name('chat.callPush.devices.status');
     Route::post('/chat-call-push/devices', [ChatCallPushDeviceController::class, 'store'])
-        ->middleware('throttle:10,1')->name('chat.callPush.devices.store');
+        ->middleware('throttle.route:10,1')->name('chat.callPush.devices.store');
     Route::delete('/chat-call-push/devices', [ChatCallPushDeviceController::class, 'destroy'])
-        ->middleware('throttle:20,1')->name('chat.callPush.devices.destroy');
+        ->middleware('throttle.route:20,1')->name('chat.callPush.devices.destroy');
 
     // Временные TURN credentials выдаются только участникам личного чата.
     Route::get('/chats/{chat}/calls/ice-servers', [ChatCallController::class, 'iceServers'])
-        ->middleware('throttle:20,1')->name('chats.calls.iceServers');
+        ->middleware('throttle.route:20,1')->name('chats.calls.iceServers');
 
     // WebRTC signaling: SDP и ICE передаются только в зашифрованном виде.
     Route::get('/chats/{chat}/calls/active', [ChatCallController::class, 'active'])
-        ->middleware('throttle:60,1')->name('chats.calls.active');
+        ->middleware('throttle.route:60,1')->name('chats.calls.active');
     Route::post('/chats/{chat}/calls', [ChatCallController::class, 'start'])
-        ->middleware('throttle:10,1')->name('chats.calls.start');
+        ->middleware('throttle.route:10,1')->name('chats.calls.start');
     Route::get('/calls/{call}/signals', [ChatCallController::class, 'signals'])
-        ->middleware('throttle:120,1')->name('chats.calls.signals');
+        ->middleware('throttle.route:120,1')->name('chats.calls.signals');
     Route::post('/calls/{call}/signals', [ChatCallController::class, 'signal'])
-        ->middleware('throttle:120,1')->name('chats.calls.signal');
+        ->middleware('throttle.route:120,1')->name('chats.calls.signal');
 
     // Зашифрованные приглашения на встречи и созвоны по расписанию.
     Route::get('/chats/{chat}/meetings', [ChatMeetingController::class, 'index'])
-        ->middleware('throttle:60,1')->name('chats.meetings.index');
+        ->middleware('throttle.route:60,1')->name('chats.meetings.index');
     Route::post('/chats/{chat}/meetings', [ChatMeetingController::class, 'store'])
-        ->middleware('throttle:20,1')->name('chats.meetings.store');
+        ->middleware('throttle.route:20,1')->name('chats.meetings.store');
     Route::post('/meetings/{meeting}/response', [ChatMeetingController::class, 'respond'])
-        ->middleware('throttle:30,1')->name('chats.meetings.response');
+        ->middleware('throttle.route:30,1')->name('chats.meetings.response');
     Route::delete('/meetings/{meeting}', [ChatMeetingController::class, 'destroy'])
-        ->middleware('throttle:30,1')->name('chats.meetings.destroy');
+        ->middleware('throttle.route:30,1')->name('chats.meetings.destroy');
 
     // Короткоживущий токен LiveKit только для принявших приглашение участников групповой встречи.
     Route::post('/meetings/{meeting}/livekit-token', [ChatGroupCallController::class, 'token'])
-        ->middleware('throttle:10,1')->name('chats.meetings.livekit-token');
+        ->middleware('throttle.route:10,1')->name('chats.meetings.livekit-token');
 
     Route::get(
         '/chat/link-preview',
         [ChatLinkPreviewController::class, 'show']
-    )->middleware('throttle:30,1')->name('chats.linkPreview');
+    )->middleware('throttle.route:30,1')->name('chats.linkPreview');
 
     // Список чатов
     Route::get(
@@ -652,11 +652,11 @@ Route::middleware('auth')->group(function () {
     )->name('chats.index');
 
     Route::patch('/chats/{chat}/favorite', [ChatController::class, 'updateFavorite'])
-        ->middleware('throttle:30,1')->name('chats.favorite');
-    Route::post('/chat-folders', [ChatController::class, 'createFolder'])->middleware('throttle:20,1')->name('chats.folders.create');
-    Route::patch('/chat-folders/{folderId}', [ChatController::class, 'renameFolder'])->whereNumber('folderId')->middleware('throttle:20,1')->name('chats.folders.rename');
-    Route::delete('/chat-folders/{folderId}', [ChatController::class, 'deleteFolder'])->whereNumber('folderId')->middleware('throttle:10,1')->name('chats.folders.delete');
-    Route::patch('/chats/{chat}/folder', [ChatController::class, 'updateChatFolder'])->middleware('throttle:30,1')->name('chats.folder');
+        ->middleware('throttle.route:30,1')->name('chats.favorite');
+    Route::post('/chat-folders', [ChatController::class, 'createFolder'])->middleware('throttle.route:20,1')->name('chats.folders.create');
+    Route::patch('/chat-folders/{folderId}', [ChatController::class, 'renameFolder'])->whereNumber('folderId')->middleware('throttle.route:20,1')->name('chats.folders.rename');
+    Route::delete('/chat-folders/{folderId}', [ChatController::class, 'deleteFolder'])->whereNumber('folderId')->middleware('throttle.route:10,1')->name('chats.folders.delete');
+    Route::patch('/chats/{chat}/folder', [ChatController::class, 'updateChatFolder'])->middleware('throttle.route:30,1')->name('chats.folder');
 
 
     // Создание чата
@@ -674,47 +674,47 @@ Route::middleware('auth')->group(function () {
     Route::post(
         '/chats/saved',
         [ChatController::class, 'createSavedMessages']
-    )->middleware('throttle:10,1')->name('chats.saved');
+    )->middleware('throttle.route:10,1')->name('chats.saved');
 
     /*
      * Зашифрованные истории пользователей.
      */
-    Route::get('/stories', [ChatStoriesController::class, 'index'])->middleware('throttle:60,1')->name('stories.index');
-    Route::get('/stories/contacts', [ChatStoriesController::class, 'contacts'])->middleware('throttle:30,1')->name('stories.contacts');
-    Route::post('/stories', [ChatStoriesController::class, 'store'])->middleware('throttle:10,1')->name('stories.store');
-    Route::get('/stories/{story}/key', [ChatStoriesController::class, 'key'])->middleware('throttle:60,1')->name('stories.key');
-    Route::get('/stories/{story}/media', [ChatStoriesController::class, 'media'])->middleware('throttle:30,1')->name('stories.media');
-    Route::post('/stories/{story}/view', [ChatStoriesController::class, 'view'])->middleware('throttle:60,1')->name('stories.view');
-    Route::get('/stories/{story}/views', [ChatStoriesController::class, 'views'])->middleware('throttle:30,1')->name('stories.views');
-    Route::post('/stories/{story}/reactions', [ChatStoriesController::class, 'toggleReaction'])->middleware('throttle:30,1')->name('stories.reactions.toggle');
-    Route::delete('/stories/{story}', [ChatStoriesController::class, 'destroy'])->middleware('throttle:30,1')->name('stories.destroy');
+    Route::get('/stories', [ChatStoriesController::class, 'index'])->middleware('throttle.route:60,1')->name('stories.index');
+    Route::get('/stories/contacts', [ChatStoriesController::class, 'contacts'])->middleware('throttle.route:30,1')->name('stories.contacts');
+    Route::post('/stories', [ChatStoriesController::class, 'store'])->middleware('throttle.route:10,1')->name('stories.store');
+    Route::get('/stories/{story}/key', [ChatStoriesController::class, 'key'])->middleware('throttle.route:60,1')->name('stories.key');
+    Route::get('/stories/{story}/media', [ChatStoriesController::class, 'media'])->middleware('throttle.route:30,1')->name('stories.media');
+    Route::post('/stories/{story}/view', [ChatStoriesController::class, 'view'])->middleware('throttle.route:60,1')->name('stories.view');
+    Route::get('/stories/{story}/views', [ChatStoriesController::class, 'views'])->middleware('throttle.route:30,1')->name('stories.views');
+    Route::post('/stories/{story}/reactions', [ChatStoriesController::class, 'toggleReaction'])->middleware('throttle.route:30,1')->name('stories.reactions.toggle');
+    Route::delete('/stories/{story}', [ChatStoriesController::class, 'destroy'])->middleware('throttle.route:30,1')->name('stories.destroy');
 
 
     // Настройки и фото канала: права редактирует только владелец.
     Route::put('/chats/{chat}/moderation-settings', [ChatChannelSettingsController::class, 'updateModeration'])
-        ->middleware('throttle:20,1')->name('chats.moderation.settings');
+        ->middleware('throttle.route:20,1')->name('chats.moderation.settings');
     Route::get('/chats/{chat}/moderation', [ChatModerationController::class, 'index'])
-        ->middleware('throttle:60,1')->name('chats.moderation.index');
+        ->middleware('throttle.route:60,1')->name('chats.moderation.index');
     Route::post('/chats/{chat}/messages/{message}/reports', [ChatModerationController::class, 'store'])
-        ->middleware('throttle:10,1')->name('chats.moderation.reports.store');
+        ->middleware('throttle.route:10,1')->name('chats.moderation.reports.store');
     Route::patch('/chats/{chat}/moderation/reports/{report}', [ChatModerationController::class, 'update'])
-        ->middleware('throttle:30,1')->name('chats.moderation.reports.update');
+        ->middleware('throttle.route:30,1')->name('chats.moderation.reports.update');
 
     Route::put('/chats/{chat}/channel-settings', [ChatChannelSettingsController::class, 'update'])
-        ->middleware('throttle:20,1')->name('chats.channel.settings');
+        ->middleware('throttle.route:20,1')->name('chats.channel.settings');
     Route::post('/chats/{chat}/channel-photo', [ChatChannelSettingsController::class, 'photo'])
-        ->middleware('throttle:10,1')->name('chats.channel.photo');
+        ->middleware('throttle.route:10,1')->name('chats.channel.photo');
 
     // Истории, публикуемые от имени канала (шифрование сохраняется).
-    Route::get('/chats/{chat}/stories', [ChatChannelStoriesController::class, 'index'])->middleware('throttle:60,1')->name('chats.channel.stories.index');
-    Route::get('/chats/{chat}/stories/contacts', [ChatChannelStoriesController::class, 'contacts'])->middleware('throttle:30,1')->name('chats.channel.stories.contacts');
-    Route::post('/chats/{chat}/stories', [ChatChannelStoriesController::class, 'store'])->middleware('throttle:10,1')->name('chats.channel.stories.store');
-    Route::get('/chats/{chat}/stories/{story}/key', [ChatChannelStoriesController::class, 'key'])->middleware('throttle:60,1')->name('chats.channel.stories.key');
-    Route::get('/chats/{chat}/stories/{story}/media', [ChatChannelStoriesController::class, 'media'])->middleware('throttle:30,1')->name('chats.channel.stories.media');
-    Route::post('/chats/{chat}/stories/{story}/view', [ChatChannelStoriesController::class, 'view'])->middleware('throttle:60,1')->name('chats.channel.stories.view');
-    Route::get('/chats/{chat}/stories/{story}/views', [ChatChannelStoriesController::class, 'views'])->middleware('throttle:30,1')->name('chats.channel.stories.views');
-    Route::post('/chats/{chat}/stories/{story}/reactions', [ChatChannelStoriesController::class, 'toggleReaction'])->middleware('throttle:30,1')->name('chats.channel.stories.reactions.toggle');
-    Route::delete('/chats/{chat}/stories/{story}', [ChatChannelStoriesController::class, 'destroy'])->middleware('throttle:30,1')->name('chats.channel.stories.destroy');
+    Route::get('/chats/{chat}/stories', [ChatChannelStoriesController::class, 'index'])->middleware('throttle.route:60,1')->name('chats.channel.stories.index');
+    Route::get('/chats/{chat}/stories/contacts', [ChatChannelStoriesController::class, 'contacts'])->middleware('throttle.route:30,1')->name('chats.channel.stories.contacts');
+    Route::post('/chats/{chat}/stories', [ChatChannelStoriesController::class, 'store'])->middleware('throttle.route:10,1')->name('chats.channel.stories.store');
+    Route::get('/chats/{chat}/stories/{story}/key', [ChatChannelStoriesController::class, 'key'])->middleware('throttle.route:60,1')->name('chats.channel.stories.key');
+    Route::get('/chats/{chat}/stories/{story}/media', [ChatChannelStoriesController::class, 'media'])->middleware('throttle.route:30,1')->name('chats.channel.stories.media');
+    Route::post('/chats/{chat}/stories/{story}/view', [ChatChannelStoriesController::class, 'view'])->middleware('throttle.route:60,1')->name('chats.channel.stories.view');
+    Route::get('/chats/{chat}/stories/{story}/views', [ChatChannelStoriesController::class, 'views'])->middleware('throttle.route:30,1')->name('chats.channel.stories.views');
+    Route::post('/chats/{chat}/stories/{story}/reactions', [ChatChannelStoriesController::class, 'toggleReaction'])->middleware('throttle.route:30,1')->name('chats.channel.stories.reactions.toggle');
+    Route::delete('/chats/{chat}/stories/{story}', [ChatChannelStoriesController::class, 'destroy'])->middleware('throttle.route:30,1')->name('chats.channel.stories.destroy');
 
 
     // Просмотр чата
@@ -726,7 +726,7 @@ Route::middleware('auth')->group(function () {
 
     // Durable DESChat sync journal (web session + registered device UUID).
     Route::get('/chats/{chat}/sync', [\App\Http\Controllers\Api\Messenger\V1\SyncController::class, 'index'])
-        ->whereNumber('chat')->middleware('throttle:120,1')->name('chats.sync');
+        ->whereNumber('chat')->middleware('throttle.route:120,1')->name('chats.sync');
 
     // Ключ шифрования
     Route::get(
@@ -747,7 +747,7 @@ Route::middleware('auth')->group(function () {
     Route::post(
         '/chats/{chat}/attachments',
         [MessageController::class, 'uploadAttachment']
-    )->middleware('throttle:20,1')->name('messages.attachments.upload');
+    )->middleware('throttle.route:20,1')->name('messages.attachments.upload');
 
     Route::get(
         '/chats/{chat}/messages/{message}/attachments/{attachment}',
@@ -757,7 +757,7 @@ Route::middleware('auth')->group(function () {
     Route::post(
         '/messages/{message}/transcribe',
         [MessageController::class, 'transcribeVoice']
-    )->middleware('throttle:10,1')->name('messages.transcription.create');
+    )->middleware('throttle.route:10,1')->name('messages.transcription.create');
 
     Route::post(
         '/chats/{chat}/messages',
@@ -777,47 +777,47 @@ Route::middleware('auth')->group(function () {
     Route::post(
         '/messages/{message}/reactions',
         [MessageController::class, 'toggleReaction']
-    )->middleware('throttle:60,1')->name('messages.reactions.toggle');
+    )->middleware('throttle.route:60,1')->name('messages.reactions.toggle');
 
     Route::post(
         '/messages/{message}/pin',
         [MessageController::class, 'pin']
-    )->middleware('throttle:30,1')->name('messages.pin');
+    )->middleware('throttle.route:30,1')->name('messages.pin');
 
     Route::delete(
         '/messages/{message}/pin',
         [MessageController::class, 'unpin']
-    )->middleware('throttle:30,1')->name('messages.unpin');
+    )->middleware('throttle.route:30,1')->name('messages.unpin');
 
     Route::get(
         '/chats/{chat}/pinned-messages',
         [MessageController::class, 'pinnedMessages']
-    )->middleware('throttle:60,1')->name('chats.pinnedMessages');
+    )->middleware('throttle.route:60,1')->name('chats.pinnedMessages');
 
     Route::get(
         '/messages/{message}/poll-results',
         [MessageController::class, 'pollResults']
-    )->middleware('throttle:60,1')->name('messages.pollResults');
+    )->middleware('throttle.route:60,1')->name('messages.pollResults');
 
     Route::post(
         '/messages/{message}/poll-votes',
         [MessageController::class, 'votePoll']
-    )->middleware('throttle:30,1')->name('messages.pollVotes');
+    )->middleware('throttle.route:30,1')->name('messages.pollVotes');
 
     Route::post(
         '/messages/{message}/poll-close',
         [MessageController::class, 'closePoll']
-    )->middleware('throttle:30,1')->name('messages.pollClose');
+    )->middleware('throttle.route:30,1')->name('messages.pollClose');
 
     Route::patch(
         '/chats/{chat}/pinned-messages/order',
         [MessageController::class, 'reorderPinnedMessages']
-    )->middleware('throttle:30,1')->name('chats.pinnedMessages.reorder');
+    )->middleware('throttle.route:30,1')->name('chats.pinnedMessages.reorder');
 
     Route::patch(
         '/chats/{chat}/pinned-messages/order',
         [MessageController::class, 'reorderPinnedMessages']
-    )->middleware('throttle:30,1')->name('chats.pinnedMessages.reorder');
+    )->middleware('throttle.route:30,1')->name('chats.pinnedMessages.reorder');
 
     Route::get(
         '/messages/{message}/reply-info',
@@ -832,18 +832,18 @@ Route::middleware('auth')->group(function () {
     Route::post(
         '/chats/{chat}/read',
         [MessageController::class, 'markRead']
-    )->middleware('throttle:120,1')->name('messages.read');
+    )->middleware('throttle.route:120,1')->name('messages.read');
 
     Route::post(
         '/chats/{chat}/read-receipts',
         [MessageController::class, 'readReceipts']
-    )->middleware('throttle:60,1')->name('messages.readReceipts');
+    )->middleware('throttle.route:60,1')->name('messages.readReceipts');
 
 
     Route::post(
         '/chats/{chat}/mute',
         [ChatController::class, 'updateMute']
-    )->middleware('throttle:30,1')->name('chats.mute');
+    )->middleware('throttle.route:30,1')->name('chats.mute');
 
     /*
      * Участники, роли и темы мессенджера
@@ -851,7 +851,7 @@ Route::middleware('auth')->group(function () {
     Route::get(
         '/chats/{chat}/mention-users',
         [ChatController::class, 'mentionUsers']
-    )->middleware('throttle:60,1')->name('chats.mentionUsers');
+    )->middleware('throttle.route:60,1')->name('chats.mentionUsers');
 
     Route::post(
         '/chats/{chat}/participants',
@@ -1217,12 +1217,12 @@ Route::middleware('guest')
         Route::post(
             '/challenge',
             [SeedController::class, 'challenge']
-        )->middleware('throttle:10,1')->name('challenge');
+        )->middleware('throttle.route:10,1')->name('challenge');
 
         Route::post(
             '/save',
             [SeedController::class, 'saveSeed']
-        )->middleware('throttle:10,1')->name('save');
+        )->middleware('throttle.route:10,1')->name('save');
     });
 
 
@@ -1505,7 +1505,7 @@ Route::middleware('auth')
             '/{organization}/staff',
             [OrganizationStaffController::class, 'store']
         )
-            ->middleware(['organization.manager', 'throttle:5,1'])
+            ->middleware(['organization.manager', 'throttle.route:5,1'])
             ->name('staff.store');
 
         Route::patch(
@@ -1526,7 +1526,7 @@ Route::middleware('auth')
             '/{organization}/staff/{employee}/invite',
             [OrganizationStaffController::class, 'resendInvitation']
         )
-            ->middleware(['organization.manager', 'throttle:5,1'])
+            ->middleware(['organization.manager', 'throttle.route:5,1'])
             ->name('staff.invite');
 
         Route::delete(
