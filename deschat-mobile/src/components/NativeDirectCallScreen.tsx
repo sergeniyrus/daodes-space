@@ -312,11 +312,15 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       try {
         const response = await getActiveChatCall(token, chatId);
         if (response.call && !callRef.current) {
-          callRef.current = response.call;
-          setCall(response.call);
-          if (!response.call.is_caller) {
-            setVideoCall(response.call.call_type === 'video');
-            setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
+          if (!response.call.is_caller && response.call.status !== 'ringing') {
+            // Another device of this account already accepted the call; do not ring again here.
+          } else {
+            callRef.current = response.call;
+            setCall(response.call);
+            if (!response.call.is_caller) {
+              setVideoCall(response.call.call_type === 'video');
+              setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
+            }
           }
         }
         if (callRef.current && peerRef.current) await processSignals();
