@@ -86,3 +86,17 @@ Use `service coturn status` and `service coturn restart` for service control; do
 - Disable notifications on one device and verify that it stops receiving call pushes without affecting customer/order push subscriptions.
 - Verify that a call still starts if Firebase is unavailable.
 - Test TURN using devices on separate networks, including a restrictive NAT/mobile network.
+
+
+## Android DESChat incoming calls
+
+Android call push is separate from the browser subscription above and uses the authenticated `messenger_push_devices` registry bound to an active, non-revoked cryptographic device.
+
+- A queued `SendMessengerCallPush` job sends a high-priority FCM data-only event `call.incoming` to the callee's active Android devices.
+- The payload contains only `call_id`, `chat_id`, and `call_type`. It never contains the chat key, SDP, ICE candidates, participant message content, or meeting encryption key.
+- The job rechecks that the call is still ringing and younger than 60 seconds when it runs. Revoked devices and unregistered FCM tokens are skipped/deactivated.
+- The Android background task converts the opaque event into a local incoming audio/video call notification. Tapping it opens the personal chat; the normal encrypted signaling flow retrieves the offer.
+- A foreground authenticated `GET /calls/active` poll every 3.5 seconds discovers incoming calls even if push delivery is unavailable (for example, on Android devices without Google Play services). It opens the corresponding personal chat, where the existing WebRTC call screen handles the encrypted offer.
+- This foreground poll is not a background execution guarantee. On devices without FCM/HMS push support, reliable ringing while the app is backgrounded or force-stopped requires a platform push provider and native call/foreground-service integration; do not claim that behavior until physically verified.
+
+The new endpoint returns only the current user's active call metadata and applies the same membership/block checks as the per-chat call endpoints. It does not expose signaling payloads.
