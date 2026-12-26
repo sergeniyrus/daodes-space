@@ -27,7 +27,7 @@ import {
   startChatCall,
   type ChatCall,
 } from '../api';
-import { decodeBase64, encodeBase64 } from '../crypto';
+import { decryptCallSignal, encryptCallSignal } from '../call-signaling';
 
 type Props = {
   token: string;
