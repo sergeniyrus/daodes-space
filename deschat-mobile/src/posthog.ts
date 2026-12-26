@@ -6,25 +6,29 @@ const host = (Constants.expoConfig?.extra?.posthogHost as string | undefined)?.t
 
 let client: PostHog | null = null;
 
-/** Create the SDK only after the user has explicitly opted in. */
-export function enablePostHog(): PostHog | null {
+/** Construct the SDK only after the user has explicitly opted in. */
+export async function enablePostHog(): Promise<PostHog | null> {
   if (!projectToken || !host) return null;
 
   if (!client) {
     client = new PostHog(projectToken, {
       host,
+      defaultOptIn: false,
       captureAppLifecycleEvents: false,
+      enableSessionReplay: false,
+      disableRemoteFeatureFlags: true,
+      personProfiles: 'never',
     });
   }
 
-  client.opt_in_capturing();
+  await client.optIn();
   return client;
 }
 
 /** Stop capturing immediately and discard the in-memory client reference. */
 export function disablePostHog(): void {
   if (!client) return;
-  client.opt_out_capturing();
+  void client.optOut();
   client = null;
 }
 
