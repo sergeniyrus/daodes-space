@@ -79,6 +79,7 @@ jobs:
           php -l app/Services/MessengerSyncEventWriter.php
           php -l database/migrations/2026_12_25_000002_create_messenger_sync_events_table.php
           php -l app/Jobs/SendMessengerMessagePush.php
+          php -l app/Jobs/SendMessengerCallPush.php
           php -l app/Models/MessengerPushDevice.php
           php -l app/Services/FirebaseMessagingService.php
           php -l database/migrations/2026_12_25_000001_create_messenger_push_devices_table.php
