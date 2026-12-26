@@ -271,6 +271,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [analyticsConsent, setAnalyticsConsent] = useState(false);
   const [analyticsConsentReady, setAnalyticsConsentReady] = useState(false);
   const [analyticsClientReady, setAnalyticsClientReady] = useState(false);
+  const [analyticsUpdating, setAnalyticsUpdating] = useState(false);
   useEffect(() => {
     let active = true;
     void loadAnalyticsConsent().then(enabled => {
@@ -297,6 +298,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return () => { active = false; };
   }, [analyticsConsent, analyticsConsentReady]);
   const handleAnalyticsConsentToggle = async () => {
+    if (analyticsUpdating) return;
+    setAnalyticsUpdating(true);
     const next = !analyticsConsent;
     if (!next) {
       await disablePostHog();
@@ -311,6 +314,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         void enablePostHog().then(() => setAnalyticsClientReady(true));
       }
       Alert.alert('Аналитика', 'Не удалось сохранить настройку согласия. Изменение не применено.');
+    } finally {
+      setAnalyticsUpdating(false);
     }
   };
   const [screen, setScreen] = useState<Screen>('login');
@@ -4118,9 +4123,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <Pressable
               style={[styles.settingsOption, analyticsConsent ? styles.settingsOptionActive : null]}
               onPress={() => { void handleAnalyticsConsentToggle(); }}
-              disabled={!analyticsConsentReady}
+              disabled={!analyticsConsentReady || analyticsUpdating || (analyticsConsent && !analyticsClientReady)}
               accessibilityRole="switch"
-              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady }}
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentReady || analyticsUpdating || (analyticsConsent && !analyticsClientReady) }}
               accessibilityLabel="Разрешить аналитику использования"
             >
               <View style={styles.settingsOptionCopy}>
@@ -4134,7 +4139,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               <Text style={styles.settingsOptionCheck}>{analyticsConsent ? '✓' : '○'}</Text>
             </Pressable>
             <Text style={styles.muted}>
-              Передаются только названия экранов и технические сведения приложения. Используется случайный ID только в памяти текущего запуска; он не связывается с аккаунтом. Тексты сообщений, пароли, ключи, имена и ID аккаунтов не передаются. Запись экранов, автосбор и геоопределение отключены.
+              Передаются только названия экранов и технические сведения приложения. Случайный ID существует только в памяти текущего запуска и не связывается с аккаунтом. Тексты сообщений, пароли, ключи, имена и ID аккаунтов не передаются. Запись экранов, автосбор, геоопределение и профили пользователей отключены.
             </Text>
           </View>
           <View style={styles.settingsSection}>
