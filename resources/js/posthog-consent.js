@@ -31,7 +31,7 @@
     function getSafePagePath(pathname) {
         const firstSegment = String(pathname || '/').split('/').filter(Boolean)[0] || '';
         if (!firstSegment) return '/';
-        return /^\\d+$/.test(firstSegment) ? '/:id' : '/' + firstSegment;
+        return /^\d+$/.test(firstSegment) ? '/:id' : '/' + firstSegment;
     }
 
     function stopAnalytics() {
