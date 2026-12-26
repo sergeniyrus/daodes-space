@@ -189,6 +189,37 @@ class MessengerCallsTest extends TestCase
         ]);
     }
 
+    public function test_stale_accepted_call_is_closed_during_global_call_discovery(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Stale accepted call', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $created = $this->actingAs($caller)
+            ->postJson("/chats/{$chat->id}/calls", [
+                'call_type' => 'audio',
+                'encrypted_offer' => json_encode(['nonce' => 'n', 'ciphertext' => 'c']),
+            ])
+            ->assertCreated();
+
+        DB::table('chat_calls')->where('id', $created->json('call.id'))->update([
+            'status' => 'accepted',
+            'last_activity_at' => now()->subSeconds(26),
+        ]);
+
+        $this->actingAs($callee)
+            ->getJson('/calls/active')
+            ->assertOk()
+            ->assertJsonPath('call', null);
+
+        $this->assertDatabaseHas('chat_calls', [
+            'id' => $created->json('call.id'),
+            'status' => 'ended',
+        ]);
+    }
+
     private function createUser(): User
     {
         $user = new User();
