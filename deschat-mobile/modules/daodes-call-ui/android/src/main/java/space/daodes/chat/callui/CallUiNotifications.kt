@@ -134,7 +134,7 @@ internal object CallUiNotifications {
     } else {
       Notification.Builder(context)
     }.apply {
-      setSmallIcon(context.applicationInfo.icon)
+      setSmallIcon(R.drawable.ic_call_notification)
       setContentTitle(title)
       setContentText("Вам звонят в DAODES DESChat")
       setCategory(Notification.CATEGORY_CALL)
