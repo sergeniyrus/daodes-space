@@ -14,6 +14,7 @@ type MessengerPushData = {
   sender_id?: string;
   call_id?: string;
   call_type?: 'audio' | 'video';
+  caller_name?: string;
 };
 
 Notifications.setNotificationHandler({
@@ -69,6 +70,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
           payload.call_id,
           payload.chat_id,
           payload.call_type,
+          payload.caller_name || 'Контакт DESChat',
         );
         if (shown) return;
       } catch {
