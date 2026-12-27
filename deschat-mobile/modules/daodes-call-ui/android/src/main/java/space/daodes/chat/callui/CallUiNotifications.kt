@@ -26,6 +26,8 @@ internal object CallUiNotifications {
 
   private var ringtonePlayer: MediaPlayer? = null
 
+  fun notificationId(callId: String): Int = callId.hashCode().and(Int.MAX_VALUE).coerceAtLeast(1)
+
   fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -68,14 +70,14 @@ internal object CallUiNotifications {
       }
     } catch (_: Exception) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      manager.notify(callId.hashCode(), buildIncomingCallNotification(context, callId, chatId, callType))
+      manager.notify(notificationId(callId), buildIncomingCallNotification(context, callId, chatId, callType))
       startRingtone(context)
     }
   }
 
   fun buildIncomingCallNotification(context: Context, callId: String, chatId: String, callType: String): Notification {
     ensureChannel(context)
-    val notificationId = callId.hashCode()
+    val notificationId = notificationId(callId)
 
     val activityIntent = Intent(context, IncomingCallActivity::class.java).apply {
       putExtra(EXTRA_CALL_ID, callId)
@@ -147,7 +149,7 @@ internal object CallUiNotifications {
 
   fun dismissIncomingCall(context: Context, callId: String) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    manager.cancel(callId.hashCode())
+    manager.cancel(notificationId(callId))
     context.stopService(Intent(context, CallRingingService::class.java))
   }
 
