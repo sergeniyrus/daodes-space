@@ -16,12 +16,13 @@ class CallRingingService : Service() {
     val callId = intent?.getStringExtra(CallUiNotifications.EXTRA_CALL_ID).orEmpty()
     val chatId = intent?.getStringExtra(CallUiNotifications.EXTRA_CHAT_ID).orEmpty()
     val callType = intent?.getStringExtra(CallUiNotifications.EXTRA_CALL_TYPE) ?: "audio"
+    val callerName = intent?.getStringExtra(CallUiNotifications.EXTRA_CALLER_NAME) ?: "Контакт DESChat"
     if (callId.isBlank() || chatId.isBlank()) {
       stopSelf(startId)
       return START_NOT_STICKY
     }
 
-    val notification = CallUiNotifications.buildIncomingCallNotification(this, callId, chatId, callType)
+    val notification = CallUiNotifications.buildIncomingCallNotification(this, callId, chatId, callType, callerName)
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         startForeground(
@@ -34,7 +35,7 @@ class CallRingingService : Service() {
       }
       CallUiNotifications.startRingtone(this)
     } catch (_: Exception) {
-      CallUiNotifications.showFallbackIncomingCall(this, callId, chatId, callType)
+      CallUiNotifications.showFallbackIncomingCall(this, callId, chatId, callType, callerName)
       stopSelf(startId)
       return START_NOT_STICKY
     }
