@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
@@ -118,8 +119,8 @@ class IncomingCallActivity : Activity() {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER
     }
-    val reject = actionButton("✕", "Отклонить", Color.rgb(190, 54, 68))
-    val answer = actionButton("☎", "Ответить", Color.rgb(34, 157, 105))
+    val reject = actionButton(R.drawable.ic_call_decline, "Отклонить", Color.rgb(190, 54, 68))
+    val answer = actionButton(R.drawable.ic_call_answer, "Ответить", Color.rgb(34, 157, 105))
     actions.addView(reject, LinearLayout.LayoutParams(0, dp(104), 1f))
     actions.addView(answer, LinearLayout.LayoutParams(0, dp(104), 1f))
 
@@ -134,16 +135,17 @@ class IncomingCallActivity : Activity() {
     setContentView(root)
   }
 
-  private fun actionButton(symbol: String, label: String, color: Int): LinearLayout {
+  private fun actionButton(iconRes: Int, label: String, color: Int): LinearLayout {
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
     }
-    val circle = TextView(this).apply {
-      text = symbol
-      textSize = 30f
-      setTextColor(Color.WHITE)
-      gravity = Gravity.CENTER
+    val circle = ImageView(this).apply {
+      setImageResource(iconRes)
+      setColorFilter(Color.WHITE)
+      contentDescription = label
+      scaleType = ImageView.ScaleType.CENTER_INSIDE
+      setPadding(dp(20), dp(20), dp(20), dp(20))
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(color)

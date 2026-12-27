@@ -370,7 +370,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   });
   const [meetingDuration, setMeetingDuration] = useState('60');
-  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array } | null>(null);
+  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array; chatName: string } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
@@ -1645,6 +1645,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         serverUrl: access.server_url,
         token: access.token,
         chatKey: key.slice(),
+        chatName: selectedConversation.name || 'Групповой чат',
       });
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось начать защищённый звонок.');
@@ -1667,6 +1668,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         serverUrl: access.server_url,
         token: access.token,
         chatKey: key.slice(),
+        chatName: selectedConversation.name || 'Групповой чат',
       });
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключиться к встрече.');
@@ -3650,6 +3652,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   if (activeCall) {
     return (
       <NativeGroupCallScreen
+        chatName={activeCall.chatName}
         serverUrl={activeCall.serverUrl}
         token={activeCall.token}
         chatKey={activeCall.chatKey}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Svg, { Path } from 'react-native-svg';
 import { useAudioPlayer } from 'expo-audio';
 import {
   ActivityIndicator,
@@ -44,6 +45,33 @@ type Props = {
 
 type SignalPayload = Record<string, unknown>;
 
+type CallIconName = 'phone' | 'phone-off' | 'mic' | 'mic-off' | 'speaker' | 'phone-device' | 'camera' | 'camera-off' | 'flip-camera' | 'screen-share' | 'hangup';
+
+const CALL_ICON_PATHS: Record<CallIconName, string[]> = {
+  phone: ['M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.56 3.58.11.35.03.74-.25 1.01l-2.19 2.2z'],
+  'phone-off': ['M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.56 3.58.11.35.03.74-.25 1.01l-2.19 2.2z', 'M4 4l16 16'],
+  mic: ['M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3z', 'M19 10v1a7 7 0 01-14 0v-1', 'M12 18v4', 'M8 22h8'],
+  'mic-off': ['M9 9v2a3 3 0 005.12 2.12', 'M15 9V5a3 3 0 00-5.83-1', 'M19 10v1a7 7 0 01-11.95 5.05', 'M12 18v4', 'M8 22h8', 'M3 3l18 18'],
+  speaker: ['M3 9v6h4l5 4V5L7 9H3z', 'M16 9a5 5 0 010 6', 'M18.5 5.5a9 9 0 010 13'],
+  'phone-device': ['M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2z', 'M10 18h4'],
+  camera: ['M3 7h3l2-2h8l2 2h3v12H3z', 'M12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'],
+  'camera-off': ['M3 7h3l2-2h8l2 2h3v12H3z', 'M12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z', 'M3 3l18 18'],
+  'flip-camera': ['M4 7h3l2-2h6l2 2h3v10h-3l-2 2H9l-2-2H4z', 'M7 3L4 6l3 3', 'M17 21l3-3-3-3'],
+  'screen-share': ['M3 4h18v13H3z', 'M12 21v-9', 'M8.5 15.5L12 12l3.5 3.5'],
+  hangup: ['M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.56 3.58.11.35.03.74-.25 1.01l-2.19 2.2z', 'M4 4l16 16'],
+};
+
+function CallIcon({ name, size = 24, color = '#ffffff' }: { name: CallIconName; size?: number; color?: string }) {
+  const filled = name === 'phone';
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {CALL_ICON_PATHS[name].map((path, index) => (
+        <Path key={index} d={path} fill={filled && index === 0 ? color : 'none'} stroke={filled && index === 0 ? 'none' : color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </Svg>
+  );
+}
+
 const styles = {
   overlay: { flex: 1, backgroundColor: '#080d18' },
   panel: { flex: 1, backgroundColor: '#080d18', paddingHorizontal: 22, paddingTop: 22, paddingBottom: 18, justifyContent: 'space-between' as const },
@@ -66,6 +94,8 @@ const styles = {
   controlButton: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#263247', alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: '#3b4b63' },
   controlButtonActive: { backgroundColor: '#315b91', borderColor: '#5e8ecb' },
   controlIcon: { color: '#ffffff', fontSize: 22, fontWeight: '600' as const },
+  callActionContent: { alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 },
+  callActionText: { color: '#ffffff', fontWeight: '700' as const, fontSize: 14 },
   controlLabel: { color: '#b8c5d9', fontSize: 10, textAlign: 'center' as const },
   endButton: { alignSelf: 'center' as const, width: 64, height: 64, borderRadius: 32, backgroundColor: '#c43d4d', alignItems: 'center' as const, justifyContent: 'center' as const },
   endButtonText: { color: '#ffffff', fontSize: 27, fontWeight: '700' as const },
@@ -614,10 +644,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
           ) : incoming && !peerRef.current ? (
             <View style={styles.row}>
               <Pressable style={[styles.dangerButton, { flexGrow: 1 }]} onPress={() => { void end(true); }} disabled={working}>
-                <Text style={styles.buttonText}>Отклонить</Text>
+                <View style={styles.callActionContent}><CallIcon name="phone-off" size={28} /><Text style={styles.callActionText}>Отклонить</Text></View>
               </Pressable>
               <Pressable style={[styles.button, { flexGrow: 1, backgroundColor: '#229d69' }]} onPress={() => { void accept(); }} disabled={working}>
-                <Text style={styles.buttonText}>Ответить</Text>
+                <View style={styles.callActionContent}><CallIcon name="phone" size={28} /><Text style={styles.callActionText}>Ответить</Text></View>
               </Pressable>
             </View>
           ) : (
@@ -625,20 +655,20 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
               <View style={styles.controlRow}>
                 <View style={styles.controlItem}>
                   <Pressable style={[styles.controlButton, !microphoneEnabled ? styles.controlButtonActive : null]} onPress={toggleMicrophone}>
-                    <Text style={styles.controlIcon}>{microphoneEnabled ? '♩' : '×'}</Text>
+                    <CallIcon name={microphoneEnabled ? 'mic' : 'mic-off'} />
                   </Pressable>
                   <Text style={styles.controlLabel}>{microphoneEnabled ? 'Микрофон' : 'Без звука'}</Text>
                 </View>
                 <View style={styles.controlItem}>
                   <Pressable style={[styles.controlButton, audioOutput === 'speaker' ? styles.controlButtonActive : null]} onPress={() => { void cycleAudioOutput(); }}>
-                    <Text style={styles.controlIcon}>{audioOutput === 'speaker' ? '◖' : '◉'}</Text>
+                    <CallIcon name={audioOutput === 'speaker' ? 'speaker' : 'phone-device'} />
                   </Pressable>
                   <Text style={styles.controlLabel}>{routeLabel}</Text>
                 </View>
                 {videoCall ? (
                   <View style={styles.controlItem}>
                     <Pressable style={[styles.controlButton, !cameraEnabled ? styles.controlButtonActive : null]} onPress={toggleCamera}>
-                      <Text style={styles.controlIcon}>{cameraEnabled ? '▣' : '×'}</Text>
+                      <CallIcon name={cameraEnabled ? 'camera' : 'camera-off'} />
                     </Pressable>
                     <Text style={styles.controlLabel}>{cameraEnabled ? 'Камера' : 'Камера выкл.'}</Text>
                   </View>
@@ -646,22 +676,22 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
                 {videoCall ? (
                   <View style={styles.controlItem}>
                     <Pressable style={styles.controlButton} onPress={flipCamera}>
-                      <Text style={styles.controlIcon}>↻</Text>
+                      <CallIcon name="flip-camera" />
                     </Pressable>
-                    <Text style={styles.controlLabel}>Сменить вид</Text>
+                    <Text style={styles.controlLabel}>Переключить камеру</Text>
                   </View>
                 ) : null}
                 {Platform.OS === 'android' && videoCall ? (
                   <View style={styles.controlItem}>
                     <Pressable style={[styles.controlButton, screenSharing ? styles.controlButtonActive : null]} onPress={() => { void toggleScreenShare(); }}>
-                      <Text style={styles.controlIcon}>▤</Text>
+                      <CallIcon name="screen-share" />
                     </Pressable>
                     <Text style={styles.controlLabel}>{screenSharing ? 'Экран вкл.' : 'Экран'}</Text>
                   </View>
                 ) : null}
               </View>
               <Pressable style={styles.endButton} onPress={() => { void end(false); }}>
-                <Text style={styles.endButtonText}>☎</Text>
+                <CallIcon name="hangup" size={30} />
               </Pressable>
             </View>
           )}
