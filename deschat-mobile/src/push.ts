@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { DaodesCallUi } from '../modules/daodes-call-ui/src';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
@@ -55,6 +55,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
     if (!payload || !payload.chat_id) return;
 
     if (payload.event === 'call.incoming' && payload.call_id && (payload.call_type === 'audio' || payload.call_type === 'video')) {
+      if (AppState.currentState === 'active') return;
       const video = payload.call_type === 'video';
       try {
         DaodesCallUi.ensureCallChannel();
