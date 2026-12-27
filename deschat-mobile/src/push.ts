@@ -5,7 +5,7 @@ import { DaodesCallUi } from '../modules/daodes-call-ui/src';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
-const CALL_CHANNEL = 'calls_v2';
+const CALL_FALLBACK_CHANNEL = 'calls_fallback_v1';
 
 type MessengerPushData = {
   event?: string;
@@ -90,7 +90,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
           sound: 'default',
           priority: Notifications.AndroidNotificationPriority.MAX,
         },
-        trigger: { channelId: CALL_CHANNEL },
+        trigger: { channelId: CALL_FALLBACK_CHANNEL },
       });
       return;
     }
@@ -130,6 +130,12 @@ export async function getMessengerDevicePushToken(): Promise<string | null> {
   });
 
   DaodesCallUi.ensureCallChannel();
+  await Notifications.setNotificationChannelAsync(CALL_FALLBACK_CHANNEL, {
+    name: 'Звонки DESChat · резервный звук',
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 300, 150, 300, 150, 500],
+    sound: 'default',
+  });
 
   const existing = await Notifications.getPermissionsAsync();
   const permission = existing.granted
