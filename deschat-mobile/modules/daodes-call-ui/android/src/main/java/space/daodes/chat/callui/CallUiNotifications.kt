@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -192,6 +193,7 @@ internal object CallUiNotifications {
       ?: Settings.System.DEFAULT_RINGTONE_URI
     val player = MediaPlayer()
     try {
+      player.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
       player.setAudioAttributes(
         AudioAttributes.Builder()
           .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
