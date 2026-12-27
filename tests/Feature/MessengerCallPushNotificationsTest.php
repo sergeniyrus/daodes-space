@@ -231,7 +231,7 @@ class MessengerCallPushNotificationsTest extends TestCase
         (new SendChatCallPushNotification($device->id, $callId))->handle($messaging);
     }
 
-    public function test_mobile_call_push_contains_only_opaque_call_metadata_and_skips_revoked_devices(): void
+    public function test_mobile_call_push_contains_call_identifiers_and_caller_name_and_skips_revoked_devices(): void
     {
         $caller = $this->createUser();
         $callee = $this->createUser();
