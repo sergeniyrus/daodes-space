@@ -43,14 +43,7 @@ internal object CallUiNotifications {
       vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       setShowBadge(false)
-      val ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-      setSound(
-        ringtone,
-        AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-          .build()
-      )
+      setSound(null, null)
     }
     manager.createNotificationChannel(channel)
   }
