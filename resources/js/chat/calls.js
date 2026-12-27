@@ -42,6 +42,29 @@ export function initChatCalls(config, crypto) {
     ringtone.loop = true;
     ringtone.preload = 'auto';
     ringtone.volume = 0.8;
+    let ringtoneUnlocked = false;
+    const unlockRingtone = () => {
+        if (ringtoneUnlocked) return;
+        const originalVolume = ringtone.volume;
+        ringtone.volume = 0;
+        const playback = ringtone.play();
+        const unlock = () => {
+            ringtone.pause();
+            ringtone.currentTime = 0;
+            ringtone.volume = originalVolume;
+            ringtoneUnlocked = true;
+        };
+        if (playback?.then) {
+            playback.then(unlock).catch(() => {
+                ringtone.volume = originalVolume;
+            });
+        } else {
+            unlock();
+        }
+    };
+    document.addEventListener('pointerdown', unlockRingtone, { once: true, capture: true });
+    document.addEventListener('keydown', unlockRingtone, { once: true, capture: true });
+
     const startRingtone = () => {
         if (!ringtone.paused) return;
         ringtone.currentTime = 0;
