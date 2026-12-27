@@ -187,7 +187,7 @@ internal object CallUiNotifications {
   }
 
   fun startRingtone(context: Context) {
-    if (ringtonePlayer?.isPlaying == true) return
+    if (ringtonePlayer != null) return
     stopRingtone()
     val uri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
       ?: Settings.System.DEFAULT_RINGTONE_URI
