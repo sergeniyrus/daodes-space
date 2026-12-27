@@ -314,7 +314,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [directCallOpen, setDirectCallOpen] = useState(false);
+  const [pendingNativeCallAction, setPendingNativeCallAction] = useState<{ callId: number; action: 'answer' | 'reject' } | null>(null);
   const incomingCallId = useRef<number | null>(null);
+  const lastNativeCallActionUrl = useRef<string | null>(null);
   const [callHistory, setCallHistory] = useState<MessengerCallHistoryItem[]>([]);
   const [callHistoryLoading, setCallHistoryLoading] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
@@ -1056,6 +1058,49 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       active = false;
       if (timer) clearTimeout(timer);
       appStateListener.remove();
+    };
+  }, [token, deviceId, screen, conversations, selectedConversation?.id]);
+
+  useEffect(() => {
+    if (!token || !deviceId || ['login', 'register', 'seedLogin', 'qrLogin', 'setup'].includes(screen)) return;
+
+    let active = true;
+    const handleCallActionUrl = async (url: string | null) => {
+      if (!url || !url.startsWith('daodeschat://call')) return;
+      if (lastNativeCallActionUrl.current === url) return;
+      lastNativeCallActionUrl.current = url;
+
+      try {
+        const parsed = new URL(url);
+        const action = parsed.searchParams.get('action');
+        const callId = Number(parsed.searchParams.get('call_id'));
+        const chatId = Number(parsed.searchParams.get('chat_id'));
+        if ((action !== 'answer' && action !== 'reject') || !Number.isInteger(callId) || callId <= 0 || !Number.isInteger(chatId) || chatId <= 0) return;
+
+        setPendingNativeCallAction({ callId, action });
+        let conversation = conversations.find(item => item.id === chatId);
+        if (!conversation) {
+          const latest = await getConversations(token);
+          if (!active) return;
+          setConversations(latest);
+          conversation = latest.find(item => item.id === chatId);
+        }
+        if (active && conversation && selectedConversation?.id !== chatId) {
+          await openConversation(conversation);
+        }
+      } catch (exception) {
+        if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть входящий звонок.');
+      }
+    };
+
+    const subscription = Linking.addEventListener('url', event => {
+      void handleCallActionUrl(event.url);
+    });
+    void Linking.getInitialURL().then(handleCallActionUrl);
+
+    return () => {
+      active = false;
+      subscription.remove();
     };
   }, [token, deviceId, screen, conversations, selectedConversation?.id]);
 
@@ -4959,6 +5004,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           chatKey={chatKeys.get(currentEpoch) as Uint8Array}
           visible={directCallOpen}
           onClose={() => setDirectCallOpen(false)}
+          incomingCallAction={pendingNativeCallAction}
+          onIncomingCallActionHandled={() => setPendingNativeCallAction(null)}
         />
       ) : null}
               <Modal transparent animationType="fade" visible={Boolean(messageMenuFor)} onRequestClose={() => setMessageMenuFor(null)}>
