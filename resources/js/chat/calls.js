@@ -42,21 +42,31 @@ export function initChatCalls(config, crypto) {
     const callAudio = createCallAudioController({
         AudioContextClass: window.AudioContext || window.webkitAudioContext,
     });
-    const unlockCallAudio = () => { void callAudio.unlock(); };
+    let activeCallSound = null;
+    const unlockCallAudio = () => {
+        void callAudio.unlock().then(unlocked => {
+            if (unlocked && activeCallSound) void callAudio.start(activeCallSound);
+        });
+    };
     document.addEventListener('pointerdown', unlockCallAudio, { once: true, capture: true });
     document.addEventListener('keydown', unlockCallAudio, { once: true, capture: true });
 
     const startRingtone = () => {
-        void callAudio.start('incoming').then(playing => {
-            if (!playing) console.warn('[ChatCall] Incoming ringtone is blocked until browser audio is unlocked.');
+        activeCallSound = 'incoming';
+        void callAudio.start(activeCallSound).then(playing => {
+            if (!playing) console.warn('[ChatCall] Incoming ringtone will start after the first browser interaction.');
         });
     };
     const startRingback = () => {
-        void callAudio.start('outgoing').then(playing => {
-            if (!playing) console.warn('[ChatCall] Outgoing ringback is blocked until browser audio is unlocked.');
+        activeCallSound = 'outgoing';
+        void callAudio.start(activeCallSound).then(playing => {
+            if (!playing) console.warn('[ChatCall] Outgoing ringback will start after the first browser interaction.');
         });
     };
-    const stopRingtone = () => callAudio.stop();
+    const stopRingtone = () => {
+        activeCallSound = null;
+        callAudio.stop();
+    };
 
     const encode = value => {
         const nonce = window.nacl.randomBytes(window.nacl.secretbox.nonceLength);
