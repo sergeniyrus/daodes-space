@@ -19,9 +19,9 @@ class DaodesCallUiModule : Module() {
       true
     }
 
-    Function("showIncomingCall") { callId: String, chatId: String, callType: String ->
+    Function("showIncomingCall") { callId: String, chatId: String, callType: String, callerName: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable")
-      CallUiNotifications.showIncomingCall(context, callId, chatId, callType)
+      CallUiNotifications.showIncomingCall(context, callId, chatId, callType, callerName)
       true
     }
 
@@ -40,6 +40,18 @@ class DaodesCallUiModule : Module() {
     Function("stopRingtone") {
       val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable")
       CallUiNotifications.stopRingtone()
+      true
+    }
+
+    Function("startRingback") {
+      val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable")
+      CallUiNotifications.startRingback(context)
+      true
+    }
+
+    Function("stopRingback") {
+      val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable")
+      CallUiNotifications.stopRingback()
       true
     }
 
