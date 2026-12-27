@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
+import { DaodesCallUi } from '../modules/daodes-call-ui/src';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
@@ -55,6 +56,17 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
 
     if (payload.event === 'call.incoming' && payload.call_id && (payload.call_type === 'audio' || payload.call_type === 'video')) {
       const video = payload.call_type === 'video';
+      try {
+        DaodesCallUi.ensureCallChannel();
+        const shown = DaodesCallUi.showIncomingCall(
+          payload.call_id,
+          payload.chat_id,
+          payload.call_type,
+        );
+        if (shown) return;
+      } catch {
+        // Fall back to an ordinary notification if native call UI is unavailable.
+      }
       await Notifications.scheduleNotificationAsync({
         content: {
           title: video ? 'Входящий видеозвонок' : 'Входящий аудиозвонок',
@@ -107,12 +119,7 @@ export async function getMessengerDevicePushToken(): Promise<string | null> {
     sound: 'default',
   });
 
-  await Notifications.setNotificationChannelAsync(CALL_CHANNEL, {
-    name: 'Звонки',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 100, 250],
-    sound: 'default',
-  });
+  DaodesCallUi.ensureCallChannel();
 
   const existing = await Notifications.getPermissionsAsync();
   const permission = existing.granted
