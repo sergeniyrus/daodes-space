@@ -80,7 +80,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
       await Notifications.scheduleNotificationAsync({
         content: {
           title: video ? 'Входящий видеозвонок' : 'Входящий аудиозвонок',
-          body: 'Вам звонят в DAODES DESChat',
+          body: `${payload.caller_name || 'Контакт DESChat'} звонит вам в DAODES DESChat`,
           data: {
             event: payload.event,
             chat_id: payload.chat_id,
