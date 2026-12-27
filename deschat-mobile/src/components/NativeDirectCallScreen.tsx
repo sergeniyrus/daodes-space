@@ -582,7 +582,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
                 ? <View style={styles.avatar}><Text style={styles.avatarText}>{peerName.trim().charAt(0).toUpperCase() || 'D'}</Text></View>
                 : null}
             {screenStream
-              ? <RTCView streamURL={screenStream.toURL()} style={styles.video} objectFit="contain" />
+              ? <RTCView streamURL={screenStream.toURL()} style={styles.localVideo} objectFit="contain" />
               : localStream && videoCall
                 ? <RTCView streamURL={localStream.toURL()} style={styles.localVideo} objectFit="cover" mirror />
                 : null}
