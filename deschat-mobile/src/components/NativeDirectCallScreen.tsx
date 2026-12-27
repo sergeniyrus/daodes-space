@@ -45,7 +45,7 @@ type Props = {
 
 type SignalPayload = Record<string, unknown>;
 
-type CallIconName = 'phone' | 'phone-off' | 'mic' | 'mic-off' | 'speaker' | 'phone-device' | 'camera' | 'camera-off' | 'flip-camera' | 'screen-share' | 'hangup';
+type CallIconName = 'phone' | 'phone-off' | 'mic' | 'mic-off' | 'speaker' | 'phone-device' | 'bluetooth' | 'headset' | 'camera' | 'camera-off' | 'flip-camera' | 'screen-share' | 'hangup';
 
 const CALL_ICON_PATHS: Record<CallIconName, string[]> = {
   phone: ['M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.56 3.58.11.35.03.74-.25 1.01l-2.19 2.2z'],
@@ -54,15 +54,17 @@ const CALL_ICON_PATHS: Record<CallIconName, string[]> = {
   'mic-off': ['M9 9v2a3 3 0 005.12 2.12', 'M15 9V5a3 3 0 00-5.83-1', 'M19 10v1a7 7 0 01-11.95 5.05', 'M12 18v4', 'M8 22h8', 'M3 3l18 18'],
   speaker: ['M3 9v6h4l5 4V5L7 9H3z', 'M16 9a5 5 0 010 6', 'M18.5 5.5a9 9 0 010 13'],
   'phone-device': ['M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2z', 'M10 18h4'],
+  bluetooth: ['M7 7l10 10-5 5V2l5 5L7 17'],
+  headset: ['M3 14v-3a9 9 0 0118 0v3', 'M3 14h4v7H5a2 2 0 01-2-2v-5z', 'M17 14h4v5a2 2 0 01-2 2h-2z'],
   camera: ['M3 7h3l2-2h8l2 2h3v12H3z', 'M12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'],
   'camera-off': ['M3 7h3l2-2h8l2 2h3v12H3z', 'M12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z', 'M3 3l18 18'],
   'flip-camera': ['M4 7h3l2-2h6l2 2h3v10h-3l-2 2H9l-2-2H4z', 'M7 3L4 6l3 3', 'M17 21l3-3-3-3'],
   'screen-share': ['M3 4h18v13H3z', 'M12 21v-9', 'M8.5 15.5L12 12l3.5 3.5'],
-  hangup: ['M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.56 3.58.11.35.03.74-.25 1.01l-2.19 2.2z', 'M4 4l16 16'],
+  hangup: ['M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.27 0-.52-.11-.71-.29L.29 11.46A.996.996 0 010 10.75c0-.27.11-.52.29-.71C3.33 7.23 7.45 5.5 12 5.5s8.67 1.73 11.71 4.54c.18.18.29.43.29.71 0 .27-.11.52-.29.71l-2.71 2.71c-.19.19-.44.29-.71.29-.27 0-.52-.1-.7-.28-.79-.73-1.68-1.36-2.66-1.85a1 1 0 01-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z'],
 };
 
 function CallIcon({ name, size = 24, color = '#ffffff' }: { name: CallIconName; size?: number; color?: string }) {
-  const filled = name === 'phone';
+  const filled = name === 'phone' || name === 'hangup';
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {CALL_ICON_PATHS[name].map((path, index) => (
@@ -661,7 +663,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
                 </View>
                 <View style={styles.controlItem}>
                   <Pressable style={[styles.controlButton, audioOutput === 'speaker' ? styles.controlButtonActive : null]} onPress={() => { void cycleAudioOutput(); }}>
-                    <CallIcon name={audioOutput === 'speaker' ? 'speaker' : 'phone-device'} />
+                    <CallIcon name={audioOutput === 'speaker' ? 'speaker' : audioOutput === 'bluetooth' ? 'bluetooth' : audioOutput === 'headset' ? 'headset' : 'phone-device'} />
                   </Pressable>
                   <Text style={styles.controlLabel}>{routeLabel}</Text>
                 </View>
