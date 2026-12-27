@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.ToneGenerator
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -25,8 +27,10 @@ internal object CallUiNotifications {
   const val EXTRA_CALL_ID = "call_id"
   const val EXTRA_CHAT_ID = "chat_id"
   const val EXTRA_CALL_TYPE = "call_type"
+  const val EXTRA_CALLER_NAME = "caller_name"
 
   private var ringtonePlayer: MediaPlayer? = null
+  private var ringbackGenerator: ToneGenerator? = null
 
   fun notificationId(callId: String): Int = callId.hashCode().and(Int.MAX_VALUE).coerceAtLeast(1)
 
@@ -73,12 +77,13 @@ internal object CallUiNotifications {
     }
   }
 
-  fun showIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
+  fun showIncomingCall(context: Context, callId: String, chatId: String, callType: String, callerName: String) {
     ensureChannel(context)
     val serviceIntent = Intent(context, CallRingingService::class.java).apply {
       putExtra(EXTRA_CALL_ID, callId)
       putExtra(EXTRA_CHAT_ID, chatId)
       putExtra(EXTRA_CALL_TYPE, callType)
+      putExtra(EXTRA_CALLER_NAME, callerName)
     }
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -88,16 +93,16 @@ internal object CallUiNotifications {
       }
     } catch (_: Exception) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      showFallbackIncomingCall(context, callId, chatId, callType)
+      showFallbackIncomingCall(context, callId, chatId, callType, callerName)
     }
   }
 
-  fun showFallbackIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
+  fun showFallbackIncomingCall(context: Context, callId: String, chatId: String, callType: String, callerName: String) {
     ensureChannel(context)
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.notify(
       notificationId(callId),
-      buildIncomingCallNotification(context, callId, chatId, callType, FALLBACK_CHANNEL_ID)
+      buildIncomingCallNotification(context, callId, chatId, callType, callerName, FALLBACK_CHANNEL_ID)
     )
     startRingtone(context)
   }
@@ -107,6 +112,7 @@ internal object CallUiNotifications {
     callId: String,
     chatId: String,
     callType: String,
+    callerName: String = "Контакт DESChat",
     channelId: String = CHANNEL_ID
   ): Notification {
     ensureChannel(context)
@@ -116,6 +122,7 @@ internal object CallUiNotifications {
       putExtra(EXTRA_CALL_ID, callId)
       putExtra(EXTRA_CHAT_ID, chatId)
       putExtra(EXTRA_CALL_TYPE, callType)
+      putExtra(EXTRA_CALLER_NAME, callerName)
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }
     val fullScreenIntent = PendingIntent.getActivity(
@@ -136,7 +143,7 @@ internal object CallUiNotifications {
     }.apply {
       setSmallIcon(R.drawable.ic_call_notification)
       setContentTitle(title)
-      setContentText("Вам звонят в DAODES DESChat")
+      setContentText("$callerName звонит вам в DESChat")
       setCategory(Notification.CATEGORY_CALL)
       setPriority(Notification.PRIORITY_MAX)
       setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -148,7 +155,7 @@ internal object CallUiNotifications {
     }
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      val caller = Person.Builder().setName("Контакт DESChat").setImportant(true).build()
+      val caller = Person.Builder().setName(callerName.ifBlank { "Контакт DESChat" }).setImportant(true).build()
       builder.setStyle(Notification.CallStyle.forIncomingCall(caller, rejectIntent, answerIntent))
     } else {
       builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Отклонить", rejectIntent)
@@ -184,6 +191,31 @@ internal object CallUiNotifications {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancel(notificationId(callId))
     context.stopService(Intent(context, CallRingingService::class.java))
+  }
+
+  fun startRingback(context: Context) {
+    stopRingback()
+    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
+        it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+      }
+      if (earpiece != null) audioManager.setCommunicationDevice(earpiece)
+    } else {
+      @Suppress("DEPRECATION")
+      run { audioManager.isSpeakerphoneOn = false }
+    }
+    val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 65)
+    ringbackGenerator = generator
+    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE, 30_000)
+  }
+
+  fun stopRingback() {
+    val generator = ringbackGenerator ?: return
+    ringbackGenerator = null
+    try { generator.stopTone() } catch (_: Exception) { }
+    try { generator.release() } catch (_: Exception) { }
   }
 
   fun startRingtone(context: Context) {
