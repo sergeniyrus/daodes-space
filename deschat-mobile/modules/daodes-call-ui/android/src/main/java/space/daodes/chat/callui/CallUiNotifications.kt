@@ -14,9 +14,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
-import android.os.Bundle
 import android.provider.Settings
-import android.telecom.TelecomManager
 import android.app.Person
 
 internal object CallUiNotifications {
@@ -92,7 +90,6 @@ internal object CallUiNotifications {
         context.startService(serviceIntent)
       }
     } catch (_: Exception) {
-      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       showFallbackIncomingCall(context, callId, chatId, callType, callerName)
     }
   }
@@ -209,9 +206,16 @@ internal object CallUiNotifications {
       @Suppress("DEPRECATION")
       run { audioManager.isSpeakerphoneOn = false }
     }
-    val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 65)
-    ringbackGenerator = generator
-    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE)
+    try {
+      val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 65)
+      if (generator.startTone(ToneGenerator.TONE_SUP_RINGTONE)) {
+        ringbackGenerator = generator
+      } else {
+        generator.release()
+      }
+    } catch (_: Exception) {
+      ringbackGenerator = null
+    }
   }
 
   fun stopRingback() {
