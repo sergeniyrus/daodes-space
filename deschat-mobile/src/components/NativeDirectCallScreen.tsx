@@ -89,7 +89,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
-    if (!ringing || !visible) {
+    if (!ringing) {
       ringtonePlayer.pause();
       return;
     }
