@@ -18,6 +18,8 @@ module.exports = function withDaodesCallUi(config) {
     manifest['uses-permission'] = manifest['uses-permission'] || [];
     addUnique(manifest['uses-permission'], { $: { 'android:name': FULL_SCREEN_PERMISSION } }, 'android:name');
     addUnique(manifest['uses-permission'], { $: { 'android:name': MEDIA_PLAYBACK_PERMISSION } }, 'android:name');
+    addUnique(manifest['uses-permission'], { $: { 'android:name': 'android.permission.WAKE_LOCK' } }, 'android:name');
+    addUnique(manifest['uses-permission'], { $: { 'android:name': 'android.permission.VIBRATE' } }, 'android:name');
 
     const application = manifest.application?.[0];
     if (!application) throw new Error('Android application manifest entry is missing.');
