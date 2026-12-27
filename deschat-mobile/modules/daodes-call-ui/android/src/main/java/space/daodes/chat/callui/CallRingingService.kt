@@ -48,6 +48,7 @@ class CallRingingService : Service() {
   override fun onDestroy() {
     handler.removeCallbacks(stopRunnable)
     CallUiNotifications.stopRingtone()
+    CallUiNotifications.stopRingback()
     super.onDestroy()
   }
 
