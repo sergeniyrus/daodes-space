@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendChatCallPushNotification;
 use App\Jobs\SendMessengerCallPush;
+use App\Jobs\SendMessengerCallStatePush;
 use App\Models\Chat;
 use App\Models\MessengerPushDevice;
 use App\Models\UserPushDevice;
@@ -412,6 +413,26 @@ class ChatCallController extends Controller
             'encrypted_payload' => $validated['encrypted_payload'] ?? null,
             'created_at' => now(),
         ]);
+
+        if (in_array($signalType, ['answer', 'reject', 'end'], true)) {
+            $targetUserId = $signalType === 'answer'
+                ? (int) $callRow->callee_id
+                : ((int) $callRow->caller_id === $userId
+                    ? (int) $callRow->callee_id
+                    : (int) $callRow->caller_id);
+            $event = $signalType === 'answer' ? 'call.answered' : 'call.ended';
+
+            MessengerPushDevice::query()
+                ->where('user_id', $targetUserId)
+                ->where('platform', 'android')
+                ->where('is_active', true)
+                ->pluck('id')
+                ->each(fn ($deviceId) => SendMessengerCallStatePush::dispatch(
+                    (int) $deviceId,
+                    (int) $call,
+                    $event
+                ));
+        }
 
         return response()->json(['status' => 'success']);
     }
