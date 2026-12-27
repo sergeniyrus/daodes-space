@@ -2260,21 +2260,31 @@ body.chat-media-viewer-open { overflow: hidden; }
 }
 .chat-call-modal[hidden] { display:none; }
 .chat-call-panel {
-    width:min(100%,650px); padding:20px; color:#e8edf5;
-    background:linear-gradient(145deg,#0b0c18,#151a29);
-    border:1px solid rgba(0,229,255,.45); border-radius:16px; text-align:center;
+    width:min(100%,760px); max-height:92dvh; display:flex; flex-direction:column; gap:12px;
+    padding:22px; color:#e8edf5; background:linear-gradient(145deg,#0b0c18,#151a29);
+    border:1px solid rgba(0,229,255,.45); border-radius:22px; text-align:center;
+    box-shadow:0 24px 80px rgba(0,0,0,.55);
 }
-.chat-call-panel h3 { color:#ffd700; margin-top:0; }
-.chat-call-status { color:#b7c3d4; min-height:24px; }
-.chat-call-videos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.chat-call-videos video { width:100%; max-height:260px; background:#05070c; border-radius:10px; }
-.chat-call-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.chat-call-panel h3 { color:#ffd700; margin:0; font-size:22px; }
+.chat-call-status { color:#b7c3d4; min-height:24px; margin:0; }
+.chat-call-videos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; min-height:160px; }
+.chat-call-videos video { width:100%; max-height:min(52vh,520px); background:#05070c; border-radius:14px; }
+.chat-call-actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px; margin-top:10px; }
 .chat-call-actions button {
-    padding:9px 14px; color:#00e5ff; background:rgba(0,229,255,.06);
-    border:1px solid rgba(0,229,255,.4); border-radius:8px; cursor:pointer;
+    width:52px; height:52px; display:grid; place-items:center; padding:0;
+    color:#e9f4ff; background:#243249; border:1px solid #40536d; border-radius:50%;
+    cursor:pointer; font-size:20px; transition:transform .15s,background .15s;
 }
-.chat-call-actions button.danger { color:#ff9b9b; border-color:rgba(255,100,100,.5); }
-@media(max-width:560px) { .chat-call-videos { grid-template-columns:1fr; } }
+.chat-call-actions button:hover { transform:translateY(-2px); background:#304867; }
+.chat-call-actions button[hidden] { display:none !important; }
+.chat-call-actions button.danger { width:62px; height:62px; color:#fff; background:#c43d4d; border-color:#e05a68; font-size:24px; }
+.chat-call-actions button.call-answer { width:auto; min-width:128px; height:54px; padding:0 22px; border-radius:18px; color:#fff; background:#229d69; border-color:#36b982; font-size:15px; font-weight:700; }
+.chat-call-actions button.call-reject { width:auto; min-width:128px; height:54px; padding:0 22px; border-radius:18px; color:#fff; background:#a93646; border-color:#d45a68; font-size:15px; font-weight:700; }
+@media(max-width:560px) {
+    .chat-call-videos { grid-template-columns:1fr; }
+    .chat-call-panel { width:100%; max-height:94dvh; padding:16px; }
+    .chat-call-actions { gap:10px; }
+}
 
 
 .chat-meeting-row {
@@ -3681,12 +3691,14 @@ body.chat-page .telegram-chat-layout .chat-container {
                     <audio id="chatCallRemoteAudio" autoplay></audio>
                 </div>
                 <div class="chat-call-actions">
-                    <button type="button" id="toggleChatCallMic" hidden>Выключить микрофон</button>
-                    <button type="button" id="toggleChatCallCamera" hidden>Выключить камеру</button>
-                    <button type="button" id="shareChatCallScreen" hidden>Поделиться экраном</button>
-                    <button type="button" id="acceptChatCall" hidden>Принять</button>
-                    <button type="button" id="rejectChatCall" class="danger" hidden>Отклонить</button>
-                    <button type="button" id="endChatCall" class="danger" hidden>Завершить</button>
+                    <button type="button" id="toggleChatCallMic" class="call-control" title="Микрофон" aria-label="Выключить микрофон" hidden>🎙</button>
+                    <button type="button" id="toggleChatCallSpeaker" class="call-control" title="Аудиовыход" aria-label="Переключить динамик" hidden>🔊</button>
+                    <button type="button" id="toggleChatCallCamera" class="call-control" title="Камера" aria-label="Выключить камеру" hidden>▣</button>
+                    <button type="button" id="switchChatCallCamera" class="call-control" title="Сменить камеру" aria-label="Сменить камеру" hidden>↻</button>
+                    <button type="button" id="shareChatCallScreen" class="call-control" title="Демонстрация экрана" aria-label="Поделиться экраном" hidden>▤</button>
+                    <button type="button" id="acceptChatCall" class="call-answer" hidden>Ответить</button>
+                    <button type="button" id="rejectChatCall" class="call-reject" hidden>Отклонить</button>
+                    <button type="button" id="endChatCall" class="danger" title="Завершить звонок" aria-label="Завершить звонок" hidden>☎</button>
                 </div>
             </section>
         </div>

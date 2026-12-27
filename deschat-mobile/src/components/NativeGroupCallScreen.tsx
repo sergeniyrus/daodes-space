@@ -14,6 +14,7 @@ import type { ThemeColors, ThemePreferences } from '../theme';
 import { NativeCallRoomContent } from './NativeCallRoomContent';
 
 export function NativeGroupCallScreen({
+  chatName,
   serverUrl,
   token,
   chatKey,
@@ -22,6 +23,7 @@ export function NativeGroupCallScreen({
   themeColors,
   themePreferences,
 }: {
+  chatName: string;
   serverUrl: string;
   token: string;
   chatKey: Uint8Array;
@@ -154,7 +156,7 @@ export function NativeGroupCallScreen({
   if (!room) {
     return (
       <View style={styles.callScreen}>
-        <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
+        <Text style={styles.callTitle} numberOfLines={2}>{chatName || 'Групповой звонок'}</Text>
         <Text style={styles.callSubtitle}>Сквозное шифрование · защищённый групповой звонок</Text>
         <View style={styles.callWaiting}>
           <ActivityIndicator color={colors.accent} size="large" />
@@ -166,8 +168,8 @@ export function NativeGroupCallScreen({
 
   return (
     <View style={styles.callScreen}>
-      <Text style={styles.callTitle}>Защищённый групповой звонок</Text>
-      <Text style={styles.callSubtitle}>Сквозное шифрование</Text>
+      <Text style={styles.callTitle} numberOfLines={2}>{chatName || 'Групповой звонок'}</Text>
+      <Text style={styles.callSubtitle}>Групповой звонок · Сквозное шифрование</Text>
       <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={false}>
         <NativeCallRoomContent onLeave={() => onLeaveRef.current()} styles={styles} />
       </LiveKitRoom>

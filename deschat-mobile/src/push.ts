@@ -1,10 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { DaodesCallUi } from '../modules/daodes-call-ui/src';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
-const CALL_CHANNEL = 'calls';
+const CALL_FALLBACK_CHANNEL = 'calls_fallback_v1';
 
 type MessengerPushData = {
   event?: string;
@@ -13,6 +14,7 @@ type MessengerPushData = {
   sender_id?: string;
   call_id?: string;
   call_type?: 'audio' | 'video';
+  caller_name?: string;
 };
 
 Notifications.setNotificationHandler({
@@ -53,12 +55,32 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
     const payload = readMessengerPushData(data);
     if (!payload || !payload.chat_id) return;
 
+    if ((payload.event === 'call.answered' || payload.event === 'call.ended') && payload.call_id) {
+      DaodesCallUi.stopRingtone();
+      DaodesCallUi.stopRingback();
+      DaodesCallUi.dismissIncomingCall(payload.call_id);
+      return;
+    }
+
     if (payload.event === 'call.incoming' && payload.call_id && (payload.call_type === 'audio' || payload.call_type === 'video')) {
+      if (AppState.currentState === 'active') return;
       const video = payload.call_type === 'video';
+      try {
+        DaodesCallUi.ensureCallChannel();
+        const shown = DaodesCallUi.showIncomingCall(
+          payload.call_id,
+          payload.chat_id,
+          payload.call_type,
+          payload.caller_name || 'Контакт DESChat',
+        );
+        if (shown) return;
+      } catch {
+        // Fall back to an ordinary notification if native call UI is unavailable.
+      }
       await Notifications.scheduleNotificationAsync({
         content: {
           title: video ? 'Входящий видеозвонок' : 'Входящий аудиозвонок',
-          body: 'Вам звонят в DAODES DESChat',
+          body: `${payload.caller_name || 'Контакт DESChat'} звонит вам в DAODES DESChat`,
           data: {
             event: payload.event,
             chat_id: payload.chat_id,
@@ -68,7 +90,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
           sound: 'default',
           priority: Notifications.AndroidNotificationPriority.MAX,
         },
-        trigger: { channelId: CALL_CHANNEL },
+        trigger: { channelId: CALL_FALLBACK_CHANNEL },
       });
       return;
     }
@@ -107,10 +129,11 @@ export async function getMessengerDevicePushToken(): Promise<string | null> {
     sound: 'default',
   });
 
-  await Notifications.setNotificationChannelAsync(CALL_CHANNEL, {
-    name: 'Звонки',
+  DaodesCallUi.ensureCallChannel();
+  await Notifications.setNotificationChannelAsync(CALL_FALLBACK_CHANNEL, {
+    name: 'Звонки DESChat · резервный звук',
     importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 100, 250],
+    vibrationPattern: [0, 300, 150, 300, 150, 500],
     sound: 'default',
   });
 

@@ -51,11 +51,17 @@ class SendMessengerCallPush implements ShouldQueue
         }
 
         $call = DB::table('chat_calls')
-            ->where('id', $this->callId)
-            ->where('callee_id', $device->user_id)
-            ->where('status', 'ringing')
-            ->where('created_at', '>', now()->subSeconds(60))
-            ->first(['id', 'chat_id', 'call_type']);
+            ->join('users as caller', 'caller.id', '=', 'chat_calls.caller_id')
+            ->where('chat_calls.id', $this->callId)
+            ->where('chat_calls.callee_id', $device->user_id)
+            ->where('chat_calls.status', 'ringing')
+            ->where('chat_calls.created_at', '>', now()->subSeconds(60))
+            ->first([
+                'chat_calls.id',
+                'chat_calls.chat_id',
+                'chat_calls.call_type',
+                'caller.name as caller_name',
+            ]);
 
         if (!$call) {
             return;
@@ -67,6 +73,7 @@ class SendMessengerCallPush implements ShouldQueue
                 'call_id' => (string) $call->id,
                 'chat_id' => (string) $call->chat_id,
                 'call_type' => (string) $call->call_type,
+                'caller_name' => filled($call->caller_name) ? (string) $call->caller_name : 'Контакт DESChat',
             ], 60);
         } catch (FirebaseMessagingException $exception) {
             if ($exception->isUnregisteredToken()) {
