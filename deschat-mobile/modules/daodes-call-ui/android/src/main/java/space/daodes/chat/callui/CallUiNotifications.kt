@@ -18,6 +18,7 @@ import android.app.Person
 
 internal object CallUiNotifications {
   const val CHANNEL_ID = "calls_v2"
+  private const val FALLBACK_CHANNEL_ID = "calls_fallback_v1"
   const val ACTION_ANSWER = "space.daodes.chat.callui.ANSWER"
   const val ACTION_REJECT = "space.daodes.chat.callui.REJECT"
   const val EXTRA_CALL_ID = "call_id"
@@ -46,6 +47,29 @@ internal object CallUiNotifications {
       setSound(null, null)
     }
     manager.createNotificationChannel(channel)
+
+    if (manager.getNotificationChannel(FALLBACK_CHANNEL_ID) == null) {
+      val fallback = NotificationChannel(
+        FALLBACK_CHANNEL_ID,
+        "Звонки DESChat · резервный звук",
+        NotificationManager.IMPORTANCE_HIGH
+      ).apply {
+        description = "Резервный звуковой сигнал входящего вызова"
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        val ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+          ?: Settings.System.DEFAULT_RINGTONE_URI
+        setSound(
+          ringtone,
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        )
+      }
+      manager.createNotificationChannel(fallback)
+    }
   }
 
   fun showIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
@@ -63,12 +87,27 @@ internal object CallUiNotifications {
       }
     } catch (_: Exception) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      manager.notify(notificationId(callId), buildIncomingCallNotification(context, callId, chatId, callType))
-      startRingtone(context)
+      showFallbackIncomingCall(context, callId, chatId, callType)
     }
   }
 
-  fun buildIncomingCallNotification(context: Context, callId: String, chatId: String, callType: String): Notification {
+  fun showFallbackIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
+    ensureChannel(context)
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    manager.notify(
+      notificationId(callId),
+      buildIncomingCallNotification(context, callId, chatId, callType, FALLBACK_CHANNEL_ID)
+    )
+    startRingtone(context)
+  }
+
+  fun buildIncomingCallNotification(
+    context: Context,
+    callId: String,
+    chatId: String,
+    callType: String,
+    channelId: String = CHANNEL_ID
+  ): Notification {
     ensureChannel(context)
     val notificationId = notificationId(callId)
 
@@ -90,7 +129,7 @@ internal object CallUiNotifications {
 
     val title = if (callType == "video") "Входящий видеозвонок" else "Входящий аудиозвонок"
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(context, CHANNEL_ID)
+      Notification.Builder(context, channelId)
     } else {
       Notification.Builder(context)
     }.apply {
