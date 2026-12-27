@@ -45,18 +45,31 @@ type Props = {
 type SignalPayload = Record<string, unknown>;
 
 const styles = {
-  overlay: { flex: 1, backgroundColor: '#080d18', padding: 20, justifyContent: 'center' as const },
-  panel: { backgroundColor: '#111b2d', borderRadius: 22, padding: 20, gap: 14 },
-  title: { color: '#ffffff', fontSize: 21, fontWeight: '700' as const },
-  status: { color: '#b8c5d9', fontSize: 14 },
-  video: { width: '100%' as const, height: 250, backgroundColor: '#05080e', borderRadius: 14 },
-  localVideo: { width: 104, height: 142, position: 'absolute' as const, right: 12, top: 12, zIndex: 2, backgroundColor: '#05080e', borderRadius: 12 },
-  row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 10 },
-  button: { backgroundColor: '#2456a6', borderRadius: 12, paddingVertical: 13, paddingHorizontal: 15, alignItems: 'center' as const, flexGrow: 1 },
-  mutedButton: { backgroundColor: '#263247', borderRadius: 12, paddingVertical: 13, paddingHorizontal: 15, alignItems: 'center' as const, flexGrow: 1 },
-  dangerButton: { backgroundColor: '#7c2935', borderRadius: 12, paddingVertical: 13, paddingHorizontal: 15, alignItems: 'center' as const, flexGrow: 1 },
-  buttonText: { color: '#ffffff', fontWeight: '700' as const },
-  hint: { color: '#7f91ac', fontSize: 12, textAlign: 'center' as const },
+  overlay: { flex: 1, backgroundColor: '#080d18' },
+  panel: { flex: 1, backgroundColor: '#080d18', paddingHorizontal: 22, paddingTop: 22, paddingBottom: 18, justifyContent: 'space-between' as const },
+  brand: { color: '#8198b8', fontSize: 12, letterSpacing: 2, textAlign: 'center' as const, fontWeight: '700' as const },
+  title: { color: '#ffffff', fontSize: 25, fontWeight: '700' as const, textAlign: 'center' as const, marginTop: 24 },
+  status: { color: '#b8c5d9', fontSize: 14, textAlign: 'center' as const, marginTop: 8 },
+  media: { flex: 1, minHeight: 180, justifyContent: 'center' as const, marginVertical: 18, position: 'relative' as const },
+  video: { width: '100%' as const, height: '100%' as const, minHeight: 220, backgroundColor: '#05080e', borderRadius: 24 },
+  localVideo: { width: 94, height: 132, position: 'absolute' as const, right: 10, top: 10, zIndex: 2, backgroundColor: '#05080e', borderRadius: 14, borderWidth: 1, borderColor: '#64748b' },
+  avatar: { width: 148, height: 148, borderRadius: 74, alignSelf: 'center' as const, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: '#1d4778', borderWidth: 4, borderColor: '#315f91' },
+  avatarText: { color: '#ffffff', fontSize: 58, fontWeight: '600' as const },
+  row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, gap: 12 },
+  button: { backgroundColor: '#2456a6', borderRadius: 18, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center' as const, flexGrow: 1 },
+  mutedButton: { backgroundColor: '#263247', borderRadius: 18, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center' as const, flexGrow: 1 },
+  dangerButton: { backgroundColor: '#c43d4d', borderRadius: 18, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center' as const, flexGrow: 1 },
+  buttonText: { color: '#ffffff', fontWeight: '700' as const, fontSize: 15 },
+  controls: { gap: 18, paddingTop: 10 },
+  controlRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'center' as const, alignItems: 'center' as const, gap: 14 },
+  controlItem: { width: 66, alignItems: 'center' as const, gap: 7 },
+  controlButton: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#263247', alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: '#3b4b63' },
+  controlButtonActive: { backgroundColor: '#315b91', borderColor: '#5e8ecb' },
+  controlIcon: { color: '#ffffff', fontSize: 22, fontWeight: '600' as const },
+  controlLabel: { color: '#b8c5d9', fontSize: 10, textAlign: 'center' as const },
+  endButton: { alignSelf: 'center' as const, width: 64, height: 64, borderRadius: 32, backgroundColor: '#c43d4d', alignItems: 'center' as const, justifyContent: 'center' as const },
+  endButtonText: { color: '#ffffff', fontSize: 27, fontWeight: '700' as const },
+  hint: { color: '#7185a2', fontSize: 11, textAlign: 'center' as const, marginTop: 14 },
 };
 
 export default function NativeDirectCallScreen({ token, chatId, peerName, chatKey, visible, onClose, incomingCallAction, onIncomingCallActionHandled }: Props) {
@@ -69,6 +82,8 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [screenSharing, setScreenSharing] = useState(false);
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const [audioOutputs, setAudioOutputs] = useState<string[]>([]);
+  const [audioOutput, setAudioOutput] = useState('earpiece');
   const [working, setWorking] = useState(false);
   const [ringing, setRinging] = useState(false);
   const ringtonePlayer = useAudioPlayer('https://daodes.space/sounds/notification.mp3');
@@ -95,11 +110,16 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   useEffect(() => {
     if (!ringing) {
       DaodesCallUi.stopRingtone();
+      DaodesCallUi.stopRingback();
       ringtonePlayer.pause();
       return;
     }
     if (Platform.OS === 'android') {
-      DaodesCallUi.startRingtone();
+      if (call?.is_caller) {
+        DaodesCallUi.startRingback();
+      } else {
+        DaodesCallUi.startRingtone();
+      }
     } else {
       ringtonePlayer.loop = true;
       ringtonePlayer.volume = 0.8;
@@ -107,9 +127,10 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     }
     return () => {
       DaodesCallUi.stopRingtone();
+      DaodesCallUi.stopRingback();
       ringtonePlayer.pause();
     };
-  }, [ringing, ringtonePlayer]);
+  }, [ringing, ringtonePlayer, call?.is_caller]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
     return encryptCallSignal(value, chatKey);
@@ -121,6 +142,9 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
   const closeMedia = useCallback(() => {
     setRinging(false);
+    DaodesCallUi.stopRingtone();
+    DaodesCallUi.stopRingback();
+    ringtonePlayer.pause();
     const peer = peerRef.current;
     if (peer) {
       peer.onicecandidate = null;
@@ -149,6 +173,8 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       audioSessionStarted.current = false;
       void AudioSession.stopAudioSession().catch(() => undefined);
     }
+    setAudioOutputs([]);
+    setAudioOutput('earpiece');
     if (connectionRecoveryTimer.current) clearTimeout(connectionRecoveryTimer.current);
     connectionRecoveryTimer.current = null;
     pendingLocalCandidates.current = [];
@@ -192,6 +218,21 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
     await AudioSession.startAudioSession();
     audioSessionStarted.current = true;
+    const outputs = await AudioSession.getAudioOutputs().catch(() => []);
+    setAudioOutputs(outputs);
+    const preferredOutput = outputs.includes('earpiece')
+      ? 'earpiece'
+      : outputs.includes('headset')
+        ? 'headset'
+        : outputs.includes('bluetooth')
+          ? 'bluetooth'
+          : outputs[0] || 'speaker';
+    try {
+      await AudioSession.selectAudioOutput(preferredOutput);
+      setAudioOutput(preferredOutput);
+    } catch {
+      setAudioOutput('speaker');
+    }
 
     const stream = await mediaDevices.getUserMedia({
       audio: true,
@@ -486,38 +527,136 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     setCameraEnabled(enabled);
   };
 
+  const cycleAudioOutput = useCallback(async () => {
+    const outputs = audioOutputs.length ? audioOutputs : await AudioSession.getAudioOutputs().catch(() => []);
+    const order = ['earpiece', 'speaker', 'bluetooth', 'headset'];
+    const available = order.filter(output => outputs.includes(output));
+    if (available.length < 2) {
+      setStatus('Другие аудиоустройства не обнаружены.');
+      return;
+    }
+    const currentIndex = available.indexOf(audioOutput);
+    const next = available[(currentIndex + 1) % available.length];
+    try {
+      await AudioSession.selectAudioOutput(next);
+      setAudioOutput(next);
+    } catch {
+      setStatus('Не удалось переключить аудиоустройство.');
+    }
+  }, [audioOutput, audioOutputs]);
+
+  const flipCamera = () => {
+    const track = localRef.current?.getVideoTracks()[0] as unknown as { _switchCamera?: () => void } | undefined;
+    if (track?._switchCamera) track._switchCamera();
+    else setStatus('Переключение камеры недоступно на этом устройстве.');
+  };
+
   const incoming = Boolean(call && !call.is_caller);
   const modalVisible = visible || Boolean(call);
+  const routeLabel = audioOutput === 'speaker'
+    ? 'Динамик'
+    : audioOutput === 'bluetooth'
+      ? 'Bluetooth'
+      : audioOutput === 'headset'
+        ? 'Гарнитура'
+        : 'Телефон';
 
   return (
-    <Modal visible={modalVisible} animationType="slide" onRequestClose={() => { void end(false); }}>
+    <Modal visible={modalVisible} animationType="fade" onRequestClose={() => { void end(false); }}>
       <SafeAreaView style={styles.overlay}>
         <View style={styles.panel}>
-          <Text style={styles.title}>{incoming ? (videoCall ? 'Входящий видеозвонок' : 'Входящий аудиозвонок') : videoCall ? 'Видеозвонок' : 'Аудиозвонок'}</Text>
-          <Text style={styles.status}>{peerName} · {status}</Text>
-          {remoteStream && videoCall ? <RTCView streamURL={remoteStream.toURL()} style={styles.video} objectFit="cover" /> : null}
-          {screenStream ? <RTCView streamURL={screenStream.toURL()} style={styles.localVideo} objectFit="cover" /> : localStream && videoCall ? <RTCView streamURL={localStream.toURL()} style={styles.localVideo} objectFit="cover" mirror /> : null}
-          {working ? <ActivityIndicator color="#8db7ff" /> : null}
+          <View>
+            <Text style={styles.brand}>DAODES  ·  DESCHAT</Text>
+            <Text style={styles.title}>
+              {incoming
+                ? (videoCall ? 'Входящий видеозвонок' : 'Входящий аудиозвонок')
+                : videoCall ? 'Видеозвонок' : 'Аудиозвонок'}
+            </Text>
+            <Text style={styles.status}>{peerName} · {status}</Text>
+          </View>
+
+          <View style={styles.media}>
+            {remoteStream && videoCall
+              ? <RTCView streamURL={remoteStream.toURL()} style={styles.video} objectFit="cover" />
+              : !screenStream
+                ? <View style={styles.avatar}><Text style={styles.avatarText}>{peerName.trim().charAt(0).toUpperCase() || 'D'}</Text></View>
+                : null}
+            {screenStream
+              ? <RTCView streamURL={screenStream.toURL()} style={styles.video} objectFit="contain" />
+              : localStream && videoCall
+                ? <RTCView streamURL={localStream.toURL()} style={styles.localVideo} objectFit="cover" mirror />
+                : null}
+          </View>
+
+          {working ? <ActivityIndicator color="#8db7ff" size="large" /> : null}
+
           {!call ? (
             <View style={styles.row}>
-              <Pressable style={styles.button} onPress={() => { void start('audio'); }} disabled={working}><Text style={styles.buttonText}>Аудиозвонок</Text></Pressable>
-              <Pressable style={styles.button} onPress={() => { void start('video'); }} disabled={working}><Text style={styles.buttonText}>Видеозвонок</Text></Pressable>
-              <Pressable style={styles.mutedButton} onPress={onClose}><Text style={styles.buttonText}>Закрыть</Text></Pressable>
+              <Pressable style={styles.button} onPress={() => { void start('audio'); }} disabled={working}>
+                <Text style={styles.buttonText}>Аудиозвонок</Text>
+              </Pressable>
+              <Pressable style={styles.button} onPress={() => { void start('video'); }} disabled={working}>
+                <Text style={styles.buttonText}>Видеозвонок</Text>
+              </Pressable>
+              <Pressable style={styles.mutedButton} onPress={onClose}>
+                <Text style={styles.buttonText}>Закрыть</Text>
+              </Pressable>
             </View>
           ) : incoming && !peerRef.current ? (
             <View style={styles.row}>
-              <Pressable style={styles.button} onPress={() => { void accept(); }} disabled={working}><Text style={styles.buttonText}>Принять</Text></Pressable>
-              <Pressable style={styles.dangerButton} onPress={() => { void end(true); }} disabled={working}><Text style={styles.buttonText}>Отклонить</Text></Pressable>
+              <Pressable style={[styles.dangerButton, { flexGrow: 1 }]} onPress={() => { void end(true); }} disabled={working}>
+                <Text style={styles.buttonText}>Отклонить</Text>
+              </Pressable>
+              <Pressable style={[styles.button, { flexGrow: 1, backgroundColor: '#229d69' }]} onPress={() => { void accept(); }} disabled={working}>
+                <Text style={styles.buttonText}>Ответить</Text>
+              </Pressable>
             </View>
           ) : (
-            <View style={styles.row}>
-              <Pressable style={styles.mutedButton} onPress={toggleMicrophone}><Text style={styles.buttonText}>{microphoneEnabled ? 'Выключить микрофон' : 'Включить микрофон'}</Text></Pressable>
-              {videoCall ? <Pressable style={styles.mutedButton} onPress={toggleCamera}><Text style={styles.buttonText}>{cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}</Text></Pressable> : null}
-              {Platform.OS === 'android' && videoCall ? <Pressable style={styles.mutedButton} onPress={() => { void toggleScreenShare(); }}><Text style={styles.buttonText}>{screenSharing ? 'Остановить экран' : 'Поделиться экраном'}</Text></Pressable> : null}
-              <Pressable style={styles.dangerButton} onPress={() => { void end(false); }}><Text style={styles.buttonText}>Завершить звонок</Text></Pressable>
+            <View style={styles.controls}>
+              <View style={styles.controlRow}>
+                <View style={styles.controlItem}>
+                  <Pressable style={[styles.controlButton, !microphoneEnabled ? styles.controlButtonActive : null]} onPress={toggleMicrophone}>
+                    <Text style={styles.controlIcon}>{microphoneEnabled ? '♩' : '×'}</Text>
+                  </Pressable>
+                  <Text style={styles.controlLabel}>{microphoneEnabled ? 'Микрофон' : 'Без звука'}</Text>
+                </View>
+                <View style={styles.controlItem}>
+                  <Pressable style={[styles.controlButton, audioOutput === 'speaker' ? styles.controlButtonActive : null]} onPress={() => { void cycleAudioOutput(); }}>
+                    <Text style={styles.controlIcon}>{audioOutput === 'speaker' ? '◖' : '◉'}</Text>
+                  </Pressable>
+                  <Text style={styles.controlLabel}>{routeLabel}</Text>
+                </View>
+                {videoCall ? (
+                  <View style={styles.controlItem}>
+                    <Pressable style={[styles.controlButton, !cameraEnabled ? styles.controlButtonActive : null]} onPress={toggleCamera}>
+                      <Text style={styles.controlIcon}>{cameraEnabled ? '▣' : '×'}</Text>
+                    </Pressable>
+                    <Text style={styles.controlLabel}>{cameraEnabled ? 'Камера' : 'Камера выкл.'}</Text>
+                  </View>
+                ) : null}
+                {videoCall ? (
+                  <View style={styles.controlItem}>
+                    <Pressable style={styles.controlButton} onPress={flipCamera}>
+                      <Text style={styles.controlIcon}>↻</Text>
+                    </Pressable>
+                    <Text style={styles.controlLabel}>Сменить вид</Text>
+                  </View>
+                ) : null}
+                {Platform.OS === 'android' && videoCall ? (
+                  <View style={styles.controlItem}>
+                    <Pressable style={[styles.controlButton, screenSharing ? styles.controlButtonActive : null]} onPress={() => { void toggleScreenShare(); }}>
+                      <Text style={styles.controlIcon}>▤</Text>
+                    </Pressable>
+                    <Text style={styles.controlLabel}>{screenSharing ? 'Экран вкл.' : 'Экран'}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Pressable style={styles.endButton} onPress={() => { void end(false); }}>
+                <Text style={styles.endButtonText}>☎</Text>
+              </Pressable>
             </View>
           )}
-          <Text style={styles.hint}>Сигналы звонка защищены ключом текущего диалога. Seed и приватные ключи не отправляются.</Text>
+          <Text style={styles.hint}>Сигналы звонка защищены ключом текущего диалога.</Text>
         </View>
       </SafeAreaView>
     </Modal>
