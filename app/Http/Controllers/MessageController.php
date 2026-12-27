@@ -1054,6 +1054,10 @@ class MessageController extends Controller
                 }
             }, 200, $headers);
         } catch (\Throwable $exception) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
             Log::warning('Chat attachment retrieval failed', [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
