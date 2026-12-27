@@ -1,0 +1,176 @@
+package space.daodes.chat.callui
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.telecom.TelecomManager
+import android.app.Person
+
+internal object CallUiNotifications {
+  const val CHANNEL_ID = "calls_v2"
+  const val ACTION_ANSWER = "space.daodes.chat.callui.ANSWER"
+  const val ACTION_REJECT = "space.daodes.chat.callui.REJECT"
+  const val EXTRA_CALL_ID = "call_id"
+  const val EXTRA_CHAT_ID = "chat_id"
+  const val EXTRA_CALL_TYPE = "call_type"
+
+  private var ringtonePlayer: MediaPlayer? = null
+
+  fun ensureChannel(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+
+    val channel = NotificationChannel(
+      CHANNEL_ID,
+      "Входящие звонки",
+      NotificationManager.IMPORTANCE_HIGH
+    ).apply {
+      description = "Входящие аудио- и видеозвонки DESChat"
+      enableVibration(true)
+      vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
+      lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      setShowBadge(false)
+      val ringtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+      setSound(
+        ringtone,
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build()
+      )
+    }
+    manager.createNotificationChannel(channel)
+  }
+
+  fun showIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
+    ensureChannel(context)
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val notificationId = callId.hashCode()
+
+    val activityIntent = Intent(context, IncomingCallActivity::class.java).apply {
+      putExtra(EXTRA_CALL_ID, callId)
+      putExtra(EXTRA_CHAT_ID, chatId)
+      putExtra(EXTRA_CALL_TYPE, callType)
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    }
+    val fullScreenIntent = PendingIntent.getActivity(
+      context,
+      notificationId,
+      activityIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    val answerIntent = actionPendingIntent(context, ACTION_ANSWER, callId, chatId, callType, notificationId + 1)
+    val rejectIntent = actionPendingIntent(context, ACTION_REJECT, callId, chatId, callType, notificationId + 2)
+
+    val title = if (callType == "video") "Входящий видеозвонок" else "Входящий аудиозвонок"
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(context, CHANNEL_ID)
+    } else {
+      Notification.Builder(context)
+    }.apply {
+      setSmallIcon(context.applicationInfo.icon)
+      setContentTitle(title)
+      setContentText("Вам звонят в DAODES DESChat")
+      setCategory(Notification.CATEGORY_CALL)
+      setPriority(Notification.PRIORITY_MAX)
+      setVisibility(Notification.VISIBILITY_PUBLIC)
+      setOngoing(true)
+      setAutoCancel(false)
+      setTimeoutAfter(65_000L)
+      setContentIntent(fullScreenIntent)
+      setFullScreenIntent(fullScreenIntent, true)
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val caller = Person.Builder().setName("Контакт DESChat").setImportant(true).build()
+      builder.setStyle(Notification.CallStyle.forIncomingCall(caller, rejectIntent, answerIntent))
+    } else {
+      builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Отклонить", rejectIntent)
+      builder.addAction(android.R.drawable.sym_action_call, "Принять", answerIntent)
+    }
+
+    notificationManager.notify(notificationId, builder.build())
+  }
+
+  private fun actionPendingIntent(
+    context: Context,
+    action: String,
+    callId: String,
+    chatId: String,
+    callType: String,
+    requestCode: Int
+  ): PendingIntent {
+    val intent = Intent(context, CallActionReceiver::class.java).apply {
+      this.action = action
+      putExtra(EXTRA_CALL_ID, callId)
+      putExtra(EXTRA_CHAT_ID, chatId)
+      putExtra(EXTRA_CALL_TYPE, callType)
+    }
+    return PendingIntent.getBroadcast(
+      context,
+      requestCode,
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+  }
+
+  fun dismissIncomingCall(context: Context, callId: String) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    manager.cancel(callId.hashCode())
+  }
+
+  fun startRingtone(context: Context) {
+    if (ringtonePlayer?.isPlaying == true) return
+    stopRingtone()
+    val uri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+      ?: Settings.System.DEFAULT_RINGTONE_URI
+    val player = MediaPlayer()
+    try {
+      player.setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build()
+      )
+      player.isLooping = true
+      player.setDataSource(context.applicationContext, uri)
+      player.setOnPreparedListener { mediaPlayer ->
+        try {
+          mediaPlayer.start()
+        } catch (_: IllegalStateException) {
+          stopRingtone()
+        }
+      }
+      player.setOnErrorListener { _, _, _ ->
+        stopRingtone()
+        true
+      }
+      ringtonePlayer = player
+      player.prepareAsync()
+    } catch (_: Exception) {
+      try { player.release() } catch (_: Exception) { }
+      ringtonePlayer = null
+    }
+  }
+
+  fun stopRingtone() {
+    val player = ringtonePlayer ?: return
+    ringtonePlayer = null
+    try {
+      if (player.isPlaying) player.stop()
+    } catch (_: Exception) { }
+    try { player.reset(); player.release() } catch (_: Exception) { }
+  }
+}
