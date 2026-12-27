@@ -55,7 +55,26 @@ internal object CallUiNotifications {
 
   fun showIncomingCall(context: Context, callId: String, chatId: String, callType: String) {
     ensureChannel(context)
-    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val serviceIntent = Intent(context, CallRingingService::class.java).apply {
+      putExtra(EXTRA_CALL_ID, callId)
+      putExtra(EXTRA_CHAT_ID, chatId)
+      putExtra(EXTRA_CALL_TYPE, callType)
+    }
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(serviceIntent)
+      } else {
+        context.startService(serviceIntent)
+      }
+    } catch (_: Exception) {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      manager.notify(callId.hashCode(), buildIncomingCallNotification(context, callId, chatId, callType))
+      startRingtone(context)
+    }
+  }
+
+  fun buildIncomingCallNotification(context: Context, callId: String, chatId: String, callType: String): Notification {
+    ensureChannel(context)
     val notificationId = callId.hashCode()
 
     val activityIntent = Intent(context, IncomingCallActivity::class.java).apply {
@@ -88,7 +107,7 @@ internal object CallUiNotifications {
       setVisibility(Notification.VISIBILITY_PUBLIC)
       setOngoing(true)
       setAutoCancel(false)
-      setTimeoutAfter(65_000L)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setTimeoutAfter(65_000L)
       setContentIntent(fullScreenIntent)
       setFullScreenIntent(fullScreenIntent, true)
     }
@@ -101,7 +120,7 @@ internal object CallUiNotifications {
       builder.addAction(android.R.drawable.sym_action_call, "Принять", answerIntent)
     }
 
-    notificationManager.notify(notificationId, builder.build())
+    return builder.build()
   }
 
   private fun actionPendingIntent(
@@ -129,6 +148,7 @@ internal object CallUiNotifications {
   fun dismissIncomingCall(context: Context, callId: String) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancel(callId.hashCode())
+    context.stopService(Intent(context, CallRingingService::class.java))
   }
 
   fun startRingtone(context: Context) {
