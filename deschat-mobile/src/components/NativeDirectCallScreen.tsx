@@ -554,7 +554,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
         }
       }
     }
-    const outputs = await AudioSession.getAudioOutputs().catch(() => audioOutputs);
+    const outputs = (await AudioSession.getAudioOutputs().catch(() => audioOutputs)) as string[];
     setAudioOutputs(outputs);
     const order = ['earpiece', 'speaker', 'bluetooth', 'headset'];
     const available = order.filter(output => outputs.includes(output));
