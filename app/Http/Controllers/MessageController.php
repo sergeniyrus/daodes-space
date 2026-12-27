@@ -984,6 +984,8 @@ class MessageController extends Controller
      */
     public function downloadAttachment(Chat $chat, Message $message, MessageAttachment $attachment, IPFSService $ipfs)
     {
+        $stream = null;
+
         if (
             ($message->expires_at && $message->expires_at->isPast())
             || $message->chat_id !== $chat->id
@@ -1011,7 +1013,7 @@ class MessageController extends Controller
                 }
             }
 
-            $content = $ipfs->downloadFile($attachment->ipfs_cid);
+            $stream = $ipfs->downloadFileToStream($attachment->ipfs_cid);
 
             if ($viewOnce) {
                 $claimed = DB::table('message_attachment_views')->insertOrIgnore([
@@ -1023,6 +1025,8 @@ class MessageController extends Controller
                 ]);
 
                 if ($claimed !== 1) {
+                    fclose($stream);
+
                     return response()->json([
                         'status' => 'error',
                         'message' => 'Это вложение уже было просмотрено.',
@@ -1030,12 +1034,31 @@ class MessageController extends Controller
                 }
             }
 
-            return response($content, 200, [
+            $headers = [
                 'Content-Type' => 'application/octet-stream',
                 'Cache-Control' => 'private, no-store',
                 'X-Content-Type-Options' => 'nosniff',
-            ]);
+            ];
+
+            $streamStat = fstat($stream);
+            if (is_array($streamStat) && isset($streamStat['size']) && $streamStat['size'] >= 0) {
+                $headers['Content-Length'] = (string) $streamStat['size'];
+            }
+
+            return response()->stream(function () use ($stream) {
+                try {
+                    fpassthru($stream);
+                } finally {
+                    if (is_resource($stream)) {
+                        fclose($stream);
+                    }
+                }
+            }, 200, $headers);
         } catch (\Throwable $exception) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
             Log::warning('Chat attachment retrieval failed', [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,

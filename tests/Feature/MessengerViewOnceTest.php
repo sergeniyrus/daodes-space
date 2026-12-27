@@ -46,23 +46,29 @@ class MessengerViewOnceTest extends TestCase
         ]);
 
         $ipfs = $this->mock(IPFSService::class);
-        $ipfs->shouldReceive('downloadFile')
+        $ipfs->shouldReceive('downloadFileToStream')
             ->twice()
             ->with('view-once-attachment-cid')
-            ->andReturn('encrypted-media-bytes');
+            ->andReturnUsing(function () {
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, 'encrypted-media-bytes');
+                rewind($stream);
+
+                return $stream;
+            });
 
         $url = "/chats/{$chat->id}/messages/{$message->id}/attachments/{$attachment->id}";
 
-        $this->actingAs($firstViewer)->get($url)
-            ->assertOk()
-            ->assertContent('encrypted-media-bytes');
+        $firstResponse = $this->actingAs($firstViewer)->get($url);
+        $firstResponse->assertOk();
+        $this->assertSame('encrypted-media-bytes', $firstResponse->streamedContent());
 
         $this->actingAs($firstViewer)->getJson($url)
             ->assertStatus(410);
 
-        $this->actingAs($secondViewer)->get($url)
-            ->assertOk()
-            ->assertContent('encrypted-media-bytes');
+        $secondResponse = $this->actingAs($secondViewer)->get($url);
+        $secondResponse->assertOk();
+        $this->assertSame('encrypted-media-bytes', $secondResponse->streamedContent());
 
         $this->assertDatabaseCount('message_attachment_views', 2);
     }

@@ -611,15 +611,82 @@ class IPFSService
 
 
     /**
-     * ============================================================
-     * ПОЛУЧЕНИЕ ФАЙЛА ИЗ IPFS
-     * ============================================================
+     * Получает файл из IPFS во временный поток, не загружая его целиком в память.
      *
-     * Используется непосредственно IPFS API:
+     * Использует IPFS API POST /api/v0/cat?arg=CID без gateway.
+     * Поток php://temp автоматически переносит содержимое на диск после 2 МБ.
      *
-     * POST /api/v0/cat?arg=CID
+     * @return resource
+     */
+    public function downloadFileToStream(string $cid)
+    {
+        if (trim($cid) === '') {
+            throw new RuntimeException('IPFS CID не указан.');
+        }
+
+        $host = config('services.ipfs.host', 'localhost');
+        $port = config('services.ipfs.port', 5001);
+        $url = 'http://' . $host . ':' . $port
+            . '/api/v0/cat?arg=' . rawurlencode($cid);
+
+        $stream = fopen('php://temp/maxmemory:2097152', 'w+b');
+        if ($stream === false) {
+            throw new RuntimeException('Не удалось создать временный поток для файла IPFS.');
+        }
+
+        $ch = curl_init($url);
+        if ($ch === false) {
+            fclose($stream);
+            throw new RuntimeException('Не удалось инициализировать CURL для IPFS.');
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_FILE => $stream,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => 20,
+            CURLOPT_TIMEOUT => 900,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => [],
+        ]);
+
+        $result = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($result === false) {
+            fclose($stream);
+            throw new RuntimeException('Ошибка получения файла из IPFS: ' . $curlError);
+        }
+
+        if ($httpCode < 200 || $httpCode >= 300) {
+            fclose($stream);
+            throw new RuntimeException('IPFS вернул HTTP ' . $httpCode);
+        }
+
+        if (fseek($stream, 0) !== 0) {
+            fclose($stream);
+            throw new RuntimeException('Не удалось перемотать временный поток файла IPFS.');
+        }
+
+        if (fread($stream, 1) === '') {
+            fclose($stream);
+            throw new RuntimeException('IPFS вернул пустой файл.');
+        }
+
+        if (fseek($stream, 0) !== 0) {
+            fclose($stream);
+            throw new RuntimeException('Не удалось подготовить поток файла IPFS к отправке.');
+        }
+
+        return $stream;
+    }
+
+    /**
+     * Получает файл из IPFS как строку.
      *
-     * Здесь мы НЕ используем gateway.
+     * Для больших вложений используйте downloadFileToStream().
      */
     public function downloadFile(
         string $cid
