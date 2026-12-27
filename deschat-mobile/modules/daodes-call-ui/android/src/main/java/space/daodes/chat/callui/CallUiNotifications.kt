@@ -189,6 +189,7 @@ internal object CallUiNotifications {
 
   fun dismissIncomingCall(context: Context, callId: String) {
     stopRingtone()
+    stopRingback()
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancel(notificationId(callId))
     context.stopService(Intent(context, CallRingingService::class.java))
