@@ -29,6 +29,7 @@ import {
   type ChatCall,
 } from '../api';
 import { decryptCallSignal, encryptCallSignal } from '../call-signaling';
+import { DaodesCallUi } from '../../modules/daodes-call-ui/src';
 
 type Props = {
   token: string;
@@ -90,14 +91,22 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
   useEffect(() => {
     if (!ringing) {
+      DaodesCallUi.stopRingtone();
       ringtonePlayer.pause();
       return;
     }
-    ringtonePlayer.loop = true;
-    ringtonePlayer.volume = 0.8;
-    ringtonePlayer.play();
-    return () => ringtonePlayer.pause();
-  }, [ringing, visible, ringtonePlayer]);
+    if (Platform.OS === 'android') {
+      DaodesCallUi.startRingtone();
+    } else {
+      ringtonePlayer.loop = true;
+      ringtonePlayer.volume = 0.8;
+      ringtonePlayer.play();
+    }
+    return () => {
+      DaodesCallUi.stopRingtone();
+      ringtonePlayer.pause();
+    };
+  }, [ringing, ringtonePlayer]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
     return encryptCallSignal(value, chatKey);
@@ -146,6 +155,9 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
 
   const finish = useCallback((message: string) => {
     setRinging(false);
+    if (callRef.current && !callRef.current.is_caller) {
+      DaodesCallUi.dismissIncomingCall(String(callRef.current.id));
+    }
     closeMedia();
     callRef.current = null;
     setCall(null);
@@ -325,6 +337,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     const active = callRef.current;
     if (!active || active.is_caller || working) return;
     setRinging(false);
+    DaodesCallUi.dismissIncomingCall(String(active.id));
     setWorking(true);
     try {
       await createPeer(active.call_type === 'video');
