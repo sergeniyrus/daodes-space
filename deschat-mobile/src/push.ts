@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 const BACKGROUND_MESSAGE_TASK = 'daodes-deschat-message-push-v1';
 const MESSAGE_CHANNEL = 'messages';
-const CALL_CHANNEL = 'calls';
+const CALL_CHANNEL = 'calls_v2';
 
 type MessengerPushData = {
   event?: string;
