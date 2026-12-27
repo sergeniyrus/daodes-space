@@ -2276,6 +2276,7 @@ body.chat-media-viewer-open { overflow: hidden; }
     cursor:pointer; font-size:20px; transition:transform .15s,background .15s;
 }
 .chat-call-actions button:hover { transform:translateY(-2px); background:#304867; }
+.chat-call-actions button[hidden] { display:none !important; }
 .chat-call-actions button.danger { width:62px; height:62px; color:#fff; background:#c43d4d; border-color:#e05a68; font-size:24px; }
 .chat-call-actions button.call-answer { width:auto; min-width:128px; height:54px; padding:0 22px; border-radius:18px; color:#fff; background:#229d69; border-color:#36b982; font-size:15px; font-weight:700; }
 .chat-call-actions button.call-reject { width:auto; min-width:128px; height:54px; padding:0 22px; border-radius:18px; color:#fff; background:#a93646; border-color:#d45a68; font-size:15px; font-weight:700; }
