@@ -104,7 +104,7 @@ internal object CallUiNotifications {
       notificationId(callId),
       buildIncomingCallNotification(context, callId, chatId, callType, callerName, FALLBACK_CHANNEL_ID)
     )
-    startRingtone(context)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) startRingtone(context)
   }
 
   fun buildIncomingCallNotification(
@@ -209,7 +209,7 @@ internal object CallUiNotifications {
     }
     val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 65)
     ringbackGenerator = generator
-    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE, 60_000)
+    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE)
   }
 
   fun stopRingback() {
