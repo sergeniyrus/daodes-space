@@ -38,6 +38,8 @@ type Props = {
   chatKey: Uint8Array;
   visible: boolean;
   onClose: () => void;
+  incomingCallAction?: { callId: number; action: 'answer' | 'reject' } | null;
+  onIncomingCallActionHandled?: () => void;
 };
 
 type SignalPayload = Record<string, unknown>;
@@ -57,7 +59,7 @@ const styles = {
   hint: { color: '#7f91ac', fontSize: 12, textAlign: 'center' as const },
 };
 
-export default function NativeDirectCallScreen({ token, chatId, peerName, chatKey, visible, onClose }: Props) {
+export default function NativeDirectCallScreen({ token, chatId, peerName, chatKey, visible, onClose, incomingCallAction, onIncomingCallActionHandled }: Props) {
   const [call, setCall] = useState<ChatCall | null>(null);
   const [status, setStatus] = useState('Готово к защищённому звонку');
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -85,6 +87,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const pendingRemoteCandidates = useRef<SignalPayload[]>([]);
   const processingSignals = useRef(false);
   const answering = useRef(false);
+  const handledIncomingCallActionId = useRef<number | null>(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
@@ -356,6 +359,15 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     if (callRef.current) await sendSignal(reject ? 'reject' : 'end').catch(() => undefined);
     finish(reject ? 'Вызов отклонён' : 'Звонок завершён');
   }, [finish, sendSignal]);
+
+  useEffect(() => {
+    if (!incomingCallAction || !call || call.id !== incomingCallAction.callId) return;
+    if (handledIncomingCallActionId.current === call.id) return;
+    handledIncomingCallActionId.current = call.id;
+    onIncomingCallActionHandled?.();
+    if (incomingCallAction.action === 'answer') void accept();
+    else void end(true);
+  }, [incomingCallAction, call, accept, end, onIncomingCallActionHandled]);
 
   useEffect(() => {
     let active = true;
