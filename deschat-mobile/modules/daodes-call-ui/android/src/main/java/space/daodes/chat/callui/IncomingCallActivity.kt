@@ -6,12 +6,30 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.lang.ref.WeakReference
 
 class IncomingCallActivity : Activity() {
+  companion object {
+    private var activeActivity: WeakReference<IncomingCallActivity>? = null
+
+    fun dismiss(callId: String) {
+      val activity = activeActivity?.get() ?: return
+      if (activity.callId == callId) {
+        activity.runOnUiThread {
+          if (!activity.isFinishing) activity.finish()
+        }
+      }
+    }
+  }
+
+  private val handler = Handler(Looper.getMainLooper())
+  private val timeoutRunnable = Runnable { if (!isFinishing) finish() }
   private var callId: String = ""
   private var chatId: String = ""
   private var callType: String = "audio"
@@ -38,6 +56,8 @@ class IncomingCallActivity : Activity() {
     callerName = intent.getStringExtra(CallUiNotifications.EXTRA_CALLER_NAME)
       ?.takeIf { it.isNotBlank() } ?: "Контакт DESChat"
 
+    activeActivity = WeakReference(this)
+    handler.postDelayed(timeoutRunnable, 65_000L)
     CallUiNotifications.startRingtone(this)
     render()
   }
@@ -159,6 +179,12 @@ class IncomingCallActivity : Activity() {
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+  override fun onDestroy() {
+    handler.removeCallbacks(timeoutRunnable)
+    if (activeActivity?.get() === this) activeActivity = null
+    super.onDestroy()
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
@@ -167,6 +193,9 @@ class IncomingCallActivity : Activity() {
     callType = intent.getStringExtra(CallUiNotifications.EXTRA_CALL_TYPE) ?: "audio"
     callerName = intent.getStringExtra(CallUiNotifications.EXTRA_CALLER_NAME)
       ?.takeIf { it.isNotBlank() } ?: "Контакт DESChat"
+    activeActivity = WeakReference(this)
+    handler.removeCallbacks(timeoutRunnable)
+    handler.postDelayed(timeoutRunnable, 65_000L)
     render()
   }
 }
