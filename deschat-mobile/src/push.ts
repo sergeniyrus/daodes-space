@@ -57,6 +57,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
 
     if ((payload.event === 'call.answered' || payload.event === 'call.ended') && payload.call_id) {
       DaodesCallUi.stopRingtone();
+      DaodesCallUi.stopRingback();
       DaodesCallUi.dismissIncomingCall(payload.call_id);
       return;
     }
