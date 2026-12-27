@@ -188,6 +188,7 @@ internal object CallUiNotifications {
   }
 
   fun dismissIncomingCall(context: Context, callId: String) {
+    stopRingtone()
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancel(notificationId(callId))
     context.stopService(Intent(context, CallRingingService::class.java))
@@ -208,7 +209,7 @@ internal object CallUiNotifications {
     }
     val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 65)
     ringbackGenerator = generator
-    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE, 30_000)
+    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE, 60_000)
   }
 
   fun stopRingback() {
