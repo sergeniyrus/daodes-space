@@ -54,6 +54,12 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
     const payload = readMessengerPushData(data);
     if (!payload || !payload.chat_id) return;
 
+    if ((payload.event === 'call.answered' || payload.event === 'call.ended') && payload.call_id) {
+      DaodesCallUi.stopRingtone();
+      DaodesCallUi.dismissIncomingCall(payload.call_id);
+      return;
+    }
+
     if (payload.event === 'call.incoming' && payload.call_id && (payload.call_type === 'audio' || payload.call_type === 'video')) {
       if (AppState.currentState === 'active') return;
       const video = payload.call_type === 'video';
