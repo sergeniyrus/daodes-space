@@ -34,6 +34,7 @@ class CallRingingService : Service() {
       }
       CallUiNotifications.startRingtone(this)
     } catch (_: Exception) {
+      CallUiNotifications.showFallbackIncomingCall(this, callId, chatId, callType)
       stopSelf(startId)
       return START_NOT_STICKY
     }
