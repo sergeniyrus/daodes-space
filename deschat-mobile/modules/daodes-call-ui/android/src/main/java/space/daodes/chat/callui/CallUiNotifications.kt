@@ -193,6 +193,7 @@ internal object CallUiNotifications {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancel(notificationId(callId))
     context.stopService(Intent(context, CallRingingService::class.java))
+    IncomingCallActivity.dismiss(callId)
   }
 
   fun startRingback(context: Context) {
