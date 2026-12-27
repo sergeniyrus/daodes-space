@@ -1,4 +1,5 @@
 import { acquireCallMedia } from './call-media.js';
+import { createCallAudioController } from './call-audio.js';
 
 export function initChatCalls(config, crypto) {
     if (config.chatType !== 'personal') return;
@@ -38,43 +39,24 @@ export function initChatCalls(config, crypto) {
     let screenTrack = null;
     let localVideoUnavailable = false;
 
-    const ringtone = new Audio('/sounds/notification.mp3');
-    ringtone.loop = true;
-    ringtone.preload = 'auto';
-    ringtone.volume = 0.8;
-    let ringtoneUnlocked = false;
-    const unlockRingtone = () => {
-        if (ringtoneUnlocked) return;
-        const originalVolume = ringtone.volume;
-        ringtone.volume = 0;
-        const playback = ringtone.play();
-        const unlock = () => {
-            ringtone.pause();
-            ringtone.currentTime = 0;
-            ringtone.volume = originalVolume;
-            ringtoneUnlocked = true;
-        };
-        if (playback?.then) {
-            playback.then(unlock).catch(() => {
-                ringtone.volume = originalVolume;
-            });
-        } else {
-            unlock();
-        }
-    };
-    document.addEventListener('pointerdown', unlockRingtone, { once: true, capture: true });
-    document.addEventListener('keydown', unlockRingtone, { once: true, capture: true });
+    const callAudio = createCallAudioController({
+        AudioContextClass: window.AudioContext || window.webkitAudioContext,
+    });
+    const unlockCallAudio = () => { void callAudio.unlock(); };
+    document.addEventListener('pointerdown', unlockCallAudio, { once: true, capture: true });
+    document.addEventListener('keydown', unlockCallAudio, { once: true, capture: true });
 
     const startRingtone = () => {
-        if (!ringtone.paused) return;
-        ringtone.currentTime = 0;
-        const playback = ringtone.play();
-        if (playback?.catch) playback.catch(error => console.warn('[ChatCall] Ringtone playback blocked:', error));
+        void callAudio.start('incoming').then(playing => {
+            if (!playing) console.warn('[ChatCall] Incoming ringtone is blocked until browser audio is unlocked.');
+        });
     };
-    const stopRingtone = () => {
-        ringtone.pause();
-        ringtone.currentTime = 0;
+    const startRingback = () => {
+        void callAudio.start('outgoing').then(playing => {
+            if (!playing) console.warn('[ChatCall] Outgoing ringback is blocked until browser audio is unlocked.');
+        });
     };
+    const stopRingtone = () => callAudio.stop();
 
     const encode = value => {
         const nonce = window.nacl.randomBytes(window.nacl.secretbox.nonceLength);
@@ -347,7 +329,7 @@ export function initChatCalls(config, crypto) {
             status.textContent = localVideoUnavailable
                 ? 'Вызов… Камера недоступна — вы подключены без своего видео.'
                 : 'Вызов…';
-            startRingtone();
+            startRingback();
             acceptButton.hidden = true;
             rejectButton.hidden = true;
             endButton.hidden = false;
