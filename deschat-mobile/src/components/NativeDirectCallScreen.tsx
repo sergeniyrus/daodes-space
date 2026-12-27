@@ -536,24 +536,6 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       }
       return;
     }
-    if (Platform.OS === 'android' && Number(Platform.Version) >= 31) {
-      const bluetoothPermission = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
-      if (bluetoothPermission) {
-        const granted = await PermissionsAndroid.check(bluetoothPermission);
-        if (!granted) {
-          const result = await PermissionsAndroid.request(bluetoothPermission, {
-            title: 'Доступ к Bluetooth',
-            message: 'Разрешите DESChat переключать звук звонка на Bluetooth-гарнитуру.',
-            buttonPositive: 'Разрешить',
-            buttonNegative: 'Не сейчас',
-          });
-          if (result !== PermissionsAndroid.RESULTS.GRANTED) {
-            setStatus('Доступ к Bluetooth не предоставлен.');
-            return;
-          }
-        }
-      }
-    }
     const outputs = (await AudioSession.getAudioOutputs().catch(() => audioOutputs)) as string[];
     setAudioOutputs(outputs);
     const order = ['earpiece', 'speaker', 'bluetooth', 'headset'];
