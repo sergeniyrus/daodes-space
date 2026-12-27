@@ -528,6 +528,14 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   };
 
   const cycleAudioOutput = useCallback(async () => {
+    if (Platform.OS === 'ios') {
+      try {
+        await AudioSession.showAudioRoutePicker();
+      } catch {
+        setStatus('Не удалось открыть выбор аудиоустройства.');
+      }
+      return;
+    }
     if (Platform.OS === 'android' && Number(Platform.Version) >= 31) {
       const bluetoothPermission = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
       if (bluetoothPermission) {
