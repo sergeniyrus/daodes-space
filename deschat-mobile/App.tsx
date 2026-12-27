@@ -183,6 +183,7 @@ import { MainTabBar } from './src/components/MainTabBar';
 import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
+import { DaodesCallUi } from './modules/daodes-call-ui/src';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
 import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
@@ -432,6 +433,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
+  const fullScreenPermissionPrompted = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   useEffect(() => {
@@ -448,6 +450,18 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     };
 
     void getMessengerDevicePushToken().then(pushToken => {
+      if (!active) return undefined;
+      if (!fullScreenPermissionPrompted.current && !DaodesCallUi.canUseFullScreenIntent()) {
+        fullScreenPermissionPrompted.current = true;
+        Alert.alert(
+          'Разрешите экран входящего звонка',
+          'Чтобы DESChat показывал входящий вызов поверх других приложений и на заблокированном экране, включите полноэкранные уведомления.',
+          [
+            { text: 'Позже', style: 'cancel' },
+            { text: 'Открыть настройки', onPress: () => { DaodesCallUi.openFullScreenIntentSettings(); } },
+          ],
+        );
+      }
       if (pushToken) return registerToken(pushToken);
       return undefined;
     }).catch(exception => {
