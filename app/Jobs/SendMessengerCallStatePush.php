@@ -53,7 +53,7 @@ class SendMessengerCallStatePush implements ShouldQueue
 
         $call = DB::table('chat_calls')
             ->where('id', $this->callId)
-            ->when($this->event === 'call.answered', fn ($query) => $query->where('status', 'accepted'))
+            ->when($this->event === 'call.answered', fn ($query) => $query->whereIn('status', ['accepted', 'ended']))
             ->when($this->event === 'call.ended', fn ($query) => $query->whereIn('status', ['rejected', 'cancelled', 'ended', 'missed']))
             ->first(['id', 'chat_id']);
 
