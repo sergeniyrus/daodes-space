@@ -5,7 +5,6 @@ import android.os.Build
 import android.provider.Settings
 import android.content.Intent
 import android.net.Uri
-import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
