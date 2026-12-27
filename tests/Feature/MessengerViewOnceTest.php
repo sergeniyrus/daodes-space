@@ -46,10 +46,16 @@ class MessengerViewOnceTest extends TestCase
         ]);
 
         $ipfs = $this->mock(IPFSService::class);
-        $ipfs->shouldReceive('downloadFile')
+        $ipfs->shouldReceive('downloadFileToStream')
             ->twice()
             ->with('view-once-attachment-cid')
-            ->andReturn('encrypted-media-bytes');
+            ->andReturnUsing(function () {
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, 'encrypted-media-bytes');
+                rewind($stream);
+
+                return $stream;
+            });
 
         $url = "/chats/{$chat->id}/messages/{$message->id}/attachments/{$attachment->id}";
 
