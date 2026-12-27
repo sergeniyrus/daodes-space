@@ -1040,8 +1040,9 @@ class MessageController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
             ];
 
-            if ($attachment->byte_size > 0) {
-                $headers['Content-Length'] = (string) $attachment->byte_size;
+            $streamStat = fstat($stream);
+            if (is_array($streamStat) && isset($streamStat['size']) && $streamStat['size'] >= 0) {
+                $headers['Content-Length'] = (string) $streamStat['size'];
             }
 
             return response()->stream(function () use ($stream) {
