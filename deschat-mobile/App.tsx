@@ -465,16 +465,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   }, []);
 
   useEffect(() => {
-    if (!analyticsConsentLoaded || !posthog) return;
+    const analyticsClient = posthog;
+    if (!analyticsConsentLoaded || !analyticsClient) return;
 
     if (analyticsConsent) {
-      void posthog.optIn().then(() => {
-        if (user?.id) posthog?.identify(String(user.id));
+      void analyticsClient.optIn().then(() => {
+        if (user?.id) analyticsClient.identify(String(user.id));
       }).catch(() => {
         // Analytics must never affect messenger availability.
       });
     } else {
-      void posthog.optOut().catch(() => {
+      void analyticsClient.optOut().catch(() => {
         // Analytics must never affect messenger availability.
       });
     }
