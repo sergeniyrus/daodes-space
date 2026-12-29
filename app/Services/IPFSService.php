@@ -620,7 +620,8 @@ class IPFSService
             CURLOPT_CONNECTTIMEOUT => 20,
             CURLOPT_TIMEOUT => 900,
             CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => [],
+            CURLOPT_POSTFIELDS => '',
+            CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
         ]);
 
         $result = curl_exec($ch);
@@ -643,9 +644,10 @@ class IPFSService
             throw new RuntimeException('Не удалось перемотать временный поток файла IPFS.');
         }
 
-        if (fread($stream, 1) === '') {
+        $firstByte = fread($stream, 1);
+        if ($firstByte === false || $firstByte === '') {
             fclose($stream);
-            throw new RuntimeException('IPFS вернул пустой файл.');
+            throw new RuntimeException('IPFS вернул пустой или недоступный поток файла.');
         }
 
         if (fseek($stream, 0) !== 0) {
