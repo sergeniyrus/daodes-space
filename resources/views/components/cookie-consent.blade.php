@@ -306,7 +306,12 @@
                         // 2. Сохраняем выбор в localStorage
                         const choice = this.action.includes('accept') ? 'accepted' : 'rejected';
                         localStorage.setItem('cookie_choice', choice);
-                        
+
+                        // Notify consent-aware integrations without loading analytics before consent.
+                        window.dispatchEvent(new CustomEvent('daodes-cookie-consent-changed', {
+                            detail: { choice }
+                        }));
+
                         // 3. Синхронизация между вкладками
                         window.dispatchEvent(new Event('storage'));
                     }
