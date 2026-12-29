@@ -270,39 +270,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
 
-  useEffect(() => {
-    let active = true;
-    SecureStore.getItemAsync('analytics_consent')
-      .then(value => {
-        if (!active) return;
-        setAnalyticsConsent(value === 'accepted');
-        setAnalyticsConsentLoaded(true);
-      })
-      .catch(() => {
-        if (active) setAnalyticsConsentLoaded(true);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!analyticsConsentLoaded || !posthog) return;
-
-    if (analyticsConsent) {
-      void posthog.optIn().then(() => {
-        if (user?.id) posthog.identify(String(user.id));
-      }).catch(() => {
-        // Analytics must never affect messenger availability.
-      });
-    } else {
-      void posthog.optOut().catch(() => {
-        // Analytics must never affect messenger availability.
-      });
-    }
-  }, [analyticsConsent, analyticsConsentLoaded, user?.id]);
-
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
@@ -479,6 +446,39 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync('analytics_consent')
+      .then(value => {
+        if (!active) return;
+        setAnalyticsConsent(value === 'accepted');
+        setAnalyticsConsentLoaded(true);
+      })
+      .catch(() => {
+        if (active) setAnalyticsConsentLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!analyticsConsentLoaded || !posthog) return;
+
+    if (analyticsConsent) {
+      void posthog.optIn().then(() => {
+        if (user?.id) posthog.identify(String(user.id));
+      }).catch(() => {
+        // Analytics must never affect messenger availability.
+      });
+    } else {
+      void posthog.optOut().catch(() => {
+        // Analytics must never affect messenger availability.
+      });
+    }
+  }, [analyticsConsent, analyticsConsentLoaded, user?.id]);
 
   useEffect(() => {
     if (screen !== 'chats' || !token || !deviceId || Platform.OS !== 'android') return;
