@@ -128,7 +128,7 @@
             </div>
         </a>
 
-        <a class="workspace-card secondary" href="intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end">
+        <a class="workspace-card secondary" href="{{ str_contains(strtolower(request()->userAgent() ?? ''), 'android') ? 'intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end' : route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
                 <div class="workspace-card-icon">🧮</div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
