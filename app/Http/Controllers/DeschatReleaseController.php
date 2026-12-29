@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\DeschatRelease;
-use App\\Services\\IPFSService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Validator;
-use Illuminate\\View\\View;
-use Symfony\\Component\\HttpFoundation\\StreamedResponse;
+use App\Models\DeschatRelease;
+use App\Services\IPFSService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class DeschatReleaseController extends Controller
@@ -104,7 +104,7 @@ class DeschatReleaseController extends Controller
         ) {
             fclose($stream);
 
-            report(new \\RuntimeException(
+            report(new \RuntimeException(
                 'DESChat APK integrity check failed for release '
                 . $release->version . ' (ID ' . $release->id . ').'
             ));
@@ -150,7 +150,7 @@ class DeschatReleaseController extends Controller
     public function adminStore(Request $request): RedirectResponse
     {
         $validated = Validator::make($request->all(), [
-            'version' => ['required', 'string', 'max:32', 'regex:/^\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9.-]+)?$/', 'unique:deschat_releases,version'],
+            'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/', 'unique:deschat_releases,version'],
             'version_code' => ['required', 'integer', 'min:1', 'unique:deschat_releases,version_code'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:20000'],
@@ -170,7 +170,7 @@ class DeschatReleaseController extends Controller
 
             $releasedAt = now();
             $description = trim($validated['description']);
-            $changelog = collect(preg_split('/\\r\\n|\\r|\\n/', $description) ?: [])
+            $changelog = collect(preg_split('/\r\n|\r|\n/', $description) ?: [])
                 ->map(fn (string $line): string => trim($line))
                 ->filter(fn (string $line): bool => $line !== '')
                 ->values()
