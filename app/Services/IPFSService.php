@@ -644,9 +644,10 @@ class IPFSService
             throw new RuntimeException('Не удалось перемотать временный поток файла IPFS.');
         }
 
-        if (fread($stream, 1) === '') {
+        $firstByte = fread($stream, 1);
+        if ($firstByte === false || $firstByte === '') {
             fclose($stream);
-            throw new RuntimeException('IPFS вернул пустой файл.');
+            throw new RuntimeException('IPFS вернул пустой или недоступный поток файла.');
         }
 
         if (fseek($stream, 0) !== 0) {
