@@ -17,7 +17,7 @@ import * as Sharing from 'expo-sharing';
 import { downloadEncryptedAttachment } from '../api';
 import { decryptAttachmentBytes, encodeBase64 } from '../crypto';
 
-const MAX_AUTO_IMAGE_PREVIEW_BYTES = 20 * 1024 * 1024;
+const MAX_AUTO_IMAGE_PREVIEW_BYTES = 8 * 1024 * 1024;
 
 type Props = {
   token: string;
@@ -198,7 +198,7 @@ export default function NativeMediaMessage({
             <Image
               source={{ uri }}
               style={[styles.image, { width: previewWidth, height: previewHeight }]}
-              resizeMode="cover"
+              resizeMode="contain"
               onLoad={event => {
                 const { width, height } = event.nativeEvent.source;
                 if (width > 0 && height > 0) setImageSize({ width, height });
