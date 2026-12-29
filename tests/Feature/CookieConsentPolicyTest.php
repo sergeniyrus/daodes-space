@@ -14,4 +14,16 @@ class CookieConsentPolicyTest extends TestCase
             ->assertSee('cookie_consent')
             ->assertSee('Анонимная аналитика');
     }
+
+    public function test_accepted_consent_cookie_is_readable_by_the_browser_gate(): void
+    {
+        $response = $this->post(route('cookies.accept'));
+
+        $cookie = collect($response->headers->getCookies())
+            ->first(fn ($item) => $item->getName() === 'cookie_consent');
+
+        $this->assertNotNull($cookie);
+        $this->assertSame('accepted', $cookie->getValue());
+        $this->assertFalse($cookie->isHttpOnly());
+    }
 }
