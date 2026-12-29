@@ -931,6 +931,8 @@ class MessageController extends Controller
 
             $response = Http::withToken($serviceToken)
                 ->acceptJson()
+                // Attributes the service's PostHog events and errors to this user.
+                ->withHeaders(['X-POSTHOG-DISTINCT-ID' => (string) Auth::id()])
                 ->timeout(300)
                 ->connectTimeout(5)
                 ->attach(
