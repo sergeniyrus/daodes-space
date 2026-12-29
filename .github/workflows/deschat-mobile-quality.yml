@@ -80,6 +80,36 @@ jobs:
           set -o pipefail
           npx expo-doctor --verbose 2>&1 | tee -a deschat-mobile-quality.log
 
+      - name: Prepare CI-only Firebase config when secret is unavailable
+        run: |
+          if [ ! -s google-services.json ]; then
+            cat > google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "daodes-ci-placeholder",
+              "storage_bucket": "daodes-ci-placeholder.firebasestorage.app"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                "android_client_info": {
+                  "package_name": "space.daodes.chat"
+                }
+              },
+              "api_key": [{
+                "current_key": "CI_ONLY_NOT_A_REAL_FIREBASE_API_KEY"
+              }],
+              "services": {}
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+            echo "Created CI-only Firebase placeholder; never use this file for distribution."
+          else
+            echo "Using provided Firebase configuration."
+          fi
+
       # DESChat APKs are built locally on A-PRO. CI validates configuration only.
       - name: Generate Android native project (configuration only; no APK build)
         run: |
