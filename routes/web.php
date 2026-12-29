@@ -60,7 +60,8 @@ use App\Http\Controllers\{
 };
 
 
-use App\Http\Controllers\DeschatReleaseController;\nuse App\Http\Controllers\Admin\ReleaseAdminController;
+use App\Http\Controllers\DeschatReleaseController;
+use App\Http\Controllers\Admin\ReleaseAdminController;
 
 
 use App\Http\Controllers\OrganizationController;
@@ -73,7 +74,10 @@ use App\Http\Controllers\OrderNotificationController;
 use App\Http\Controllers\OrganizationFeedbackController;
 
 
-// Короткий адрес для QR-кода и публикаций.\nRoute::redirect('/deschat', '/deschat/download')->name('deschat.release.short');\n\n// Публичная страница загрузки DAODES DESChat с QR-кодом и историей релизов.
+// Короткий адрес для QR-кода и публикаций.
+Route::redirect('/deschat', '/deschat/download')->name('deschat.release.short');
+
+// Публичная страница загрузки DAODES DESChat с QR-кодом и историей релизов.
 Route::get('/deschat/download', [DeschatReleaseController::class, 'show'])
     ->name('deschat.release.show');
 Route::get('/deschat/download/apk', [DeschatReleaseController::class, 'download'])
