@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Chat;
-use App\Models\ChatUpload;
 use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\User;
