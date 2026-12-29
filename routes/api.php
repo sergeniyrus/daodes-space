@@ -57,7 +57,7 @@ Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)
     ->middleware('throttle.route:120,1')
     ->name('payments.webhook');
 
-Route::get('/app/version', [AppVersionController::class, 'check']);
+Route::get('/app/version', [AppVersionController::class, 'check']);\n\n// Public DESChat release manifest (version, download URL and IPFS changelog).\nRoute::get('/deschat/releases/latest', [DeschatReleaseController::class, 'latest'])\n    ->name('api.deschat.releases.latest');
 
 /*
 |--------------------------------------------------------------------------
