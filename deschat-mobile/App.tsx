@@ -1783,7 +1783,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
     try {
       await reportMessage(token, selectedConversation.id, message.id, message.plaintext, reason);
-      posthog?.capture('message_reported', { reason, conversation_type: selectedConversation.type });
+      posthog?.capture('message_reported', { conversation_type: selectedConversation.type });
       setNotice('Жалоба отправлена модераторам. Текст сообщения передан для рассмотрения.');
     } catch (exception) {
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось отправить жалобу.');
