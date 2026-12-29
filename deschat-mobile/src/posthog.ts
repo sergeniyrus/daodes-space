@@ -16,6 +16,8 @@ if (__DEV__) {
 export const posthog: PostHog | null = token && host
   ? new PostHog(token, {
       host,
+      // No mobile analytics are sent until the user explicitly opts in from Settings.
+      defaultOptIn: false,
       // Never send raw server/user error text from an end-to-end encrypted messenger.
       // Keep exception type and stack frames for diagnosis, but redact messages.
       before_send: (event) => {
