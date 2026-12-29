@@ -77,7 +77,7 @@
             const target = document.getElementById('deschat-qr');
             if (target && typeof QRCode !== 'undefined') {
                 new QRCode(target, {
-                    text: @json(route('deschat.release.show')),
+                    text: @json(route('deschat.release.short')),
                     width: 190,
                     height: 190,
                     colorDark: '#0b1020',
