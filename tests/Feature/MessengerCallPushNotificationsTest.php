@@ -187,7 +187,51 @@ class MessengerCallPushNotificationsTest extends TestCase
         Queue::assertPushed(SendMessengerCallPush::class, 1);
     }
 
-    public function test_mobile_call_push_contains_only_opaque_call_metadata_and_skips_revoked_devices(): void
+    public function test_web_call_push_includes_caller_identity_without_message_content(): void
+    {
+        $caller = $this->createUser();
+        $callee = $this->createUser();
+        $chat = Chat::create(['name' => 'Web call push', 'type' => 'personal']);
+        $chat->users()->attach($caller->id, ['role' => 'member']);
+        $chat->users()->attach($callee->id, ['role' => 'member']);
+
+        $device = UserPushDevice::query()->create([
+            'user_id' => $callee->id,
+            'token_hash' => hash('sha256', 'web-call-token'),
+            'push_token' => 'web-call-token',
+            'platform' => 'web',
+            'is_active' => true,
+        ]);
+
+        $callId = DB::table('chat_calls')->insertGetId([
+            'chat_id' => $chat->id,
+            'caller_id' => $caller->id,
+            'callee_id' => $callee->id,
+            'call_type' => 'audio',
+            'status' => 'ringing',
+            'last_activity_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $messaging = $this->mock(FirebaseMessagingService::class);
+        $messaging->shouldReceive('send')->once()->with(
+            'web-call-token',
+            'Входящий аудиозвонок',
+            $caller->name . ' звонит вам в DAODES DESChat',
+            [
+                'url' => url('/chats/' . $chat->id),
+                'event_type' => 'incoming_call',
+                'call_id' => (string) $callId,
+                'chat_id' => (string) $chat->id,
+                'caller_name' => $caller->name,
+            ]
+        );
+
+        (new SendChatCallPushNotification($device->id, $callId))->handle($messaging);
+    }
+
+    public function test_mobile_call_push_contains_call_identifiers_and_caller_name_and_skips_revoked_devices(): void
     {
         $caller = $this->createUser();
         $callee = $this->createUser();
@@ -240,6 +284,7 @@ class MessengerCallPushNotificationsTest extends TestCase
             'call_id' => (string) $callId,
             'chat_id' => (string) $chat->id,
             'call_type' => 'video',
+            'caller_name' => $caller->name,
         ], 60);
 
         $activeDevice = MessengerPushDevice::query()->where('device_uuid', $activeUuid)->firstOrFail();

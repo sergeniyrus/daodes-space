@@ -1,3 +1,6 @@
+import { acquireCallMedia } from './call-media.js';
+import { createCallAudioController } from './call-audio.js';
+
 export function initChatCalls(config, crypto) {
     if (config.chatType !== 'personal') return;
 
@@ -12,7 +15,9 @@ export function initChatCalls(config, crypto) {
     const remoteVideo = document.getElementById('chatCallRemoteVideo');
     const remoteAudio = document.getElementById('chatCallRemoteAudio');
     const micButton = document.getElementById('toggleChatCallMic');
+    const speakerButton = document.getElementById('toggleChatCallSpeaker');
     const cameraButton = document.getElementById('toggleChatCallCamera');
+    const flipCameraButton = document.getElementById('switchChatCallCamera');
     const screenButton = document.getElementById('shareChatCallScreen');
     const acceptButton = document.getElementById('acceptChatCall');
     const rejectButton = document.getElementById('rejectChatCall');
@@ -34,6 +39,38 @@ export function initChatCalls(config, crypto) {
     let answering = false;
     let videoSender = null;
     let screenTrack = null;
+    let localVideoUnavailable = false;
+    let audioOutputDevices = [];
+    let cameraDevices = [];
+
+    const callAudio = createCallAudioController({
+        AudioContextClass: window.AudioContext || window.webkitAudioContext,
+    });
+    let activeCallSound = null;
+    const unlockCallAudio = () => {
+        void callAudio.unlock().then(unlocked => {
+            if (unlocked && activeCallSound) void callAudio.start(activeCallSound);
+        });
+    };
+    document.addEventListener('pointerdown', unlockCallAudio, { once: true, capture: true });
+    document.addEventListener('keydown', unlockCallAudio, { once: true, capture: true });
+
+    const startRingtone = () => {
+        activeCallSound = 'incoming';
+        void callAudio.start(activeCallSound).then(playing => {
+            if (!playing) console.warn('[ChatCall] Incoming ringtone will start after the first browser interaction.');
+        });
+    };
+    const startRingback = () => {
+        activeCallSound = 'outgoing';
+        void callAudio.start(activeCallSound).then(playing => {
+            if (!playing) console.warn('[ChatCall] Outgoing ringback will start after the first browser interaction.');
+        });
+    };
+    const stopRingtone = () => {
+        activeCallSound = null;
+        callAudio.stop();
+    };
 
     const encode = value => {
         const nonce = window.nacl.randomBytes(window.nacl.secretbox.nonceLength);
@@ -94,15 +131,20 @@ export function initChatCalls(config, crypto) {
             screenTrack = null;
         }
         videoSender = null;
-        if (micButton) { micButton.hidden = true; micButton.textContent = 'Выключить микрофон'; }
-        if (cameraButton) { cameraButton.hidden = true; cameraButton.textContent = 'Выключить камеру'; }
-        if (screenButton) { screenButton.hidden = true; screenButton.textContent = 'Поделиться экраном'; }
+        if (micButton) { micButton.hidden = true; micButton.textContent = '🎙'; micButton.setAttribute('aria-label', 'Выключить микрофон'); }
+        if (speakerButton) { speakerButton.hidden = true; speakerButton.textContent = '🔊'; speakerButton.title = 'Переключить аудиовыход'; }
+        if (cameraButton) { cameraButton.hidden = true; cameraButton.textContent = '▣'; cameraButton.setAttribute('aria-label', 'Выключить камеру'); }
+        if (flipCameraButton) flipCameraButton.hidden = true;
+        if (screenButton) { screenButton.hidden = true; screenButton.textContent = '▤'; }
+        audioOutputDevices = [];
+        cameraDevices = [];
         pendingCandidates = [];
         pendingRemoteCandidates = [];
         answering = false;
     };
 
     const finish = message => {
+        stopRingtone();
         closeMedia();
         call = null;
         lastSignalId = 0;
@@ -114,13 +156,15 @@ export function initChatCalls(config, crypto) {
     };
 
     const createPeer = async video => {
-        localStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
-        });
+        const media = await acquireCallMedia(navigator.mediaDevices, video);
+        localStream = media.stream;
+        localVideoUnavailable = media.videoUnavailable;
+        if (localVideoUnavailable) {
+            console.info('[ChatCall] Camera unavailable; continuing with microphone only.');
+        }
         if (localVideo) {
             localVideo.srcObject = localStream;
-            localVideo.hidden = !video;
+            localVideo.hidden = !localStream.getVideoTracks().length;
         }
         let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
         try {
@@ -159,14 +203,47 @@ export function initChatCalls(config, crypto) {
         };
         pc.onconnectionstatechange = () => {
             if (pc?.connectionState === 'connected') {
+                stopRingtone();
                 status.textContent = 'Соединение установлено';
                 if (micButton) micButton.hidden = false;
                 if (cameraButton) cameraButton.hidden = !localStream?.getVideoTracks().length;
                 if (screenButton) screenButton.hidden = !videoSender;
+                void refreshAudioOutputs();
+                void refreshCameraDevices();
             } else if (pc?.connectionState === 'failed') {
                 status.textContent = 'Не удалось установить соединение. Проверьте TURN/STUN и сеть.';
             }
         };
+    };
+
+    const refreshAudioOutputs = async () => {
+        if (!speakerButton || !remoteAudio || typeof remoteAudio.setSinkId !== 'function') {
+            if (speakerButton) speakerButton.hidden = true;
+            return;
+        }
+        try {
+            audioOutputDevices = (await navigator.mediaDevices.enumerateDevices())
+                .filter(device => device.kind === 'audiooutput');
+            speakerButton.hidden = audioOutputDevices.length < 2;
+            if (audioOutputDevices.length > 1) {
+                const current = audioOutputDevices.find(device => device.deviceId === remoteAudio.sinkId);
+                speakerButton.textContent = current?.deviceId && current.deviceId !== 'default' ? '🎧' : '🔊';
+                speakerButton.title = current?.label || 'Переключить аудиовыход';
+            }
+        } catch {
+            speakerButton.hidden = true;
+        }
+    };
+
+    const refreshCameraDevices = async () => {
+        if (!flipCameraButton || !navigator.mediaDevices?.enumerateDevices) return;
+        try {
+            cameraDevices = (await navigator.mediaDevices.enumerateDevices())
+                .filter(device => device.kind === 'videoinput');
+            flipCameraButton.hidden = !videoSender || cameraDevices.length < 2 || Boolean(screenTrack);
+        } catch {
+            flipCameraButton.hidden = true;
+        }
     };
 
     const flushCandidates = async () => {
@@ -204,6 +281,7 @@ export function initChatCalls(config, crypto) {
                     status.textContent = 'Соединение устанавливается…';
                 }
             } else if (signal.signal_type === 'answer') {
+                stopRingtone();
                 await pc.setRemoteDescription(new RTCSessionDescription(payload));
                 for (const candidate of pendingRemoteCandidates.splice(0)) {
                     await pc.addIceCandidate(new RTCIceCandidate(candidate));
@@ -250,6 +328,7 @@ export function initChatCalls(config, crypto) {
                         rejectButton.hidden = false;
                         endButton.hidden = true;
                         modal.hidden = false;
+                        startRingtone();
                     }
                 }
 
@@ -297,7 +376,10 @@ export function initChatCalls(config, crypto) {
             if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Не удалось начать звонок');
             call = { ...data.call, is_caller: true };
             title.textContent = type === 'video' ? 'Видеозвонок' : 'Аудиозвонок';
-            status.textContent = 'Вызов…';
+            status.textContent = localVideoUnavailable
+                ? 'Вызов… Камера недоступна — вы подключены без своего видео.'
+                : 'Вызов…';
+            startRingback();
             acceptButton.hidden = true;
             rejectButton.hidden = true;
             endButton.hidden = false;
@@ -319,12 +401,14 @@ export function initChatCalls(config, crypto) {
     const accept = async () => {
         if (!call || call.is_caller) return;
         acceptButton.disabled = true;
+        stopRingtone();
         try {
             await createPeer(call.call_type === 'video');
             await processSignals();
             acceptButton.hidden = true;
             rejectButton.hidden = true;
             endButton.hidden = false;
+            if (localVideoUnavailable) status.textContent = 'Камера недоступна — звонок продолжается без вашего видео.';
         } catch (error) {
             finish(error.message);
             window.alert(error.message || 'Не удалось принять звонок');
@@ -348,7 +432,9 @@ export function initChatCalls(config, crypto) {
         if (!tracks.length) return;
         const enabled = !tracks[0].enabled;
         tracks.forEach(track => { track.enabled = enabled; });
-        micButton.textContent = enabled ? 'Выключить микрофон' : 'Включить микрофон';
+        micButton.textContent = enabled ? '🎙' : '🔇';
+        micButton.setAttribute('aria-label', enabled ? 'Выключить микрофон' : 'Включить микрофон');
+        micButton.title = enabled ? 'Выключить микрофон' : 'Включить микрофон';
     });
 
     cameraButton?.addEventListener('click', () => {
@@ -356,7 +442,58 @@ export function initChatCalls(config, crypto) {
         if (!tracks.length) return;
         const enabled = !tracks[0].enabled;
         tracks.forEach(track => { track.enabled = enabled; });
-        cameraButton.textContent = enabled ? 'Выключить камеру' : 'Включить камеру';
+        cameraButton.textContent = enabled ? '▣' : '▢';
+        cameraButton.setAttribute('aria-label', enabled ? 'Выключить камеру' : 'Включить камеру');
+        cameraButton.title = enabled ? 'Выключить камеру' : 'Включить камеру';
+    });
+
+    speakerButton?.addEventListener('click', async () => {
+        if (!remoteAudio || typeof remoteAudio.setSinkId !== 'function') return;
+        try {
+            if (!audioOutputDevices.length) await refreshAudioOutputs();
+            if (audioOutputDevices.length < 2) {
+                status.textContent = 'Браузер не обнаружил другие аудиоустройства.';
+                return;
+            }
+            const currentIndex = Math.max(0, audioOutputDevices.findIndex(device => device.deviceId === remoteAudio.sinkId));
+            const next = audioOutputDevices[(currentIndex + 1) % audioOutputDevices.length];
+            await remoteAudio.setSinkId(next.deviceId);
+            speakerButton.textContent = next.deviceId && next.deviceId !== 'default' ? '🎧' : '🔊';
+            speakerButton.title = next.label || 'Аудиовыход';
+        } catch (error) {
+            status.textContent = error.name === 'NotAllowedError'
+                ? 'Разрешите браузеру выбирать аудиоустройство.'
+                : 'Не удалось переключить аудиовыход.';
+        }
+    });
+
+    flipCameraButton?.addEventListener('click', async () => {
+        if (!videoSender || !localStream || screenTrack) return;
+        try {
+            cameraDevices = (await navigator.mediaDevices.enumerateDevices())
+                .filter(device => device.kind === 'videoinput');
+            if (cameraDevices.length < 2) return;
+            const currentTrack = localStream.getVideoTracks()[0];
+            const currentId = currentTrack?.getSettings?.().deviceId;
+            const currentIndex = cameraDevices.findIndex(device => device.deviceId === currentId);
+            const next = cameraDevices[(currentIndex + 1) % cameraDevices.length];
+            const replacementStream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: { deviceId: { exact: next.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            });
+            const replacementTrack = replacementStream.getVideoTracks()[0];
+            if (!replacementTrack) throw new Error('Камера не вернула видеопоток.');
+            await videoSender.replaceTrack(replacementTrack);
+            if (currentTrack) {
+                localStream.removeTrack(currentTrack);
+                currentTrack.stop();
+            }
+            localStream.addTrack(replacementTrack);
+            if (localVideo) localVideo.srcObject = localStream;
+            await refreshCameraDevices();
+        } catch (error) {
+            status.textContent = error.message || 'Не удалось переключить камеру.';
+        }
     });
 
     const restoreCamera = async () => {
@@ -367,7 +504,8 @@ export function initChatCalls(config, crypto) {
         const cameraTrack = localStream?.getVideoTracks()[0] || null;
         if (videoSender) await videoSender.replaceTrack(cameraTrack);
         if (localVideo) localVideo.srcObject = localStream;
-        if (screenButton) screenButton.textContent = 'Поделиться экраном';
+        if (screenButton) screenButton.textContent = '▤';
+        await refreshCameraDevices();
     };
 
     screenButton?.addEventListener('click', async () => {
@@ -385,7 +523,8 @@ export function initChatCalls(config, crypto) {
             if (!screenTrack) return;
             await videoSender.replaceTrack(screenTrack);
             if (localVideo) localVideo.srcObject = display;
-            screenButton.textContent = 'Остановить демонстрацию';
+            screenButton.textContent = '▣';
+            if (flipCameraButton) flipCameraButton.hidden = true;
             screenTrack.onended = () => restoreCamera().catch(error => console.error('[ChatCall] Restore camera:', error));
         } catch (error) {
             if (error.name !== 'NotAllowedError') window.alert(error.message || 'Не удалось включить демонстрацию экрана.');

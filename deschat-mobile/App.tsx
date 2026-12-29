@@ -186,6 +186,7 @@ import { MainTabBar } from './src/components/MainTabBar';
 import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
 import NativeDirectCallScreen from './src/components/NativeDirectCallScreen';
+import { DaodesCallUi } from './modules/daodes-call-ui/src';
 import NativeVoiceMessage from './src/components/NativeVoiceMessage';
 import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
@@ -319,7 +320,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [directCallOpen, setDirectCallOpen] = useState(false);
+  const [pendingNativeCallAction, setPendingNativeCallAction] = useState<{ callId: number; action: 'answer' | 'reject' } | null>(null);
   const incomingCallId = useRef<number | null>(null);
+  const lastNativeCallActionUrl = useRef<string | null>(null);
   const [callHistory, setCallHistory] = useState<MessengerCallHistoryItem[]>([]);
   const [callHistoryLoading, setCallHistoryLoading] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
@@ -372,7 +375,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   });
   const [meetingDuration, setMeetingDuration] = useState('60');
-  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array } | null>(null);
+  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array; chatName: string } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
   const [currentEpoch, setCurrentEpoch] = useState(1);
@@ -447,6 +450,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
+  const fullScreenPermissionPrompted = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
 
   useEffect(() => {
@@ -497,6 +501,18 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     };
 
     void getMessengerDevicePushToken().then(pushToken => {
+      if (!active) return undefined;
+      if (!fullScreenPermissionPrompted.current && !DaodesCallUi.canUseFullScreenIntent()) {
+        fullScreenPermissionPrompted.current = true;
+        Alert.alert(
+          'Разрешите экран входящего звонка',
+          'Чтобы DESChat показывал входящий вызов поверх других приложений и на заблокированном экране, включите полноэкранные уведомления.',
+          [
+            { text: 'Позже', style: 'cancel' },
+            { text: 'Открыть настройки', onPress: () => { DaodesCallUi.openFullScreenIntentSettings(); } },
+          ],
+        );
+      }
       if (pushToken) return registerToken(pushToken);
       return undefined;
     }).catch(exception => {
@@ -1145,6 +1161,49 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   }, [token, deviceId, screen, conversations, selectedConversation?.id]);
 
   useEffect(() => {
+    if (!token || !deviceId || ['login', 'register', 'seedLogin', 'qrLogin', 'setup'].includes(screen)) return;
+
+    let active = true;
+    const handleCallActionUrl = async (url: string | null) => {
+      if (!url || !url.startsWith('daodeschat://call')) return;
+      if (lastNativeCallActionUrl.current === url) return;
+      lastNativeCallActionUrl.current = url;
+
+      try {
+        const parsed = new URL(url);
+        const action = parsed.searchParams.get('action');
+        const callId = Number(parsed.searchParams.get('call_id'));
+        const chatId = Number(parsed.searchParams.get('chat_id'));
+        if ((action !== 'answer' && action !== 'reject') || !Number.isInteger(callId) || callId <= 0 || !Number.isInteger(chatId) || chatId <= 0) return;
+
+        setPendingNativeCallAction({ callId, action });
+        let conversation = conversations.find(item => item.id === chatId);
+        if (!conversation) {
+          const latest = await getConversations(token);
+          if (!active) return;
+          setConversations(latest);
+          conversation = latest.find(item => item.id === chatId);
+        }
+        if (active && conversation && selectedConversation?.id !== chatId) {
+          await openConversation(conversation);
+        }
+      } catch (exception) {
+        if (active) setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть входящий звонок.');
+      }
+    };
+
+    const subscription = Linking.addEventListener('url', event => {
+      void handleCallActionUrl(event.url);
+    });
+    void Linking.getInitialURL().then(handleCallActionUrl);
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [token, deviceId, screen, conversations, selectedConversation?.id]);
+
+  useEffect(() => {
     if (screen !== 'calls' || !token) return;
     let active = true;
     setCallHistoryLoading(true);
@@ -1673,6 +1732,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         serverUrl: access.server_url,
         token: access.token,
         chatKey: key.slice(),
+        chatName: selectedConversation.name || 'Групповой чат',
       });
       posthog?.capture('call_started', { call_kind: 'group', conversation_type: selectedConversation.type });
     } catch (exception) {
@@ -1696,6 +1756,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         serverUrl: access.server_url,
         token: access.token,
         chatKey: key.slice(),
+        chatName: selectedConversation.name || 'Групповой чат',
       });
       posthog?.capture('call_joined', { call_kind: 'group', conversation_type: selectedConversation.type });
     } catch (exception) {
@@ -3705,6 +3766,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   if (activeCall) {
     return (
       <NativeGroupCallScreen
+        chatName={activeCall.chatName}
         serverUrl={activeCall.serverUrl}
         token={activeCall.token}
         chatKey={activeCall.chatKey}
@@ -5093,6 +5155,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           chatKey={chatKeys.get(currentEpoch) as Uint8Array}
           visible={directCallOpen}
           onClose={() => setDirectCallOpen(false)}
+          incomingCallAction={pendingNativeCallAction}
+          onIncomingCallActionHandled={() => setPendingNativeCallAction(null)}
         />
       ) : null}
               <Modal transparent animationType="fade" visible={Boolean(messageMenuFor)} onRequestClose={() => setMessageMenuFor(null)}>

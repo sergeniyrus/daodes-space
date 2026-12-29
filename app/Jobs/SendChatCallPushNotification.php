@@ -36,10 +36,16 @@ class SendChatCallPushNotification implements ShouldQueue
         }
 
         $call = DB::table('chat_calls')
-            ->where('id', $this->callId)
-            ->where('callee_id', $device->user_id)
-            ->where('status', 'ringing')
-            ->first();
+            ->join('users as caller', 'caller.id', '=', 'chat_calls.caller_id')
+            ->where('chat_calls.id', $this->callId)
+            ->where('chat_calls.callee_id', $device->user_id)
+            ->where('chat_calls.status', 'ringing')
+            ->first([
+                'chat_calls.id',
+                'chat_calls.chat_id',
+                'chat_calls.call_type',
+                'caller.name as caller_name',
+            ]);
 
         // Не отправляем уже неактуальный вызов, если очередь обработала job поздно.
         if (!$call) {
@@ -54,12 +60,13 @@ class SendChatCallPushNotification implements ShouldQueue
             $messaging->send(
                 $device->push_token,
                 $title,
-                'Вам звонят в DAODES',
+                (filled($call->caller_name) ? (string) $call->caller_name : 'Контакт DESChat') . ' звонит вам в DAODES DESChat',
                 [
                     'url' => url('/chats/' . $call->chat_id),
                     'event_type' => 'incoming_call',
                     'call_id' => (string) $call->id,
                     'chat_id' => (string) $call->chat_id,
+                    'caller_name' => filled($call->caller_name) ? (string) $call->caller_name : 'Контакт DESChat',
                 ]
             );
         } catch (FirebaseMessagingException $exception) {
