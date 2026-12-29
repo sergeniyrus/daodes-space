@@ -73,7 +73,7 @@ use App\Http\Controllers\OrderNotificationController;
 use App\Http\Controllers\OrganizationFeedbackController;
 
 
-// Публичная страница загрузки DAODES DESChat с QR-кодом и историей релизов.
+// Короткий адрес для QR-кода и публикаций.\nRoute::redirect('/deschat', '/deschat/download')->name('deschat.release.short');\n\n// Публичная страница загрузки DAODES DESChat с QR-кодом и историей релизов.
 Route::get('/deschat/download', [DeschatReleaseController::class, 'show'])
     ->name('deschat.release.show');
 Route::get('/deschat/download/apk', [DeschatReleaseController::class, 'download'])
