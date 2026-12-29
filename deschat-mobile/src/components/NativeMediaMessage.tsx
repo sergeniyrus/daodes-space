@@ -17,8 +17,6 @@ import * as Sharing from 'expo-sharing';
 import { downloadEncryptedAttachment } from '../api';
 import { decryptAttachmentBytes, encodeBase64 } from '../crypto';
 
-const MAX_AUTO_IMAGE_PREVIEW_BYTES = 8 * 1024 * 1024;
-
 type Props = {
   token: string;
   chatId: number;
@@ -29,7 +27,6 @@ type Props = {
   mediaType: string;
   mimeType: string;
   chatKey: Uint8Array;
-  byteSize?: number;
   viewOnce?: boolean;
   viewedByMe?: boolean;
   videoNote?: boolean;
@@ -78,7 +75,6 @@ export default function NativeMediaMessage({
   mediaType,
   mimeType,
   chatKey,
-  byteSize = 0,
   viewOnce = false,
   viewedByMe = false,
   videoNote = false,
@@ -118,8 +114,11 @@ export default function NativeMediaMessage({
           setUri(createdUri);
           if (viewOnce) setViewOnceConsumed(true);
           if (mediaType === 'image' && openImageAfterLoad) setViewerVisible(true);
+          createdUri = null;
+        } else {
+          await FileSystem.deleteAsync(createdUri, { idempotent: true }).catch(() => undefined);
+          createdUri = null;
         }
-        createdUri = null;
       } else {
         if (!(await Sharing.isAvailableAsync())) throw new Error('На устройстве недоступно открытие файлов.');
         await Sharing.shareAsync(createdUri, { mimeType, dialogTitle: fileName });
@@ -149,17 +148,6 @@ export default function NativeMediaMessage({
       if (uri) void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
     };
   }, [uri]);
-
-  useEffect(() => {
-    if (
-      mediaType === 'image'
-      && !viewOnce
-      && !viewedByMe
-      && byteSize <= MAX_AUTO_IMAGE_PREVIEW_BYTES
-    ) {
-      void loadAttachment(false);
-    }
-  }, [mediaType, viewOnce, viewedByMe, byteSize, loadAttachment]);
 
   const closeImageViewer = () => {
     setViewerVisible(false);
