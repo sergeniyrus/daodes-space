@@ -43,7 +43,7 @@ return [
 
     'posthog' => [
         'project_token' => env('POSTHOG_PROJECT_TOKEN'),
-        'host' => env('POSTHOG_HOST', 'https://eu.i.posthog.com'),
+        'host' => env('POSTHOG_HOST'),
     ],
 
     'telegram' => [
