@@ -60,7 +60,7 @@ use App\Http\Controllers\{
 };
 
 
-use App\Http\Controllers\Admin\ReleaseAdminController;
+use App\Http\Controllers\DeschatReleaseController;\nuse App\Http\Controllers\Admin\ReleaseAdminController;
 
 
 use App\Http\Controllers\OrganizationController;
