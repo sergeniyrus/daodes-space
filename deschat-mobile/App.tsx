@@ -37,6 +37,7 @@ import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
+import { SvgXml } from 'react-native-svg';
 import {
   acceptContactRequest,
   approveQrLogin,
@@ -218,6 +219,30 @@ type AppContentProps = {
 };
 
 type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'workspace' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+
+const DAODES_ECOSYSTEM_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="daodes-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06132d"/><stop offset=".55" stop-color="#10134a"/><stop offset="1" stop-color="#260b49"/></linearGradient>
+<linearGradient id="daodes-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00d9ff"/><stop offset=".52" stop-color="#657dff"/><stop offset="1" stop-color="#c34bff"/></linearGradient>
+<radialGradient id="daodes-earth"><stop stop-color="#1459a8"/><stop offset=".7" stop-color="#0b2a68"/><stop offset="1" stop-color="#071737"/></radialGradient>
+</defs>
+<rect width="512" height="512" rx="82" fill="url(#daodes-bg)"/>
+<g fill="#bdeaff" opacity=".8"><circle cx="70" cy="76" r="3"/><circle cx="434" cy="85" r="3"/><circle cx="450" cy="300" r="2.5"/><circle cx="64" cy="352" r="2.5"/><circle cx="390" cy="420" r="2"/></g>
+<circle cx="256" cy="226" r="142" fill="url(#daodes-earth)" stroke="#2b9dff" stroke-width="3"/>
+<path d="M142 166l33-34 40 7 15 34-28 25-35-9zm96-67 34 9 14 29-19 20-30-13zm61 61 47 7 29 36-19 27-43-13-18-31zM155 251l41-20 35 17 10 38-35 29-39-22zm99 28 41-17 36 22 8 38-34 22-38-25z" fill="#1d78bd" opacity=".58"/>
+<path d="M98 226c55-105 260-144 329-14M86 277c81 90 272 90 344-6M128 120c-15 119 240 255 280 126" fill="none" stroke="url(#daodes-edge)" stroke-width="4"/>
+<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#27dfff" stroke-width="3" transform="rotate(-27 256 226)"/>
+<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#9c65ff" stroke-width="3" transform="rotate(32 256 226)"/>
+<path d="M201 159h75c48 0 82 30 82 72s-34 73-82 73h-75z" fill="url(#daodes-edge)" stroke="#baf8ff" stroke-width="5"/>
+<path d="M232 190v82h42c29 0 49-17 49-41s-20-41-49-41z" fill="#07142e"/>
+<g transform="translate(78 104) rotate(-12)"><rect width="82" height="82" rx="23" fill="#173cba" stroke="#61ddff" stroke-width="4"/><path d="M19 24q0-9 10-9h27q10 0 10 10v17q0 10-10 10H42L29 64V52h-1q-9 0-9-10z" fill="#fff"/><circle cx="34" cy="34" r="3.5" fill="#2453ca"/><circle cx="45" cy="34" r="3.5" fill="#2453ca"/><circle cx="56" cy="34" r="3.5" fill="#2453ca"/></g>
+<g transform="translate(353 110) rotate(10)"><rect width="82" height="82" rx="23" fill="#a75b08" stroke="#ffd36c" stroke-width="4"/><path d="M17 29h49v31H17zM23 22h42v8H23z" fill="#fff5df"/><path d="M48 43h16v10H48z" fill="#d78a23"/></g>
+<g transform="translate(348 288) rotate(-9)"><rect width="82" height="82" rx="23" fill="#007d80" stroke="#5dffda" stroke-width="4"/><path d="M24 24l16-9 16 9-16 9zm-1 5 16 9v20l-16-9zm35 0L42 38v20l16-9z" fill="none" stroke="#effffb" stroke-width="5" stroke-linejoin="round"/></g>
+<path d="M70 404q186 42 372 0v108H70z" fill="#07142f" opacity=".94"/>
+<text x="256" y="435" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="800" text-anchor="middle" letter-spacing="1.3">DAODES . SPACE</text>
+<text x="256" y="466" fill="#80dcff" font-family="Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="3">ВСЯ ЭКОСИСТЕМА</text>
+<rect x="12" y="12" width="488" height="488" rx="82" fill="none" stroke="url(#daodes-edge)" stroke-width="5"/>
+</svg>`;
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -5210,9 +5235,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           accessibilityRole="button"
           accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
         >
-          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: 1 }}>DAODES . SPACE</Text>
-          <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '700', marginTop: 7 }}>Вся экосистема</Text>
-          <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={104} height={104} />
+            <View style={{ flex: 1, marginLeft: 16 }}>
+              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: 0.6 }}>DAODES . SPACE</Text>
+              <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '800', marginTop: 7 }}>Вся экосистема</Text>
+              <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
+            </View>
+          </View>
           <Text style={{ color: '#79dcff', fontSize: 13, fontWeight: '800', marginTop: 14 }}>Открыть каталог на daodes.space  ↗</Text>
         </Pressable>
 
