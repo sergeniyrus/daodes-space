@@ -1,0 +1,65 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class WorkspaceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
+
+    public function test_workspace_requires_an_authenticated_primary_account(): void
+    {
+        $this->get(route('workspace.index'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_authenticated_user_sees_the_unified_daodes_workspace(): void
+    {
+        $user = new User();
+        $user->name = 'workspace_' . Str::uuid();
+        $user->password = 'test-password';
+        $user->keyword = 'synthetic-workspace-test-keyword';
+        $user->save();
+
+        $this->actingAs($user)
+            ->get(route('workspace.index'))
+            ->assertOk()
+            ->assertSee('Рабочий стол')
+            ->assertSee('DESChat')
+            ->assertSee('DAODES Blockchain + Wallet')
+            ->assertSee('DAODES . SPACE')
+            ->assertSee('Ёлки Иголки')
+            ->assertSee('Калькулятор рецептов');
+    }
+
+    public function test_ecosystem_catalog_requires_authentication_and_lists_integrated_products(): void
+    {
+        $this->get(route('workspace.ecosystem'))
+            ->assertRedirect(route('login'));
+
+        $user = new User();
+        $user->name = 'ecosystem_' . Str::uuid();
+        $user->password = 'test-password';
+        $user->keyword = 'synthetic-ecosystem-test-keyword';
+        $user->save();
+
+        $this->actingAs($user)
+            ->get(route('workspace.ecosystem'))
+            ->assertOk()
+            ->assertSee('Вся экосистема')
+            ->assertSee('DESChat')
+            ->assertSee('DAODES Blockchain + Wallet')
+            ->assertSee('Ёлки Иголки')
+            ->assertSee('Калькулятор рецептов')
+            ->assertSee('DES AI Engine')
+            ->assertSee('DES Independence');
+    }
+}
