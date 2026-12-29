@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\PostHogAnalytics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -87,7 +88,7 @@ class SeedController extends Controller
             'Сессия регистрации истекла. Повторите регистрацию.'
         );
 
-        DB::transaction(function () use ($pendingUser, $validated) {
+        $userId = DB::transaction(function () use ($pendingUser, $validated) {
             $user = new User();
             $user->name = $pendingUser['name'];
             $user->password = $pendingUser['password'];
@@ -99,7 +100,14 @@ class SeedController extends Controller
             ]);
 
             Wallet::firstOrCreate(['user_id' => $user->id], ['balance' => 0]);
+
+            return (string) $user->id;
         });
+
+        app(PostHogAnalytics::class)->capture('signed_up', $userId, [
+            'method' => 'web_seed_v2',
+            'source' => 'web',
+        ]);
 
         $request->session()->forget('pending_user');
 
