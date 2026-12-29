@@ -119,6 +119,16 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const [working, setWorking] = useState(false);
   const [ringing, setRinging] = useState(false);
   const ringtonePlayer = useAudioPlayer('https://daodes.space/sounds/notification.mp3');
+  const pauseRingtone = useCallback(() => {
+    // Android uses the native DAODES call UI; Expo's player is not active there.
+    // The shared player may already be released while React unmounts the call screen.
+    if (Platform.OS === 'android') return;
+    try {
+      ringtonePlayer.pause();
+    } catch {
+      // Ignore teardown races after Expo Audio has released the shared player.
+    }
+  }, [ringtonePlayer]);
 
   const callRef = useRef<ChatCall | null>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -143,7 +153,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     if (!ringing) {
       DaodesCallUi.stopRingtone();
       DaodesCallUi.stopRingback();
-      ringtonePlayer.pause();
+      pauseRingtone();
       return;
     }
     if (Platform.OS === 'android') {
@@ -160,9 +170,9 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     return () => {
       DaodesCallUi.stopRingtone();
       DaodesCallUi.stopRingback();
-      ringtonePlayer.pause();
+      pauseRingtone();
     };
-  }, [ringing, ringtonePlayer, call?.is_caller]);
+  }, [ringing, pauseRingtone, call?.is_caller]);
 
   const encodeSignal = useCallback((value: SignalPayload): string => {
     return encryptCallSignal(value, chatKey);
@@ -176,7 +186,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     setRinging(false);
     DaodesCallUi.stopRingtone();
     DaodesCallUi.stopRingback();
-    ringtonePlayer.pause();
+    pauseRingtone();
     const peer = peerRef.current;
     if (peer) {
       peer.onicecandidate = null;
@@ -212,7 +222,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
     pendingLocalCandidates.current = [];
     pendingRemoteCandidates.current = [];
     answering.current = false;
-  }, []);
+  }, [pauseRingtone]);
 
   const finish = useCallback((message: string) => {
     setRinging(false);
