@@ -9,7 +9,8 @@ use App\Http\Controllers\Api\AppVersionController;
 use App\Http\Controllers\AIController;
 use App\Http\Controllers\Api\MenuController;
 use App\Http\Controllers\Api\AppReleaseController;
-use App\Http\Controllers\Api\PaymentWebhookController;\nuse App\Http\Controllers\DeschatReleaseController;
+use App\Http\Controllers\Api\PaymentWebhookController;
+use App\Http\Controllers\DeschatReleaseController;
 use App\Http\Middleware\ReleaseAdmin;
 
 /*
@@ -57,7 +58,11 @@ Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)
     ->middleware('throttle.route:120,1')
     ->name('payments.webhook');
 
-Route::get('/app/version', [AppVersionController::class, 'check']);\n\n// Public DESChat release manifest (version, download URL and IPFS changelog).\nRoute::get('/deschat/releases/latest', [DeschatReleaseController::class, 'latest'])\n    ->name('api.deschat.releases.latest');
+Route::get('/app/version', [AppVersionController::class, 'check']);
+
+// Public DESChat release manifest (version, download URL and IPFS changelog).
+Route::get('/deschat/releases/latest', [DeschatReleaseController::class, 'latest'])
+    ->name('api.deschat.releases.latest');
 
 /*
 |--------------------------------------------------------------------------
