@@ -72,6 +72,22 @@ use App\Http\Controllers\Customer\CustomerPushController;
 use App\Http\Controllers\OrderNotificationController;
 use App\Http\Controllers\OrganizationFeedbackController;
 
+
+// Публичная страница загрузки DAODES DESChat с QR-кодом и историей релизов.
+Route::get('/deschat/download', [DeschatReleaseController::class, 'show'])
+    ->name('deschat.release.show');
+Route::get('/deschat/download/apk', [DeschatReleaseController::class, 'download'])
+    ->name('deschat.release.download');
+
+// Управление релизами DESChat. Доступ ограничен существующим ReleaseAdmin middleware.
+Route::middleware(['auth', ReleaseAdmin::class])
+    ->prefix('admin/deschat/releases')
+    ->name('admin.deschat.releases.')
+    ->group(function () {
+        Route::get('/', [DeschatReleaseController::class, 'adminIndex'])->name('index');
+        Route::post('/', [DeschatReleaseController::class, 'adminStore'])->name('store');
+    });
+
 Route::get('/firebase-messaging-sw.js', [CustomerPushController::class, 'serviceWorker'])
     ->name('firebase.messaging.sw');
 
