@@ -28,6 +28,15 @@
         </div>
 
 
+        <div style="margin:16px 0">
+            <a class="organization-button" href="{{ route('admin.deschat.releases.index') }}" style="text-decoration:none;display:inline-flex">
+                📱 Управление релизами DAODES DESChat
+            </a>
+            <a class="organization-button" href="{{ route('deschat.release.show') }}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;margin-left:8px">
+                Открыть страницу скачивания и QR-код
+            </a>
+        </div>
+
         {{-- =========================================================
          GITHUB BUILD HUB
          ========================================================= --}}
