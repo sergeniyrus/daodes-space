@@ -403,6 +403,8 @@ class IPFSService
      */
     public function uploadFileAndVerify(UploadedFile $file): array
     {
+        set_time_limit(0);
+
         if (!$file->isValid()) {
             throw new RuntimeException('Загружаемый файл недействителен.');
         }
