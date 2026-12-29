@@ -4226,7 +4226,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               <View style={styles.settingsOptionCopy}>
                 <Text style={styles.settingsOptionText}>Аналитика использования</Text>
                 <Text style={styles.settingsOptionDescription}>
-                  Помогает улучшать DESChat. Не передаём переписку, файлы, Seed, ключи или расшифровки. По умолчанию выключена.
+                  Помогает улучшать DESChat. Передаём события функций и внутренний ID аккаунта, но не переписку, файлы, Seed, ключи или расшифровки. По умолчанию выключена.
                 </Text>
               </View>
               <Text style={styles.settingsOptionCheck}>
