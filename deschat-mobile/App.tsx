@@ -26,6 +26,7 @@ import FormattedMessage from './src/components/FormattedMessage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { File as ExpoFile } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as SecureStore from 'expo-secure-store';
 import { registerGlobals } from '@livekit/react-native';
 import { PostHogProvider } from 'posthog-react-native';
 import { posthog } from './src/posthog';
@@ -272,6 +273,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   useEffect(() => { void cleanupTemporaryPlaintextFiles(); }, []);
   const [screen, setScreen] = useState<Screen>('login');
   const [user, setUser] = useState<MessengerUser | null>(null);
+  const [analyticsConsent, setAnalyticsConsent] = useState(false);
+  const [analyticsConsentLoaded, setAnalyticsConsentLoaded] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [devicePrivateKey, setDevicePrivateKey] = useState<Uint8Array | null>(null);
@@ -418,6 +421,16 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [backupConfirmed, setBackupConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const updateAnalyticsConsent = async (enabled: boolean) => {
+    try {
+      await SecureStore.setItemAsync('analytics_consent', enabled ? 'accepted' : 'rejected');
+      setAnalyticsConsent(enabled);
+      setNotice(enabled ? 'Анонимная аналитика включена.' : 'Анонимная аналитика отключена.');
+    } catch {
+      setError('Не удалось сохранить настройку аналитики.');
+    }
+  };
   const [mobileQr, setMobileQr] = useState<MobileQrChallenge | null>(null);
   const [pendingChallenge, setPendingChallenge] = useState<string | null>(null);
   const [pendingBrowserName, setPendingBrowserName] = useState('');
@@ -433,6 +446,39 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [cameraMicrophonePermission, requestCameraMicrophonePermission] = useMicrophonePermissions();
   const scanLock = useRef(false);
   const voiceRecordingContext = useRef<{ chatId: number; keyEpoch: number; topicId: number | null; chatKey: Uint8Array } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync('analytics_consent')
+      .then(value => {
+        if (!active) return;
+        setAnalyticsConsent(value === 'accepted');
+        setAnalyticsConsentLoaded(true);
+      })
+      .catch(() => {
+        if (active) setAnalyticsConsentLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!analyticsConsentLoaded || !posthog) return;
+
+    if (analyticsConsent) {
+      void posthog.optIn().then(() => {
+        if (user?.id) posthog?.identify(String(user.id));
+      }).catch(() => {
+        // Analytics must never affect messenger availability.
+      });
+    } else {
+      void posthog.optOut().catch(() => {
+        // Analytics must never affect messenger availability.
+      });
+    }
+  }, [analyticsConsent, analyticsConsentLoaded, user?.id]);
 
   useEffect(() => {
     if (screen !== 'chats' || !token || !deviceId || Platform.OS !== 'android') return;
@@ -578,6 +624,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       } catch {
         await clearAccessToken();
         posthog?.reset();
+        if (analyticsConsent) void posthog?.optIn();
+        else void posthog?.optOut();
         posthog?.logger.warn('session restore failed');
         if (active) setScreen('login');
       } finally {
@@ -759,6 +807,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setUser(null);
       posthog?.capture('logged_out');
       posthog?.reset();
+      if (analyticsConsent) void posthog?.optIn();
+      else void posthog?.optOut();
       setSelectedConversation(null);
       setMessages([]);
       await clearAccessToken();
@@ -4161,6 +4211,26 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                 <Text style={styles.settingsOptionCheck}>{themePreferences.reduceMotion ? '✓' : '○'}</Text>
               </Pressable>
             </View>
+          </View>
+          <View style={styles.settingsSection}>
+            <Text style={styles.eyebrow}>ПРИВАТНОСТЬ</Text>
+            <Pressable
+              style={styles.settingsOption}
+              disabled={!analyticsConsentLoaded}
+              onPress={() => { void updateAnalyticsConsent(!analyticsConsent); }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentLoaded }}
+            >
+              <View style={styles.settingsOptionCopy}>
+                <Text style={styles.settingsOptionText}>Анонимная аналитика</Text>
+                <Text style={styles.settingsOptionDescription}>
+                  Помогает улучшать DESChat. Не передаём переписку, файлы, Seed, ключи или расшифровки. По умолчанию выключена.
+                </Text>
+              </View>
+              <Text style={styles.settingsOptionCheck}>
+                {!analyticsConsentLoaded ? '…' : analyticsConsent ? '✓' : '○'}
+              </Text>
+            </Pressable>
           </View>
           <View style={styles.settingsSection}>
             <Text style={styles.eyebrow}>АККАУНТ И БЕЗОПАСНОСТЬ</Text>
