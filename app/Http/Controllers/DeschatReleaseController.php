@@ -70,6 +70,8 @@ class DeschatReleaseController extends Controller
 
     public function download(): StreamedResponse
     {
+        set_time_limit(0);
+
         $release = DeschatRelease::query()
             ->where('is_active', true)
             ->orderByDesc('version_code')
