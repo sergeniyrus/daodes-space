@@ -620,7 +620,8 @@ class IPFSService
             CURLOPT_CONNECTTIMEOUT => 20,
             CURLOPT_TIMEOUT => 900,
             CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => [],
+            CURLOPT_POSTFIELDS => '',
+            CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
         ]);
 
         $result = curl_exec($ch);
