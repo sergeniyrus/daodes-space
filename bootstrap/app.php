@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withBroadcasting(__DIR__.'/../routes/channels.php')
     ->withMiddleware(function (Middleware $middleware) {
 
+        // The consent preference is intentionally readable by the browser analytics gate.
+        $middleware->encryptCookies(except: ['cookie_consent']);
+
         $middleware->web([
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Http\Middleware\HandleCors::class,
