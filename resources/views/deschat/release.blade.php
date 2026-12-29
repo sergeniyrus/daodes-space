@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Скачать DAODES DESChat для Android. Актуальная версия и история изменений.">
+    <title>DAODES DESChat — скачать приложение</title>
+    <style>
+        :root { color-scheme: dark; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b1020; color: #eef3ff; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; background: radial-gradient(circle at 50% 0, #1d3158 0, #0b1020 48%); }
+        main { width: min(100%, 760px); border: 1px solid rgba(135,164,220,.22); border-radius: 26px; padding: clamp(22px, 5vw, 42px); background: rgba(15,23,42,.92); box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+        .brand { display:flex; align-items:center; gap:14px; margin-bottom:30px; }
+        .brand-mark { width:54px; height:54px; border-radius:16px; display:grid; place-items:center; background:#16264a; color:#8eb4ff; font-weight:800; font-size:22px; }
+        h1 { margin:0; font-size:clamp(28px,5vw,42px); letter-spacing:-.04em; }
+        .muted { color:#aab8d2; line-height:1.6; }
+        .content { display:grid; grid-template-columns: minmax(0,1.3fr) minmax(190px,.7fr); gap:28px; align-items:center; }
+        .version { display:inline-flex; padding:7px 11px; border-radius:999px; background:rgba(91,140,255,.14); color:#a9c5ff; font-weight:700; margin:16px 0; }
+        .download { display:inline-flex; justify-content:center; align-items:center; min-height:50px; padding:0 22px; border-radius:14px; background:#5b8cff; color:#071226; font-weight:800; text-decoration:none; margin-top:18px; }
+        .download:hover { background:#7aa3ff; }
+        .qr-panel { padding:18px; border-radius:20px; background:#fff; color:#111827; text-align:center; }
+        #deschat-qr { display:flex; justify-content:center; min-height:190px; }
+        #deschat-qr img, #deschat-qr canvas { max-width:100%; height:auto; }
+        .qr-caption { margin:12px 0 0; color:#475569; font-size:13px; }
+        .notes { margin-top:30px; padding-top:24px; border-top:1px solid rgba(135,164,220,.18); white-space:pre-line; line-height:1.7; }
+        .meta { font-size:12px; color:#8191ad; overflow-wrap:anywhere; }
+        .empty { margin-top:18px; padding:18px; border:1px dashed rgba(135,164,220,.35); border-radius:14px; color:#c2cce0; }
+        @media (max-width:620px) { .content { grid-template-columns:1fr; } .qr-panel { max-width:260px; margin:0 auto; width:100%; } .download { width:100%; } }
+    </style>
+</head>
+<body>
+<main>
+    <div class="brand">
+        <div class="brand-mark">D</div>
+        <div>
+            <div style="font-weight:800;letter-spacing:.08em">DAODES</div>
+            <div class="muted" style="font-size:13px">Защищённый мессенджер</div>
+        </div>
+    </div>
+
+    <h1>DAODES DESChat</h1>
+    <p class="muted">Общайтесь, звоните и обменивайтесь файлами в защищённом пространстве DAODES.</p>
+
+    @if($release)
+        <div class="content">
+            <section>
+                <span class="version">Android · версия {{ $release->version }}</span>
+                <h2 style="margin:0 0 8px">{{ $release->title }}</h2>
+                <p class="muted">Сборка {{ $release->version_code }} · {{ $release->released_at?->format('d.m.Y') ?? 'Дата не указана' }}</p>
+                <a class="download" href="{{ route('deschat.release.download') }}">Скачать APK</a>
+                <p class="meta">SHA-256: {{ $release->apk_sha256 }}</p>
+                <p class="meta">Размер: {{ number_format($release->apk_size / 1024 / 1024, 2, ',', ' ') }} МБ</p>
+                <p class="meta">Android package: space.daodes.chat</p>
+            </section>
+            <aside class="qr-panel">
+                <div id="deschat-qr" aria-label="QR-код страницы загрузки"></div>
+                <p class="qr-caption">Откройте камеру телефона и наведите на QR-код</p>
+            </aside>
+        </div>
+        <section class="notes">
+            <h2 style="margin:0 0 10px">Изменения версии</h2>
+            <p>{{ $release->description }}</p>
+            <p class="meta">Описание и сведения о сборке сохранены в IPFS.</p>
+            <a class="meta" href="{{ config('services.ipfs.gateway') }}/ipfs/{{ $release->release_notes_cid }}" target="_blank" rel="noopener">Открыть JSON-релиз в IPFS</a>
+        </section>
+    @else
+        <div class="empty">
+            <strong>Публичная сборка пока не опубликована.</strong>
+            <p class="muted">Когда релиз будет загружен в IPFS через панель управления, здесь появятся версия, описание изменений и QR-код для скачивания.</p>
+        </div>
+    @endif
+</main>
+@if($release)
+    <script src="{{ asset('js/vendor/qrcode.min.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const target = document.getElementById('deschat-qr');
+            if (target && typeof QRCode !== 'undefined') {
+                new QRCode(target, {
+                    text: @json(route('deschat.release.show')),
+                    width: 190,
+                    height: 190,
+                    colorDark: '#0b1020',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        });
+    </script>
+@endif
+</body>
+</html>
