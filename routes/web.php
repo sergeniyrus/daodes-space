@@ -2103,14 +2103,14 @@ Route::post(
 |--------------------------------------------------------------------------
 */
 
+Route::get('/ecosystem', function () {
+    return view('workspace.ecosystem');
+})->name('workspace.ecosystem');
+
 Route::middleware('auth')->group(function () {
     Route::get('/workspace', function () {
         return view('workspace.index');
     })->name('workspace.index');
-
-    Route::get('/ecosystem', function () {
-        return view('workspace.ecosystem');
-    })->name('workspace.ecosystem');
 });
 
 
