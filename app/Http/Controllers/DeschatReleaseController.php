@@ -21,12 +21,15 @@ class DeschatReleaseController extends Controller
 
     public function show(): View
     {
-        $release = DeschatRelease::query()
+        $releases = DeschatRelease::query()
             ->where('is_active', true)
             ->orderByDesc('version_code')
-            ->first();
+            ->limit(10)
+            ->get();
 
-        return view('deschat.release', compact('release'));
+        $release = $releases->first();
+
+        return view('deschat.release', compact('release', 'releases'));
     }
 
     public function latest(): JsonResponse
