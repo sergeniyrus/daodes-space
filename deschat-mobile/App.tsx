@@ -5171,7 +5171,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           borderRadius: 20,
           borderWidth: 1,
           borderColor: primary ? '#46c9ff' : colors.border,
-          backgroundColor: primary ? '#10284b' : colors.card,
+          backgroundColor: primary ? '#10284b' : colors.surface,
         }}
         accessibilityRole="button"
         accessibilityLabel={title}
@@ -5179,7 +5179,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{
             width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: primary ? '#153d69' : colors.surfaceVariant,
+            backgroundColor: primary ? '#153d69' : colors.surfaceRaised,
             marginRight: 14,
           }}>
             <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
