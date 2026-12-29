@@ -46,7 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->report(function (\\Throwable $exception) {
+        $exceptions->report(function (\Throwable $exception) {
             $httpStatus = method_exists($exception, 'getStatusCode')
                 ? (int) $exception->getStatusCode()
                 : 500;
