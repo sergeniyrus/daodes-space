@@ -25,13 +25,14 @@ export const posthog: PostHog | null = token && host
         const exceptionList = properties['$exception_list'];
 
         if (Array.isArray(exceptionList)) {
-          properties['$exception_list'] = exceptionList.map((item) => {
-            if (!item || typeof item !== 'object') return item;
+          const sanitizedList = exceptionList.map((item) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
             const exception = { ...(item as Record<string, unknown>) };
             if ('value' in exception) exception.value = '[redacted]';
             if ('message' in exception) exception.message = '[redacted]';
             return exception;
           });
+          properties['$exception_list'] = sanitizedList as typeof properties['$exception_list'];
         }
 
         if (typeof properties['$exception_message'] === 'string') {
