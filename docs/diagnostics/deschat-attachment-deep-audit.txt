@@ -1,0 +1,1725 @@
+===== IPFS DOWNLOAD IMPLEMENTATION =====
+29-     *
+30-     * POST /api/v0/add
+31-     *
+32-     * Это важно для APK, потому что мы не используем
+33-     * старую multipart-реализацию cloutier/php-ipfs-api.
+34-     *
+35-     * Возвращает CID.
+36-     */
+37:    public function uploadFile(
+38-        UploadedFile $file
+39-    ): string {
+40-
+41-        if (!$file->isValid()) {
+42-
+43-            throw new RuntimeException(
+44-                'Загружаемый файл недействителен.'
+45-            );
+46-        }
+47-
+48-
+49-        /*
+50-         * Получаем реальный временный путь файла.
+51-         */
+52-        $path =
+53-            $file->getRealPath();
+54-
+55-
+56-        if (
+57-            !$path
+58-            || !is_file($path)
+59-            || !is_readable($path)
+60-        ) {
+61-
+62-            throw new RuntimeException(
+63-                'Не удалось получить временный файл APK.'
+64-            );
+65-        }
+66-
+67-
+68-        /*
+69-         * ========================================================
+70-         * IPFS API
+71-         * ========================================================
+72-         */
+73-
+74-        $host =
+75-            config('services.ipfs.host', 'localhost');
+76-
+77-
+78-        $port =
+79-            config('services.ipfs.port', 5001);
+80-
+81-
+82-        $url =
+83-            'http://'
+84-            . $host
+85-            . ':'
+86-            . $port
+87-            . '/api/v0/add'
+88-            . '?pin=true';
+89-
+90-
+91-        /*
+92-         * ========================================================
+93-         * CURL
+94-         * ========================================================
+95-         */
+96-
+97-        $ch =
+98-            curl_init(
+99-                $url
+100-            );
+101-
+102-
+103-        if ($ch === false) {
+104-
+105-            throw new RuntimeException(
+106-                'Не удалось инициализировать CURL для IPFS.'
+107-            );
+108-        }
+109-
+110-
+111-        /*
+112-         * Передаём непосредственно файл.
+113-         *
+114-         * Важно:
+115-         *
+116-         * CURLFile заставляет PHP сформировать
+117-         * корректный multipart/form-data запрос.
+118-         */
+119-        $curlFile =
+120-            new \CURLFile(
+121-                $path,
+122-                $file->getMimeType()
+123-                    ?: 'application/vnd.android.package-archive',
+124-                $file->getClientOriginalName()
+125-                    ?: 'app.apk'
+126-            );
+127-
+128-
+129-        curl_setopt_array(
+130-            $ch,
+131-            [
+132-
+133-                CURLOPT_RETURNTRANSFER =>
+134-                    true,
+135-
+136-                CURLOPT_POST =>
+137-                    true,
+--
+396-    }
+397-
+398-    /**
+399-     * Загружает файл, получает CID, затем потоково читает его обратно из IPFS
+400-     * и сравнивает SHA-256 и размер. Не загружает APK целиком в память.
+401-     *
+402-     * @return array{cid:string,size:int,sha256:string,source_sha256:string}
+403-     */
+404:    public function uploadFileAndVerify(UploadedFile $file): array
+405-    {
+406-        set_time_limit(0);
+407-
+408-        if (!$file->isValid()) {
+409-            throw new RuntimeException('Загружаемый файл недействителен.');
+410-        }
+411-
+412-        $path = $file->getRealPath();
+413-
+414-        if (!$path || !is_file($path) || !is_readable($path)) {
+415-            throw new RuntimeException('Не удалось получить временный файл для загрузки в IPFS.');
+416-        }
+417-
+418-        $sourceSize = filesize($path);
+419-        $sourceSha256 = hash_file('sha256', $path);
+420-
+421-        if ($sourceSize === false || $sourceSize <= 0 || $sourceSha256 === false) {
+422-            throw new RuntimeException('Не удалось прочитать исходный файл для проверки SHA-256.');
+423-        }
+424-
+425-        $cid = $this->uploadFile($file);
+426-        $stream = null;
+427-
+428-        try {
+429-            $stream = $this->downloadFileToStream($cid);
+430-            $streamStats = fstat($stream);
+431-            $ipfsSize = (int) ($streamStats['size'] ?? 0);
+432-
+433-            $hashContext = hash_init('sha256');
+434-            hash_update_stream($hashContext, $stream);
+435-            $ipfsSha256 = hash_final($hashContext);
+436-        } catch (\Throwable $e) {
+437-            if (is_resource($stream)) {
+438-                fclose($stream);
+439-            }
+440-
+441-            throw $e;
+442-        }
+443-
+444-        if (is_resource($stream)) {
+445-            fclose($stream);
+446-        }
+447-
+448-        if (
+449-            $sourceSize !== $ipfsSize
+450-            || !hash_equals(strtolower($sourceSha256), strtolower($ipfsSha256))
+451-        ) {
+452-            try {
+453-                $this->unpinFile($cid);
+454-            } catch (\Throwable $cleanupException) {
+455-                report($cleanupException);
+456-            }
+457-
+458-            throw new RuntimeException(
+459-                'КРИТИЧЕСКАЯ ОШИБКА: файл после загрузки в IPFS не совпадает с исходным. '
+460-                . 'Исходный размер: ' . $sourceSize
+461-                . ', IPFS размер: ' . $ipfsSize
+462-                . '. Исходный SHA-256: ' . $sourceSha256
+463-                . ', IPFS SHA-256: ' . $ipfsSha256
+464-            );
+465-        }
+466-
+467-        return [
+468-            'cid' => $cid,
+469-            'size' => $ipfsSize,
+470-            'sha256' => $ipfsSha256,
+471-            'source_sha256' => $sourceSha256,
+472-        ];
+473-    }
+474-
+475-
+476-    /**
+477-     * ============================================================
+478-     * IPFS GATEWAY URL
+479-     * ============================================================
+480-     */
+481-    public function gatewayUrl(
+482-        string $cid,
+483-        ?string $filename = null
+484-    ): string {
+485-
+486-        $gateway =
+487-            rtrim(
+488-                config('services.ipfs.gateway', 'https://daodes.space'),
+489-                '/'
+490-            );
+491-
+492-
+493-        $url =
+494-            $gateway
+495-            . '/ipfs/'
+496-            . $cid;
+497-
+498-
+499-        /*
+500-         * filename остаётся только для обычного
+501-         * gateway-доступа.
+502-         *
+503-         * Критическое скачивание APK через него
+504-         * больше не выполняем.
+--
+520-    }
+521-
+522-
+523-    /**
+524-     * ============================================================
+525-     * ЗАГРУЗКА ФАЙЛА + URL
+526-     * ============================================================
+527-     */
+528:    public function uploadFileAndGetUrl(
+529-        UploadedFile $file
+530-    ): string {
+531-
+532-        $cid =
+533-            $this->uploadFile(
+534-                $file
+535-            );
+536-
+537-
+538-        return $this->gatewayUrl(
+539-            $cid
+540-        );
+541-    }
+542-
+543-
+544-    /**
+545-     * ============================================================
+546-     * МЕТАДАННЫЕ ФАЙЛА В IPFS
+547-     * ============================================================
+548-     */
+549-    public function getFileMetadata(
+550-        string $cid
+551-    ): array {
+552-
+553-        $content =
+554-            $this->downloadFile(
+555-                $cid
+556-            );
+557-
+558-
+559-        if (
+560-            $content === ''
+561-        ) {
+562-
+563-            throw new RuntimeException(
+564-                'IPFS вернул пустой файл.'
+565-            );
+566-        }
+567-
+568-
+569-        return [
+570-
+571-            'size' =>
+572-                strlen(
+573-                    $content
+574-                ),
+575-
+576-            'sha256' =>
+577-                hash(
+578-                    'sha256',
+579-                    $content
+580-                ),
+581-
+582-        ];
+583-    }
+584-
+585-
+586-    /**
+587-     * Получает файл из IPFS во временный поток, не загружая его целиком в память.
+588-     *
+589-     * Использует IPFS API POST /api/v0/cat?arg=CID без gateway.
+590-     * Поток php://temp автоматически переносит содержимое на диск после 2 МБ.
+591-     *
+592-     * @return resource
+593-     */
+594:    public function downloadFileToStream(string $cid)
+595-    {
+596-        if (trim($cid) === '') {
+597-            throw new RuntimeException('IPFS CID не указан.');
+598-        }
+599-
+600-        $host = config('services.ipfs.host', 'localhost');
+601-        $port = config('services.ipfs.port', 5001);
+602-        $url = 'http://' . $host . ':' . $port
+603-            . '/api/v0/cat?arg=' . rawurlencode($cid);
+604-
+605-        $stream = fopen('php://temp/maxmemory:2097152', 'w+b');
+606-        if ($stream === false) {
+607-            throw new RuntimeException('Не удалось создать временный поток для файла IPFS.');
+608-        }
+609-
+610-        $ch = curl_init($url);
+611-        if ($ch === false) {
+612-            fclose($stream);
+613-            throw new RuntimeException('Не удалось инициализировать CURL для IPFS.');
+614-        }
+615-
+616-        curl_setopt_array($ch, [
+617-            CURLOPT_FILE => $stream,
+618-            CURLOPT_RETURNTRANSFER => false,
+619-            CURLOPT_FOLLOWLOCATION => true,
+620-            CURLOPT_CONNECTTIMEOUT => 20,
+621-            CURLOPT_TIMEOUT => 900,
+622-            CURLOPT_POST => true,
+623-            CURLOPT_POSTFIELDS => '',
+624-            CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
+625-        ]);
+626-
+627-        $result = curl_exec($ch);
+628-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+629-        $curlError = curl_error($ch);
+630-        curl_close($ch);
+631-
+632-        if ($result === false) {
+633-            fclose($stream);
+634-            throw new RuntimeException('Ошибка получения файла из IPFS: ' . $curlError);
+635-        }
+636-
+637-        if ($httpCode < 200 || $httpCode >= 300) {
+638-            fclose($stream);
+639-            throw new RuntimeException('IPFS вернул HTTP ' . $httpCode);
+640-        }
+641-
+642-        if (fseek($stream, 0) !== 0) {
+643-            fclose($stream);
+644-            throw new RuntimeException('Не удалось перемотать временный поток файла IPFS.');
+645-        }
+646-
+647-        $firstByte = fread($stream, 1);
+648-        if ($firstByte === false || $firstByte === '') {
+649-            fclose($stream);
+650-            throw new RuntimeException('IPFS вернул пустой или недоступный поток файла.');
+651-        }
+652-
+653-        if (fseek($stream, 0) !== 0) {
+654-            fclose($stream);
+655-            throw new RuntimeException('Не удалось подготовить поток файла IPFS к отправке.');
+656-        }
+657-
+658-        return $stream;
+659-    }
+660-
+661-    /**
+662-     * Получает файл из IPFS как строку.
+663-     *
+664-     * Для больших вложений используйте downloadFileToStream().
+665-     */
+666-    public function downloadFile(
+667-        string $cid
+668-    ): string {
+669-
+670-        if (
+671-            trim($cid) === ''
+672-        ) {
+673-
+674-            throw new RuntimeException(
+675-                'IPFS CID не указан.'
+676-            );
+677-        }
+678-
+679-
+680-        $host =
+681-            config('services.ipfs.host', 'localhost');
+682-
+683-
+684-        $port =
+685-            config('services.ipfs.port', 5001);
+686-
+687-
+688-        $url =
+689-            'http://'
+690-            . $host
+691-            . ':'
+692-            . $port
+693-            . '/api/v0/cat?arg='
+694-            . rawurlencode(
+===== API BASE AND MESSAGE SENDER =====
+1-import { File as ExpoFile, Paths, UploadType } from 'expo-file-system';
+2-
+3:const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'https://daodes.space/api/messenger/v1').replace(/\/+$/, '');
+4-
+5-export type MessengerUser = {
+6-  id: number;
+7-  name: string;
+8-  public_key: string | null;
+9-  seed_version: number;
+10-};
+11-
+12-type LoginResponse = {
+13-  status: 'success';
+14-  token_type: 'Bearer';
+15-  access_token: string;
+16-  user: MessengerUser;
+17-};
+18-
+19-async function request<T>(
+20-  path: string,
+21-  options: {
+22-    token?: string;
+23-    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+24-    body?: Record<string, unknown>;
+25-    headers?: Record<string, string>;
+26-  } = {},
+27-): Promise<T> {
+28:  const response = await fetch(`${API_BASE}${path}`, {
+29-    method: options.method ?? 'GET',
+30-    headers: {
+31-      Accept: 'application/json',
+32-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+33-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+34-      ...(options.headers ?? {}),
+35-    },
+36-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+37-  });
+38-
+39-  const data = await response.json().catch(() => ({}));
+40-  if (!response.ok) {
+41-    throw new Error(
+42-      typeof data.message === 'string'
+43-        ? data.message
+44-        : typeof data.error === 'string'
+45-          ? data.error
+46-          : `Ошибка сервера: ${response.status}`,
+47-    );
+48-  }
+49-  return data as T;
+50-}
+51-
+52-export async function login(
+53-  name: string,
+54-  password: string,
+55-  deviceName: string,
+56-): Promise<LoginResponse> {
+57-  return request<LoginResponse>('/auth/login', {
+58-    method: 'POST',
+59-    body: { name, password, device_name: deviceName },
+60-  });
+61-}
+62-
+63-export async function registerAccount(
+64-  name: string,
+65-  password: string,
+66-  passwordConfirmation: string,
+67-): Promise<LoginResponse> {
+68-  return request<LoginResponse>('/auth/register', {
+69-    method: 'POST',
+70-    body: { name, password, password_confirmation: passwordConfirmation, agree_to_terms: true, device_name: 'DAODES DESChat' },
+71-  });
+72-}
+73-export type MobileQrChallenge = {
+--
+399-    editedSince ? 'edited_since=' + encodeURIComponent(editedSince) : '',
+400-    activitySince ? 'activity_since=' + encodeURIComponent(activitySince) : '',
+401-    ...changedIds.slice(0, 500).map(id => 'changed_ids[]=' + encodeURIComponent(String(id))),
+402-  ].filter(Boolean).join('&');
+403-  const suffix = params ? '?' + params : '';
+404-  return request<EncryptedMessage[]>('/conversations/' + chatId + '/messages' + suffix, { token });
+405-}
+406-
+407:export async function sendEncryptedMessage(
+408-  token: string,
+409-  chatId: number,
+410-  message: string,
+411-  nonce: string,
+412-  keyEpoch: number,
+413-  messageType = 'text',
+414-  attachmentUploadIds?: number[],
+415-  replyToMessageId?: number,
+416-  topicId?: number | null,
+417-  expiresIn?: 60 | 3600 | 86400 | 604800,
+418-  viewOnce = false,
+419-  mentionAll = false,
+420-  mentionedUserIds?: number[],
+421-): Promise<{ status: string; message: { id: number; ipfs_cid: string } }> {
+422-  return request(`/conversations/${chatId}/messages`, {
+423-    method: 'POST',
+424-    token,
+425-    body: {
+426-      message,
+427-      nonce,
+428-      key_epoch: keyEpoch,
+429-      message_type: messageType,
+430-      ...(attachmentUploadIds?.length ? { attachment_upload_ids: attachmentUploadIds } : {}),
+431-      ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+432-      ...(topicId ? { topic_id: topicId } : {}),
+433-      ...(expiresIn ? { expires_in: expiresIn } : {}),
+434-      ...(viewOnce ? { view_once: true } : {}),
+435-      ...(mentionAll ? { mention_all: true } : {}),
+436-      ...(mentionedUserIds?.length ? { mentioned_user_ids: mentionedUserIds } : {}),
+437-    },
+438-  });
+439-}
+440-
+441-export async function markConversationRead(
+442-  token: string,
+443-  chatId: number,
+444-  messageId: number,
+445-  topicId?: number,
+446-): Promise<void> {
+447-  await request(`/conversations/${chatId}/read`, {
+448-    method: 'POST',
+449-    token,
+450-    body: { message_id: messageId, ...(topicId ? { topic_id: topicId } : {}) },
+451-  });
+452-}
+--
+604-}
+605-
+606-export async function uploadEncryptedAttachment(
+607-  token: string,
+608-  chatId: number,
+609-  file: { encryptedBytes: Uint8Array; name: string; mediaType: 'image' | 'video' | 'audio' | 'file' },
+610-): Promise<{ status: string; upload_id: number; media_type: string; byte_size: number }> {
+611-  const data = await uploadEncryptedMultipart(
+612:    `${API_BASE}/conversations/${chatId}/attachments`,
+613-    token,
+614-    file.encryptedBytes,
+615-    {
+616-      media_type: file.mediaType,
+617-      original_file_name: file.name,
+618-      encrypted: '1',
+619-    },
+620-  );
+621-
+622-  if (!Number.isInteger(data.upload_id)) {
+623-    throw new Error('Сервер не подтвердил сохранение вложения.');
+624-  }
+625-
+626-  return data as { status: string; upload_id: number; media_type: string; byte_size: number };
+627-}
+628-
+629-export async function toggleMessageReaction(
+630-  token: string,
+631-  messageId: number,
+632-  reaction: string,
+633-): Promise<{ status: string; active: boolean; reactions: Array<{ reaction: string; count: number; mine: boolean }> }> {
+634-  return request(`/messages/${messageId}/reactions`, {
+635-    method: 'POST',
+636-    token,
+637-    body: { reaction },
+638-  });
+639-}
+640-
+641-export type PollResults = {
+642-  status: string;
+643-  is_anonymous: boolean;
+644-  allows_multiple: boolean;
+645-  option_count: number;
+646-  closed_at: string | null;
+647-  total_voters: number;
+648-  counts: Array<{ option_id: number; count: number }>;
+649-  my_option_ids: number[];
+650-};
+651-
+652-export async function sendEncryptedPoll(
+653-  token: string,
+654-  chatId: number,
+655-  message: string,
+656-  nonce: string,
+657-  keyEpoch: number,
+--
+697-
+698-export async function downloadEncryptedAttachment(
+699-  token: string,
+700-  chatId: number,
+701-  messageId: number,
+702-  attachmentId: number,
+703-): Promise<Uint8Array> {
+704-  const response = await fetch(
+705:    `${API_BASE}/conversations/${chatId}/messages/${messageId}/attachments/${attachmentId}`,
+706-    {
+707-      headers: {
+708-        Accept: 'application/octet-stream',
+709-        Authorization: `Bearer ${token}`,
+710-      },
+711-    },
+712-  );
+713-  if (!response.ok) {
+714-    throw new Error(response.status === 410 ? 'Одноразовое вложение уже просмотрено.' : `Файл недоступен: ${response.status}`);
+715-  }
+716-  return new Uint8Array(await response.arrayBuffer());
+717-}
+718-
+719-export async function createGroupConversation(
+720-  token: string,
+721-  name: string,
+722-  userIds: number[],
+723-  deviceId: string,
+724-  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+725-): Promise<number> {
+726-  const data = await request<{ status: string; chat_id: number }>('/chats', {
+727-    method: 'POST',
+728-    token,
+729-    body: {
+730-      chat_type: 'group',
+731-      name,
+732-      users: JSON.stringify(userIds),
+733-      sender_device_id: deviceId,
+734-      encrypted_device_keys: encryptedDeviceKeys,
+735-    },
+736-  });
+737-  return data.chat_id;
+738-}
+739-
+740-export async function createChannelConversation(
+741-  token: string,
+742-  name: string,
+743-  userIds: number[],
+744-  deviceId: string,
+745-  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+746-): Promise<number> {
+747-  const data = await request<{ status: string; chat_id: number }>('/chats', {
+748-    method: 'POST',
+749-    token,
+750-    body: {
+--
+845-  mimeType: string,
+846-): Promise<string> {
+847-  const localAudioFile = new ExpoFile(fileUri);
+848-  if (!localAudioFile.exists || !localAudioFile.size) {
+849-    throw new Error('Локальный аудиофайл для распознавания не найден.');
+850-  }
+851-
+852-  const response = await localAudioFile.upload(
+853:    `${API_BASE}/messages/${messageId}/transcribe`,
+854-    {
+855-      uploadType: UploadType.MULTIPART,
+856-      fieldName: 'audio',
+857-      mimeType,
+858-      headers: {
+859-        Accept: 'application/json',
+860-        Authorization: `Bearer ${token}`,
+861-      },
+862-      parameters: { file_name: fileName },
+863-    },
+864-  );
+865-
+866-  let data: Record<string, unknown> = {};
+867-  try {
+868-    data = JSON.parse(response.body) as Record<string, unknown>;
+869-  } catch {
+870-    // Preserve the HTTP status in the error below.
+871-  }
+872-  if (response.status < 200 || response.status >= 300 || data.status !== 'success') {
+873-    throw new Error(typeof data.message === 'string' ? data.message : `Не удалось распознать голосовое сообщение: HTTP ${response.status}`);
+874-  }
+875-  return String(data.text || '').trim();
+876-}
+877-
+878-export async function getStoryViews(token: string, storyId: number): Promise<Array<{ id: number; name: string; avatar_url: string | null; viewed_at: string }>> {
+879-  return request('/stories/' + storyId + '/views', { token });
+880-}
+881-export async function deleteStory(token: string, storyId: number): Promise<void> {
+882-  await request('/stories/' + storyId, { method: 'DELETE', token });
+883-}
+884-export async function getChannelStoryViews(token: string, chatId: number, storyId: number): Promise<Array<{ id: number; name: string; viewed_at: string }>> {
+885-  return request('/chats/' + chatId + '/stories/' + storyId + '/views', { token });
+886-}
+887-export async function deleteChannelStory(token: string, chatId: number, storyId: number): Promise<void> {
+888-  await request('/chats/' + chatId + '/stories/' + storyId, { method: 'DELETE', token });
+889-}
+890-export async function updateScheduledMessage(token: string, chatId: number, scheduledId: number, payload: { message: string; nonce: string; key_epoch: number; scheduled_for: string }): Promise<void> {
+891-  await request('/chats/' + chatId + '/scheduled-messages/' + scheduledId, { method: 'PATCH', token, body: payload });
+892-}
+893-export async function reorderPinnedMessages(token: string, chatId: number, messageIds: number[]): Promise<void> {
+894-  await request('/conversations/' + chatId + '/pinned-messages/order', { method: 'PATCH', token, body: { message_ids: messageIds } });
+895-}
+896-
+897-export async function revokeDevice(
+898-  token: string,
+--
+1049-    media_type: string;
+1050-  }>(`/stories/${storyId}/key`, {
+1051-    token,
+1052-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1053-  });
+1054-}
+1055-
+1056-export async function downloadEncryptedStoryMedia(token: string, deviceId: string, storyId: number): Promise<Uint8Array> {
+1057:  const response = await fetch(`${API_BASE}/stories/${storyId}/media`, {
+1058-    headers: {
+1059-      Accept: 'application/octet-stream',
+1060-      Authorization: `Bearer ${token}`,
+1061-      'X-DAODES-DEVICE-ID': deviceId,
+1062-    },
+1063-  });
+1064-  if (!response.ok) throw new Error(`История недоступна: ${response.status}`);
+1065-  return new Uint8Array(await response.arrayBuffer());
+1066-}
+1067-
+1068-export async function markStoryViewed(token: string, deviceId: string, storyId: number): Promise<void> {
+1069-  await request(`/stories/${storyId}/view`, {
+1070-    method: 'POST',
+1071-    token,
+1072-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1073-    body: {},
+1074-  });
+1075-}
+1076-
+1077-export async function reactToStory(token: string, deviceId: string, storyId: number, reaction: string): Promise<void> {
+1078-  await request(`/stories/${storyId}/reactions`, {
+1079-    method: 'POST',
+1080-    token,
+1081-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1082-    body: { reaction },
+1083-  });
+1084-}
+1085-
+1086-export type StoryRecipientDevice = {
+1087-  user_id: number;
+1088-  device_id: string;
+1089-  public_key: string;
+1090-  name: string;
+1091-  avatar_url: string | null;
+1092-  is_self: boolean;
+1093-};
+1094-
+1095-export async function getStoryRecipientDevices(token: string, deviceId: string): Promise<StoryRecipientDevice[]> {
+1096-  return request<StoryRecipientDevice[]>('/stories/contacts', {
+1097-    token,
+1098-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1099-  });
+1100-}
+1101-
+1102-export async function uploadEncryptedStory(
+--
+1129-  };
+1130-  file.keys.forEach((key, index) => {
+1131-    parameters[`keys[${index}][device_id]`] = key.device_id;
+1132-    parameters[`keys[${index}][encrypted_key]`] = key.encrypted_key;
+1133-    parameters[`keys[${index}][nonce]`] = key.nonce;
+1134-  });
+1135-
+1136-  const data = await uploadEncryptedMultipart(
+1137:    `${API_BASE}/stories`,
+1138-    token,
+1139-    file.encryptedBytes,
+1140-    parameters,
+1141-    deviceId,
+1142-  );
+1143-
+1144-  if (!Number.isInteger(data.story_id)) {
+1145-    throw new Error('Сервер не подтвердил публикацию истории.');
+1146-  }
+1147-
+1148-  return data as { status: string; story_id: number };
+1149-}
+1150-
+1151-export type MessengerMeeting = {
+1152-  id: number;
+1153-  chat_id: number;
+1154-  organizer_id: number;
+1155-  encrypted_title: string;
+1156-  title_nonce: string;
+1157-  encrypted_description: string | null;
+1158-  description_nonce: string | null;
+1159-  starts_at: string;
+1160-  duration_minutes: number;
+1161-  status: 'scheduled' | 'completed' | 'cancelled';
+1162-  response: 'accepted' | 'pending' | 'maybe' | 'declined';
+1163-  response_counts: { accepted: number; maybe: number; declined: number };
+1164-};
+1165-
+1166-export async function getMeetings(token: string, chatId: number): Promise<MessengerMeeting[]> {
+1167-  return request<MessengerMeeting[]>(`/chats/${chatId}/meetings`, { token });
+1168-}
+1169-
+1170-export async function createMeeting(
+1171-  token: string,
+1172-  chatId: number,
+1173-  payload: {
+1174-    encrypted_title: string;
+1175-    title_nonce: string;
+1176-    starts_at: string;
+1177-    duration_minutes: number;
+1178-  },
+1179-): Promise<{ status: string; meeting_id: number }> {
+1180-  return request(`/chats/${chatId}/meetings`, {
+1181-    method: 'POST',
+1182-    token,
+--
+1301-    media_type: string;
+1302-  }>(`/chats/${chatId}/stories/${storyId}/key`, {
+1303-    token,
+1304-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1305-  });
+1306-}
+1307-
+1308-export async function downloadEncryptedChannelStoryMedia(token: string, deviceId: string, chatId: number, storyId: number): Promise<Uint8Array> {
+1309:  const response = await fetch(`${API_BASE}/chats/${chatId}/stories/${storyId}/media`, {
+1310-    headers: {
+1311-      Accept: 'application/octet-stream',
+1312-      Authorization: `Bearer ${token}`,
+1313-      'X-DAODES-DEVICE-ID': deviceId,
+1314-    },
+1315-  });
+1316-  if (!response.ok) throw new Error(`История канала недоступна: ${response.status}`);
+1317-  return new Uint8Array(await response.arrayBuffer());
+1318-}
+1319-
+1320-export async function markChannelStoryViewed(token: string, deviceId: string, chatId: number, storyId: number): Promise<void> {
+1321-  await request(`/chats/${chatId}/stories/${storyId}/view`, {
+1322-    method: 'POST',
+1323-    token,
+1324-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1325-    body: {},
+1326-  });
+1327-}
+1328-
+1329-export async function reactToChannelStory(token: string, deviceId: string, chatId: number, storyId: number, reaction: string): Promise<void> {
+1330-  await request(`/chats/${chatId}/stories/${storyId}/reactions`, {
+1331-    method: 'POST',
+1332-    token,
+1333-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1334-    body: { reaction },
+1335-  });
+1336-}
+1337-
+1338-export async function uploadEncryptedChannelStory(
+1339-  token: string,
+1340-  deviceId: string,
+1341-  chatId: number,
+1342-  file: {
+1343-    encryptedBytes: Uint8Array;
+1344-    fileName: string;
+1345-    mediaType: 'image' | 'video';
+1346-    mimeType: string;
+1347-    fileNonce: string;
+1348-    expiresHours: 24 | 48;
+1349-    keys: Array<{ device_id: string; encrypted_key: string; nonce: string }>;
+1350-  },
+1351-): Promise<{ status: string; story_id: number }> {
+1352-  if (file.encryptedBytes.byteLength > 50 * 1024 * 1024) {
+1353-    throw new Error('История канала после шифрования превышает лимит 50 МБ.');
+1354-  }
+--
+1365-  };
+1366-  file.keys.forEach((key, index) => {
+1367-    parameters[`keys[${index}][device_id]`] = key.device_id;
+1368-    parameters[`keys[${index}][encrypted_key]`] = key.encrypted_key;
+1369-    parameters[`keys[${index}][nonce]`] = key.nonce;
+1370-  });
+1371-
+1372-  const data = await uploadEncryptedMultipart(
+1373:    `${API_BASE}/chats/${chatId}/stories`,
+1374-    token,
+1375-    file.encryptedBytes,
+1376-    parameters,
+1377-    deviceId,
+1378-  );
+1379-
+1380-  if (!Number.isInteger(data.story_id)) {
+1381-    throw new Error('Сервер не подтвердил публикацию истории канала.');
+1382-  }
+1383-
+1384-  return data as { status: string; story_id: number };
+1385-}
+1386-
+1387-export async function createSavedMessages(
+1388-  token: string,
+1389-  deviceId: string,
+1390-  encryptedDeviceKeys: Array<{ device_id: number; encrypted_key: string; nonce: string }>,
+1391-): Promise<{ status: string; redirect_url: string }> {
+1392-  return request('/chats/saved', {
+1393-    method: 'POST',
+1394-    token,
+1395-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1396-    body: { encrypted_device_keys: encryptedDeviceKeys },
+1397-  });
+1398-}
+1399-
+1400-export async function reportMessage(
+1401-  token: string,
+1402-  chatId: number,
+1403-  messageId: number,
+1404-  messageText: string,
+1405-  reason: 'spam' | 'abuse' | 'harassment' | 'scam' | 'inappropriate' | 'other',
+1406-): Promise<void> {
+1407-  await request(`/chats/${chatId}/messages/${messageId}/reports`, {
+1408-    method: 'POST',
+1409-    token,
+1410-    body: { message_text: messageText, reason },
+1411-  });
+1412-}
+1413-
+1414-export type ModerationReport = {
+1415-  id: number;
+1416-  message_id: number;
+1417-  message_author_name: string;
+1418-  message_text: string;
+--
+1458-  host: string;
+1459-  port: number;
+1460-  scheme: 'http' | 'https';
+1461-  auth_endpoint: string;
+1462-};
+1463-
+1464-export async function getRealtimeConfig(token: string): Promise<MessengerRealtimeConfig> {
+1465-  const config = await request<MessengerRealtimeConfig>('/realtime/config', { token });
+1466:  return { ...config, auth_endpoint: `${API_BASE}/broadcasting/auth` };
+1467-}
+1468-
+1469-export type DeviceRecoveryChatStatus = {
+1470-  chat_id: number;
+1471-  chat_name: string | null;
+1472-  current_epoch: number;
+1473-  rotation_required: boolean;
+1474-  current_device_has_key: boolean;
+1475-  active_devices_with_current_key: number;
+1476-  legacy_account_key_available: boolean;
+1477-  recoverable_from_registered_device: boolean;
+1478-  recoverable_from_legacy_key: boolean;
+1479-};
+1480-
+1481-export type DeviceRecoveryStatus = {
+1482-  status: string;
+1483-  current_device_registered: boolean;
+1484-  active_device_count: number;
+1485-  chat_count: number;
+1486-  recoverable_chat_count: number;
+1487-  chats: DeviceRecoveryChatStatus[];
+1488-};
+1489-
+1490-export async function getDeviceRecoveryStatus(token: string, deviceId: string): Promise<DeviceRecoveryStatus> {
+1491-  return request<DeviceRecoveryStatus>('/devices/recovery-status', {
+1492-    token,
+1493-    headers: { 'X-DAODES-DEVICE-ID': deviceId },
+1494-  });
+1495-}
+===== MOBILE EPOCH AND KEY SELECTION =====
+396-  const [meetingTitle, setMeetingTitle] = useState('');
+397-  const [meetingStartsAt, setMeetingStartsAt] = useState(() => {
+398-    const date = new Date(Date.now() + 60 * 60 * 1000);
+399-    const pad = (value: number) => String(value).padStart(2, '0');
+400-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+401-  });
+402-  const [meetingDuration, setMeetingDuration] = useState('60');
+403-  const [activeCall, setActiveCall] = useState<{ meetingId: number; serverUrl: string; token: string; chatKey: Uint8Array; chatName: string } | null>(null);
+404-  const [loadingOlder, setLoadingOlder] = useState(false);
+405-  const [chatKeys, setChatKeys] = useState<Map<number, Uint8Array>>(new Map());
+406:  const [currentEpoch, setCurrentEpoch] = useState(1);
+407-  const [rotationRequired, setRotationRequired] = useState(false);
+408-  const [draft, setDraft] = useState('');
+409-  const [draftSelection, setDraftSelection] = useState({ start: 0, end: 0 });
+410-  const composerInputRef = useRef<TextInput>(null);
+411-  const [messageMenuFor, setMessageMenuFor] = useState<UiMessage | null>(null);
+412-  const [forwardingMessage, setForwardingMessage] = useState<UiMessage | null>(null);
+413-  const [reportingMessage, setReportingMessage] = useState<UiMessage | null>(null);
+414-  const [mentionUsers, setMentionUsers] = useState<ChatMentionUser[]>([]);
+415-  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+416-  const [messageExpiry, setMessageExpiry] = useState<0 | 60 | 3600 | 86400 | 604800>(0);
+417-  const [voiceRecordingActive, setVoiceRecordingActive] = useState(false);
+418-  const [viewOnceAttachments, setViewOnceAttachments] = useState(false);
+419-  const [videoNoteMode, setVideoNoteMode] = useState(false);
+420-  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+--
+999-        catch { title = 'Не удалось расшифровать название встречи'; }
+1000-      }
+1001-      return { ...record, title };
+1002-    }));
+1003-  };
+1004-
+1005-  const refreshScheduledMessages = async (chatId: number, activeToken: string, keys: Map<number, Uint8Array>) => {
+1006-    const scheduled = await getScheduledMessages(activeToken, chatId);
+1007-    setScheduledMessages(scheduled.map(item => {
+1008-      let plaintext = 'Зашифрованное отложенное сообщение';
+1009:      const key = keys.get(Number(item.key_epoch) || 1);
+1010-      if (key) {
+1011-        try { plaintext = decryptMessagePayload(`${item.nonce}|${item.encrypted_message}`, key); }
+1012-        catch { plaintext = 'Не удалось расшифровать отложенное сообщение.'; }
+1013-      }
+1014-      return { ...item, plaintext };
+1015-    }));
+1016-  };
+1017-
+1018-  const openConversation = async (conversation: Conversation, accountSecretOverride?: Uint8Array): Promise<boolean> => {
+1019-    if (!token || !deviceId || !devicePrivateKey || !user) return false;
+1020-    setBusy(true);
+1021-    setError('');
+1022-    try {
+1023-      const storedSyncState = await loadConversationSyncCursor(user.id, deviceId, conversation.id);
+--
+1026-        const bootstrap = await getConversationSync(token, conversation.id, deviceId, null, true);
+1027-        if (bootstrap.status === 'resync_required') {
+1028-          throw new Error('Сервер запросил повторную загрузку снимка чата.');
+1029-        }
+1030-        initialSyncCursor = bootstrap.next_cursor;
+1031-      }
+1032-      const [details, keyData] = await Promise.all([
+1033-        getConversation(token, conversation.id),
+1034-        getChatKey(token, conversation.id, deviceId),
+1035-      ]);
+1036:      const epochs = Array.isArray(keyData.key_epochs) && keyData.key_epochs.length
+1037:        ? keyData.key_epochs
+1038-        : [{
+1039:            key_epoch: keyData.key_epoch,
+1040-            encrypted_key: keyData.encrypted_key,
+1041-            nonce: keyData.nonce,
+1042-            initiator_public_key: keyData.initiator_public_key,
+1043-            key_scope: keyData.key_scope,
+1044-          }];
+1045-      const activeAccountSecret = accountSecretOverride ?? accountSecret ?? undefined;
+1046-      const keys = decryptChatKeyEnvelopes(epochs, devicePrivateKey, activeAccountSecret);
+1047:      const epoch = Number(details.conversation.current_epoch || keyData.key_epoch || 1);
+1048-      const activeKey = keys.get(epoch);
+1049-      if (!activeKey) {
+1050-        const hasAccountEnvelope = epochs.some(envelope => envelope.key_scope === 'account');
+1051-        if (hasAccountEnvelope && !activeAccountSecret) {
+1052-          setSelectedConversation(conversation);
+1053-          setScreen('unlockSeed');
+1054-          setError('Для старых сообщений нужен Seed v2. Введите 24 слова и секретную фразу; они останутся только в памяти устройства.');
+1055-          return false;
+1056-        }
+1057-        throw new Error('Для этого устройства нет ключа текущей версии чата. Восстановите прежнее устройство или передайте ключи с работающего устройства. Переписка не удалена.');
+1058-      }
+1059-      const encryptedMessages = await getMessages(token, conversation.id);
+1060-      const decoded = encryptedMessages.map(message => decodeMessageForDisplay(message, keys, decryptMessagePayload));
+1061-      setChatKeys(keys);
+--
+1363-        setMessages(previous => previous.filter(message => !deletedMessageIds.has(message.id)));
+1364-      }
+1365-
+1366-      if (deletedMessageIds.size || syncEvents.some(event => event.event_type === 'message.pin_changed')) {
+1367-        const pinned = await getPinnedMessages(token, selectedConversation.id);
+1368-        setPinnedMessages(pinned);
+1369-        setPinnedMessageIds(new Set(pinned.map(item => item.message_id)));
+1370-        setCanUnpinMessageIds(new Set(pinned.filter(item => item.can_unpin).map(item => item.message_id)));
+1371-      }
+1372-
+1373:      if (syncEvents.some(event => event.event_type === 'chat.key_epoch_changed')) {
+1374-        const reopened = await openConversation(selectedConversation);
+1375-        if (!reopened) return;
+1376-        messageSyncCursor.current = nextSyncCursor;
+1377-        await saveConversationSyncCursor(user.id, deviceId, selectedConversation.id, nextSyncCursor);
+1378-        return;
+1379-      }
+1380-
+1381-      if (syncEvents.some(event =>
+1382-        event.event_type === 'chat.topic_changed' || event.event_type === 'chat.member_changed',
+1383-      )) {
+1384-        const latest = await getConversation(token, selectedConversation.id);
+1385-        setTopics(latest.conversation.topics || []);
+1386-        setSelectedConversation(previous => previous
+1387-          ? { ...previous, ...latest.conversation }
+--
+1472-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить сообщения.');
+1473-    } finally {
+1474-      syncPollInFlight.current = false;
+1475-    }
+1476-  };
+1477-
+1478-  useEffect(() => {
+1479-    if (screen !== 'conversation' || !selectedConversation || !token) return;
+1480-    const interval = setInterval(() => { void refreshMessages(); }, pollingInterval);
+1481-    return () => clearInterval(interval);
+1482:  }, [screen, selectedConversation?.id, token, chatKeys, currentEpoch, pollingInterval, activeTopicId, messages]);
+1483-
+1484-  useEffect(() => {
+1485-    if (screen !== 'chats' || !token) return;
+1486-    let active = true;
+1487-    const refreshUnreadCounts = () => {
+1488-      void Promise.all([getConversations(token), getChatFolders(token)])
+1489-        .then(([list, userFolders]) => {
+1490-          if (!active) return;
+1491-          setConversations(list);
+1492-          setFolders(userFolders);
+1493-        })
+1494-        .catch(() => undefined);
+1495-    };
+1496-    refreshUnreadCounts();
+--
+1556-    return () => {
+1557-      cancelled = true;
+1558-      channel?.unbind('chat.message.created');
+1559-      channel?.unbind('pusher:subscription_succeeded');
+1560-      channel?.unbind('pusher:subscription_error');
+1561-      pusher?.connection.unbind('state_change');
+1562-      pusher?.unsubscribe(channelName);
+1563-      pusher?.disconnect();
+1564-      setPollingInterval(4000);
+1565-    };
+1566:  }, [screen, selectedConversation?.id, token, activeTopicId, chatKeys, currentEpoch]);
+1567-
+1568-  const loadOlderMessages = async () => {
+1569-    if (!token || !selectedConversation || !messages.length || loadingOlder) return;
+1570-    setLoadingOlder(true);
+1571-    setError('');
+1572-    try {
+1573-      const older = await getMessages(token, selectedConversation.id, messages[0].id, activeTopicId);
+1574-      const decoded = older.map(message => decodeMessageForDisplay(message, chatKeys, decryptMessagePayload));
+1575-      setMessages(previous => mergeMessagesPreservingHistory(previous, decoded));
+1576-    } catch (exception) {
+1577-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось загрузить историю.');
+1578-    } finally {
+1579-      setLoadingOlder(false);
+1580-    }
+--
+1612-      setNotice('Ключ чата обновлён для всех активных устройств.');
+1613-    } catch (exception) {
+1614-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить ключ чата.');
+1615-    } finally {
+1616-      setBusy(false);
+1617-    }
+1618-  };
+1619-
+1620-  const handleDownloadAttachment = async (message: UiMessage) => {
+1621-    if (!token || !selectedConversation || !message.attachmentData || !message.attachments?.length) return;
+1622:    const chatKey = chatKeys.get(Number(message.key_epoch) || 1);
+1623-    if (!chatKey) { setError('Ключ версии этого вложения недоступен.'); return; }
+1624-    setBusy(true);
+1625-    setError('');
+1626-    let decrypted: Uint8Array | null = null;
+1627-    try {
+1628-      const attachment = message.attachments[0];
+1629-      const encrypted = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, attachment.id);
+1630-      decrypted = decryptAttachmentBytes(encrypted, message.attachmentData.file_nonce, chatKey);
+1631-      encrypted.fill(0);
+1632-      if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
+1633-      const safeName = message.attachmentData.file_name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
+1634-      const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-attachment-${Date.now()}-${safeName}`;
+1635-      await FileSystem.writeAsStringAsync(fileUri, encodeBase64(decrypted), {
+1636-        encoding: FileSystem.EncodingType.Base64,
+--
+1676-      setTopicName('');
+1677-      setTopicPanelOpen(false);
+1678-      await handleSelectTopic(topic.id);
+1679-    } catch (exception) {
+1680-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать тему.');
+1681-    }
+1682-  };
+1683-
+1684-  const handleCreateMeeting = async () => {
+1685-    if (!token || !selectedConversation) return;
+1686:    const key = chatKeys.get(currentEpoch);
+1687-    if (!key) { setError('Ключ чата недоступен.'); return; }
+1688-    const start = new Date(meetingStartsAt);
+1689-    const duration = Number(meetingDuration);
+1690-    if (!meetingTitle.trim() || !Number.isFinite(start.getTime()) || start.getTime() < Date.now() + 60_000 || start.getTime() > Date.now() + 365 * 24 * 60 * 60 * 1000 || !Number.isInteger(duration) || duration < 5 || duration > 480) {
+1691-      setError('Проверьте название, время и длительность встречи (5–480 минут).');
+1692-      return;
+1693-    }
+1694-    setBusy(true);
+1695-    setError('');
+1696-    try {
+1697:      const encrypted = encryptMessagePayload(meetingTitle.trim(), key, currentEpoch);
+1698-      await createMeeting(token, selectedConversation.id, {
+1699-        encrypted_title: encrypted.message,
+1700-        title_nonce: encrypted.nonce,
+1701-        starts_at: start.toISOString(),
+1702-        duration_minutes: duration,
+1703-      });
+1704:      const invite = encryptMessagePayload(`📅 Создана встреча «${meetingTitle.trim()}». Откройте раздел «Встречи» в чате.`, key, currentEpoch);
+1705-      await sendEncryptedMessage(token, selectedConversation.id, invite.message, invite.nonce, invite.keyEpoch);
+1706-      setMeetingTitle('');
+1707:      await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+1708-      setNotice('Встреча создана. Участники могут принять приглашение.');
+1709-    } catch (exception) {
+1710-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось создать встречу.');
+1711-    } finally {
+1712-      setBusy(false);
+1713-    }
+1714-  };
+1715-
+1716-  const handleMeetingResponse = async (meeting: MessengerMeeting, response: 'accepted' | 'maybe' | 'declined') => {
+1717-    if (!token || !selectedConversation) return;
+1718-    try {
+1719-      await respondToMeeting(token, meeting.id, response);
+1720:      await refreshMeetings(selectedConversation.id, token, chatKeys, currentEpoch);
+1721-    } catch (exception) {
+1722-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось обновить ответ на приглашение.');
+===== WEB ATTACHMENT IMPLEMENTATION =====
+app/Http/Controllers/ChatStoriesController.php-40-                $query->select(DB::raw(1))->from('chat_contact_blocks as blocks')
+app/Http/Controllers/ChatStoriesController.php-41-                    ->where(function ($pair) use ($userId) {
+app/Http/Controllers/ChatStoriesController.php-42-                        $pair->whereColumn('blocks.user_id', 'stories.user_id')->where('blocks.blocked_user_id', $userId);
+app/Http/Controllers/ChatStoriesController.php-43-                    })
+app/Http/Controllers/ChatStoriesController.php-44-                    ->orWhere(function ($pair) use ($userId) {
+app/Http/Controllers/ChatStoriesController.php-45-                        $pair->where('blocks.user_id', $userId)->whereColumn('blocks.blocked_user_id', 'stories.user_id');
+app/Http/Controllers/ChatStoriesController.php-46-                    });
+app/Http/Controllers/ChatStoriesController.php-47-            })
+app/Http/Controllers/ChatStoriesController.php-48-            ->orderByDesc('stories.created_at')
+app/Http/Controllers/ChatStoriesController.php-49-            ->limit(100)
+app/Http/Controllers/ChatStoriesController.php-50-            ->get([
+app/Http/Controllers/ChatStoriesController.php-51-                'stories.id', 'stories.user_id', 'authors.name as author_name', 'profiles.avatar_url',
+app/Http/Controllers/ChatStoriesController.php:52:                'stories.media_type', 'stories.mime_type', 'stories.file_nonce', 'stories.created_at',
+app/Http/Controllers/ChatStoriesController.php-53-                'stories.expires_at', 'views.id as viewed_id',
+app/Http/Controllers/ChatStoriesController.php-54-                DB::raw('(SELECT direct_chats.id FROM chats AS direct_chats
+app/Http/Controllers/ChatStoriesController.php-55-                    INNER JOIN chat_user AS author_members ON author_members.chat_id = direct_chats.id
+app/Http/Controllers/ChatStoriesController.php-56-                    INNER JOIN chat_user AS viewer_members ON viewer_members.chat_id = direct_chats.id
+app/Http/Controllers/ChatStoriesController.php-57-                    WHERE direct_chats.type = "personal" AND author_members.user_id = stories.user_id
+app/Http/Controllers/ChatStoriesController.php-58-                    AND viewer_members.user_id = ' . (int) $userId . ' LIMIT 1) AS direct_chat_id'),
+app/Http/Controllers/ChatStoriesController.php-59-                $hasReactionsTable ? 'reactions.reaction as my_reaction' : DB::raw('NULL as my_reaction'),
+app/Http/Controllers/ChatStoriesController.php-60-            ])
+app/Http/Controllers/ChatStoriesController.php-61-            ->map(fn ($story) => [
+app/Http/Controllers/ChatStoriesController.php-62-                'id' => (int) $story->id,
+app/Http/Controllers/ChatStoriesController.php-63-                'user_id' => (int) $story->user_id,
+app/Http/Controllers/ChatStoriesController.php-64-                'direct_chat_id' => $story->direct_chat_id ? (int) $story->direct_chat_id : null,
+app/Http/Controllers/ChatStoriesController.php-65-                'author_name' => $story->author_name,
+app/Http/Controllers/ChatStoriesController.php-66-                'avatar_url' => $story->avatar_url,
+app/Http/Controllers/ChatStoriesController.php-67-                'media_type' => $story->media_type,
+app/Http/Controllers/ChatStoriesController.php-68-                'mime_type' => $story->mime_type,
+app/Http/Controllers/ChatStoriesController.php:69:                'file_nonce' => $story->file_nonce,
+app/Http/Controllers/ChatStoriesController.php-70-                'created_at' => $story->created_at,
+app/Http/Controllers/ChatStoriesController.php-71-                'expires_at' => $story->expires_at,
+app/Http/Controllers/ChatStoriesController.php-72-                'viewed' => $story->viewed_id !== null,
+app/Http/Controllers/ChatStoriesController.php-73-                'my_reaction' => $story->my_reaction,
+app/Http/Controllers/ChatStoriesController.php-74-                'is_own' => (int) $story->user_id === (int) $userId,
+app/Http/Controllers/ChatStoriesController.php-75-            ])->values();
+app/Http/Controllers/ChatStoriesController.php-76-
+app/Http/Controllers/ChatStoriesController.php-77-        return response()->json($stories);
+app/Http/Controllers/ChatStoriesController.php-78-    }
+app/Http/Controllers/ChatStoriesController.php-79-
+app/Http/Controllers/ChatStoriesController.php-80-    public function contacts(Request $request)
+app/Http/Controllers/ChatStoriesController.php-81-    {
+app/Http/Controllers/ChatStoriesController.php-82-        $this->currentDevice($request);
+app/Http/Controllers/ChatStoriesController.php-83-        $contactIds = $this->storyContactIds((int) Auth::id());
+app/Http/Controllers/ChatStoriesController.php-84-
+app/Http/Controllers/ChatStoriesController.php-85-        $devices = DB::table('chat_devices as devices')
+app/Http/Controllers/ChatStoriesController.php-86-            ->join('users', 'users.id', '=', 'devices.user_id')
+app/Http/Controllers/ChatStoriesController.php-87-            ->join('user_profiles as profiles', 'profiles.user_id', '=', 'devices.user_id')
+app/Http/Controllers/ChatStoriesController.php-88-            ->whereIn('devices.user_id', $contactIds)
+app/Http/Controllers/ChatStoriesController.php-89-            ->whereNull('devices.revoked_at')
+app/Http/Controllers/ChatStoriesController.php-90-            ->where('profiles.seed_version', 2)
+app/Http/Controllers/ChatStoriesController.php-91-            ->whereNotNull('devices.public_key')
+app/Http/Controllers/ChatStoriesController.php-92-            ->orderBy('devices.user_id')
+app/Http/Controllers/ChatStoriesController.php-93-            ->orderBy('devices.device_uuid')
+app/Http/Controllers/ChatStoriesController.php-94-            ->get([
+app/Http/Controllers/ChatStoriesController.php-95-                'devices.user_id', 'devices.device_uuid', 'devices.public_key',
+app/Http/Controllers/ChatStoriesController.php-96-                'users.name', 'profiles.avatar_url',
+app/Http/Controllers/ChatStoriesController.php-97-            ])
+app/Http/Controllers/ChatStoriesController.php-98-            ->map(fn ($device) => [
+app/Http/Controllers/ChatStoriesController.php-99-                'user_id' => (int) $device->user_id,
+app/Http/Controllers/ChatStoriesController.php-100-                'device_id' => $device->device_uuid,
+app/Http/Controllers/ChatStoriesController.php-101-                'public_key' => $device->public_key,
+app/Http/Controllers/ChatStoriesController.php-102-                'name' => $device->name,
+app/Http/Controllers/ChatStoriesController.php-103-                'avatar_url' => $device->avatar_url,
+app/Http/Controllers/ChatStoriesController.php-104-                'is_self' => (int) $device->user_id === (int) Auth::id(),
+app/Http/Controllers/ChatStoriesController.php-105-            ])->values();
+app/Http/Controllers/ChatStoriesController.php-106-
+app/Http/Controllers/ChatStoriesController.php-107-        return response()->json($devices);
+app/Http/Controllers/ChatStoriesController.php-108-    }
+app/Http/Controllers/ChatStoriesController.php-109-
+app/Http/Controllers/ChatStoriesController.php-110-    public function store(Request $request, IPFSService $ipfs)
+app/Http/Controllers/ChatStoriesController.php-111-    {
+app/Http/Controllers/ChatStoriesController.php-112-        $validated = $request->validate([
+app/Http/Controllers/ChatStoriesController.php-113-            'file' => 'required|file|max:51200',
+app/Http/Controllers/ChatStoriesController.php-114-            'media_type' => 'required|string|in:image,video',
+app/Http/Controllers/ChatStoriesController.php-115-            'mime_type' => 'required|string|max:150',
+app/Http/Controllers/ChatStoriesController.php:116:            'file_nonce' => 'required|string|max:255',
+app/Http/Controllers/ChatStoriesController.php-117-            'encrypted' => 'required|accepted',
+app/Http/Controllers/ChatStoriesController.php-118-            'expires_hours' => 'required|integer|in:24,48',
+app/Http/Controllers/ChatStoriesController.php-119-            'keys' => 'required|array|min:1|max:500',
+app/Http/Controllers/ChatStoriesController.php-120-            'keys.*.device_id' => 'required|string|max:64|distinct',
+app/Http/Controllers/ChatStoriesController.php-121-            'keys.*.encrypted_key' => 'required|string|max:255',
+app/Http/Controllers/ChatStoriesController.php-122-            'keys.*.nonce' => 'required|string|max:255',
+app/Http/Controllers/ChatStoriesController.php-123-        ]);
+app/Http/Controllers/ChatStoriesController.php-124-
+app/Http/Controllers/ChatStoriesController.php-125-        $user = Auth::user();
+app/Http/Controllers/ChatStoriesController.php-126-        $senderDevice = $this->currentDevice($request);
+app/Http/Controllers/ChatStoriesController.php-127-        $allowedIds = $this->storyContactIds((int) $user->id)->all();
+app/Http/Controllers/ChatStoriesController.php-128-        $expectedDevices = DB::table('chat_devices as devices')
+app/Http/Controllers/ChatStoriesController.php-129-            ->join('user_profiles as profiles', 'profiles.user_id', '=', 'devices.user_id')
+app/Http/Controllers/ChatStoriesController.php-130-            ->whereIn('devices.user_id', $allowedIds)
+app/Http/Controllers/ChatStoriesController.php-131-            ->whereNull('devices.revoked_at')
+app/Http/Controllers/ChatStoriesController.php-132-            ->where('profiles.seed_version', 2)
+app/Http/Controllers/ChatStoriesController.php-133-            ->whereNotNull('devices.public_key')
+app/Http/Controllers/ChatStoriesController.php-134-            ->pluck('devices.device_uuid')
+app/Http/Controllers/ChatStoriesController.php-135-            ->sort()->values()->all();
+app/Http/Controllers/ChatStoriesController.php-136-
+app/Http/Controllers/ChatStoriesController.php-137-        $keys = collect($validated['keys'])->keyBy('device_id');
+app/Http/Controllers/ChatStoriesController.php-138-        if ($keys->keys()->sort()->values()->all() !== $expectedDevices) {
+app/Http/Controllers/ChatStoriesController.php-139-            return response()->json(['status' => 'error', 'message' => 'An encrypted key for every active Seed v2 contact device is required'], 422);
+app/Http/Controllers/ChatStoriesController.php-140-        }
+app/Http/Controllers/ChatStoriesController.php-141-
+app/Http/Controllers/ChatStoriesController.php-142-        $deviceOwners = DB::table('chat_devices')
+app/Http/Controllers/ChatStoriesController.php-143-            ->whereIn('device_uuid', $expectedDevices)
+app/Http/Controllers/ChatStoriesController.php-144-            ->pluck('user_id', 'device_uuid');
+app/Http/Controllers/ChatStoriesController.php-145-
+app/Http/Controllers/ChatStoriesController.php-146-        $cid = null;
+app/Http/Controllers/ChatStoriesController.php-147-        try {
+app/Http/Controllers/ChatStoriesController.php-148-            $cid = $ipfs->uploadFile($request->file('file'));
+app/Http/Controllers/ChatStoriesController.php-149-            $storyId = DB::transaction(function () use ($validated, $keys, $deviceOwners, $senderDevice, $user, $cid) {
+app/Http/Controllers/ChatStoriesController.php-150-                $storyId = DB::table('chat_stories')->insertGetId([
+app/Http/Controllers/ChatStoriesController.php-151-                    'user_id' => $user->id,
+app/Http/Controllers/ChatStoriesController.php-152-                    'ipfs_cid' => $cid,
+app/Http/Controllers/ChatStoriesController.php-153-                    'media_type' => $validated['media_type'],
+app/Http/Controllers/ChatStoriesController.php-154-                    'mime_type' => $validated['mime_type'],
+app/Http/Controllers/ChatStoriesController.php:155:                    'file_nonce' => $validated['file_nonce'],
+app/Http/Controllers/ChatStoriesController.php-156-                    'expires_at' => now()->addHours((int) $validated['expires_hours']),
+app/Http/Controllers/ChatStoriesController.php-157-                    'created_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-158-                    'updated_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-159-                ]);
+app/Http/Controllers/ChatStoriesController.php-160-
+app/Http/Controllers/ChatStoriesController.php-161-                foreach ($keys as $deviceId => $envelope) {
+app/Http/Controllers/ChatStoriesController.php-162-                    DB::table('chat_story_keys')->insert([
+app/Http/Controllers/ChatStoriesController.php-163-                        'story_id' => $storyId,
+app/Http/Controllers/ChatStoriesController.php-164-                        'user_id' => (int) $deviceOwners[$deviceId],
+app/Http/Controllers/ChatStoriesController.php-165-                        'recipient_device_uuid' => $deviceId,
+app/Http/Controllers/ChatStoriesController.php-166-                        'sender_device_uuid' => $senderDevice->device_uuid,
+app/Http/Controllers/ChatStoriesController.php-167-                        'encrypted_key' => $envelope['encrypted_key'],
+app/Http/Controllers/ChatStoriesController.php-168-                        'nonce' => $envelope['nonce'],
+app/Http/Controllers/ChatStoriesController.php-169-                        'sender_public_key' => $senderDevice->public_key,
+app/Http/Controllers/ChatStoriesController.php-170-                        'created_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-171-                        'updated_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-172-                    ]);
+app/Http/Controllers/ChatStoriesController.php-173-                }
+app/Http/Controllers/ChatStoriesController.php-174-
+app/Http/Controllers/ChatStoriesController.php-175-                return $storyId;
+app/Http/Controllers/ChatStoriesController.php-176-            });
+app/Http/Controllers/ChatStoriesController.php-177-
+app/Http/Controllers/ChatStoriesController.php-178-            return response()->json(['status' => 'success', 'story_id' => $storyId], 201);
+app/Http/Controllers/ChatStoriesController.php-179-        } catch (\Throwable $exception) {
+app/Http/Controllers/ChatStoriesController.php-180-            if ($cid) {
+app/Http/Controllers/ChatStoriesController.php-181-                try { $ipfs->unpinFile($cid); } catch (\Throwable $cleanupException) { report($cleanupException); }
+app/Http/Controllers/ChatStoriesController.php-182-            }
+app/Http/Controllers/ChatStoriesController.php-183-            report($exception);
+app/Http/Controllers/ChatStoriesController.php-184-            return response()->json(['status' => 'error', 'message' => 'Story upload failed'], 503);
+app/Http/Controllers/ChatStoriesController.php-185-        }
+app/Http/Controllers/ChatStoriesController.php-186-    }
+app/Http/Controllers/ChatStoriesController.php-187-
+app/Http/Controllers/ChatStoriesController.php-188-    public function key(Request $request, int $story)
+app/Http/Controllers/ChatStoriesController.php-189-    {
+app/Http/Controllers/ChatStoriesController.php-190-        $device = $this->currentDevice($request);
+app/Http/Controllers/ChatStoriesController.php-191-        $storyRecord = DB::table('chat_stories')->where('id', $story)->where('expires_at', '>', now())->first();
+app/Http/Controllers/ChatStoriesController.php-192-        abort_unless($storyRecord, 404);
+app/Http/Controllers/ChatStoriesController.php-193-        $envelope = DB::table('chat_story_keys')
+app/Http/Controllers/ChatStoriesController.php-194-            ->where('story_id', $story)->where('user_id', Auth::id())
+app/Http/Controllers/ChatStoriesController.php-195-            ->where('recipient_device_uuid', $device->device_uuid)->first();
+app/Http/Controllers/ChatStoriesController.php-196-        abort_unless($envelope, 404);
+app/Http/Controllers/ChatStoriesController.php-197-        abort_if($this->isBlockedBetween((int) $storyRecord->user_id, (int) Auth::id()), 404);
+app/Http/Controllers/ChatStoriesController.php-198-
+app/Http/Controllers/ChatStoriesController.php-199-        return response()->json([
+app/Http/Controllers/ChatStoriesController.php-200-            'encrypted_key' => $envelope->encrypted_key,
+app/Http/Controllers/ChatStoriesController.php-201-            'nonce' => $envelope->nonce,
+app/Http/Controllers/ChatStoriesController.php-202-            'sender_public_key' => $envelope->sender_public_key,
+app/Http/Controllers/ChatStoriesController.php:203:            'file_nonce' => $storyRecord->file_nonce,
+app/Http/Controllers/ChatStoriesController.php-204-            'mime_type' => $storyRecord->mime_type,
+app/Http/Controllers/ChatStoriesController.php-205-            'media_type' => $storyRecord->media_type,
+app/Http/Controllers/ChatStoriesController.php-206-        ]);
+app/Http/Controllers/ChatStoriesController.php-207-    }
+app/Http/Controllers/ChatStoriesController.php-208-
+app/Http/Controllers/ChatStoriesController.php-209-    public function shareKeyToDevice(Request $request, int $story)
+app/Http/Controllers/ChatStoriesController.php-210-    {
+app/Http/Controllers/ChatStoriesController.php-211-        $sourceDevice = $this->currentDevice($request);
+app/Http/Controllers/ChatStoriesController.php-212-        $validated = $request->validate([
+app/Http/Controllers/ChatStoriesController.php-213-            'recipient_device_uuid' => 'required|uuid',
+app/Http/Controllers/ChatStoriesController.php-214-            'encrypted_key' => 'required|string|max:255',
+app/Http/Controllers/ChatStoriesController.php-215-            'nonce' => 'required|string|max:255',
+app/Http/Controllers/ChatStoriesController.php-216-        ]);
+app/Http/Controllers/ChatStoriesController.php-217-
+app/Http/Controllers/ChatStoriesController.php-218-        $targetDevice = DB::table('chat_devices')
+app/Http/Controllers/ChatStoriesController.php-219-            ->where('device_uuid', $validated['recipient_device_uuid'])
+app/Http/Controllers/ChatStoriesController.php-220-            ->where('user_id', Auth::id())
+app/Http/Controllers/ChatStoriesController.php-221-            ->whereNull('revoked_at')
+app/Http/Controllers/ChatStoriesController.php-222-            ->whereNotNull('public_key')
+app/Http/Controllers/ChatStoriesController.php-223-            ->first();
+app/Http/Controllers/ChatStoriesController.php-224-        abort_unless($targetDevice && $targetDevice->device_uuid !== $sourceDevice->device_uuid, 404);
+app/Http/Controllers/ChatStoriesController.php-225-
+app/Http/Controllers/ChatStoriesController.php-226-        $storyRecord = DB::table('chat_stories')->where('id', $story)->where('expires_at', '>', now())->first();
+app/Http/Controllers/ChatStoriesController.php-227-        abort_unless($storyRecord, 404);
+app/Http/Controllers/ChatStoriesController.php-228-        abort_if($this->isBlockedBetween((int) $storyRecord->user_id, (int) Auth::id()), 404);
+app/Http/Controllers/ChatStoriesController.php-229-
+app/Http/Controllers/ChatStoriesController.php-230-        $sourceHasKey = DB::table('chat_story_keys')
+app/Http/Controllers/ChatStoriesController.php-231-            ->where('story_id', $story)->where('user_id', Auth::id())
+app/Http/Controllers/ChatStoriesController.php-232-            ->where('recipient_device_uuid', $sourceDevice->device_uuid)->exists();
+app/Http/Controllers/ChatStoriesController.php-233-        abort_unless($sourceHasKey, 404);
+app/Http/Controllers/ChatStoriesController.php-234-
+app/Http/Controllers/ChatStoriesController.php-235-        DB::table('chat_story_keys')->updateOrInsert(
+app/Http/Controllers/ChatStoriesController.php-236-            ['story_id' => $story, 'recipient_device_uuid' => $targetDevice->device_uuid],
+app/Http/Controllers/ChatStoriesController.php-237-            [
+app/Http/Controllers/ChatStoriesController.php-238-                'user_id' => Auth::id(),
+app/Http/Controllers/ChatStoriesController.php-239-                'sender_device_uuid' => $sourceDevice->device_uuid,
+app/Http/Controllers/ChatStoriesController.php-240-                'encrypted_key' => $validated['encrypted_key'],
+app/Http/Controllers/ChatStoriesController.php-241-                'nonce' => $validated['nonce'],
+app/Http/Controllers/ChatStoriesController.php-242-                'sender_public_key' => $sourceDevice->public_key,
+app/Http/Controllers/ChatStoriesController.php-243-                'created_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-244-                'updated_at' => now(),
+app/Http/Controllers/ChatStoriesController.php-245-            ]
+app/Http/Controllers/ChatStoriesController.php-246-        );
+app/Http/Controllers/ChatStoriesController.php-247-
+app/Http/Controllers/ChatStoriesController.php-248-        return response()->json(['status' => 'success']);
+app/Http/Controllers/ChatStoriesController.php-249-    }
+app/Http/Controllers/ChatStoriesController.php-250-
+app/Http/Controllers/ChatStoriesController.php-251-    public function media(Request $request, int $story, IPFSService $ipfs)
+app/Http/Controllers/ChatStoriesController.php-252-    {
+app/Http/Controllers/ChatStoriesController.php-253-        $device = $this->currentDevice($request);
+app/Http/Controllers/ChatStoriesController.php-254-        $storyRecord = DB::table('chat_stories')->where('id', $story)->where('expires_at', '>', now())->first();
+app/Http/Controllers/ChatStoriesController.php-255-        abort_unless($storyRecord, 404);
+app/Http/Controllers/ChatStoriesController.php-256-        abort_unless(DB::table('chat_story_keys')->where('story_id', $story)
+app/Http/Controllers/ChatStoriesController.php-257-            ->where('user_id', Auth::id())->where('recipient_device_uuid', $device->device_uuid)->exists(), 404);
+app/Http/Controllers/ChatStoriesController.php-258-        abort_if($this->isBlockedBetween((int) $storyRecord->user_id, (int) Auth::id()), 404);
+app/Http/Controllers/ChatStoriesController.php-259-
+app/Http/Controllers/ChatStoriesController.php-260-        try {
+app/Http/Controllers/ChatStoriesController.php-261-            return response($ipfs->downloadFile($storyRecord->ipfs_cid), 200, [
+app/Http/Controllers/ChatStoriesController.php-262-                'Content-Type' => 'application/octet-stream',
+app/Http/Controllers/ChatStoriesController.php-263-                'Cache-Control' => 'private, no-store',
+app/Http/Controllers/ChatStoriesController.php-264-                'X-Content-Type-Options' => 'nosniff',
+app/Http/Controllers/ChatStoriesController.php-265-            ]);
+app/Http/Controllers/ChatStoriesController.php-266-        } catch (\Throwable $exception) {
+app/Http/Controllers/ChatStoriesController.php-267-            report($exception);
+app/Http/Controllers/ChatStoriesController.php-268-            return response()->json(['status' => 'error', 'message' => 'Story unavailable'], 503);
+--
+app/Http/Controllers/MessageController.php-386-        }
+app/Http/Controllers/MessageController.php-387-
+app/Http/Controllers/MessageController.php-388-        $validated = $request->validate([
+app/Http/Controllers/MessageController.php-389-            'message' => 'required|string',
+app/Http/Controllers/MessageController.php-390-            'nonce'   => 'required|string',
+app/Http/Controllers/MessageController.php-391-            'key_epoch' => 'nullable|integer|min:1',
+app/Http/Controllers/MessageController.php-392-            'reply_to_message_id' => 'nullable|integer|exists:messages,id',
+app/Http/Controllers/MessageController.php-393-            'topic_id' => 'nullable|integer|exists:chat_topics,id',
+app/Http/Controllers/MessageController.php-394-            'message_type' => 'nullable|string|in:text,voice,media,file,poll,video_note',
+app/Http/Controllers/MessageController.php-395-            'poll_is_anonymous' => 'required_if:message_type,poll|boolean',
+app/Http/Controllers/MessageController.php-396-            'poll_allows_multiple' => 'required_if:message_type,poll|boolean',
+app/Http/Controllers/MessageController.php-397-            'poll_option_count' => 'required_if:message_type,poll|integer|min:2|max:10',
+app/Http/Controllers/MessageController.php:398:            'attachment_upload_ids' => 'nullable|array|max:10',
+app/Http/Controllers/MessageController.php:399:            'attachment_upload_ids.*' => 'required|integer|distinct|exists:chat_uploads,id',
+app/Http/Controllers/MessageController.php-400-            'mentioned_user_ids' => 'nullable|array|max:50',
+app/Http/Controllers/MessageController.php-401-            'mentioned_user_ids.*' => 'required|integer|distinct|exists:users,id',
+app/Http/Controllers/MessageController.php-402-            'mention_all' => 'nullable|boolean',
+app/Http/Controllers/MessageController.php-403-            'expires_in' => 'nullable|integer|in:60,3600,86400,604800',
+app/Http/Controllers/MessageController.php-404-            'view_once' => 'nullable|boolean',
+app/Http/Controllers/MessageController.php-405-        ]);
+app/Http/Controllers/MessageController.php-406-
+app/Http/Controllers/MessageController.php-407-        try {
+app/Http/Controllers/MessageController.php-408-            $mentionAll = (bool) ($validated['mention_all'] ?? false);
+app/Http/Controllers/MessageController.php-409-            $mentionAllCacheKey = "chat:{$chat->id}:mention-all";
+app/Http/Controllers/MessageController.php-410-            $mentionAllReserved = false;
+app/Http/Controllers/MessageController.php-411-
+app/Http/Controllers/MessageController.php-412-            if ($mentionAll) {
+app/Http/Controllers/MessageController.php-413-                if (!in_array($chat->type, ['group', 'channel'], true)) {
+app/Http/Controllers/MessageController.php-414-                    return response()->json(['status' => 'error', 'message' => '@all доступно только в группах и каналах.'], 422);
+app/Http/Controllers/MessageController.php-415-                }
+app/Http/Controllers/MessageController.php-416-
+app/Http/Controllers/MessageController.php-417-                if (!in_array($membership->role ?? 'member', ['owner', 'admin', 'moderator'], true)) {
+app/Http/Controllers/MessageController.php-418-                    return response()->json(['status' => 'error', 'message' => 'Упоминать всех могут только владелец, администраторы и модераторы.'], 403);
+app/Http/Controllers/MessageController.php-419-                }
+app/Http/Controllers/MessageController.php-420-
+app/Http/Controllers/MessageController.php-421-                if (Cache::has($mentionAllCacheKey)) {
+app/Http/Controllers/MessageController.php-422-                    return response()->json(['status' => 'error', 'message' => 'В этом чате повторное упоминание всех участников доступно через 10 минут.'], 429);
+app/Http/Controllers/MessageController.php-423-                }
+app/Http/Controllers/MessageController.php-424-            }
+app/Http/Controllers/MessageController.php-425-
+app/Http/Controllers/MessageController.php-426-            $mentionedUserIds = collect($validated['mentioned_user_ids'] ?? [])
+app/Http/Controllers/MessageController.php-427-                ->map(fn($id) => (int) $id)
+app/Http/Controllers/MessageController.php-428-                ->unique()
+app/Http/Controllers/MessageController.php-429-                ->values();
+app/Http/Controllers/MessageController.php-430-
+app/Http/Controllers/MessageController.php-431-            if ($mentionAll) {
+app/Http/Controllers/MessageController.php-432-                $mentionedUserIds = $mentionedUserIds
+app/Http/Controllers/MessageController.php-433-                    ->merge(DB::table('chat_user')->where('chat_id', $chat->id)->where('user_id', '!=', Auth::id())->pluck('user_id')->map(fn($id) => (int) $id))
+app/Http/Controllers/MessageController.php-434-                    ->unique()
+app/Http/Controllers/MessageController.php-435-                    ->values();
+app/Http/Controllers/MessageController.php-436-            }
+app/Http/Controllers/MessageController.php-437-
+app/Http/Controllers/MessageController.php-438-            if ($mentionedUserIds->isNotEmpty()) {
+app/Http/Controllers/MessageController.php-439-                $validMentionIds = $chat->users()
+app/Http/Controllers/MessageController.php-440-                    ->whereIn('users.id', $mentionedUserIds)
+app/Http/Controllers/MessageController.php-441-                    ->pluck('users.id')
+app/Http/Controllers/MessageController.php-442-                    ->map(fn($id) => (int) $id);
+app/Http/Controllers/MessageController.php-443-
+app/Http/Controllers/MessageController.php-444-                if ($validMentionIds->count() !== $mentionedUserIds->count()) {
+app/Http/Controllers/MessageController.php-445-                    return response()->json(['status' => 'error', 'message' => 'Mentions must target chat participants'], 422);
+app/Http/Controllers/MessageController.php-446-                }
+app/Http/Controllers/MessageController.php-447-            }
+app/Http/Controllers/MessageController.php-448-
+app/Http/Controllers/MessageController.php-449-            // Проверяем тему до загрузки, чтобы не создавать недоступный orphan CID.
+app/Http/Controllers/MessageController.php-450-            $topicId = null;
+app/Http/Controllers/MessageController.php-451-            if (!empty($request->topic_id)) {
+app/Http/Controllers/MessageController.php-452-                $topicExists = $chat->topics()->whereKey($request->topic_id)->exists();
+app/Http/Controllers/MessageController.php-453-                if (!$topicExists) {
+app/Http/Controllers/MessageController.php-454-                    return response()->json(['status' => 'error', 'message' => 'Invalid topic'], 422);
+app/Http/Controllers/MessageController.php-455-                }
+===== MESSAGE ATTACHMENT RELATIONSHIP =====
+            $topicId = null;
+            if (!empty($request->topic_id)) {
+                $topicExists = $chat->topics()->whereKey($request->topic_id)->exists();
+                if (!$topicExists) {
+                    return response()->json(['status' => 'error', 'message' => 'Invalid topic'], 422);
+                }
+                $topicId = (int) $request->topic_id;
+            }
+
+            $uploadIds = $validated['attachment_upload_ids'] ?? [];
+            $uploads = collect();
+
+            if (!empty($uploadIds)) {
+                $uploads = ChatUpload::query()
+                    ->whereIn('id', $uploadIds)
+                    ->where('chat_id', $chat->id)
+                    ->where('user_id', Auth::id())
+                    ->where('expires_at', '>', now())
+                    ->get();
+
+                if ($uploads->count() !== count($uploadIds)) {
+                    return response()->json(['status' => 'error', 'message' => 'Invalid or expired attachment upload'], 422);
+                }
+            }
+
+            $messageType = $validated['message_type'] ?? 'text';
+
+            if ($uploads->isNotEmpty() && !in_array($messageType, ['voice', 'media', 'file', 'video_note'], true)) {
+                return response()->json(['status' => 'error', 'message' => 'Attachment message type is required'], 422);
+            }
+
+            if ((bool) ($validated['view_once'] ?? false) && (
+                $messageType !== 'media'
+                || $uploads->count() !== 1
+                || !in_array($uploads->first()->media_type ?? null, ['image', 'video'], true)
+            )) {
+                return response()->json(['status' => 'error', 'message' => 'Просмотр один раз доступен только для одного изображения или видео.'], 422);
+            }
+
+            if ($messageType === 'poll' && $uploads->isNotEmpty()) {
+                return response()->json(['status' => 'error', 'message' => 'Poll messages cannot contain file attachments'], 422);
+            }
+
+            if ($messageType === 'media' && $uploads->contains(fn($upload) => !in_array($upload->media_type, ['image', 'video'], true))) {
+                return response()->json(['status' => 'error', 'message' => 'Media messages support images and videos'], 422);
+            }
+
+            if ($messageType === 'voice' && (
+                $uploads->count() !== 1
+                || $uploads->first()->media_type !== 'audio'
+            )) {
+                return response()->json(['status' => 'error', 'message' => 'Voice messages require one audio attachment'], 422);
+            }
+
+            if (in_array($messageType, ['media', 'file'], true) && $uploads->isEmpty()) {
+                return response()->json(['status' => 'error', 'message' => 'Attachment is required'], 422);
+            }
+
+            if ($messageType === 'video_note' && (
+                $uploads->count() !== 1
+                || $uploads->first()->media_type !== 'video'
+            )) {
+                return response()->json(['status' => 'error', 'message' => 'Video notes require one video attachment'], 422);
+            }
+
+            if ($mentionAll) {
+                $mentionAllReserved = Cache::add($mentionAllCacheKey, true, now()->addMinutes(10));
+                if (!$mentionAllReserved) {
+                    return response()->json(['status' => 'error', 'message' => 'Повторное упоминание всех участников доступно через 10 минут.'], 429);
+                }
+            }
+
+            $fullPayload = $request->nonce . '|' . $request->message;
+            $cid = (new Message())->uploadMessageToIPFS($fullPayload);
+
+            // Проверяем, что reply_to_message_id из того же чата
+            $replyToId = null;
+            if ($request->reply_to_message_id) {
+                $replyMessage = Message::where('id', $request->reply_to_message_id)
+                    ->where('chat_id', $chat->id)
+                    ->first();
+                if ($replyMessage) {
+                    $replyToId = $replyMessage->id;
+                }
+            }
+
+            $message = DB::transaction(function () use ($chat, $cid, $replyToId, $topicId, $validated, $uploads, $uploadIds, $mentionedUserIds, $messageType) {
+                DB::table('chats')->where('id', $chat->id)->lockForUpdate()->first();
+                $epochRecord = DB::table('chat_key_epochs')
+                    ->where('chat_id', $chat->id)
+                    ->lockForUpdate()
+                    ->first();
+                $keyEpoch = (int) ($epochRecord->current_epoch ?? 1);
+
+                if ($epochRecord?->rotation_required) {
+                    return ['write_blocked' => 'rotation'];
+                }
+                if ($keyEpoch !== (int) ($validated['key_epoch'] ?? 1)) {
+                    return ['write_blocked' => 'stale_epoch'];
+                }
+
+                $message = Message::create([
+                    'chat_id' => $chat->id,
+                    'key_epoch' => $keyEpoch,
+                    'sender_id' => Auth::id(),
+                    'ipfs_cid' => $cid,
+                    'reply_to_message_id' => $replyToId,
+                    'topic_id' => $topicId,
+                    'message_type' => $messageType,
+                    'view_once' => (bool) ($validated['view_once'] ?? false),
+                    'expires_at' => !empty($validated['expires_in']) ? now()->addSeconds((int) $validated['expires_in']) : ((bool) ($validated['view_once'] ?? false) ? now()->addDays(7) : null),
+                ]);
+
+                app(\App\Services\MessengerSyncEventWriter::class)->record(
+                    (int) $chat->id,
+                    'message.created',
+                    (int) Auth::id(),
+                    (int) $message->id,
+                    [
+                        'topic_id' => $topicId,
+                        'message_type' => $messageType,
+                        'key_epoch' => $keyEpoch,
+                    ]
+                );
+
+                if ($messageType === 'poll') {
+                    DB::table('chat_polls')->insert([
+                        'message_id' => $message->id,
+                        'is_anonymous' => (bool) $validated['poll_is_anonymous'],
+                        'allows_multiple' => (bool) $validated['poll_allows_multiple'],
+                        'option_count' => (int) $validated['poll_option_count'],
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                foreach ($uploads as $position => $upload) {
+                    $message->attachments()->create([
+                        'ipfs_cid' => $upload->ipfs_cid,
+                        'media_type' => $upload->media_type,
+                        'byte_size' => $upload->byte_size,
+                        'sha256' => $upload->sha256,
+                        'position' => $position,
+                    ]);
+                }
+
+                if ($mentionedUserIds->isNotEmpty()) {
+                    $now = now();
+                    foreach ($mentionedUserIds->chunk(500) as $mentionChunk) {
+                        DB::table('message_mentions')->insert(
+                            $mentionChunk->map(fn ($mentionedUserId) => [
+                                'message_id' => $message->id,
+                                'user_id' => $mentionedUserId,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ])->all()
+                        );
+                    }
+                }
+
+                if (!empty($uploadIds)) {
+                    ChatUpload::whereIn('id', $uploadIds)->delete();
+                }
+
+                return $message;
+            });
+
+            if (is_array($message) && isset($message['write_blocked'])) {
+                try {
+                    app(IPFSService::class)->unpinFile($cid);
+                } catch (\Throwable $cleanupException) {
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class MessageAttachment extends Model
+{
+    protected $fillable = [
+        'message_id',
+        'ipfs_cid',
+        'media_type',
+        'byte_size',
+        'sha256',
+        'position',
+    ];
+
+    protected $casts = [
+        'byte_size' => 'integer',
+        'position' => 'integer',
+    ];
+
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(Message::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ChatUpload extends Model
+{
+    protected $fillable = [
+        'chat_id',
+        'user_id',
+        'ipfs_cid',
+        'media_type',
+        'byte_size',
+        'sha256',
+        'expires_at',
+    ];
+
+    protected $casts = [
+        'byte_size' => 'integer',
+        'expires_at' => 'datetime',
+    ];
+
+    public function chat(): BelongsTo
+    {
+        return $this->belongsTo(Chat::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
