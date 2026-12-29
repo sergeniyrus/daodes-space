@@ -527,11 +527,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   ) => {
     setToken(activeToken);
     setUser(activeUser);
-    // Every sign-in path and session restore goes through here.
-    posthog?.identify(String(activeUser.id), { name: activeUser.name });
-    // Session restore passes no method, so it is not counted as a sign-in.
-    if (signedInWith === 'registration') posthog?.capture('signed_up');
-    else if (signedInWith) posthog?.capture('logged_in', { method: signedInWith });
     const registeredDevices = await getDevices(activeToken);
     setDevices(registeredDevices);
     const activeDevices = registeredDevices.filter(item => !item.revoked_at);
@@ -550,6 +545,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
           setScreen('chats');
+          posthog?.identify(String(activeUser.id));
+          // Session restore passes no method, so it is not counted as a sign-in.
+          if (signedInWith === 'registration') posthog?.capture('signed_up');
+          else if (signedInWith) posthog?.capture('logged_in', { method: signedInWith });
           return true;
         }
         privateKey.fill(0);
@@ -559,6 +558,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setDeviceId(null);
     setDevicePrivateKey(null);
     setScreen('setup');
+    // A valid account can sign in before this device is enrolled.
+    posthog?.identify(String(activeUser.id));
+    if (signedInWith === 'registration') posthog?.capture('signed_up');
+    else if (signedInWith) posthog?.capture('logged_in', { method: signedInWith });
     return false;
   };
 
