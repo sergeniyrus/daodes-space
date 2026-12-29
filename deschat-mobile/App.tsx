@@ -4684,6 +4684,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
                   mediaType={message.attachmentData.media_type as 'image' | 'video'}
                   fileName={message.attachmentData.file_name}
                   chatKey={chatKeys.get(Number(message.key_epoch) || 1) as Uint8Array}
+                  byteSize={message.attachments[0].byte_size}
+                  viewOnce={Boolean(message.view_once)}
+                  viewedByMe={Boolean(message.attachments[0].viewed_by_me)}
                   videoNote={message.message_type === 'video_note'}
                 />
               ) : message.attachmentData ? (
