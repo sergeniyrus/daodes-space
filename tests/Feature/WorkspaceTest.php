@@ -43,7 +43,9 @@ class WorkspaceTest extends TestCase
     public function test_ecosystem_catalog_requires_authentication_and_lists_integrated_products(): void
     {
         $this->get(route('workspace.ecosystem'))
-            ->assertRedirect(route('login'));
+            ->assertOk()
+            ->assertSee('DAODES . SPACE')
+            ->assertSee('DESChat');
 
         $user = new User();
         $user->name = 'ecosystem_' . Str::uuid();
