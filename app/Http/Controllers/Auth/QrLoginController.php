@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PostHogAnalytics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -409,6 +410,11 @@ class QrLoginController extends Controller
         Auth::guard('web')->setRememberDuration(30 * 24 * 60);
         Auth::guard('web')->login($user, $remember);
         $request->session()->regenerate();
+
+        app(PostHogAnalytics::class)->capture('logged_in', (string) $user->id, [
+            'method' => 'qr',
+            'source' => 'web',
+        ]);
 
         $transfer = DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
