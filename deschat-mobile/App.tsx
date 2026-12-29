@@ -217,7 +217,7 @@ type AppContentProps = {
   systemColorScheme: 'light' | 'dark' | null;
 };
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'workspace' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -592,7 +592,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setDeviceId(savedIdentity.deviceId);
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
-          setScreen('chats');
+          setScreen('workspace');
           posthog?.identify(String(activeUser.id));
           // Session restore passes no method, so it is not counted as a sign-in.
           if (signedInWith === 'registration') posthog?.capture('signed_up');
@@ -933,7 +933,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setMnemonic('');
       setPassphrase('');
       setCurrentPassword('');
-      setScreen('chats');
+      setScreen('workspace');
     } catch (exception) {
       privateKey?.fill(0);
       secret?.fill(0);
@@ -5159,10 +5159,97 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     );
   }
 
+  if (screen === 'workspace' && user) {
+    const workspaceCard = (title: string, description: string, symbol: string, onPress: () => void, primary = false) => (
+      <Pressable
+        key={title}
+        onPress={onPress}
+        style={{
+          width: '100%',
+          padding: 18,
+          marginBottom: 12,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: primary ? '#46c9ff' : colors.border,
+          backgroundColor: primary ? '#10284b' : colors.card,
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: primary ? '#153d69' : colors.surfaceVariant,
+            marginRight: 14,
+          }}>
+            <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{description}</Text>
+          </View>
+          <Text style={{ color: colors.accent, fontSize: 22, marginLeft: 8 }}>›</Text>
+        </View>
+      </Pressable>
+    );
+
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 22, paddingBottom: 36 }}>
+        <View style={{ marginBottom: 22 }}>
+          <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>DAODES · YOUR DIGITAL SPACE</Text>
+          <Text style={{ color: colors.text, fontSize: 30, fontWeight: '900', marginTop: 7 }}>Рабочий стол</Text>
+          <Text style={{ color: colors.muted, fontSize: 13, marginTop: 5 }}>Здравствуйте, {user.name}. Выберите приложение.</Text>
+        </View>
+
+        <Pressable
+          onPress={() => setScreen('chats')}
+          style={{
+            padding: 22, marginBottom: 18, borderRadius: 24, borderWidth: 1,
+            borderColor: '#4c8fff', backgroundColor: '#101b3b',
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
+        >
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: 1 }}>DAODES . SPACE</Text>
+          <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '700', marginTop: 7 }}>Вся экосистема</Text>
+          <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
+          <Text style={{ color: '#79dcff', fontSize: 13, fontWeight: '800', marginTop: 14 }}>Открыть каталог на daodes.space  ↗</Text>
+          <Pressable
+            onPress={() => { void Linking.openURL('https://daodes.space/ecosystem'); }}
+            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, left: 0 }}
+            accessibilityRole="button"
+            accessibilityLabel="Открыть каталог DAODES"
+          />
+        </Pressable>
+
+        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
+        {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', '💬', () => setScreen('chats'), true)}
+        {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', '◈', () => { void Linking.openURL('https://daodes.space/wallet'); })}
+        {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', '🌐', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
+
+        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 }}>Продукты и инструменты</Text>
+        {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', '🌲', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
+        {workspaceCard('Калькулятор рецептов', 'Android MVP · технологические карты и локальный пересчёт ингредиентов.', '🧮', () => {
+          void Linking.openURL('intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end').catch(() => {
+            Alert.alert('Калькулятор рецептов', 'Установите приложение «Калькулятор рецептов» на это устройство Android.');
+          });
+        })}
+
+        <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 8 }}>
+          Сервисы используют отдельные права доступа. DESChat продолжает работать независимо от доступности блокчейна. Локальные рецепты остаются на устройстве до появления согласованной синхронизации.
+        </Text>
+        <Pressable onPress={() => { void logout().then(() => { setToken(null); setUser(null); setDevicePrivateKey(null); setAccountSecret(null); setScreen('login'); }); }} style={{ alignSelf: 'flex-start', marginTop: 18, paddingVertical: 8 }}>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>Выйти из аккаунта</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
   if (screen === 'chats' && user) {
     return (
       <View style={styles.container}>
         <View style={styles.compactTopBar}>
+          <Pressable style={styles.headerIconButton} onPress={() => setScreen('workspace')} accessibilityLabel="Рабочий стол DAODES"><Text style={styles.headerIconText}>⌂</Text></Pressable>
           <View style={styles.compactBrandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.compactBrandImage} resizeMode="contain" /></View>
           <View style={styles.compactBrandCopy}>
             <Text style={styles.compactBrand}>DESChat</Text>
