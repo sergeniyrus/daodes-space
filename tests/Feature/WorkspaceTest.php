@@ -40,7 +40,7 @@ class WorkspaceTest extends TestCase
             ->assertSee('Калькулятор рецептов');
     }
 
-    public function test_ecosystem_catalog_requires_authentication_and_lists_integrated_products(): void
+    public function test_ecosystem_catalog_is_public_and_lists_integrated_products(): void
     {
         $this->get(route('workspace.ecosystem'))
             ->assertOk()
