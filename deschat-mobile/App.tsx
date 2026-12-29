@@ -5273,8 +5273,14 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           }}>
             {symbol === 'deschat' ? (
               <Image source={require('./assets/DESChat-logo.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
+            ) : symbol === 'wallet' ? (
+              <Image source={require('./assets/DAO-Wallet.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
             ) : symbol === 'daodes' ? (
-              <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={54} height={54} />
+              <Image source={require('./assets/daodes-logo.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
+            ) : symbol === 'elk' ? (
+              <Image source={require('./assets/YI-logo.jpg')} style={{ width: 54, height: 54 }} resizeMode="contain" />
+            ) : symbol === 'recipe' ? (
+              <Image source={require('./assets/calk-logog.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
             ) : (
               <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
             )}
@@ -5318,12 +5324,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
         {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', 'deschat', () => setScreen('chats'), true)}
-        {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', '◈', () => { void Linking.openURL('https://daodes.space/wallet'); })}
+        {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', 'wallet', () => { void Linking.openURL('https://daodes.space/wallet'); })}
         {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', 'daodes', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
 
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 }}>Продукты и инструменты</Text>
-        {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', '🌲', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
-        {workspaceCard('Калькулятор рецептов', 'Android MVP · технологические карты и локальный пересчёт ингредиентов.', '🧮', () => {
+        {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', 'elk', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
+        {workspaceCard('Калькулятор рецептов', 'Android MVP · технологические карты и локальный пересчёт ингредиентов.', 'recipe', () => {
           void Linking.openURL('intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end').catch(() => {
             Alert.alert('Калькулятор рецептов', 'Установите приложение «Калькулятор рецептов» на это устройство Android.');
           });
