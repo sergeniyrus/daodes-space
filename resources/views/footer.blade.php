@@ -54,6 +54,11 @@
                 </a>
             </div>
         </div> --}}
+        <div style="margin:18px 0 0">
+            <a href="{{ route('deschat.release.short') }}" style="color:#a9c5ff;text-decoration:none;font-weight:700">
+                Скачать DAODES DESChat для Android
+            </a>
+        </div>
         <div class="copy">
             <h1>© {{ now()->year }} DAODES</h1>
         </div>
