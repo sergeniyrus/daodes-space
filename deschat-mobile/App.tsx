@@ -426,7 +426,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     try {
       await SecureStore.setItemAsync('analytics_consent', enabled ? 'accepted' : 'rejected');
       setAnalyticsConsent(enabled);
-      setNotice(enabled ? 'Анонимная аналитика включена.' : 'Анонимная аналитика отключена.');
+      setNotice(enabled ? 'Аналитика использования включена.' : 'Аналитика использования отключена.');
     } catch {
       setError('Не удалось сохранить настройку аналитики.');
     }
@@ -4222,9 +4222,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
               accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentLoaded }}
             >
               <View style={styles.settingsOptionCopy}>
-                <Text style={styles.settingsOptionText}>Анонимная аналитика</Text>
+                <Text style={styles.settingsOptionText}>Аналитика использования</Text>
                 <Text style={styles.settingsOptionDescription}>
-                  Помогает улучшать DESChat. Не передаём переписку, файлы, Seed, ключи или расшифровки. По умолчанию выключена.
+                  Помогает улучшать DESChat. Передаём события функций и внутренний ID аккаунта, но не переписку, файлы, Seed, ключи или расшифровки. По умолчанию выключена.
                 </Text>
               </View>
               <Text style={styles.settingsOptionCheck}>
