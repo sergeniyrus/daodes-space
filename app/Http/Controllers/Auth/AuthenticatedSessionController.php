@@ -48,12 +48,12 @@ class AuthenticatedSessionController extends Controller
 
         // Если public_key уже существует — пускаем внутрь
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
-            return redirect()->intended(route('home'));
+            return redirect()->intended(route('workspace.index'));
         }
 
         // Иначе — перенаправляем на настройку ключей
         // Сохраняем intended URL, чтобы после setup вернуться туда
-        $intended = Session::pull('url.intended', route('home'));
+        $intended = Session::pull('url.intended', route('workspace.index'));
         Session::put('url.intended', $intended);
 
         return redirect()->route('auth.seed.setup')
