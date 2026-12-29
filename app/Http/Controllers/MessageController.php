@@ -588,6 +588,7 @@ class MessageController extends Controller
                         'ipfs_cid' => $upload->ipfs_cid,
                         'media_type' => $upload->media_type,
                         'byte_size' => $upload->byte_size,
+                        'sha256' => $upload->sha256,
                         'position' => $position,
                     ]);
                 }
@@ -852,6 +853,12 @@ class MessageController extends Controller
 
         try {
             $file = $request->file('file');
+            $sha256 = hash_file('sha256', $file->getRealPath());
+
+            if (!is_string($sha256)) {
+                throw new \\RuntimeException('Unable to calculate encrypted attachment SHA-256');
+            }
+
             $cid = $ipfs->uploadFile($file);
 
             $upload = ChatUpload::create([
@@ -860,6 +867,7 @@ class MessageController extends Controller
                 'ipfs_cid' => $cid,
                 'media_type' => $validated['media_type'],
                 'byte_size' => $file->getSize(),
+                'sha256' => $sha256,
                 'expires_at' => now()->addHours(2),
             ]);
 
@@ -985,6 +993,7 @@ class MessageController extends Controller
     public function downloadAttachment(Chat $chat, Message $message, MessageAttachment $attachment, IPFSService $ipfs)
     {
         $stream = null;
+        $actualSize = null;
 
         if (
             ($message->expires_at && $message->expires_at->isPast())
@@ -1014,6 +1023,36 @@ class MessageController extends Controller
             }
 
             $stream = $ipfs->downloadFileToStream($attachment->ipfs_cid);
+            $streamStat = fstat($stream);
+
+            if (!is_array($streamStat) || !array_key_exists('size', $streamStat)) {
+                throw new \\RuntimeException('Unable to inspect downloaded IPFS attachment');
+            }
+
+            $actualSize = (int) $streamStat['size'];
+            $expectedSize = (int) ($attachment->byte_size ?? 0);
+
+            if ($expectedSize > 0 && $actualSize !== $expectedSize) {
+                throw new \\RuntimeException('IPFS attachment byte size mismatch');
+            }
+
+            if (!empty($attachment->sha256)) {
+                $hashContext = hash_init('sha256');
+                $hashedBytes = hash_update_stream($hashContext, $stream);
+                $actualSha256 = hash_final($hashContext);
+
+                if (
+                    $hashedBytes === false
+                    || $hashedBytes !== $actualSize
+                    || !hash_equals(strtolower((string) $attachment->sha256), $actualSha256)
+                ) {
+                    throw new \\RuntimeException('IPFS attachment SHA-256 mismatch');
+                }
+
+                if (!rewind($stream)) {
+                    throw new \\RuntimeException('Unable to rewind verified IPFS attachment');
+                }
+            }
 
             if ($viewOnce) {
                 $claimed = DB::table('message_attachment_views')->insertOrIgnore([
@@ -1040,10 +1079,7 @@ class MessageController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
             ];
 
-            $streamStat = fstat($stream);
-            if (is_array($streamStat) && isset($streamStat['size']) && $streamStat['size'] >= 0) {
-                $headers['Content-Length'] = (string) $streamStat['size'];
-            }
+            $headers['Content-Length'] = (string) $actualSize;
 
             return response()->stream(function () use ($stream) {
                 try {
@@ -1063,6 +1099,11 @@ class MessageController extends Controller
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'attachment_id' => $attachment->id,
+                'exception_class' => class_basename($exception),
+                'error' => $exception->getMessage(),
+                'expected_byte_size' => (int) ($attachment->byte_size ?? 0),
+                'actual_byte_size' => $actualSize,
+                'expected_sha256_present' => !empty($attachment->sha256),
             ]);
 
             return response()->json(['status' => 'error', 'message' => 'Attachment unavailable'], 503);
