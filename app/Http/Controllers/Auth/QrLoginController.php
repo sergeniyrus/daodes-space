@@ -433,7 +433,7 @@ class QrLoginController extends Controller
             return response()->json(array_merge([
                 'status' => 'authenticated',
                 'user_id' => (int) $user->id,
-                'redirect' => route('home'),
+                'redirect' => route('workspace.index'),
             ], $transferPayload));
         }
 
