@@ -144,6 +144,21 @@
                     correctLevel: QRCode.CorrectLevel.M
                 });
             }
+
+            const downloadButton = document.querySelector('.deschat-release-page .download');
+            if (downloadButton) {
+                downloadButton.addEventListener('click', function () {
+                    const hasConsent = document.cookie.split(';')
+                        .some(cookie => cookie.trim() === 'cookie_consent=accepted');
+
+                    if (hasConsent && window.posthog && typeof window.posthog.capture === 'function') {
+                        window.posthog.capture('deschat_apk_download_started', {
+                            version: @json($release->version),
+                            version_code: @json($release->version_code)
+                        });
+                    }
+                });
+            }
         });
     </script>
 @endif
