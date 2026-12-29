@@ -15,7 +15,7 @@
 .ecosystem-item{padding:22px;border-radius:20px;border:1px solid rgba(132,156,210,.22);background:linear-gradient(145deg,#172442,#0d142b)}
 .ecosystem-item h2{margin:0 0 8px;font-size:20px;color:#fff}
 .ecosystem-item p{margin:0;color:#afbdd9;line-height:1.6;font-size:14px}
-.ecosystem-item a{display:inline-flex;margin-top:16px;color:#7bdfff;text-decoration:none;font-weight:700}
+.ecosystem-item a,.ecosystem-platform-note{display:inline-flex;margin-top:16px;color:#7bdfff;text-decoration:none;font-weight:700}
 .ecosystem-state{display:inline-block;margin-bottom:12px;padding:5px 9px;border-radius:99px;background:rgba(73,179,255,.12);color:#8cddff;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 @media(max-width:650px){.ecosystem-page{padding:24px 14px 44px}.ecosystem-list{grid-template-columns:1fr}}
 </style>
@@ -51,7 +51,11 @@
             <span class="ecosystem-state">Android · MVP · офлайн</span>
             <h2>Калькулятор рецептов</h2>
             <p>Технологические рецепты, категории, ингредиенты и автоматический пересчёт под требуемый вес блюда. Данные хранятся локально на устройстве. Единая серверная авторизация и синхронизация пока не заявляются.</p>
-            <a href="intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end">Запустить на Android →</a>
+            @if (str_contains(strtolower(request()->userAgent() ?? ''), 'android'))
+                <a href="intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end">Запустить на Android →</a>
+            @else
+                <span class="ecosystem-platform-note">Доступно в Android-приложении</span>
+            @endif
         </article>
         <article class="ecosystem-item">
             <span class="ecosystem-state">В разработке</span>
