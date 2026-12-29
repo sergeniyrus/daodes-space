@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\UpdateLastSeenAt;
 use App\Http\Middleware\CreatorReleaseAccess;
 use App\Http\Middleware\AdminMiddleware;
+use App\Services\PostHogAnalytics;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -45,6 +46,30 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Настройка обработки исключений
+        $exceptions->report(function (\\Throwable $exception) {
+            $httpStatus = method_exists($exception, 'getStatusCode')
+                ? (int) $exception->getStatusCode()
+                : 500;
+
+            if ($httpStatus < 500) {
+                return;
+            }
+
+            $request = request();
+            $userId = auth()->id();
+
+            app(PostHogAnalytics::class)->capture(
+                'server_exception',
+                $userId ? (string) $userId : 'anonymous:server',
+                [
+                    'exception_type' => class_basename($exception),
+                    'route' => $request->route()?->getName(),
+                    'http_status' => $httpStatus,
+                    'file' => basename($exception->getFile()),
+                    'line' => $exception->getLine(),
+                    'source' => 'web',
+                ]
+            );
+        });
     })
     ->create();
