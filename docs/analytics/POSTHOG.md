@@ -40,7 +40,7 @@ php artisan config:clear
 
 ## Mobile events
 
-DESChat mobile captures signup/login/logout, device setup, messaging, conversations, contacts, stories, QR approval and calls only after the user opts in under **Settings → Privacy → Usage analytics**. The setting is off by default and stored locally in SecureStore. Events are pseudonymous, not anonymous: they use the numeric DAODES account ID and contain no name or email address. The mobile SDK redacts exception messages, disables console capture and Session Replay, and identifies users only by numeric account ID.
+DESChat mobile captures signup/login/logout, device setup, messaging, conversations, contacts, stories, QR approval and calls only after the user opts in on the registration screen or under **Settings → Privacy → Usage analytics**. The setting is off by default and stored locally in SecureStore. Events are pseudonymous, not anonymous: they use the numeric DAODES account ID and contain no name or email address. The mobile SDK redacts exception messages, disables console capture and Session Replay, and identifies users only by numeric account ID.
 
 ## Dashboard
 
