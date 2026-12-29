@@ -21,10 +21,8 @@
 .workspace-hero p{max-width:560px;color:#c0cbea;line-height:1.6;margin:0 0 22px}
 .workspace-action{display:inline-flex;align-items:center;gap:12px;padding:12px 19px;border-radius:999px;color:#07152d!important;text-decoration:none!important;font-weight:800;background:linear-gradient(100deg,#67e3ff,#9d8aff);box-shadow:0 8px 24px rgba(73,154,255,.25);transition:transform .2s ease,filter .2s ease}
 .workspace-action:hover{transform:translateY(-2px);filter:brightness(1.08)}
-.workspace-orbit{width:min(100%,290px);aspect-ratio:1;border-radius:50%;margin:auto;display:grid;place-items:center;border:1px solid rgba(94,206,255,.65);background:radial-gradient(circle,rgba(49,169,255,.24),rgba(22,27,83,.2) 58%,transparent 60%);box-shadow:0 0 55px rgba(42,123,255,.25),inset 0 0 35px rgba(85,93,255,.18);position:relative}
-.workspace-orbit:before,.workspace-orbit:after{content:"";position:absolute;inset:13%;border:1px solid rgba(132,111,255,.7);border-radius:50%;transform:rotate(-32deg) scaleX(1.5)}
-.workspace-orbit:after{transform:rotate(48deg) scaleX(1.5);border-color:rgba(0,210,255,.6)}
-.workspace-orbit-mark{font-size:94px;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 18px #25caff,0 0 42px #754cff;z-index:1}
+.workspace-orbit{width:min(100%,300px);aspect-ratio:1;border-radius:30%;margin:auto;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(94,206,255,.65);box-shadow:0 0 55px rgba(42,123,255,.25),inset 0 0 35px rgba(85,93,255,.18);position:relative}.workspace-orbit img{width:100%;height:100%;object-fit:cover}
+
 .workspace-section-title{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:30px 0 14px}
 .workspace-section-title h2{font-size:20px;color:#fff;margin:0}
 .workspace-section-title a{font-size:13px;color:#83dfff;text-decoration:none}
@@ -67,7 +65,7 @@
             </a>
         </div>
         <div class="workspace-hero-art" aria-hidden="true">
-            <div class="workspace-orbit"><span class="workspace-orbit-mark">D</span></div>
+            <div class="workspace-orbit"><img src="{{ asset("images/daodes-ecosystem-icon.svg") }}" alt="DAODES . SPACE — Вся экосистема"></div>
         </div>
     </section>
 
@@ -101,7 +99,7 @@
 
         <a class="workspace-card" href="{{ route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon">🌐</div>
+                <div class="workspace-card-icon"><img src="{{ asset("images/daodes-ecosystem-icon.svg") }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:17px"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
