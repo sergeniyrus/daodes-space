@@ -856,7 +856,7 @@ class MessageController extends Controller
             $sha256 = hash_file('sha256', $file->getRealPath());
 
             if (!is_string($sha256)) {
-                throw new \\RuntimeException('Unable to calculate encrypted attachment SHA-256');
+                throw new \RuntimeException('Unable to calculate encrypted attachment SHA-256');
             }
 
             $cid = $ipfs->uploadFile($file);
@@ -1026,14 +1026,14 @@ class MessageController extends Controller
             $streamStat = fstat($stream);
 
             if (!is_array($streamStat) || !array_key_exists('size', $streamStat)) {
-                throw new \\RuntimeException('Unable to inspect downloaded IPFS attachment');
+                throw new \RuntimeException('Unable to inspect downloaded IPFS attachment');
             }
 
             $actualSize = (int) $streamStat['size'];
             $expectedSize = (int) ($attachment->byte_size ?? 0);
 
             if ($expectedSize > 0 && $actualSize !== $expectedSize) {
-                throw new \\RuntimeException('IPFS attachment byte size mismatch');
+                throw new \RuntimeException('IPFS attachment byte size mismatch');
             }
 
             if (!empty($attachment->sha256)) {
@@ -1046,11 +1046,11 @@ class MessageController extends Controller
                     || $hashedBytes !== $actualSize
                     || !hash_equals(strtolower((string) $attachment->sha256), $actualSha256)
                 ) {
-                    throw new \\RuntimeException('IPFS attachment SHA-256 mismatch');
+                    throw new \RuntimeException('IPFS attachment SHA-256 mismatch');
                 }
 
                 if (!rewind($stream)) {
-                    throw new \\RuntimeException('Unable to rewind verified IPFS attachment');
+                    throw new \RuntimeException('Unable to rewind verified IPFS attachment');
                 }
             }
 
