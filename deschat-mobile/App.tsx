@@ -425,6 +425,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const updateAnalyticsConsent = async (enabled: boolean) => {
     try {
       await SecureStore.setItemAsync('analytics_consent', enabled ? 'accepted' : 'rejected');
+      if (enabled) await posthog?.optIn();
+      else await posthog?.optOut();
       setAnalyticsConsent(enabled);
       setNotice(enabled ? 'Аналитика использования включена.' : 'Аналитика использования отключена.');
     } catch {
@@ -5281,6 +5283,19 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             <TextInput value={registerPassword} onChangeText={setRegisterPassword} placeholder="Не менее 8 символов" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} />
             <Text style={styles.fieldLabel}>Повторите пароль</Text>
             <TextInput value={registerPasswordConfirmation} onChangeText={setRegisterPasswordConfirmation} placeholder="Повторите пароль" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" style={styles.input} editable={!busy} />
+            <Pressable
+              onPress={() => { void updateAnalyticsConsent(!analyticsConsent); }}
+              disabled={!analyticsConsentLoaded || busy}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: analyticsConsent, disabled: !analyticsConsentLoaded || busy }}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12 }}
+            >
+              <Text style={styles.backText}>{analyticsConsent ? '☑' : '□'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bodyText}>Разрешить аналитику использования (необязательно)</Text>
+                <Text style={styles.authHint}>Передаём только события функций и внутренний ID аккаунта. Переписка, файлы, Seed и ключи не отправляются.</Text>
+              </View>
+            </Pressable>
             <Pressable onPress={() => setRegisterTermsAccepted(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 }}>
               <Text style={styles.backText}>{registerTermsAccepted ? '☑' : '□'}</Text>
               <Text style={styles.bodyText}>Я принимаю условия использования DAODES.</Text>
