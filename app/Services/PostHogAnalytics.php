@@ -44,6 +44,7 @@ class PostHogAnalytics
         );
 
         $safeProperties['$lib'] = 'daodes-laravel';
+        $safeProperties['$geoip_disable'] = true;
         $safeProperties['$process_person_profile'] = !str_starts_with($distinctId, 'anonymous:');
 
         try {
