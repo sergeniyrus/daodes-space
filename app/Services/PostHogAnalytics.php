@@ -31,7 +31,7 @@ class PostHogAnalytics
         }
 
         $token = trim((string) config('services.posthog.project_token'));
-        $host = rtrim((string) config('services.posthog.host', 'https://eu.i.posthog.com'), '/');
+        $host = rtrim((string) config('services.posthog.host'), '/');
         $distinctId = trim($distinctId);
 
         if ($token === '' || $host === '' || $distinctId === '' || !preg_match('/^[a-z0-9_]{1,64}$/', $event)) {
