@@ -204,7 +204,7 @@ export default function NativeMediaMessage({
           >
             {loading ? <ActivityIndicator color="#D9B875" /> : null}
             <Text style={styles.openText}>
-              {loading ? 'Загружаем и расшифровываем…' : 'Показать изображение'}
+              {loading ? 'Загружаем и расшифровываем…' : viewOnce ? 'Открыть один раз' : 'Показать изображение'}
             </Text>
             <Text style={styles.fileName} numberOfLines={1}>{fileName}</Text>
           </Pressable>
