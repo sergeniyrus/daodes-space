@@ -1,4 +1,4 @@
-// Extends app.json. The environment wins; app.json holds the values for builds without a .env (CI, release).
+// PostHog values are optional build-time environment variables; never commit them.
 export default ({ config }) => ({
   ...config,
   extra: {
