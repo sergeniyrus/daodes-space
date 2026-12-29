@@ -431,7 +431,7 @@ class IPFSService
             $hashContext = hash_init('sha256');
             hash_update_stream($hashContext, $stream);
             $ipfsSha256 = hash_final($hashContext);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if (is_resource($stream)) {
                 fclose($stream);
             }
@@ -449,7 +449,7 @@ class IPFSService
         ) {
             try {
                 $this->unpinFile($cid);
-            } catch (\\Throwable $cleanupException) {
+            } catch (\Throwable $cleanupException) {
                 report($cleanupException);
             }
 
