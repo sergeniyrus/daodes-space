@@ -624,6 +624,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       } catch {
         await clearAccessToken();
         posthog?.reset();
+        if (analyticsConsent) void posthog?.optIn();
+        else void posthog?.optOut();
         posthog?.logger.warn('session restore failed');
         if (active) setScreen('login');
       } finally {
@@ -805,6 +807,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setUser(null);
       posthog?.capture('logged_out');
       posthog?.reset();
+      if (analyticsConsent) void posthog?.optIn();
+      else void posthog?.optOut();
       setSelectedConversation(null);
       setMessages([]);
       await clearAccessToken();
