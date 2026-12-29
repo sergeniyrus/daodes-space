@@ -570,10 +570,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     (async () => {
       try {
         const savedToken = await loadAccessToken();
-        if (!savedToken) {
-          posthog?.reset();
-          return;
-        }
+        if (!savedToken) return;
         const currentUser = await getMe(savedToken);
         if (!active) return;
         await activateSession(savedToken, currentUser);
