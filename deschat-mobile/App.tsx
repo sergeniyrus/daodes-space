@@ -5202,7 +5202,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         </View>
 
         <Pressable
-          onPress={() => setScreen('chats')}
+          onPress={() => { void Linking.openURL('https://daodes.space/ecosystem'); }}
           style={{
             padding: 22, marginBottom: 18, borderRadius: 24, borderWidth: 1,
             borderColor: '#4c8fff', backgroundColor: '#101b3b',
@@ -5214,12 +5214,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '700', marginTop: 7 }}>Вся экосистема</Text>
           <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
           <Text style={{ color: '#79dcff', fontSize: 13, fontWeight: '800', marginTop: 14 }}>Открыть каталог на daodes.space  ↗</Text>
-          <Pressable
-            onPress={() => { void Linking.openURL('https://daodes.space/ecosystem'); }}
-            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, left: 0 }}
-            accessibilityRole="button"
-            accessibilityLabel="Открыть каталог DAODES"
-          />
         </Pressable>
 
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
@@ -5238,7 +5232,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 8 }}>
           Сервисы используют отдельные права доступа. DESChat продолжает работать независимо от доступности блокчейна. Локальные рецепты остаются на устройстве до появления согласованной синхронизации.
         </Text>
-        <Pressable onPress={() => { void logout().then(() => { setToken(null); setUser(null); setDevicePrivateKey(null); setAccountSecret(null); setScreen('login'); }); }} style={{ alignSelf: 'flex-start', marginTop: 18, paddingVertical: 8 }}>
+        <Pressable onPress={() => { void handleLogout(); }} style={{ alignSelf: 'flex-start', marginTop: 18, paddingVertical: 8 }}>
           <Text style={{ color: colors.muted, fontSize: 13 }}>Выйти из аккаунта</Text>
         </Pressable>
       </ScrollView>
