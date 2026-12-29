@@ -41,6 +41,11 @@ return [
         'gateway' => env('IPFS_GATEWAY', 'https://daodes.space'),
     ],
 
+    'posthog' => [
+        'project_token' => env('POSTHOG_PROJECT_TOKEN'),
+        'host' => env('POSTHOG_HOST', 'https://eu.i.posthog.com'),
+    ],
+
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'secret_token' => env('TELEGRAM_SECRET_TOKEN'),
