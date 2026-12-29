@@ -234,7 +234,6 @@ export default function NativeMediaMessage({
         visible={viewerVisible && Boolean(uri)}
         transparent
         animationType="fade"
-        presentationStyle="fullScreen"
         statusBarTranslucent
         onRequestClose={closeImageViewer}
       >
