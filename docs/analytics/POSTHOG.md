@@ -40,7 +40,7 @@ php artisan config:clear
 
 ## Mobile events
 
-DESChat mobile captures signup/login/logout, device setup, messaging, conversations, contacts, stories, QR approval and calls. The mobile SDK redacts exception messages, disables console capture and Session Replay, and identifies users only by numeric account ID.
+DESChat mobile captures signup/login/logout, device setup, messaging, conversations, contacts, stories, QR approval and calls only after the user opts in under **Settings → Privacy → Anonymous analytics**. The setting is off by default and stored locally in SecureStore. The mobile SDK redacts exception messages, disables console capture and Session Replay, and identifies users only by numeric account ID.
 
 ## Dashboard
 
