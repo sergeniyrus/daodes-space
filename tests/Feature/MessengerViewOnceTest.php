@@ -41,7 +41,7 @@ class MessengerViewOnceTest extends TestCase
             'message_id' => $message->id,
             'ipfs_cid' => 'view-once-attachment-cid',
             'media_type' => 'image',
-            'byte_size' => 128,
+            'byte_size' => strlen('encrypted-media-bytes'),
             'position' => 0,
         ]);
 
