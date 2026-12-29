@@ -9,7 +9,7 @@ use App\Http\Controllers\Api\AppVersionController;
 use App\Http\Controllers\AIController;
 use App\Http\Controllers\Api\MenuController;
 use App\Http\Controllers\Api\AppReleaseController;
-use App\Http\Controllers\Api\PaymentWebhookController;
+use App\Http\Controllers\Api\PaymentWebhookController;\nuse App\Http\Controllers\DeschatReleaseController;
 use App\Http\Middleware\ReleaseAdmin;
 
 /*
