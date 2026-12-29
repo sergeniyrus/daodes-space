@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\PostHogAnalytics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,13 @@ class AuthenticatedSessionController extends Controller
         // Получаем текущего пользователя
         $user = Auth::user();
 
+        if ($user) {
+            app(PostHogAnalytics::class)->capture('logged_in', (string) $user->id, [
+                'method' => 'password',
+                'source' => 'web',
+            ]);
+        }
+
         // Если public_key уже существует — пускаем внутрь
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
             return redirect()->intended(route('home'));
@@ -61,7 +69,14 @@ class AuthenticatedSessionController extends Controller
 
 public function destroy(Request $request): RedirectResponse
 {
+    $userId = Auth::id();
 
+    if ($userId) {
+        app(PostHogAnalytics::class)->capture('logged_out', (string) $userId, [
+            'method' => 'web',
+            'source' => 'web',
+        ]);
+    }
 
     Auth::guard('web')->logout();
     $request->session()->invalidate();
