@@ -613,9 +613,28 @@ class IPFSService
             throw new RuntimeException('Не удалось инициализировать CURL для IPFS.');
         }
 
+        $writeFailure = false;
+
         curl_setopt_array($ch, [
-            CURLOPT_FILE => $stream,
             CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $data) use ($stream, &$writeFailure): int {
+                $length = strlen($data);
+                $offset = 0;
+
+                while ($offset < $length) {
+                    $written = fwrite($stream, substr($data, $offset));
+
+                    if ($written === false || $written === 0) {
+                        $writeFailure = true;
+
+                        return 0;
+                    }
+
+                    $offset += $written;
+                }
+
+                return $length;
+            },
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_CONNECTTIMEOUT => 20,
             CURLOPT_TIMEOUT => 900,
@@ -629,9 +648,12 @@ class IPFSService
         $curlError = curl_error($ch);
         curl_close($ch);
 
-        if ($result === false) {
+        if ($result === false || $writeFailure) {
             fclose($stream);
-            throw new RuntimeException('Ошибка получения файла из IPFS: ' . $curlError);
+
+            $detail = $curlError !== '' ? ': ' . $curlError : '';
+
+            throw new RuntimeException('Ошибка получения файла из IPFS' . $detail);
         }
 
         if ($httpCode < 200 || $httpCode >= 300) {
