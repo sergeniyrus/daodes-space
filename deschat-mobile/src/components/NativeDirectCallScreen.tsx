@@ -28,6 +28,7 @@ import {
   type ChatCall,
 } from '../api';
 import { decryptCallSignal, encryptCallSignal } from '../call-signaling';
+import { posthog } from '../posthog';
 
 type Props = {
   token: string;
@@ -284,6 +285,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       const active = { ...result.call, is_caller: true };
       callRef.current = active;
       setCall(active);
+      posthog?.capture('call_started', { call_scope: 'direct', call_type: type });
       setStatus('Вызываем собеседника…');
       await flushLocalCandidates();
     } catch (error) {
@@ -309,6 +311,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
       await createPeer(active.call_type === 'video');
       setStatus('Принимаем защищённый звонок…');
       await processSignals();
+      posthog?.capture('call_answered', { call_scope: 'direct', call_type: active.call_type });
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Не удалось принять звонок.');
       await sendSignal('reject').catch(() => undefined);
