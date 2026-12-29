@@ -82,6 +82,8 @@ class AppReleaseController extends Controller
      */
     public function download(AppRelease $release): StreamedResponse
     {
+        set_time_limit(0);
+
         if (!$release->is_active) {
             abort(404, 'Релиз недоступен');
         }
