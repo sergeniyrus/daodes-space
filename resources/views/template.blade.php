@@ -108,7 +108,7 @@
                 const apiHost = @json(config('services.posthog.host', 'https://eu.i.posthog.com'));
                 const currentUserId = @json(auth()->check() ? (string) auth()->id() : null);
                 const currentRouteName = @json(request()->route()?->getName() ?? 'unknown');
-                const safePagePath = '/' + currentRouteName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\\./g, '/');
+                const safePagePath = '/' + currentRouteName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\./g, '/');
 
                 const hasAnalyticsConsent = () => document.cookie
                     .split(';')
