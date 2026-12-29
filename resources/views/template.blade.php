@@ -105,7 +105,7 @@
 
             (function () {
                 const projectToken = @json(config('services.posthog.project_token'));
-                const apiHost = @json(config('services.posthog.host', 'https://eu.i.posthog.com'));
+                const apiHost = @json(config('services.posthog.host'));
                 const currentUserId = @json(auth()->check() ? (string) auth()->id() : null);
                 const currentRouteName = @json(request()->route()?->getName() ?? 'unknown');
                 const safePagePath = '/' + currentRouteName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\./g, '/');
@@ -145,13 +145,19 @@
 
                 window.addEventListener('daodes-cookie-consent-changed', function (event) {
                     if (event.detail?.choice === 'accepted') {
-                        initializePostHog();
+                        if (window.__daodesPostHogInitialized) {
+                            window.posthog.opt_in_capturing();
+                            if (currentUserId) {
+                                window.posthog.identify(currentUserId);
+                            }
+                        } else {
+                            initializePostHog();
+                        }
                     } else if (event.detail?.choice === 'rejected') {
                         if (window.__daodesPostHogInitialized) {
                             window.posthog.opt_out_capturing();
                             window.posthog.reset();
                         }
-                        window.__daodesPostHogInitialized = true;
                     }
                 });
 
