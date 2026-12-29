@@ -2099,6 +2099,23 @@ Route::post(
 
 /*
 |--------------------------------------------------------------------------
+| ЕДИНЫЙ РАБОЧИЙ СТОЛ DAODES
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/ecosystem', function () {
+    return view('workspace.ecosystem');
+})->name('workspace.ecosystem');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/workspace', function () {
+        return view('workspace.index');
+    })->name('workspace.index');
+});
+
+
+/*
+|--------------------------------------------------------------------------
 | DASHBOARD
 |--------------------------------------------------------------------------
 */
@@ -2110,7 +2127,7 @@ Route::middleware([
     ->get(
         '/dashboard',
         function () {
-            return view('dashboard');
+            return redirect()->route('workspace.index');
         }
     )
     ->name('dashboard');
