@@ -105,7 +105,7 @@
 
             (function () {
                 const projectToken = @json(config('services.posthog.project_token'));
-                const apiHost = @json(config('services.posthog.host', 'https://eu.i.posthog.com'));
+                const apiHost = @json(config('services.posthog.host'));
                 const currentUserId = @json(auth()->check() ? (string) auth()->id() : null);
                 const currentRouteName = @json(request()->route()?->getName() ?? 'unknown');
                 const safePagePath = '/' + currentRouteName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\./g, '/');
