@@ -154,7 +154,7 @@ class DeschatReleaseController extends Controller
             'version_code' => ['required', 'integer', 'min:1', 'unique:deschat_releases,version_code'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:20000'],
-            'apk_file' => ['required', 'file', 'max:512000'],
+            'apk_file' => ['required', 'file', 'extensions:apk', 'max:240000'],
             'is_required' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ], [
