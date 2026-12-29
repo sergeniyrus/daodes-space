@@ -12,13 +12,40 @@ if (__DEV__) {
   }
 }
 
-// null when PostHog is not configured, so the app runs the same without it.
+// PostHog is optional: missing configuration must never prevent DESChat from starting.
 export const posthog: PostHog | null = token && host
   ? new PostHog(token, {
       host,
-      // Console capture stays off: log messages in an encrypted messenger can carry user data.
+      // Never send raw server/user error text from an end-to-end encrypted messenger.
+      // Keep exception type and stack frames for diagnosis, but redact messages.
+      before_send: (event) => {
+        if (event.event !== '$exception') return event;
+
+        const properties = { ...(event.properties ?? {}) };
+        const exceptionList = properties['$exception_list'];
+
+        if (Array.isArray(exceptionList)) {
+          properties['$exception_list'] = exceptionList.map((item) => {
+            if (!item || typeof item !== 'object') return item;
+            const exception = { ...(item as Record<string, unknown>) };
+            if ('value' in exception) exception.value = '[redacted]';
+            if ('message' in exception) exception.message = '[redacted]';
+            return exception;
+          });
+        }
+
+        if (typeof properties['$exception_message'] === 'string') {
+          properties['$exception_message'] = '[redacted]';
+        }
+        if (typeof properties['message'] === 'string') {
+          properties['message'] = '[redacted]';
+        }
+
+        return { ...event, properties };
+      },
+      // Console capture stays off: logs in an encrypted messenger can carry user data.
       errorTracking: { autocapture: { uncaughtExceptions: true, unhandledRejections: true } },
-      // PostHog Logs: only explicit posthog.logger calls are sent. Keep them free of user data and error text.
+      // Only fixed, explicitly-authored log messages are sent.
       logs: {
         serviceName: 'deschat-mobile',
         serviceVersion: Constants.expoConfig?.version,
