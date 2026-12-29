@@ -63,6 +63,19 @@
             <p class="meta">Описание и сведения о сборке сохранены в IPFS.</p>
             <a class="meta" href="{{ config('services.ipfs.gateway') }}/ipfs/{{ $release->release_notes_cid }}" target="_blank" rel="noopener">Открыть JSON-релиз в IPFS</a>
         </section>
+        @if($releases->count() > 1)
+            <section class="notes">
+                <h2 style="margin:0 0 12px">История версий</h2>
+                @foreach($releases->skip(1) as $previousRelease)
+                    <article style="padding:12px 0;border-bottom:1px solid rgba(135,164,220,.12)">
+                        <strong>{{ $previousRelease->version }} · {{ $previousRelease->title }}</strong>
+                        <div class="meta">Build {{ $previousRelease->version_code }} · {{ $previousRelease->released_at?->format('d.m.Y') ?? 'Дата не указана' }}</div>
+                        <p class="muted" style="margin:8px 0">{{ $previousRelease->description }}</p>
+                        <a class="meta" href="{{ config('services.ipfs.gateway') }}/ipfs/{{ $previousRelease->release_notes_cid }}" target="_blank" rel="noopener">Описание этой версии в IPFS</a>
+                    </article>
+                @endforeach
+            </section>
+        @endif
     @else
         <div class="empty">
             <strong>Публичная сборка пока не опубликована.</strong>
