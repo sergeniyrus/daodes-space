@@ -469,7 +469,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
     if (analyticsConsent) {
       void posthog.optIn().then(() => {
-        if (user?.id) posthog.identify(String(user.id));
+        if (user?.id) posthog?.identify(String(user.id));
       }).catch(() => {
         // Analytics must never affect messenger availability.
       });
