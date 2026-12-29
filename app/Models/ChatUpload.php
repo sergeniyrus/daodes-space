@@ -13,6 +13,7 @@ class ChatUpload extends Model
         'ipfs_cid',
         'media_type',
         'byte_size',
+        'sha256',
         'expires_at',
     ];
 
