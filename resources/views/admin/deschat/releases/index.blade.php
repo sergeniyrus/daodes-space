@@ -34,7 +34,7 @@
         </label>
         <label>APK файл
             <input type="file" name="apk_file" accept=".apk,application/vnd.android.package-archive" required style="display:block;width:100%;padding:12px;margin-top:6px" />
-            <small>Максимальный размер — 500 МБ. APK будет загружен в IPFS и проверен по SHA-256.</small>
+            <small>Максимальный размер — 240 МБ. APK будет загружен в IPFS и проверен по SHA-256.</small>
         </label>
         <label><input type="checkbox" name="is_required" value="1" @checked(old('is_required'))> Обязательное обновление</label>
         <label><input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))> Сделать релиз активным для скачивания</label>
