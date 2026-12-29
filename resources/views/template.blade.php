@@ -99,13 +99,13 @@
     {{-- Скрипты из дочерних шаблонов (в конце body — правильно!) --}}
     @stack('scripts')
 
-    @if (config('services.posthog.project_token'))
+    @if (config('services.posthog.project_token') && config('services.posthog.host'))
         <script>
             !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(t,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify reset opt_out_capturing opt_in_capturing".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([t,s,a])},e.__SV=1)}(document,window.posthog||[]);
 
             (function () {
                 const projectToken = @json(config('services.posthog.project_token'));
-                const apiHost = @json(config('services.posthog.host', 'https://eu.i.posthog.com'));
+                const apiHost = @json(config('services.posthog.host'));
                 const currentUserId = @json(auth()->check() ? (string) auth()->id() : null);
                 const currentRouteName = @json(request()->route()?->getName() ?? 'unknown');
                 const safePagePath = '/' + currentRouteName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/\./g, '/');
@@ -145,13 +145,19 @@
 
                 window.addEventListener('daodes-cookie-consent-changed', function (event) {
                     if (event.detail?.choice === 'accepted') {
-                        initializePostHog();
+                        if (window.__daodesPostHogInitialized) {
+                            window.posthog.opt_in_capturing();
+                            if (currentUserId) {
+                                window.posthog.identify(currentUserId);
+                            }
+                        } else {
+                            initializePostHog();
+                        }
                     } else if (event.detail?.choice === 'rejected') {
                         if (window.__daodesPostHogInitialized) {
                             window.posthog.opt_out_capturing();
                             window.posthog.reset();
                         }
-                        window.__daodesPostHogInitialized = true;
                     }
                 });
 

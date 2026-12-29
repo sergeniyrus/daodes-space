@@ -12,7 +12,7 @@ class CookieConsentPolicyTest extends TestCase
             ->assertOk()
             ->assertSee('PostHog')
             ->assertSee('cookie_consent')
-            ->assertSee('Анонимная аналитика');
+            ->assertSee('Аналитика использования');
     }
 
     public function test_accepted_consent_cookie_is_readable_by_the_browser_gate(): void
