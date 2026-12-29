@@ -37,7 +37,10 @@
             <small>Максимальный размер — 240 МБ. APK будет загружен в IPFS и проверен по SHA-256.</small>
         </label>
         <label><input type="checkbox" name="is_required" value="1" @checked(old('is_required'))> Обязательное обновление</label>
-        <label><input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))> Сделать релиз активным для скачивания</label>
+        <label>
+            <input type="hidden" name="is_active" value="0">
+            <input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))> Сделать релиз активным для скачивания
+        </label>
         <button type="submit" class="organization-button">Опубликовать релиз в IPFS</button>
     </form>
 
