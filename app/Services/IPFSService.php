@@ -357,145 +357,118 @@ class IPFSService
      *     'source_sha256' => string,
      * ]
      */
-    public function uploadFileAndVerify(
-        UploadedFile $file
-    ): array {
+    /**
+     * Загружает небольшой текстовый/JSON-документ в IPFS и проверяет его целостность.
+     *
+     * @return array{cid:string,size:int,sha256:string,source_sha256:string}
+     */
+    public function uploadContent(string $content, string $filename = 'release-metadata.json'): array
+    {
+        if ($content === '') {
+            throw new RuntimeException('Содержимое для IPFS не может быть пустым.');
+        }
+
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'daodes-ipfs-');
+
+        if ($temporaryPath === false) {
+            throw new RuntimeException('Не удалось создать временный файл для IPFS.');
+        }
+
+        try {
+            if (file_put_contents($temporaryPath, $content, LOCK_EX) === false) {
+                throw new RuntimeException('Не удалось записать временный файл для IPFS.');
+            }
+
+            $file = new UploadedFile(
+                $temporaryPath,
+                $filename,
+                'application/json',
+                null,
+                true
+            );
+
+            return $this->uploadFileAndVerify($file);
+        } finally {
+            if (is_file($temporaryPath)) {
+                @unlink($temporaryPath);
+            }
+        }
+    }
+
+    /**
+     * Загружает файл, получает CID, затем потоково читает его обратно из IPFS
+     * и сравнивает SHA-256 и размер. Не загружает APK целиком в память.
+     *
+     * @return array{cid:string,size:int,sha256:string,source_sha256:string}
+     */
+    public function uploadFileAndVerify(UploadedFile $file): array
+    {
+        set_time_limit(0);
 
         if (!$file->isValid()) {
-
-            throw new RuntimeException(
-                'APK файл недействителен.'
-            );
+            throw new RuntimeException('Загружаемый файл недействителен.');
         }
 
+        $path = $file->getRealPath();
 
-        /*
-         * Получаем исходные байты.
-         */
-        $sourceContent =
-            $file->get();
-
-
-        if (
-            $sourceContent === ''
-        ) {
-
-            throw new RuntimeException(
-                'Исходный APK пустой.'
-            );
+        if (!$path || !is_file($path) || !is_readable($path)) {
+            throw new RuntimeException('Не удалось получить временный файл для загрузки в IPFS.');
         }
 
+        $sourceSize = filesize($path);
+        $sourceSha256 = hash_file('sha256', $path);
 
-        /*
-         * SHA-256 исходного APK.
-         */
-        $sourceSha256 =
-            hash(
-                'sha256',
-                $sourceContent
-            );
-
-
-        /*
-         * Размер исходного APK.
-         */
-        $sourceSize =
-            strlen(
-                $sourceContent
-            );
-
-
-        /*
-         * Загружаем файл в IPFS.
-         */
-        $cid =
-            $this->uploadFile(
-                $file
-            );
-
-
-        /*
-         * Сразу читаем его обратно непосредственно
-         * из IPFS API.
-         */
-        $ipfsContent =
-            $this->downloadFile(
-                $cid
-            );
-
-
-        if (
-            $ipfsContent === ''
-        ) {
-
-            throw new RuntimeException(
-                'IPFS вернул пустой APK после загрузки.'
-            );
+        if ($sourceSize === false || $sourceSize <= 0 || $sourceSha256 === false) {
+            throw new RuntimeException('Не удалось прочитать исходный файл для проверки SHA-256.');
         }
 
+        $cid = $this->uploadFile($file);
+        $stream = null;
 
-        /*
-         * Размер файла из IPFS.
-         */
-        $ipfsSize =
-            strlen(
-                $ipfsContent
-            );
+        try {
+            $stream = $this->downloadFileToStream($cid);
+            $streamStats = fstat($stream);
+            $ipfsSize = (int) ($streamStats['size'] ?? 0);
 
+            $hashContext = hash_init('sha256');
+            hash_update_stream($hashContext, $stream);
+            $ipfsSha256 = hash_final($hashContext);
+        } catch (\Throwable $e) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
 
-        /*
-         * SHA-256 файла из IPFS.
-         */
-        $ipfsSha256 =
-            hash(
-                'sha256',
-                $ipfsContent
-            );
+            throw $e;
+        }
 
-
-        /*
-         * ========================================================
-         * САМАЯ ВАЖНАЯ ПРОВЕРКА
-         * ========================================================
-         */
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
 
         if (
             $sourceSize !== $ipfsSize
-            || !hash_equals(
-                strtolower($sourceSha256),
-                strtolower($ipfsSha256)
-            )
+            || !hash_equals(strtolower($sourceSha256), strtolower($ipfsSha256))
         ) {
+            try {
+                $this->unpinFile($cid);
+            } catch (\Throwable $cleanupException) {
+                report($cleanupException);
+            }
 
             throw new RuntimeException(
-                'КРИТИЧЕСКАЯ ОШИБКА: APK после загрузки в IPFS '
-                . 'не совпадает с исходным файлом. '
-                . 'Исходный размер: '
-                . $sourceSize
-                . ', IPFS размер: '
-                . $ipfsSize
-                . '. Исходный SHA-256: '
-                . $sourceSha256
-                . ', IPFS SHA-256: '
-                . $ipfsSha256
+                'КРИТИЧЕСКАЯ ОШИБКА: файл после загрузки в IPFS не совпадает с исходным. '
+                . 'Исходный размер: ' . $sourceSize
+                . ', IPFS размер: ' . $ipfsSize
+                . '. Исходный SHA-256: ' . $sourceSha256
+                . ', IPFS SHA-256: ' . $ipfsSha256
             );
         }
 
-
         return [
-
-            'cid' =>
-                $cid,
-
-            'size' =>
-                $ipfsSize,
-
-            'sha256' =>
-                $ipfsSha256,
-
-            'source_sha256' =>
-                $sourceSha256,
-
+            'cid' => $cid,
+            'size' => $ipfsSize,
+            'sha256' => $ipfsSha256,
+            'source_sha256' => $sourceSha256,
         ];
     }
 
