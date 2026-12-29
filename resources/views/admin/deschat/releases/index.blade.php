@@ -21,13 +21,13 @@
         @csrf
         <h2 style="margin:0">Опубликовать новую версию</h2>
         <label>Версия
-            <input name="version" value="{{ old('version') }}" placeholder="1.0.23" required pattern="\\d+\\.\\d+\\.\\d+([+-][A-Za-z0-9.-]+)?" style="display:block;width:100%;padding:12px;margin-top:6px" />
+            <input name="version" value="{{ old('version', '1.0.22') }}" placeholder="1.0.22" required pattern="\\d+\\.\\d+\\.\\d+([+-][A-Za-z0-9.-]+)?" style="display:block;width:100%;padding:12px;margin-top:6px" />
         </label>
         <label>Version code
-            <input type="number" name="version_code" min="1" value="{{ old('version_code') }}" required style="display:block;width:100%;padding:12px;margin-top:6px" />
+            <input type="number" name="version_code" min="1" value="{{ old('version_code', 22) }}" required style="display:block;width:100%;padding:12px;margin-top:6px" />
         </label>
         <label>Название релиза
-            <input name="title" value="{{ old('title') }}" maxlength="255" required style="display:block;width:100%;padding:12px;margin-top:6px" />
+            <input name="title" value="{{ old('title', 'DAODES DESChat 1.0.22') }}" maxlength="255" required style="display:block;width:100%;padding:12px;margin-top:6px" />
         </label>
         <label>Описание изменений (каждое изменение с новой строки)
             <textarea name="description" rows="7" required maxlength="20000" style="display:block;width:100%;padding:12px;margin-top:6px">{{ old('description') }}</textarea>
