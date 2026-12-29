@@ -84,9 +84,7 @@
       "expo-localization"
     ],
     "extra": {
-      "apiUrl": "https://daodes.space/api/messenger/v1",
-      "posthogProjectToken": "phc_noER5XrZZiGQJue6CazGyeR9zbQRmrkWEEjDknbQdWk9",
-      "posthogHost": "https://eu.i.posthog.com"
+      "apiUrl": "https://daodes.space/api/messenger/v1"
     },
     "ios": {
       "infoPlist": {
