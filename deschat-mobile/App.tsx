@@ -5207,7 +5207,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             backgroundColor: primary ? '#153d69' : colors.surfaceRaised,
             marginRight: 14,
           }}>
-            <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
+            {symbol === 'deschat' ? (
+              <Image source={require('./assets/DESChat-logo.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
+            ) : symbol === 'daodes' ? (
+              <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={54} height={54} />
+            ) : (
+              <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
+            )}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
@@ -5236,9 +5242,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={104} height={104} />
+            <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={88} height={88} />
             <View style={{ flex: 1, marginLeft: 16 }}>
-              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: 0.6 }}>DAODES . SPACE</Text>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', letterSpacing: 0.2 }}>DAODES . SPACE</Text>
               <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '800', marginTop: 7 }}>Вся экосистема</Text>
               <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
             </View>
@@ -5247,9 +5253,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         </Pressable>
 
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
-        {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', '💬', () => setScreen('chats'), true)}
+        {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', 'deschat', () => setScreen('chats'), true)}
         {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', '◈', () => { void Linking.openURL('https://daodes.space/wallet'); })}
-        {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', '🌐', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
+        {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', 'daodes', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
 
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 }}>Продукты и инструменты</Text>
         {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', '🌲', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
