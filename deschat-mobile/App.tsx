@@ -424,9 +424,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
   const updateAnalyticsConsent = async (enabled: boolean) => {
     try {
-      await SecureStore.setItemAsync('analytics_consent', enabled ? 'accepted' : 'rejected');
       if (enabled) await posthog?.optIn();
       else await posthog?.optOut();
+      await SecureStore.setItemAsync('analytics_consent', enabled ? 'accepted' : 'rejected');
       setAnalyticsConsent(enabled);
       setNotice(enabled ? 'Аналитика использования включена.' : 'Аналитика использования отключена.');
     } catch {
