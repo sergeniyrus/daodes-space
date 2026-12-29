@@ -9,7 +9,7 @@ class CookieConsentController extends Controller
 {
     public function accept(Request $request)
     {
-        $cookie = cookie('cookie_consent', 'accepted', 60 * 24 * 365);
+        $cookie = cookie('cookie_consent', 'accepted', 60 * 24 * 365, '/', null, (bool) config('session.secure', true), false, false, 'lax');
         
         return response()
             ->json(['success' => true])
@@ -18,7 +18,7 @@ class CookieConsentController extends Controller
 
     public function reject(Request $request)
     {
-        $cookie = cookie('cookie_consent', 'rejected', 60 * 24 * 365);
+        $cookie = cookie('cookie_consent', 'rejected', 60 * 24 * 365, '/', null, (bool) config('session.secure', true), false, false, 'lax');
         
         return back()
             ->withCookie($cookie)
