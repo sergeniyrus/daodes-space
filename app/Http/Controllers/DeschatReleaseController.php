@@ -185,6 +185,7 @@ class DeschatReleaseController extends Controller
                 'title' => $validated['title'],
                 'description' => $description,
                 'changelog' => $changelog,
+                'is_required' => $request->boolean('is_required'),
                 'apk' => [
                     'cid' => $apkCid,
                     'sha256' => $apk['sha256'],
