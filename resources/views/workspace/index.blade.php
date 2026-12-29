@@ -49,7 +49,7 @@
 <div class="daodes-workspace">
     <header class="workspace-welcome">
         <div>
-            <div class="workspace-eyebrow">DAODES · Your digital space</div>
+            <div class="workspace-eyebrow">DAODES · ВАШЕ ЦИФРОВОЕ ПРОСТРАНСТВО</div>
             <h1>Рабочий стол</h1>
             <p>Единая точка входа в приложения, сервисы и инструменты DAODES.</p>
         </div>
