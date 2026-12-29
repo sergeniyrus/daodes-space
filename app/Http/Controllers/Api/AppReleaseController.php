@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api;
+namespace App\Http\Controllers\Api;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\AppRelease;
-use App\\Services\\IPFSService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Symfony\\Component\\HttpFoundation\\StreamedResponse;
+use App\Http\Controllers\Controller;
+use App\Models\AppRelease;
+use App\Services\IPFSService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AppReleaseController extends Controller
 {
@@ -94,7 +94,7 @@ class AppReleaseController extends Controller
 
         try {
             $stream = $this->ipfsService->downloadFileToStream($cid);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             report($e);
             abort(502, 'Не удалось получить APK из IPFS');
         }
@@ -124,7 +124,7 @@ class AppReleaseController extends Controller
         ) {
             fclose($stream);
 
-            report(new \\RuntimeException(
+            report(new \RuntimeException(
                 'SHA-256 APK не совпадает. '
                 . 'Release ID: ' . $release->id
                 . '. DB: ' . $databaseSha256
@@ -140,7 +140,7 @@ class AppReleaseController extends Controller
         ) {
             fclose($stream);
 
-            report(new \\RuntimeException(
+            report(new \RuntimeException(
                 'Размер APK не совпадает. '
                 . 'Release ID: ' . $release->id
                 . '. DB: ' . $release->apk_size
