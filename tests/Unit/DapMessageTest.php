@@ -94,6 +94,56 @@ class DapMessageTest extends TestCase
         DapMessage::fromArray($data);
     }
 
+    public function test_it_rejects_impossible_calendar_dates(): void
+    {
+        $data = $this->validMessage();
+        $data['created_at'] = '2026-02-30T12:00:00Z';
+
+        $this->expectException(InvalidArgumentException::class);
+
+        DapMessage::fromArray($data);
+    }
+
+    public function test_it_rejects_null_optional_evidence_instead_of_silently_dropping_it(): void
+    {
+        $data = $this->validMessage();
+        $data['evidence'] = null;
+
+        $this->expectException(InvalidArgumentException::class);
+
+        DapMessage::fromArray($data);
+    }
+
+    public function test_it_rejects_null_optional_project_fields(): void
+    {
+        $data = $this->validMessage();
+        $data['project']['base_ref'] = null;
+
+        $this->expectException(InvalidArgumentException::class);
+
+        DapMessage::fromArray($data);
+    }
+
+    public function test_it_rejects_unknown_message_types(): void
+    {
+        $data = $this->validMessage();
+        $data['message_type'] = 'execute';
+
+        $this->expectException(InvalidArgumentException::class);
+
+        DapMessage::fromArray($data);
+    }
+
+    public function test_it_rejects_whitespace_padded_identity_fields(): void
+    {
+        $data = $this->validMessage();
+        $data['sender'] = ' agent:coordinator';
+
+        $this->expectException(InvalidArgumentException::class);
+
+        DapMessage::fromArray($data);
+    }
+
     private function validMessage(): array
     {
         return [
