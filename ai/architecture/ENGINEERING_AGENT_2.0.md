@@ -504,3 +504,59 @@ This inventory was rechecked against the repository tree and the following exact
 ### Implementation boundary
 
 Phase 1 must add a separate task/event ledger and must not dual-write or migrate the patch queue. The initial adapter may create a reference from an engineering task/run to an existing patch ID, but must leave patch contents, patch statuses, approval UI, routes, middleware and application semantics untouched. Do not invoke the stale local runner. Any future change to the patch execution path requires a dedicated threat review and tests for queue races, replay, clean-tree enforcement, base-SHA mismatch, rollback and authorization.
+
+## 14. Phase 1 persistence design — proposal only
+
+Further inspection of the current Laravel queue and event-ledger patterns produced the following constraints:
+
+- The configured default queue driver is database; queue jobs are stored in the existing jobs/job_batches/failed_jobs tables. The database connection has after_commit=false. Engineering task/message persistence must therefore commit before dispatch; use explicit afterCommit() for ordinary jobs and retain a durable outbox record so a process crash between DB commit and queue dispatch cannot lose a handoff.
+- MessengerSyncEventWriter demonstrates the repository's stronger append-only event pattern: require an active DB transaction, lock the parent row, allocate a monotonic sequence, allow-list metadata and append the event in the same transaction. Reuse this pattern for task transitions, not the existing generic activity log.
+- OrganizationActivityLog is a general organization audit model with mutable Eloquent records and before/after JSON. It is not a suitable source of truth for engineering task lifecycle.
+- Laravel queue jobs should contain stable record IDs and re-read authoritative state in handle(); do not serialize DAP payloads or credentials into queue payloads unnecessarily.
+
+Reviewed source references:
+
+| Area | Source | Blob SHA |
+|---|---|---|
+| Queue configuration | config/queue.php | 116bd8d002477e76510418cdbe2ac90a92ea7ce7 |
+| Laravel queue tables | database/migrations/0001_01_01_000002_create_jobs_table.php | 788fce8c3c96abc732a40ce537c0683539cea4b2 |
+| Messenger event model | app/Models/MessengerSyncEvent.php | 6974e84a3775400b3c2f3858873e657df363e688 |
+| Messenger event writer | app/Services/MessengerSyncEventWriter.php | 7717010bf543737cf103887c62574cf8d0c68cb7 |
+| Messenger event migration | database/migrations/2026_12_25_000002_create_messenger_sync_events_table.php | 4c0b8cf329667e4a40973cd1b1eeadfb45f2b834 |
+| General activity log model | app/Models/OrganizationActivityLog.php | 3c7263318fe903714523b5e25ffcfc932ee6b456 |
+| General activity logger | app/Services/OrganizationActivityLogger.php | 15e8854a66de371ba2c3c255f0dae10c3510210a |
+
+### Proposed logical schema
+
+This is a design baseline for review and test planning, not an instruction to run migrations. Names and exact columns must be reconciled with current main immediately before implementation.
+
+1. engineering_agents — stable agent key, display name, provider/type, enabled flag, allow-listed capabilities, allowed project/repository scope, operation level, concurrency limit and credential reference. Store no credential values.
+2. engineering_tasks — stable task ID, project/repository, title/requirements, priority, lifecycle status, creator, assigned author agent, independent reviewer, branch/base/head SHAs, optimistic-lock version and event sequence counter. Do not store duplicate GitHub source content.
+3. engineering_messages — immutable DAP envelope fields, sender/recipient identity, correlation ID, globally unique idempotency key, validated JSON payload/evidence and durable delivery state. This is the transactional inbox/outbox boundary; raw private chat content is excluded.
+4. engineering_runs — one row per execution attempt, task and agent references, run number, provider/model identifiers, status, exact base/head SHAs, start/finish times, exit code and minimized diagnostic metadata.
+5. engineering_events — append-only event stream with task sequence, optional run reference, event type, previous/next status, authenticated actor, reason and minimized JSON evidence. Unique (task_id, sequence); never cascade-delete audit history.
+6. engineering_decisions — policy/coordinator decisions, policy key/version, outcome, authenticated actor, rationale and a reference to the task/event. This is distinct from task status and from human approval.
+7. engineering_approvals — scoped requests with requester, approver, requested operation/target, status, reason, expiry and decision timestamps. Approval is single-purpose and cannot grant capabilities beyond the policy ceiling.
+8. engineering_artifacts — references to GitHub commits/PRs/checks, test logs and build artifacts, including type, URI, SHA-256 and minimized metadata. Store references/hashes, not duplicated artifacts or source files.
+
+### Transaction and integrity rules
+
+- Create/update the task, increment its event sequence, append its event and persist any outgoing DAP message in one DB transaction.
+- Enforce a unique DAP idempotency key at the database layer. A duplicate request returns the existing message/task result and must not create another run or side effect.
+- Serialize lifecycle changes by locking the task row and validating the transition against the authenticated server-side actor. Never trust actor_id, author_id or reviewer_id from a client payload.
+- Use optimistic versioning for stale UI updates and unique (task_id, run_number) for run creation.
+- Keep events immutable at the application boundary; corrections are new events. Avoid hard-delete endpoints and cascade deletion of tasks/events.
+- Dispatch queued work only after commit. A dispatcher must be able to recover pending outbox messages after a worker restart; queue delivery is at-least-once and consumers must be idempotent.
+- Use restrictive foreign keys for audit relationships and explicit retention policies. Do not store secrets, private chat text, model credentials or full prompt/context dumps.
+- Keep patch queue lifecycle independent. Store only an optional legacy patch ID/reference on an artifact or run; do not copy queue rows or dual-write patch state.
+
+### Migration sequence (not yet implemented)
+
+1. Add additive migrations for agents and tasks.
+2. Add messages with unique idempotency key and durable outbox delivery fields.
+3. Add runs, events and artifacts with indexes and foreign keys.
+4. Add decisions and approvals only with the policy service and expiry semantics ready.
+5. Add models, casts, relations and transaction-focused unit/feature tests.
+6. Validate migration up/down on a disposable CI database and verify that rollback does not drop pre-existing data. Production execution is a separate deployment step with the repository's backup and deployment gates.
+
+Do not generate migrations until this schema has been reconciled with the latest main branch, exact MariaDB version, current naming/index conventions and CI database behavior. No database or queue files were changed in this phase.
