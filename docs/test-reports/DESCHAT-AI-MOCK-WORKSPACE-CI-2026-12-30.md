@@ -5,18 +5,24 @@
 **PR:** [#249](https://github.com/sergeniyrus/daodes-space/pull/249)  
 **Scope:** isolated local-only DES AI mock workspace; no provider/network/runtime integration.
 
-## GitHub Actions result
+## Latest CI verification
 
-All four required workflows for the tested source commit completed successfully:
+The latest PR head `4e4f9d0d8c9b9dd77dd7417205aa3371b0798c15` completed all four required checks successfully on 2026-12-30:
 
-- DAODES verified CI — SUCCESS
-- Messenger quality checks — SUCCESS
-- DAODES Mobile API checks — SUCCESS
-- Online orders quality checks — SUCCESS
+| Check | Result | Workflow run |
+|---|---|---|
+| `messenger-quality` | SUCCESS | [52782996346](https://github.com/sergeniyrus/daodes-space/actions/runs/52782996346) |
+| `verify` | SUCCESS | [52782996592](https://github.com/sergeniyrus/daodes-space/actions/runs/52782996592) |
+| `php-quality` | SUCCESS | [52782996234](https://github.com/sergeniyrus/daodes-space/actions/runs/52782996234) |
+| `mobile-api` | SUCCESS | [52782996221](https://github.com/sergeniyrus/daodes-space/actions/runs/52782996221) |
 
-The Messenger quality job also completed JavaScript syntax checks, frontend build, DESChat mobile TypeScript and cryptography checks, Seed v2 cryptography tests, Messenger feature tests, Firebase data-only call-push TTL verification and primary QR lifecycle tests.
+The latest Messenger quality job also passed PHP syntax, versioned Messenger route verification, frontend and mobile dependency installation, DESChat mobile TypeScript and cryptography checks, Seed v2 cryptography tests, JavaScript syntax, frontend build, Messenger feature tests, Firebase data-only call-push TTL verification, primary QR lifecycle tests and sanitized-log upload.
 
-## Exact test output
+The latest source added focus management (initial focus, Tab/Shift+Tab trapping, Escape close and focus return), dialog description semantics, submission-time input locking and regression coverage for stale completion after cancellation and dialog accessibility. The latest CI run validates the exact head above. The exact suite counts below remain tied to the earlier commit named in each section; they are not represented as rerun totals for the latest head.
+
+## Exact test output — earlier measured commit
+
+**Source:** `cbe5304f9add9b609dcc497a84103987d96a8c9c`
 
 | Suite | Result |
 |---|---:|
@@ -41,7 +47,7 @@ The log records 135 Messenger feature tests (713 assertions), 3 Firebase unit te
 
 ## DES AI test coverage
 
-The seven DES AI-specific tests verify:
+The seven DES AI-specific tests in the earlier measured commit verify:
 1. initial state is closed with empty context;
 2. context appears only after explicit user input;
 3. empty prompt cannot be submitted;
@@ -50,6 +56,8 @@ The seven DES AI-specific tests verify:
 6. clear removes content without closing the workspace;
 7. the UI uses text rendering and contains no `innerHTML`, `localStorage`, `indexedDB` or `fetch(` usage.
 
+Two additional regression tests were added after that measured commit: stale completion after cancellation is ignored, and dialog accessibility/input locking are enforced while submitting. They are included in the latest successful CI head; no new exact Node test total is claimed here.
+
 ## Remaining verification boundary
 
 - No browser visual/manual acceptance has been performed.
@@ -57,4 +65,4 @@ The seven DES AI-specific tests verify:
 - No local model or external provider was launched.
 - No server route, database, AI transcript persistence, patch queue or production state was changed.
 
-**Disposition:** CI PASS for the tested source commit. The report is an evidence record; it does not mark the Draft PR as merged or the feature as product-accepted.
+**Disposition:** latest PR head CI PASS (4/4). Earlier exact suite totals are retained with their source commit. The PR remains Draft and the feature is not product-accepted.
