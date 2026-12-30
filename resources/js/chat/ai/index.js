@@ -100,6 +100,8 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
 
     const note = createElement('p', 'deschat-ai-note',
         'Демонстрационный интерфейс. Модель и серверное подключение отключены. Ничего из этого окна не отправляется в сеть. Контекст по умолчанию пуст.');
+    note.id = 'deschatAiDescription';
+    panel.setAttribute('aria-describedby', note.id);
     const promptLabel = createElement('label', 'deschat-ai-label', 'Ваш запрос');
     promptLabel.htmlFor = 'deschatAiPrompt';
     const prompt = createElement('textarea', 'deschat-ai-field');
@@ -144,8 +146,11 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
         contextPreview.textContent = state.context.trim()
             ? state.context
             : 'Контекст пуст — переписка не прикреплена.';
-        send.disabled = !state.prompt.trim() || state.status === 'submitting';
-        cancel.disabled = state.status !== 'submitting';
+        const isSubmitting = state.status === 'submitting';
+        prompt.disabled = isSubmitting;
+        context.disabled = isSubmitting;
+        send.disabled = !state.prompt.trim() || isSubmitting;
+        cancel.disabled = !isSubmitting;
         status.textContent = ({
             idle: 'Готово к локальной демонстрации.',
             submitting: 'Выполняется локальная демонстрация…',
