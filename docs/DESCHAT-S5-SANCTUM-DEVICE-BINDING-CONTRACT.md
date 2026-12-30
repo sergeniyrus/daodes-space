@@ -8,9 +8,11 @@
 
 - `App\\Models\\ChatDevice` maps to `chat_devices`; current fields include `user_id`, `device_uuid`, `public_key`, encrypted private-key backup, nonce, `last_seen_at`, and `revoked_at`.
 - `ChatDeviceController::store()` currently validates `public_key` as exactly 32 decoded bytes. This is an encryption/agreement public key (Box/X25519 family) and MUST NOT be treated as an Ed25519 verification key.
-- Existing device management/recovery proof uses a web-session timestamp (`messenger_device_seed_verified_at`), not a cryptographic proof bound to a Sanctum token. It is not a substitute for this contract.
+- The current API already has `/api/messenger/v1/devices/seed-challenge`, `seed-migrate`, `enroll`, and `revoke`. Its challenge is an account Seed v2 proof encrypted with `sodium_crypto_box`; it is not a proof for the current Sanctum token and must not be repurposed as one.
+- `DeviceController::enroll()` stores `device_public_key` in `chat_devices.public_key` after validating 32 decoded bytes. This is the existing device encryption/agreement key. The current enrollment contract does not expose a distinct Ed25519 signing public key.
+- `AuthController::register()`, `login()`, and `seedLogin()` issue Sanctum tokens with `messenger:access`; token issuance currently does not establish a device binding.
 - `EnsureMessengerApiAbility` currently checks that the current Sanctum token has `messenger:access`; it does not bind that token to a device.
-- Existing routes and old clients must remain unchanged during contract review. No implicit enforcement or legacy-token invalidation is introduced by this document.
+- Existing API routes and old clients must remain unchanged during contract review. No implicit enforcement or legacy-token invalidation is introduced by this document.
 
 ## 2. Cryptographic roles
 
@@ -23,7 +25,7 @@
 
 The binding proof proves possession of the registered Ed25519 private signing key. It does not prove possession of the X25519 private key and does not replace E2EE key agreement.
 
-**Enrollment prerequisite:** a device must have a separately registered Ed25519 verification key. Do not silently reinterpret the current `public_key` column. The exact additive schema and enrollment/rotation migration require review before implementation.
+**Enrollment prerequisite:** a device must have a separately registered Ed25519 verification key. The existing `/devices/enroll` endpoint currently registers only the 32-byte `device_public_key` in `chat_devices.public_key`; it does not yet register an Ed25519 key. Do not silently reinterpret the current column. The additive enrollment field/key-rotation semantics and migration require review before implementation.
 
 ## 3. API v1
 
@@ -173,6 +175,6 @@ Add a distinct Ed25519 public-key column to `chat_devices` (or a versioned key t
 
 ## 8. Acceptance and rollout gates
 
-Before implementation: approve key semantics and migration; inspect token issuance and all protected route groups; agree the exact routes requiring binding; confirm Android and Go canonical-byte/signature vectors; approve legacy rollout policy.
+Before implementation: approve key semantics and migration; inspect all three token-issuance paths (`register`, `login`, `seedLogin`) and protected route groups; decide whether device binding is required at token issuance or established immediately afterward; agree exact protected routes; confirm Android and Go canonical-byte/signature vectors; approve legacy rollout policy.
 
 Before production: migration review, negative/positive automated tests, concurrency/replay tests, rate-limit tests, client integration, staged rollout/observability, and explicit production approval. This branch is a contract proposal only.
