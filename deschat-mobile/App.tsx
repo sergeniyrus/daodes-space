@@ -5246,7 +5246,7 @@ accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
 {workspaceCard('DESChat', 'Защищённые сообщения, звонки и сообщества.', require('./assets/workspace/DESChat-logo.png'), () => setScreen('chats'), true)}
 {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и финансовые инструменты.', require('./assets/workspace/DAO-Wallet.png'), () => { void Linking.openURL('https://daodes.space/wallet'); })}
-{workspaceCard('DAODES . SPACE', 'Единый каталог продуктов и сервисов.', require('./assets/workspace/daodes-logo2.png'), () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
+{workspaceCard('DAODES . SPACE', 'Единый каталог продуктов и сервисов.', require('./assets/workspace/daodes-logo.jpeg'), () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
 {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', require('./assets/workspace/YI-logo.jpg'), () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
 {workspaceCard('Калькулятор рецептов', 'Технологические карты и локальный пересчёт ингредиентов.', require('./assets/workspace/calk-logog.png'), () => {
 void Linking.openURL('intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end').catch(() => {
