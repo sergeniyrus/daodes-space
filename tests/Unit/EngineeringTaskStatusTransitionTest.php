@@ -43,7 +43,6 @@ class EngineeringTaskStatusTransitionTest extends TestCase
             EngineeringTaskStatus::ACCEPTED,
             [
                 'actor_id' => 'agent:reviewer',
-                'actor_id' => 'agent:reviewer',
                 'author_id' => 'agent:local-code',
                 'reviewer_id' => 'agent:reviewer',
                 'evidence' => [['type' => 'review_report']],
@@ -82,7 +81,11 @@ class EngineeringTaskStatusTransitionTest extends TestCase
 
         TaskStatusTransition::assertAllowed(
             EngineeringTaskStatus::RUNNING,
-            EngineeringTaskStatus::AUTHOR_PASS
+            EngineeringTaskStatus::AUTHOR_PASS,
+            [
+                'actor_id' => 'agent:local-code',
+                'author_id' => 'agent:local-code',
+            ]
         );
     }
 
@@ -110,6 +113,7 @@ class EngineeringTaskStatusTransitionTest extends TestCase
             EngineeringTaskStatus::AUTHOR_PASS,
             EngineeringTaskStatus::ACCEPTED,
             [
+                'actor_id' => 'agent:reviewer',
                 'author_id' => 'agent:local-code',
                 'reviewer_id' => 'agent:reviewer',
             ]
