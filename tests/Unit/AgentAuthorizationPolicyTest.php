@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit;
+namespace Tests\\Unit;
 
-use App\EngineeringAgent\Agents\AgentAuthorizationPolicy;
-use App\EngineeringAgent\Agents\AgentCapability;
-use App\EngineeringAgent\Agents\AgentIdentity;
-use App\EngineeringAgent\Agents\AgentProvider;
-use PHPUnit\Framework\TestCase;
+use App\\EngineeringAgent\\Agents\\AgentAuthorizationPolicy;
+use App\\EngineeringAgent\\Agents\\AgentCapability;
+use App\\EngineeringAgent\\Agents\\AgentIdentity;
+use App\\EngineeringAgent\\Agents\\AgentProvider;
+use PHPUnit\\Framework\\TestCase;
 
 class AgentAuthorizationPolicyTest extends TestCase
 {
@@ -98,11 +98,11 @@ class AgentAuthorizationPolicyTest extends TestCase
         ));
     }
 
-    public function test_l4_requires_a_non_empty_trimmed_approval_reference(): void
+    public function test_l4_denies_any_caller_supplied_reference_until_a_trusted_verifier_exists(): void
     {
         $agent = $this->agent(level: 4);
 
-        foreach ([null, '', '  ', ' approval-123 '] as $reference) {
+        foreach (['approval:9f84c1', 'approval:another-task', 'arbitrary-reference'] as $reference) {
             $this->assertFalse(AgentAuthorizationPolicy::allows(
                 $agent,
                 AgentCapability::CODE_PROPOSE,
@@ -112,17 +112,5 @@ class AgentAuthorizationPolicyTest extends TestCase
                 $reference,
             ));
         }
-    }
-
-    public function test_l4_allows_a_reference_supplied_by_the_verified_approval_layer(): void
-    {
-        $this->assertTrue(AgentAuthorizationPolicy::allows(
-            $this->agent(level: 4),
-            AgentCapability::CODE_PROPOSE,
-            'daodes-space',
-            null,
-            4,
-            'approval:9f84c1',
-        ));
     }
 }

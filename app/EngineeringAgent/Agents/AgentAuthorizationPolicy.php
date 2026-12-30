@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\EngineeringAgent\Agents;
+namespace App\\EngineeringAgent\\Agents;
 
 final class AgentAuthorizationPolicy
 {
@@ -22,14 +22,11 @@ final class AgentAuthorizationPolicy
             return false;
         }
 
-        // L4 operations are never authorized by an agent profile alone.
-        // The caller must supply a reference to an independently verified,
-        // persisted approval scoped to this exact operation.
+        // This pure policy has no trusted approval-store/verifier dependency.
+        // A caller-supplied string is not proof of approval. Keep L4 fail-closed
+        // until a separate service verifies a persisted, scoped approval record.
         if ($requiredLevel === 4) {
-            return is_string($verifiedApprovalReference)
-                && trim($verifiedApprovalReference) !== ''
-                && trim($verifiedApprovalReference) === $verifiedApprovalReference
-                && strlen($verifiedApprovalReference) <= 128;
+            return false;
         }
 
         return true;
