@@ -113,7 +113,7 @@
         <a class="workspace-card" href="{{ route('organizations.manage', ['organization' => 2]) }}">
             <div class="workspace-card-top">
                 <div class="workspace-card-icon">
-                    <img src="{{ asset('images/workspace/elk-i-golki-logo.png') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
+                    <img src="{{ asset('images/workspace/YI-logo.jpg') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
                 </div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
