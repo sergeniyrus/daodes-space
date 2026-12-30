@@ -27,6 +27,21 @@ The current mainline has these relevant boundaries:
 
 These are constraints, not an instruction to refactor existing files.
 
+## 2.1 Existing DES AI work to reuse — do not fork a second engine
+
+The coordination queue already records a separate DES AI Engine and DES AI Digest research line. The DESChat integration must be a consumer/UI seam, not a second model runner or a competing policy engine.
+
+Relevant owner-visible checkpoints:
+- [DES AI local blind benchmark, issue #52 comment #8216803547](https://github.com/DAODES-Blockchain/daodes.space/issues/52#issuecomment-8216803547): Qwen2.5-1.5B Q4_K_M was run on a synthetic 30-case benchmark. Strict JSON was valid in 1/30 and structural acceptance was 0/30; the independent manual semantic rubric recorded 15 pass, 6 partial and 9 fail. The recorded conclusion explicitly keeps model quality on HOLD for autonomous use.
+- [DES AI provider design, issue #52 comment #8217334683](https://github.com/DAODES-Blockchain/daodes.space/issues/52#issuecomment-8217334683): provider pricing/terms and a provider-neutral consent/budget model were reviewed as design/fixture work only; no provider dispatch or customer billing was authorized. A Qwen3.5-4B model file was downloaded and hash-checked, but its launch was awaiting separate owner approval.
+- DES AI Digest has its own offline ingestion, provenance, coverage and narration work. It is not the same product as the conversational assistant inside DESChat and must not be silently embedded as its backend.
+
+Consequences:
+- Phase A mock UI must remain local-only and must not start another inference benchmark or model process.
+- A later local-model adapter must reuse the already reviewed DES AI Engine runtime and its consent/policy boundary, after exact source/runtime compatibility and output-quality gates are independently accepted.
+- The UI must treat model output as untrusted text and must not turn it into executable actions, permissions, tool calls or patch approvals.
+- Provider choice, model selection, budget, regional/legal terms and any new model launch remain explicit owner decisions. This integration PR grants none of those permissions.
+
 ## 3. Product surface
 
 ### 3.1 Entry point
