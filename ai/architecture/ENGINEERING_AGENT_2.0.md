@@ -237,8 +237,8 @@ Task statuses follow the established team vocabulary:
 Additional terminal or exceptional states: `HOLD`, `FAIL`, `CANCELLED`.
 
 Rules:
-- `AUTHOR_PASS` is an author claim with evidence; it is not independent acceptance.
-- `ACCEPTED` is written only by an independent reviewer; the author cannot accept their own result.
+- `AUTHOR_PASS` is an author claim with evidence; the authenticated actor must match the assigned author.
+- `ACCEPTED` is written only by an independent reviewer; the authenticated actor must match the reviewer identity, which must differ from the author. A caller-supplied reviewer ID alone is never authentication.
 - `HOLD` must include a concrete blocker and next unblock condition.
 - Do not reassign an `ACK` or `RUNNING` task without resolving the existing owner/run.
 - Every transition records actor, timestamp, prior state, new state, reason and evidence.
