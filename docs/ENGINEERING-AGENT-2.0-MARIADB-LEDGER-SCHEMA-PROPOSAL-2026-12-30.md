@@ -155,6 +155,7 @@ CREATE TABLE engineering_messages (
     protocol_version VARCHAR(24) NOT NULL,
     message_type VARCHAR(32) NOT NULL,
     sender_type VARCHAR(24) NOT NULL,
+    sender_principal_key VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     sender_agent_id BIGINT UNSIGNED NULL,
     sender_user_id BIGINT UNSIGNED NULL,
     recipient_type VARCHAR(24) NOT NULL,
@@ -171,10 +172,15 @@ CREATE TABLE engineering_messages (
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE KEY engineering_messages_sender_idempotency_unique (sender_type, sender_agent_id, sender_user_id, idempotency_key_hash),
+    UNIQUE KEY engineering_messages_sender_idempotency_unique (sender_principal_key, idempotency_key_hash),
     KEY engineering_messages_outbox_idx (delivery_status, next_attempt_at, created_at),
     KEY engineering_messages_task_created_idx (task_id, created_at),
     KEY engineering_messages_correlation_idx (correlation_id),
+    CONSTRAINT engineering_messages_sender_principal_check CHECK (
+        (sender_type = 'agent' AND sender_agent_id IS NOT NULL AND sender_user_id IS NULL AND sender_principal_key LIKE 'agent:%')
+        OR
+        (sender_type = 'user' AND sender_user_id IS NOT NULL AND sender_agent_id IS NULL AND sender_principal_key LIKE 'user:%')
+    ),
     CONSTRAINT engineering_messages_sender_agent_fk FOREIGN KEY (sender_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_messages_sender_user_fk FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_messages_recipient_agent_fk FOREIGN KEY (recipient_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
@@ -183,8 +189,9 @@ CREATE TABLE engineering_messages (
 ```
 
 Notes:
-- Exactly one authenticated sender identity must be present: application validation enforces agent OR user, never both/neither.
-- MariaDB unique keys permit multiple NULL values; therefore the composite sender uniqueness above is not sufficient by itself if both nullable sender columns are used. Before implementation, use a normalized non-null `sender_principal_key` (opaque stable key) in the unique index, or split user/agent sender keys into a non-null canonical principal column. This is a blocking DDL refinement, not something to hand-wave.
+- Exactly one authenticated sender identity is required by the CHECK: agent OR user, never both/neither.
+- `sender_principal_key` is server-derived and non-null: `agent:<stable agent_key>` or `user:<decimal user id>`. The raw request cannot choose it. Its unique key with the SHA-256 idempotency-key hash avoids MariaDB's multiple-NULL behavior for nullable foreign-key columns.
+- The canonical principal key is an index/idempotency namespace, not an authorization grant. Foreign keys and server-side identity resolution remain authoritative.
 - The envelope/payload is immutable after insert; only outbox delivery metadata changes.
 - Inbound messages use the same validated envelope schema but must not be trusted solely because they were stored.
 - Enforce payload size and allowed DAP message types in the application before persistence.
@@ -242,6 +249,7 @@ CREATE TABLE engineering_decisions (
     KEY engineering_decisions_task_sequence_idx (task_id, event_sequence),
     KEY engineering_decisions_policy_idx (policy_key, policy_version, outcome),
     CONSTRAINT engineering_decisions_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
+    CONSTRAINT engineering_decisions_event_fk FOREIGN KEY (task_id, event_sequence) REFERENCES engineering_events(task_id, sequence) ON DELETE RESTRICT,
     CONSTRAINT engineering_decisions_agent_fk FOREIGN KEY (actor_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_decisions_user_fk FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -313,9 +321,9 @@ Notes:
 
 ## 4. Required DDL refinements before migration
 
-This proposal intentionally exposes unresolved relational details rather than hiding them:
+This proposal resolves the nullable-sender idempotency issue in the DDL, but the following points still require implementation-time verification:
 
-1. **Principal normalization:** `engineering_messages` needs a non-null canonical sender principal key (and likely recipient principal key) for correct idempotency uniqueness across nullable user/agent IDs. Define a stable encoding and enforce exactly one principal with CHECK/application validation.
+1. **Principal normalization verification:** `engineering_messages.sender_principal_key` is non-null and server-derived as `agent:<agent_key>` or `user:<id>`; unique with the idempotency hash and protected by a CHECK. Confirm exact maximum length, encoding and MariaDB CHECK behavior with integration tests.
 2. **Task assignment history:** assignment changes should be represented by immutable events/decisions. Current task columns are only the active projection.
 3. **Run active-slot uniqueness:** use agent-row locking and transactional count/claim. Validate status allow-list and lock ordering under MariaDB repeatable-read.
 4. **Task event sequence:** parent task row lock, increment, event insert, status/version update and outbox insert in one transaction.
