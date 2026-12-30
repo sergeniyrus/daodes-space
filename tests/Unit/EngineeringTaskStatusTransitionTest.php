@@ -32,12 +32,18 @@ class EngineeringTaskStatusTransitionTest extends TestCase
         TaskStatusTransition::assertAllowed(
             EngineeringTaskStatus::RUNNING,
             EngineeringTaskStatus::AUTHOR_PASS,
-            ['evidence' => [['type' => 'test_report']]]
+            [
+                'actor_id' => 'agent:local-code',
+                'author_id' => 'agent:local-code',
+                'evidence' => [['type' => 'test_report']],
+            ]
         );
         TaskStatusTransition::assertAllowed(
             EngineeringTaskStatus::AUTHOR_PASS,
             EngineeringTaskStatus::ACCEPTED,
             [
+                'actor_id' => 'agent:reviewer',
+                'actor_id' => 'agent:reviewer',
                 'author_id' => 'agent:local-code',
                 'reviewer_id' => 'agent:reviewer',
                 'evidence' => [['type' => 'review_report']],
@@ -88,6 +94,7 @@ class EngineeringTaskStatusTransitionTest extends TestCase
             EngineeringTaskStatus::AUTHOR_PASS,
             EngineeringTaskStatus::ACCEPTED,
             [
+                'actor_id' => 'agent:local-code',
                 'author_id' => 'agent:local-code',
                 'reviewer_id' => 'agent:local-code',
                 'evidence' => [['type' => 'review_report']],
@@ -105,6 +112,37 @@ class EngineeringTaskStatusTransitionTest extends TestCase
             [
                 'author_id' => 'agent:local-code',
                 'reviewer_id' => 'agent:reviewer',
+            ]
+        );
+    }
+
+    public function test_it_rejects_an_author_pass_submitted_by_another_identity(): void
+    {
+        $this->expectException(DomainException::class);
+
+        TaskStatusTransition::assertAllowed(
+            EngineeringTaskStatus::RUNNING,
+            EngineeringTaskStatus::AUTHOR_PASS,
+            [
+                'actor_id' => 'agent:reviewer',
+                'author_id' => 'agent:local-code',
+                'evidence' => [['type' => 'test_report']],
+            ]
+        );
+    }
+
+    public function test_it_rejects_acceptance_when_actor_does_not_match_reviewer(): void
+    {
+        $this->expectException(DomainException::class);
+
+        TaskStatusTransition::assertAllowed(
+            EngineeringTaskStatus::AUTHOR_PASS,
+            EngineeringTaskStatus::ACCEPTED,
+            [
+                'actor_id' => 'agent:coordinator',
+                'author_id' => 'agent:local-code',
+                'reviewer_id' => 'agent:reviewer',
+                'evidence' => [['type' => 'review_report']],
             ]
         );
     }
