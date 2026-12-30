@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\EngineeringAgent\\Agents\\AgentAuthorizationPolicy;
-use App\\EngineeringAgent\\Agents\\AgentCapability;
-use App\\EngineeringAgent\\Agents\\AgentIdentity;
-use App\\EngineeringAgent\\Agents\\AgentProvider;
-use PHPUnit\\Framework\\TestCase;
+use App\EngineeringAgent\Agents\AgentAuthorizationPolicy;
+use App\EngineeringAgent\Agents\AgentCapability;
+use App\EngineeringAgent\Agents\AgentIdentity;
+use App\EngineeringAgent\Agents\AgentProvider;
+use PHPUnit\Framework\TestCase;
 
 class AgentAuthorizationPolicyTest extends TestCase
 {

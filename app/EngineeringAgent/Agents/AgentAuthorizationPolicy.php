@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\\EngineeringAgent\\Agents;
+namespace App\EngineeringAgent\Agents;
 
 final class AgentAuthorizationPolicy
 {
