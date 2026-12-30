@@ -113,6 +113,10 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
     context.id = 'deschatAiContext';
     context.placeholder = 'Вставьте сюда только тот текст, которым готовы поделиться. Автоматического чтения переписки нет.';
     context.maxLength = 12000;
+    const contextPreviewLabel = createElement('div', 'deschat-ai-label', 'Предпросмотр контекста');
+    const contextPreview = createElement('div', 'deschat-ai-output', 'Контекст пуст — переписка не прикреплена.');
+    contextPreview.id = 'deschatAiContextPreview';
+    contextPreview.setAttribute('aria-label', 'Точный текст контекста, который будет включён в запрос');
 
     const actions = createElement('div', 'deschat-ai-actions');
     const send = createElement('button', 'deschat-ai-action deschat-ai-primary', 'Проверить демо');
@@ -129,7 +133,7 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
     const output = createElement('div', 'deschat-ai-output', 'Ответ демонстрационного режима появится здесь.');
     output.setAttribute('aria-label', 'Ответ DES AI');
 
-    panel.append(header, note, promptLabel, prompt, contextLabel, context, actions, status, output);
+    panel.append(header, note, promptLabel, prompt, contextLabel, context, contextPreviewLabel, contextPreview, actions, status, output);
     backdrop.append(panel);
 
     const render = () => {
@@ -137,6 +141,9 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
         trigger.setAttribute('aria-expanded', state.isOpen ? 'true' : 'false');
         if (prompt.value !== state.prompt) prompt.value = state.prompt;
         if (context.value !== state.context) context.value = state.context;
+        contextPreview.textContent = state.context.trim()
+            ? state.context
+            : 'Контекст пуст — переписка не прикреплена.';
         send.disabled = !state.prompt.trim() || state.status === 'submitting';
         cancel.disabled = state.status !== 'submitting';
         status.textContent = ({
@@ -165,6 +172,7 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
             pendingTimer = null;
         }
         dispatch({ type: 'CLOSE' });
+        trigger.focus({ preventScroll: true });
     };
 
     trigger.addEventListener('click', open);
