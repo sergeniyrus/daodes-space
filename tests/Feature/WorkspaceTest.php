@@ -41,9 +41,11 @@ class WorkspaceTest extends TestCase
             ->assertSee('DAODES . SPACE')
             ->assertSee('Ёлки Иголки')
             ->assertSee('Калькулятор рецептов')
-            ->assertSee('/img/home/3.webp')
-            ->assertSee('/img/home/2.webp')
-            ->assertSee('/images/daodes-ecosystem-icon.svg');
+            ->assertSee('/images/workspace/DESChat-logo.png')
+            ->assertSee('/images/workspace/DAO-Wallet.png')
+            ->assertSee('/images/workspace/daodes-logo2.png')
+            ->assertSee('/images/workspace/elk-i-golki-logo.png')
+            ->assertSee('/images/workspace/calk-logog.png');
     }
 
     public function test_ecosystem_catalog_is_public_and_lists_integrated_products(): void
