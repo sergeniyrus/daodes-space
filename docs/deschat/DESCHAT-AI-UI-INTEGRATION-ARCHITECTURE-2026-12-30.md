@@ -236,7 +236,7 @@ A future handoff from AI response to a code proposal may create a separately rev
 - proper labels and `aria-expanded` / `aria-controls`;
 - Escape closes panel unless a destructive/active operation needs confirmation;
 - visible loading, cancellation, retry and offline states;
-- no focus steal when opening; do not auto-open keyboard on mobile;
+- opening must not focus an editable prompt or summon the mobile keyboard; place initial focus on a non-editable dialog control/container, keep Tab navigation inside the dialog, and restore focus to the launcher on close;
 - responsive layout must not cover the existing composer irreversibly;
 - preserve draft text and scroll position when opening/closing;
 - model output is selectable/copyable as plain text;
