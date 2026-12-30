@@ -170,7 +170,9 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
 
     const open = () => {
         dispatch({ type: 'OPEN' });
-        prompt.focus({ preventScroll: true });
+        // Focus a non-editable dialog control so opening DES AI never summons
+        // the mobile keyboard or steals focus into the prompt.
+        close.focus({ preventScroll: true });
     };
     const closePanel = () => {
         if (pendingTimer !== null) {
