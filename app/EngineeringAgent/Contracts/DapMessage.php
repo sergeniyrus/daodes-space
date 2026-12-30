@@ -187,7 +187,7 @@ final readonly class DapMessage
             }
 
             foreach (['sha256' => 64, 'commit_sha' => 64] as $field => $maxLength) {
-                if (isset($item[$field])) {
+                if (array_key_exists($field, $item)) {
                     $hash = self::stringField($item, $field, $maxLength);
                     $pattern = $field === 'sha256' ? '/^[a-f0-9]{64}$/i' : '/^[a-f0-9]{40,64}$/i';
                     if (!preg_match($pattern, $hash)) {
