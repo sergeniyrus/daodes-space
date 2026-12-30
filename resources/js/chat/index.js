@@ -17,6 +17,7 @@ import { initScheduledMessages } from './scheduled.js';
 import { initChatCalls } from './calls.js';
 import { initChatMeetings } from './meetings.js';
 import { initGroupCalls } from './group-calls.js';
+import { mountDesChatAiWorkspace } from './ai/index.js';
 
 const initializedMessengerRoots = new WeakMap();
 
@@ -342,6 +343,7 @@ const initializeChatPage = async () => {
     const ui = new ChatUI(config);
     const sender = new MessageSender(config, ui, crypto);
     const poller = new MessagePoller({ ...config, getDeviceContext }, crypto, ui);
+    const cleanupDesChatAiWorkspace = mountDesChatAiWorkspace({ root: messengerRoot });
     let syncReloadScheduled = false;
     window.addEventListener('deschat:sync-state-changed', () => {
         if (syncReloadScheduled) return;
@@ -350,6 +352,7 @@ const initializeChatPage = async () => {
     }, { signal: pageAbortController.signal });
     let chatDrafts = null;
     window.__daodesChatPageCleanup = () => {
+        cleanupDesChatAiWorkspace();
         chatDrafts?.flush();
         pageAbortController.abort();
         poller.stopPolling();
