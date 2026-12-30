@@ -44,7 +44,7 @@ class WorkspaceTest extends TestCase
             ->assertSee('/images/workspace/DESChat-logo.png')
             ->assertSee('/images/workspace/DAO-Wallet.png')
             ->assertSee('/images/workspace/daodes-logo2.png')
-            ->assertSee('/images/workspace/elk-i-golki-logo.png')
+            ->assertSee('/images/workspace/YI-logo.jpg')
             ->assertSee('/images/workspace/calk-logog.png');
     }
 
