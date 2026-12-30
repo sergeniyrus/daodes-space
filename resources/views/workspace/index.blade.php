@@ -31,7 +31,7 @@
 .workspace-card:hover{transform:translateY(-4px);border-color:rgba(228,198,110,.7);box-shadow:0 14px 35px rgba(0,0,0,.28),0 0 22px rgba(218,184,102,.08)}
 .workspace-card.primary{border-color:rgba(228,198,110,.48);background:radial-gradient(circle at 100% 0,rgba(38,113,255,.18),transparent 42%),linear-gradient(145deg,#172137,#101321)}
 .workspace-card-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.workspace-card-icon{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:32px;background:linear-gradient(145deg,rgba(218,184,102,.15),rgba(38,119,164,.16));border:1px solid rgba(218,184,102,.34)}
+.workspace-card-icon{width:88px;height:88px;border-radius:18px;display:grid;place-items:center;font-size:32px;background:linear-gradient(145deg,rgba(218,184,102,.15),rgba(38,119,164,.16));border:1px solid rgba(218,184,102,.34)}
 .workspace-card h3{font-size:19px;color:#fff;margin:0 0 7px}
 .workspace-card p{font-size:13px;line-height:1.55;color:#aebcda;margin:0}
 .workspace-card-arrow{font-size:22px;color:#e4c66e}
@@ -42,7 +42,7 @@
 .workspace-card.secondary .workspace-card-icon{width:52px;height:52px;font-size:26px}
 .workspace-note{margin-top:24px;padding:15px 18px;border:1px solid rgba(117,149,206,.2);border-radius:16px;background:rgba(12,20,43,.7);color:#9eaccb;font-size:12px;line-height:1.6}
 @media(max-width:850px){.workspace-hero{grid-template-columns:1fr}.workspace-hero-art{display:none}.workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.daodes-workspace{padding:24px 14px 44px}.workspace-welcome{display:block}.workspace-grid,.workspace-grid.secondary{grid-template-columns:1fr}.workspace-card{min-height:170px}.workspace-hero{border-radius:22px}.workspace-section-title{margin-top:24px}}
+@media(max-width:560px){.daodes-workspace{padding:24px 14px 44px}.workspace-welcome{display:block}.workspace-grid,.workspace-grid.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-card{min-height:170px}.workspace-hero{border-radius:22px}.workspace-section-title{margin-top:24px}}
 </style>
 @endpush
 
@@ -66,7 +66,7 @@
             </a>
         </div>
         <div class="workspace-hero-art" aria-hidden="true">
-            <div class="workspace-orbit"><img src="{{ asset("images/daodes-ecosystem-icon.svg") }}" alt="DAODES . SPACE — Вся экосистема"></div>
+            <div class="workspace-orbit"><img src="{{ asset('images/workspace/daodes-logo2.png') }}" alt="DAODES . SPACE — Вся экосистема"></div>
         </div>
     </section>
 
@@ -76,7 +76,7 @@
     <section class="workspace-grid" aria-label="Основные направления DAODES">
         <a class="workspace-card primary" href="{{ route('chats.index') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('img/home/3.webp') }}" alt="DESChat — децентрализованный мессенджер"></div>
+                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('images/workspace/DESChat-logo.png') }}" alt="DESChat — децентрализованный мессенджер"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
@@ -88,7 +88,7 @@
 
         <a class="workspace-card" href="{{ route('wallet.index') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('img/home/2.webp') }}" alt="DAODES Blockchain"></div>
+                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('images/workspace/DAO-Wallet.png') }}" alt="DAODES Blockchain"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
@@ -100,7 +100,7 @@
 
         <a class="workspace-card" href="{{ route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon"><img src="{{ asset("images/daodes-ecosystem-icon.svg") }}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:17px"></div>
+                <div class="workspace-card-icon"><img src="{{ asset('images/workspace/daodes-logo2.png') }}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:17px"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
@@ -109,17 +109,11 @@
                 <p>Все продукты, направления и сервисы экосистемы в одном каталоге.</p>
             </div>
         </a>
-    </section>
-
-    <div class="workspace-section-title">
-        <h2>Продукты и инструменты</h2>
-        <a href="{{ route('workspace.ecosystem') }}">Все направления →</a>
-    </div>
-    <section class="workspace-grid secondary" aria-label="Продукты и инструменты">
-        <a class="workspace-card secondary" href="{{ route('organizations.manage', ['organization' => 2]) }}">
+    
+        <a class="workspace-card" href="{{ route('organizations.manage', ['organization' => 2]) }}">
             <div class="workspace-card-top">
                 <div class="workspace-card-icon">
-                    <img src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
+                    <img src="{{ asset('images/workspace/elk-i-golki-logo.png') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
                 </div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
@@ -129,9 +123,9 @@
             </div>
         </a>
 
-        <a class="workspace-card secondary" href="{{ str_contains(strtolower(request()->userAgent() ?? ''), 'android') ? 'intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end' : route('workspace.ecosystem') }}">
+        <a class="workspace-card" href="{{ str_contains(strtolower(request()->userAgent() ?? ''), 'android') ? 'intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end' : route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon">🧮</div>
+                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('images/workspace/calk-logog.png') }}" alt="Калькулятор рецептов"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
