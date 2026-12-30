@@ -124,6 +124,21 @@ class DapMessageTest extends TestCase
         DapMessage::fromArray($data);
     }
 
+    public function test_it_rejects_null_optional_evidence_hashes(): void
+    {
+        foreach (['sha256', 'commit_sha'] as $field) {
+            $data = $this->validMessage();
+            $data['evidence'][0][$field] = null;
+
+            try {
+                DapMessage::fromArray($data);
+                $this->fail('Expected null evidence hash to be rejected: ' . $field);
+            } catch (InvalidArgumentException) {
+                $this->assertTrue(true);
+            }
+        }
+    }
+
     public function test_it_rejects_unknown_message_types(): void
     {
         $data = $this->validMessage();
