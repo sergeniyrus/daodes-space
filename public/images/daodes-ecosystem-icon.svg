@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">DAODES SPACE — Вся экосистема</title>
+  <desc id="desc">Глобус с орбитами, символом DAODES и значками общения, кошелька и блокчейна.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06132d"/><stop offset=".55" stop-color="#10134a"/><stop offset="1" stop-color="#260b49"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00d9ff"/><stop offset=".52" stop-color="#657dff"/><stop offset="1" stop-color="#c34bff"/></linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1cf0ff"/><stop offset=".5" stop-color="#568aff"/><stop offset="1" stop-color="#c14cff"/></linearGradient>
+    <radialGradient id="earth"><stop stop-color="#1459a8"/><stop offset=".68" stop-color="#0b2a68"/><stop offset="1" stop-color="#071737"/></radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="7" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="round"><rect x="12" y="12" width="488" height="488" rx="82"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <g fill="#bdeaff" opacity=".8"><circle cx="70" cy="76" r="2"/><circle cx="434" cy="85" r="2"/><circle cx="450" cy="300" r="1.8"/><circle cx="64" cy="352" r="1.7"/><circle cx="390" cy="420" r="1.5"/><circle cx="120" cy="440" r="1.4"/></g>
+    <circle cx="256" cy="226" r="142" fill="url(#earth)" stroke="#2b9dff" stroke-width="2" filter="url(#glow)"/>
+    <path d="M142 166l33-34 40 7 15 34-28 25-35-9zm96-67 34 9 14 29-19 20-30-13zm61 61 47 7 29 36-19 27-43-13-18-31zM155 251l41-20 35 17 10 38-35 29-39-22zm99 28 41-17 36 22 8 38-34 22-38-25zm-24 79 32-19 31 18-8 30-34 12z" fill="#1d78bd" opacity=".55"/>
+    <path d="M98 226c55-105 260-144 329-14M86 277c81 90 272 90 344-6M128 120c-15 119 240 255 280 126" fill="none" stroke="url(#edge)" stroke-width="3" opacity=".95" filter="url(#glow)"/>
+    <ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#27dfff" stroke-width="2" transform="rotate(-27 256 226)" opacity=".8"/>
+    <ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#9c65ff" stroke-width="2" transform="rotate(32 256 226)" opacity=".8"/>
+    <path d="M201 159h75c48 0 82 30 82 72s-34 73-82 73h-75z" fill="url(#mark)" stroke="#baf8ff" stroke-width="4" filter="url(#glow)"/>
+    <path d="M232 190v82h42c29 0 49-17 49-41s-20-41-49-41z" fill="#07142e"/>
+    <g transform="translate(78 104) rotate(-12)">
+      <rect width="82" height="82" rx="23" fill="#173cba" stroke="#61ddff" stroke-width="3"/>
+      <path d="M19 24q0-9 10-9h27q10 0 10 10v17q0 10-10 10H42L29 64V52h-1q-9 0-9-10z" fill="#fff"/>
+      <circle cx="34" cy="34" r="3.5" fill="#2453ca"/><circle cx="45" cy="34" r="3.5" fill="#2453ca"/><circle cx="56" cy="34" r="3.5" fill="#2453ca"/>
+    </g>
+    <g transform="translate(353 110) rotate(10)">
+      <rect width="82" height="82" rx="23" fill="#a75b08" stroke="#ffd36c" stroke-width="3"/>
+      <path d="M17 29h49v31H17zM23 22h42v8H23z" fill="#fff5df"/><path d="M48 43h16v10H48z" fill="#d78a23"/>
+    </g>
+    <g transform="translate(348 288) rotate(-9)">
+      <rect width="82" height="82" rx="23" fill="#007d80" stroke="#5dffda" stroke-width="3"/>
+      <path d="M24 24l16-9 16 9-16 9zm-1 5 16 9v20l-16-9zm35 0L42 38v20l16-9zM10 49l14-8 14 8-14 8zm-1 5 14 8v12l-14-8zm28 0-13 8v12l13-8z" fill="none" stroke="#effffb" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+    <path d="M70 404q186 42 372 0v108H70z" fill="#07142f" opacity=".9"/>
+    <text x="256" y="435" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="800" text-anchor="middle" letter-spacing="1.3">DAODES . SPACE</text>
+    <text x="256" y="466" fill="#80dcff" font-family="Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="3">ВСЯ ЭКОСИСТЕМА</text>
+    <rect x="12" y="12" width="488" height="488" rx="82" fill="none" stroke="url(#edge)" stroke-width="5"/>
+  </g>
+</svg>

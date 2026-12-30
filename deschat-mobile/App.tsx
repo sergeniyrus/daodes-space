@@ -37,6 +37,7 @@ import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
+import { SvgXml } from 'react-native-svg';
 import {
   acceptContactRequest,
   approveQrLogin,
@@ -217,7 +218,31 @@ type AppContentProps = {
   systemColorScheme: 'light' | 'dark' | null;
 };
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'workspace' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+
+const DAODES_ECOSYSTEM_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="daodes-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06132d"/><stop offset=".55" stop-color="#10134a"/><stop offset="1" stop-color="#260b49"/></linearGradient>
+<linearGradient id="daodes-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00d9ff"/><stop offset=".52" stop-color="#657dff"/><stop offset="1" stop-color="#c34bff"/></linearGradient>
+<radialGradient id="daodes-earth"><stop stop-color="#1459a8"/><stop offset=".7" stop-color="#0b2a68"/><stop offset="1" stop-color="#071737"/></radialGradient>
+</defs>
+<rect width="512" height="512" rx="82" fill="url(#daodes-bg)"/>
+<g fill="#bdeaff" opacity=".8"><circle cx="70" cy="76" r="3"/><circle cx="434" cy="85" r="3"/><circle cx="450" cy="300" r="2.5"/><circle cx="64" cy="352" r="2.5"/><circle cx="390" cy="420" r="2"/></g>
+<circle cx="256" cy="226" r="142" fill="url(#daodes-earth)" stroke="#2b9dff" stroke-width="3"/>
+<path d="M142 166l33-34 40 7 15 34-28 25-35-9zm96-67 34 9 14 29-19 20-30-13zm61 61 47 7 29 36-19 27-43-13-18-31zM155 251l41-20 35 17 10 38-35 29-39-22zm99 28 41-17 36 22 8 38-34 22-38-25z" fill="#1d78bd" opacity=".58"/>
+<path d="M98 226c55-105 260-144 329-14M86 277c81 90 272 90 344-6M128 120c-15 119 240 255 280 126" fill="none" stroke="url(#daodes-edge)" stroke-width="4"/>
+<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#27dfff" stroke-width="3" transform="rotate(-27 256 226)"/>
+<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#9c65ff" stroke-width="3" transform="rotate(32 256 226)"/>
+<path d="M201 159h75c48 0 82 30 82 72s-34 73-82 73h-75z" fill="url(#daodes-edge)" stroke="#baf8ff" stroke-width="5"/>
+<path d="M232 190v82h42c29 0 49-17 49-41s-20-41-49-41z" fill="#07142e"/>
+<g transform="translate(78 104) rotate(-12)"><rect width="82" height="82" rx="23" fill="#173cba" stroke="#61ddff" stroke-width="4"/><path d="M19 24q0-9 10-9h27q10 0 10 10v17q0 10-10 10H42L29 64V52h-1q-9 0-9-10z" fill="#fff"/><circle cx="34" cy="34" r="3.5" fill="#2453ca"/><circle cx="45" cy="34" r="3.5" fill="#2453ca"/><circle cx="56" cy="34" r="3.5" fill="#2453ca"/></g>
+<g transform="translate(353 110) rotate(10)"><rect width="82" height="82" rx="23" fill="#a75b08" stroke="#ffd36c" stroke-width="4"/><path d="M17 29h49v31H17zM23 22h42v8H23z" fill="#fff5df"/><path d="M48 43h16v10H48z" fill="#d78a23"/></g>
+<g transform="translate(348 288) rotate(-9)"><rect width="82" height="82" rx="23" fill="#007d80" stroke="#5dffda" stroke-width="4"/><path d="M24 24l16-9 16 9-16 9zm-1 5 16 9v20l-16-9zm35 0L42 38v20l16-9z" fill="none" stroke="#effffb" stroke-width="5" stroke-linejoin="round"/></g>
+<path d="M70 404q186 42 372 0v108H70z" fill="#07142f" opacity=".94"/>
+<text x="256" y="435" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="800" text-anchor="middle" letter-spacing="1.3">DAODES . SPACE</text>
+<text x="256" y="466" fill="#80dcff" font-family="Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="3">ВСЯ ЭКОСИСТЕМА</text>
+<rect x="12" y="12" width="488" height="488" rx="82" fill="none" stroke="url(#daodes-edge)" stroke-width="5"/>
+</svg>`;
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -592,7 +617,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setDeviceId(savedIdentity.deviceId);
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
-          setScreen('chats');
+          setScreen('workspace');
           posthog?.identify(String(activeUser.id));
           // Session restore passes no method, so it is not counted as a sign-in.
           if (signedInWith === 'registration') posthog?.capture('signed_up');
@@ -933,7 +958,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setMnemonic('');
       setPassphrase('');
       setCurrentPassword('');
-      setScreen('chats');
+      setScreen('workspace');
     } catch (exception) {
       privateKey?.fill(0);
       secret?.fill(0);
@@ -5159,10 +5184,102 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     );
   }
 
+  if (screen === 'workspace' && user) {
+    const workspaceCard = (title: string, description: string, symbol: string, onPress: () => void, primary = false) => (
+      <Pressable
+        key={title}
+        onPress={onPress}
+        style={{
+          width: '100%',
+          padding: 18,
+          marginBottom: 12,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: primary ? '#46c9ff' : colors.border,
+          backgroundColor: primary ? '#10284b' : colors.surface,
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: primary ? '#153d69' : colors.surfaceRaised,
+            marginRight: 14,
+          }}>
+            {symbol === 'deschat' ? (
+              <Image source={require('./assets/DESChat-logo.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
+            ) : symbol === 'daodes' ? (
+              <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={54} height={54} />
+            ) : (
+              <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{description}</Text>
+          </View>
+          <Text style={{ color: colors.accent, fontSize: 22, marginLeft: 8 }}>›</Text>
+        </View>
+      </Pressable>
+    );
+
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 22, paddingBottom: 36 }}>
+        <View style={{ marginBottom: 22 }}>
+          <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>DAODES · YOUR DIGITAL SPACE</Text>
+          <Text style={{ color: colors.text, fontSize: 30, fontWeight: '900', marginTop: 7 }}>Рабочий стол</Text>
+          <Text style={{ color: colors.muted, fontSize: 13, marginTop: 5 }}>Здравствуйте, {user.name}. Выберите приложение.</Text>
+        </View>
+
+        <Pressable
+          onPress={() => { void Linking.openURL('https://daodes.space/ecosystem'); }}
+          style={{
+            padding: 22, marginBottom: 18, borderRadius: 24, borderWidth: 1,
+            borderColor: '#4c8fff', backgroundColor: '#101b3b',
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={88} height={88} />
+            <View style={{ flex: 1, marginLeft: 16 }}>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', letterSpacing: 0.2 }}>DAODES . SPACE</Text>
+              <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '800', marginTop: 7 }}>Вся экосистема</Text>
+              <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
+            </View>
+          </View>
+          <Text style={{ color: '#79dcff', fontSize: 13, fontWeight: '800', marginTop: 14 }}>Открыть каталог на daodes.space  ↗</Text>
+        </Pressable>
+
+        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
+        {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', 'deschat', () => setScreen('chats'), true)}
+        {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', '◈', () => { void Linking.openURL('https://daodes.space/wallet'); })}
+        {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', 'daodes', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
+
+        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 }}>Продукты и инструменты</Text>
+        {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', '🌲', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
+        {workspaceCard('Калькулятор рецептов', 'Android MVP · технологические карты и локальный пересчёт ингредиентов.', '🧮', () => {
+          void Linking.openURL('intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end').catch(() => {
+            Alert.alert('Калькулятор рецептов', 'Установите приложение «Калькулятор рецептов» на это устройство Android.');
+          });
+        })}
+
+        <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 8 }}>
+          Сервисы используют отдельные права доступа. DESChat продолжает работать независимо от доступности блокчейна. Локальные рецепты остаются на устройстве до появления согласованной синхронизации.
+        </Text>
+        <Pressable onPress={() => { void handleLogout(); }} style={{ alignSelf: 'flex-start', marginTop: 18, paddingVertical: 8 }}>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>Выйти из аккаунта</Text>
+        </Pressable>
+      </ScrollView>
+    );
+  }
+
   if (screen === 'chats' && user) {
     return (
       <View style={styles.container}>
         <View style={styles.compactTopBar}>
+          <Pressable style={styles.headerIconButton} onPress={() => setScreen('workspace')} accessibilityLabel="Рабочий стол DAODES"><Text style={styles.headerIconText}>⌂</Text></Pressable>
           <View style={styles.compactBrandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.compactBrandImage} resizeMode="contain" /></View>
           <View style={styles.compactBrandCopy}>
             <Text style={styles.compactBrand}>DESChat</Text>
