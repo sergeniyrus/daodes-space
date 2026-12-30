@@ -51,7 +51,7 @@ Existing files include:
 - `ai/engine/run.php`
 - `ai/engine/run_apply.php`
 - `ai/engine/local_runner.php`
-- `ai/engine/run_apply.php`
+- `ai/engine/watch_patch.sh`
 
 Current flow:
 
