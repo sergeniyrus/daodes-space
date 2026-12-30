@@ -422,7 +422,7 @@ The agent row serializes all run admissions for that agent. A preflight policy o
 
 ## 7. MariaDB integration and concurrency test matrix
 
-Tests must run against the same MariaDB major/minor family as production, not SQLite alone.
+Tests must run against the same MariaDB major/minor family as production, not SQLite alone. The 18 scenarios include the actor-principal and cross-task run-reference integrity constraints added during review.
 
 | ID | Scenario | Required invariant |
 |---|---|---|
@@ -442,6 +442,8 @@ Tests must run against the same MariaDB major/minor family as production, not SQ
 | DB-14 | Foreign-key delete of referenced agent/task | Restricted; audit history remains |
 | DB-15 | Invalid JSON schema/oversize payload | Rejected before persistence |
 | DB-16 | Timezone/microseconds round-trip | UTC and precision remain stable |
+| DB-17 | Event/artifact references a run belonging to another task | Composite foreign keys reject cross-task run references |
+| DB-18 | Event/decision/approval requester has both or neither actor principal | CHECK constraints reject ambiguous or missing actor identity |
 
 ## 8. Implementation gates
 
