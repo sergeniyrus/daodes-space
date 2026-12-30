@@ -24,7 +24,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import FormattedMessage from './src/components/FormattedMessage';
 import * as FileSystem from 'expo-file-system/legacy';
-import { File as ExpoFile } from 'expo-file-system';
+import { File as ExpoFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as SecureStore from 'expo-secure-store';
 import { registerGlobals } from '@livekit/react-native';
@@ -56,6 +56,7 @@ import {
   updateChannelSettings,
   blockContact,
   downloadEncryptedAttachment,
+  downloadEncryptedAttachmentToFile,
   declineContactRequest,
   cancelContactRequest,
   getContacts,
@@ -1564,29 +1565,57 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     if (!chatKey) { setError('Ключ версии этого вложения недоступен.'); return; }
     setBusy(true);
     setError('');
+    let encryptedFile: ExpoFile | null = null;
+    let plaintextFile: ExpoFile | null = null;
+    let encrypted: Uint8Array | null = null;
     let decrypted: Uint8Array | null = null;
     try {
       const attachment = message.attachments[0];
-      const encrypted = await downloadEncryptedAttachment(token, selectedConversation.id, message.id, attachment.id);
+      encryptedFile = await downloadEncryptedAttachmentToFile(
+        token,
+        selectedConversation.id,
+        message.id,
+        attachment.id,
+      );
+
+      // Keep the network transfer on native storage. Only the encrypted bytes
+      // required by the existing legacy secretbox format are loaded into JS.
+      encrypted = await encryptedFile.bytes();
       decrypted = decryptAttachmentBytes(encrypted, message.attachmentData.file_nonce, chatKey);
       encrypted.fill(0);
-      if (!FileSystem.cacheDirectory) throw new Error('Недоступно временное хранилище файлов.');
+      encrypted = null;
+      encryptedFile.delete();
+      encryptedFile = null;
+
       const safeName = message.attachmentData.file_name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'attachment';
-      const fileUri = `${FileSystem.cacheDirectory}deschat-plaintext-attachment-${Date.now()}-${safeName}`;
-      await FileSystem.writeAsStringAsync(fileUri, encodeBase64(decrypted), {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      plaintextFile = new ExpoFile(
+        Paths.cache,
+        `deschat-plaintext-attachment-${Date.now()}-${safeName}`,
+      );
+      plaintextFile.create({ intermediates: true, overwrite: true });
+      await plaintextFile.write(decrypted);
+      if (plaintextFile.size !== decrypted.byteLength) {
+        throw new Error('Не удалось полностью сохранить расшифрованный файл.');
+      }
       decrypted.fill(0);
       decrypted = null;
+
       if (!(await Sharing.isAvailableAsync())) throw new Error('Системное меню открытия файлов недоступно.');
-      await Sharing.shareAsync(fileUri, {
+      await Sharing.shareAsync(plaintextFile.uri, {
         mimeType: message.attachmentData.mime_type,
         dialogTitle: message.attachmentData.file_name,
       });
     } catch (exception) {
+      encrypted?.fill(0);
       decrypted?.fill(0);
+      if (plaintextFile?.exists) {
+        try { plaintextFile.delete(); } catch { /* Best-effort cleanup of incomplete plaintext output. */ }
+      }
       setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось открыть вложение.');
     } finally {
+      if (encryptedFile?.exists) {
+        try { encryptedFile.delete(); } catch { /* Best-effort cleanup of encrypted temporary data. */ }
+      }
       setBusy(false);
     }
   };
