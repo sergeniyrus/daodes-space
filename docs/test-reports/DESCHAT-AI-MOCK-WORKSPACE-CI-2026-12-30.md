@@ -66,3 +66,22 @@ Two additional regression tests were added after that measured commit: stale com
 - No server route, database, AI transcript persistence, patch queue or production state was changed.
 
 **Disposition:** latest PR head CI PASS (4/4). Earlier exact suite totals are retained with their source commit. The PR remains Draft and the feature is not product-accepted.
+
+## Follow-up verification — focus policy correction
+
+**Latest tested PR head:** `cfa37d35648b786b9ea998ca750e796d2403dcdf`  
+**Verification date:** 2026-12-30  
+**Result:** all four required checks SUCCESS (4/4).
+
+| Check | Result | Workflow run |
+|---|---|---|
+| `php-quality` | SUCCESS | [52789542104](https://github.com/sergeniyrus/daodes-space/actions/runs/52789542104) |
+| `messenger-quality` | SUCCESS | [52789542175](https://github.com/sergeniyrus/daodes-space/actions/runs/52789542175) |
+| `mobile-api` | SUCCESS | [52789542101](https://github.com/sergeniyrus/daodes-space/actions/runs/52789542101) |
+| `verify` | SUCCESS | [52789542121](https://github.com/sergeniyrus/daodes-space/actions/runs/52789542121) |
+
+The follow-up corrects the workspace-open focus target: initial focus is placed on the non-editable Close control rather than the editable prompt, preventing an automatic mobile keyboard opening. The regression test requires `close.focus({ preventScroll: true })` and rejects programmatic prompt focus on open. The matching architecture acceptance criterion is recorded in PR #248.
+
+All steps in the four jobs completed successfully. In particular, frontend dependency installation and frontend builds completed; Messenger quality also completed mobile TypeScript/cryptography, Seed v2 cryptography, Messenger feature, Firebase push TTL and QR lifecycle checks. This report does not claim a new exact aggregate test count for this head; exact suite counts above remain tied to their explicitly recorded earlier source commit.
+
+The PR remains Draft. Browser visual/manual acceptance and physical Android acceptance remain NOT_RUN; no provider/model, production route, database or production state was touched.
