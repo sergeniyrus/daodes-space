@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    createInitialDesChatAiState,
+    transitionDesChatAiState,
+} from '../resources/js/chat/ai/state.js';
+
+test('DES AI starts closed with no implicit chat context', () => {
+    const state = createInitialDesChatAiState();
+
+    assert.equal(state.isOpen, false);
+    assert.equal(state.context, '');
+    assert.equal(state.prompt, '');
+    assert.equal(state.status, 'idle');
+});
+
+test('DES AI context is only present after explicit user input', () => {
+    const initial = createInitialDesChatAiState();
+    const next = transitionDesChatAiState(initial, {
+        type: 'SET_CONTEXT',
+        value: 'user-selected synthetic text',
+    });
+
+    assert.equal(initial.context, '');
+    assert.equal(next.context, 'user-selected synthetic text');
+});
+
+test('DES AI does not submit an empty prompt', () => {
+    const state = createInitialDesChatAiState();
+    assert.equal(transitionDesChatAiState(state, { type: 'SUBMIT' }), state);
+});
+
+test('DES AI accepts completion only after a submitted request', () => {
+    const state = createInitialDesChatAiState();
+    const ignored = transitionDesChatAiState(state, { type: 'COMPLETE', value: 'unexpected' });
+    assert.equal(ignored.status, 'idle');
+
+    const submitting = transitionDesChatAiState(state, { type: 'SUBMIT' });
+    const completed = transitionDesChatAiState(submitting, { type: 'COMPLETE', value: 'local demo' });
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.response, 'local demo');
+});
+
+test('closing DES AI clears the in-memory transcript and context', () => {
+    const state = {
+        ...createInitialDesChatAiState(),
+        isOpen: true,
+        prompt: 'temporary prompt',
+        context: 'temporary context',
+        response: 'temporary response',
+        status: 'completed',
+    };
+    const closed = transitionDesChatAiState(state, { type: 'CLOSE' });
+
+    assert.equal(closed.isOpen, false);
+    assert.equal(closed.prompt, '');
+    assert.equal(closed.context, '');
+    assert.equal(closed.response, '');
+    assert.equal(closed.status, 'idle');
+});
+
+test('DES AI clear removes user content without closing workspace', () => {
+    const state = {
+        ...createInitialDesChatAiState(),
+        isOpen: true,
+        prompt: 'temporary prompt',
+        context: 'temporary context',
+        response: 'temporary response',
+        status: 'completed',
+    };
+    const cleared = transitionDesChatAiState(state, { type: 'CLEAR' });
+
+    assert.equal(cleared.isOpen, true);
+    assert.equal(cleared.prompt, '');
+    assert.equal(cleared.context, '');
+    assert.equal(cleared.response, '');
+});
