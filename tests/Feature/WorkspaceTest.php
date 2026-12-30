@@ -40,7 +40,10 @@ class WorkspaceTest extends TestCase
             ->assertSee('DAODES Blockchain + Wallet')
             ->assertSee('DAODES . SPACE')
             ->assertSee('Ёлки Иголки')
-            ->assertSee('Калькулятор рецептов');
+            ->assertSee('Калькулятор рецептов')
+            ->assertSee('/img/home/3.webp')
+            ->assertSee('/img/home/2.webp')
+            ->assertSee('/images/daodes-ecosystem-icon.svg');
     }
 
     public function test_ecosystem_catalog_is_public_and_lists_integrated_products(): void
