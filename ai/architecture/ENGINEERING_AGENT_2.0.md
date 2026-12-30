@@ -32,6 +32,25 @@ Responsibilities remain distinct:
 
 The owner remains the final authority for product direction and decisions requiring approval. The Agent is the single coordination centre; documents, GitHub records and DESChat are connected surfaces, not separate coordinators.
 
+## 1.1 Mandatory DAODES team coordination inputs
+
+The implementation follows the canonical coordination repository `DAODES-Blockchain/daodes.space`, branch `team/des-workflow`. These inputs were read for this work session:
+
+| Source | Pinned revision | Purpose |
+|---|---|---|
+| `AGENTS.md` | `66b020a60c111da00d2fe5ab5963f604119d5987` | Autonomy, safety, Git, Laravel and CI rules |
+| `docs/DES-TEAM-WORKFLOW.md` (v1.6) | `bbfe5fc7ec6746a1eac081548e3ed2cced8b20be` | Roles, task evidence, continuous execution and budget constraints |
+| `docs/DES-TEAM-RUNBOARD.md` | `c6021f79de1ba5dc7acee8b806e55e7123b5bd0c` | Current priorities and active handoffs |
+
+Operational consequences for this implementation:
+
+- Re-read the current HEAD of these inputs before each new engineering execution block; do not rely on this historical pin when the branch advances.
+- Keep one owner per file/change area, work on a dedicated branch and report exact branch/commit SHA. Do not merge unrelated work or silently take over an ACK/RUNNING assignment.
+- The Agent remains the coordination centre. Runboard and Issue #52 are workflow records, not competing coordinators; use the existing handoff convention when a task requires a team assignment or status update.
+- Do not initiate paid model/API/CI work or consume purchased credits without a current budget authorization. Respect the workflow's usage reserve; when usage cannot be verified, do not claim the budget is safe.
+- For GitHub-backed source code, the exact commit/branch/PR is the durable source of truth. Do not create redundant ZIP/source archives unless a concrete non-GitHub artifact or data-loss risk requires one.
+- Update the Runboard only when priority, assignment, blocker or a canonical input changes; do not add routine status noise.
+
 ## 2. Verified baseline inventory
 
 The following facts were verified in the repository at the baseline commit.
