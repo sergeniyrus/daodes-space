@@ -469,3 +469,38 @@ Do not start by creating a large set of tables, exposing new public routes, enab
 ---
 
 **Current completion state:** architecture baseline authored only. No PHP code, migrations, routes, existing AI Engine files, production configuration or live services were changed by this document.
+
+## 13. Phase 0 source inventory — verified against main
+
+This inventory was rechecked against the repository tree and the following exact main blobs on 2026-12-30. These hashes identify the reviewed source snapshot; re-read current main before implementation.
+
+| Area | Source | Blob SHA |
+|---|---|---|
+| AI patch queue | ai/engine/approval_queue.php | 83caa35b0c384c55c5b9ad67999dca674eed1725 |
+| Patch validation/application | ai/engine/apply_patch.php | b71153e1245a9282042f76d8035ee450e2cff428 |
+| AI generation entry point | ai/engine/run.php | 8adc3c3e625a61b06c5e995f564b3d1327c40443 |
+| Local runner | ai/engine/local_runner.php | bfd29684b8a2d157414334523b6c2d85d34f40ef |
+| Legacy watcher | ai/engine/watch_patch.sh | 945a0376765a281aaf805168851bafe685c57050 |
+| AI controller | app/Http/Controllers/AIController.php | b4a5c70f610919c8692f662e45cd6cd809072732 |
+| AI API routes | routes/api.php | 96d6ff9b84da1386f8ba686be816e89b39a8224e |
+| Access middleware | app/Http/Middleware/ReleaseAdmin.php | 48360d3fd35ba8802f2c160c9e5a60ce6c21d211 |
+| Approval UI | resources/views/ai/approval.blade.php | 62865377f94a602805725afcc20ebb863ba2731b |
+| Local AI config | ai/engine/config.php | 1f8f43b20a11630e259621cc90e9650941ad8138 |
+
+### Verified operational facts
+
+- The existing queue is a JSON file at storage/ai_patch_queue.json (or under DAODES_STORAGE_PATH). It uses a separate lock file, exclusive/shared flock, atomic temporary-file + rename() writes, and compare-and-set status updates.
+- The queue's allowed patch statuses are exactly pending, applying, applied, rejected, and failed. It does not create an approved status.
+- The actual web approval path is POST /api/ai/patch/approve: AIController::approve() atomically claims pending → applying, validates the queued patch, applies it, then writes applied; failures become failed. Rejection is pending → rejected. These are patch lifecycle states, not engineering-task states.
+- The three AI API routes and /admin/ai/approval are protected by web session authentication plus ReleaseAdmin. The current middleware allows only authenticated user ID 3. Preserve this boundary; do not broaden it as part of Agent 2.0.
+- Patch application is guarded by clean Git working tree, exact base_commit match, path/diff validation, git apply --check, a patch-application lock and PHP lint. On PHP lint failure, the implementation attempts to reverse only the current diff.
+- run.php runs local Ollama analysis and generation, records a bounded source context and base SHA, and queues a validated patch for human review. The configured context and diff limits are intentionally bounded.
+- local_runner.php is not compatible with the current queue: it filters for status === approved, while the queue never emits that status. It also calls PatchApplier::applyApprovedById(), but the reviewed apply_patch.php defines no such method. Treat this runner as stale/non-operational; do not start, repair or route Agent 2.0 work through it without a separate security review.
+- watch_patch.sh watches the legacy ai_last_patch.txt path and removes the file after attempting run_apply.php. It is not a safe durable dispatcher and must remain outside the Agent 2.0 execution path.
+- The current tree contains no app/EngineeringAgent/ implementation on main, no Agent 2.0 migration, and no existing AI/patch/approval-specific tests under tests/. The feature branch adds only the DAP and task-transition contracts/tests at this stage.
+- The repository has 85 migration files in the reviewed tree. No migration name in that tree identifies an Engineering Agent, AI task ledger, or AI approval persistence table. This is a source-tree finding, not a claim about the live production schema.
+- The existing AI Engine is a local Ollama pipeline and a patch proposal/approval subsystem. It is not a task coordinator, agent registry, durable task ledger, independent reviewer or DESChat task interface.
+
+### Implementation boundary
+
+Phase 1 must add a separate task/event ledger and must not dual-write or migrate the patch queue. The initial adapter may create a reference from an engineering task/run to an existing patch ID, but must leave patch contents, patch statuses, approval UI, routes, middleware and application semantics untouched. Do not invoke the stale local runner. Any future change to the patch execution path requires a dedicated threat review and tests for queue races, replay, clean-tree enforcement, base-SHA mismatch, rollback and authorization.
