@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -75,4 +76,14 @@ test('DES AI clear removes user content without closing workspace', () => {
     assert.equal(cleared.prompt, '');
     assert.equal(cleared.context, '');
     assert.equal(cleared.response, '');
+});
+
+test('DES AI workspace is local-only and renders untrusted content as text', () => {
+    const source = readFileSync(new URL('../resources/js/chat/ai/index.js', import.meta.url), 'utf8');
+
+    assert.match(source, /textContent/);
+    assert.doesNotMatch(source, /\.innerHTML\s*=/);
+    assert.doesNotMatch(source, /\blocalStorage\b/);
+    assert.doesNotMatch(source, /\bindexedDB\b/);
+    assert.doesNotMatch(source, /\bfetch\s*\(/);
 });
