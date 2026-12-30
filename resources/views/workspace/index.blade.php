@@ -100,7 +100,7 @@
 
         <a class="workspace-card" href="{{ route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon"><img src="{{ asset('images/workspace/daodes-logo2.png') }}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:17px"></div>
+                <div class="workspace-card-icon"><img src="{{ asset('images/workspace/daodes-logo.jpeg') }}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:17px"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>
