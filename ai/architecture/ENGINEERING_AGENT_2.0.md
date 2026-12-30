@@ -232,13 +232,13 @@ Keep task lifecycle separate from patch lifecycle.
 
 Task statuses follow the established team vocabulary:
 
-`DRAFT → READY → ASSIGNED → ACK → RUNNING → AUTHOR_PASS → REVIEW → ACCEPTED`
+`DRAFT → READY → ASSIGNED → ACK → RUNNING → AUTHOR_PASS → ACCEPTED`
 
 Additional terminal or exceptional states: `HOLD`, `FAIL`, `CANCELLED`.
 
 Rules:
 - `AUTHOR_PASS` is an author claim with evidence; it is not independent acceptance.
-- The author cannot accept their own result.
+- `ACCEPTED` is written only by an independent reviewer; the author cannot accept their own result.
 - `HOLD` must include a concrete blocker and next unblock condition.
 - Do not reassign an `ACK` or `RUNNING` task without resolving the existing owner/run.
 - Every transition records actor, timestamp, prior state, new state, reason and evidence.
