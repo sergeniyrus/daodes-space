@@ -613,8 +613,10 @@ class IPFSService
             throw new RuntimeException('Не удалось инициализировать CURL для IPFS.');
         }
 
+        $receivedBytes = 0;
+        $writeFailed = false;
+
         curl_setopt_array($ch, [
-            CURLOPT_FILE => $stream,
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_CONNECTTIMEOUT => 20,
@@ -622,6 +624,25 @@ class IPFSService
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => '',
             CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
+            CURLOPT_WRITEFUNCTION => static function ($curlHandle, string $data) use ($stream, &$receivedBytes, &$writeFailed): int {
+                $length = strlen($data);
+                $offset = 0;
+
+                while ($offset < $length) {
+                    $written = fwrite($stream, substr($data, $offset));
+
+                    if ($written === false || $written === 0) {
+                        $writeFailed = true;
+                        return 0;
+                    }
+
+                    $offset += $written;
+                }
+
+                $receivedBytes += $offset;
+
+                return $length;
+            },
         ]);
 
         $result = curl_exec($ch);
@@ -631,12 +652,21 @@ class IPFSService
 
         if ($result === false) {
             fclose($stream);
-            throw new RuntimeException('Ошибка получения файла из IPFS: ' . $curlError);
+            $reason = $writeFailed
+                ? 'Не удалось записать полученные данные во временный поток.'
+                : $curlError;
+
+            throw new RuntimeException('Ошибка получения файла из IPFS: ' . $reason);
         }
 
         if ($httpCode < 200 || $httpCode >= 300) {
             fclose($stream);
             throw new RuntimeException('IPFS вернул HTTP ' . $httpCode);
+        }
+
+        if ($receivedBytes <= 0) {
+            fclose($stream);
+            throw new RuntimeException('IPFS вернул пустой или недоступный поток файла.');
         }
 
         if (fseek($stream, 0) !== 0) {
