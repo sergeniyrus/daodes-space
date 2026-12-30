@@ -256,7 +256,7 @@ Please respond with approve / amend / reject and rationale for each item:
 | S5-B-D03 | Canonical bytes | Approve the framed binary format or provide a cross-client deterministic alternative. |
 | S5-B-D04 | Challenge TTL | Proposed 120 seconds; confirm or set another server-enforced value. |
 | S5-B-D05 | Bind timing | Post-token issuance explicit bind; define client-visible partial-auth state. |
-| S5-B-D06 | Route allow-list | Exact route names/methods for first opt-in enforcement. |
+| S5-B-D06 | Route allow-list | Exact route names/methods for first opt-in enforcement. Read-only 125-route inventory: [DESCHAT-S5-MESSENGER-V1-ROUTE-INVENTORY-2026-12-30.md](DESCHAT-S5-MESSENGER-V1-ROUTE-INVENTORY-2026-12-30.md). Still requires joint PROTECT / BOOTSTRAP_EXEMPT / LEGACY_ONLY decisions. |
 | S5-B-D07 | Multi-token policy | Whether one device may have multiple active token bindings and whether a token can move between devices. |
 | S5-B-D08 | Rotation/recovery | Old-key proof, new-key proof, recovery authority and overlap window. |
 | S5-B-D09 | Idempotency | Retry retention and uniqueness/locking semantics. |
