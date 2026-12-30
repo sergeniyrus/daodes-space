@@ -114,6 +114,14 @@ final readonly class DapMessage
 
         try {
             new DateTimeImmutable($createdAt);
+            $dateErrors = DateTimeImmutable::getLastErrors();
+
+            if (
+                $dateErrors !== false &&
+                ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0)
+            ) {
+                throw new InvalidArgumentException('DAP created_at contains an invalid calendar date or time.');
+            }
         } catch (\Throwable $exception) {
             throw new InvalidArgumentException('DAP created_at is not a valid date-time.', 0, $exception);
         }
@@ -245,6 +253,7 @@ final readonly class DapMessage
         if (
             !is_string($value) ||
             trim($value) === '' ||
+            trim($value) !== $value ||
             strlen($value) > $maxLength ||
             preg_match('/[\x00-\x1F\x7F]/', $value)
         ) {
