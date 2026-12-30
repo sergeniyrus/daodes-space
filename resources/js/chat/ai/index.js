@@ -165,6 +165,7 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
 
     const open = () => {
         dispatch({ type: 'OPEN' });
+        prompt.focus({ preventScroll: true });
     };
     const closePanel = () => {
         if (pendingTimer !== null) {
@@ -206,10 +207,33 @@ export function mountDesChatAiWorkspace({ root = document.querySelector('[data-m
     clear.addEventListener('click', () => dispatch({ type: 'CLEAR' }));
 
     const onKeyDown = event => {
-        if (event.key === 'Escape' && !backdrop.hidden) {
+        if (backdrop.hidden) return;
+
+        if (event.key === 'Escape') {
             event.preventDefault();
             closePanel();
-            trigger.focus({ preventScroll: true });
+            return;
+        }
+
+        if (event.key !== 'Tab') return;
+
+        const focusable = [...panel.querySelectorAll(
+            'button:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )].filter(element => !element.hidden);
+        if (focusable.length === 0) {
+            event.preventDefault();
+            panel.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
         }
     };
     document.addEventListener('keydown', onKeyDown);
