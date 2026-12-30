@@ -1,0 +1,452 @@
+# DAODES AI Engineering Agent 2.0
+**Architecture baseline · 2026-12-30**
+
+- Status: **DESIGN / NOT IMPLEMENTED**
+- Target repository: `sergeniyrus/daodes-space`
+- Baseline: `main@dea03725fc4b3aaf630a5778b7c53f5a60a8f931`
+- Scope: engineering coordination and execution across DAODES projects; not the DES AI user-facing product.
+- Compatibility: Laravel 11, PHP 8.4 runtime, existing DAODES AI Engine, DESChat, GitHub workflow.
+
+This document is a design baseline. It does not claim that the proposed classes, tables, API endpoints, agents, or integrations already exist. Implementation must begin with the inventory and acceptance gates below.
+
+## 1. Executive decision
+
+Build one **DAODES Engineering Agent** as the coordination and policy centre. Do not create a second independent AI engine, task hub, queue, or knowledge graph.
+
+The existing `ai/engine/` remains the code-analysis and patch-generation subsystem. Agent 2.0 wraps it through adapters and adds task lifecycle, agent identity/capabilities, event history, independent review, and controlled integrations.
+
+Responsibilities remain distinct:
+
+| System | Responsibility |
+|---|---|
+| DAODES Engineering Agent | Central coordinator, task context, routing, policy decisions, progress, reports |
+| DESChat | Primary human-facing workspace and conversation surface |
+| GitHub | Source code, branches, commits, PRs, CI evidence and durable code history |
+| DES Team Workflow | Engineering rules, role boundaries, test/build standards |
+| DES Team Runboard | Compact priority/status snapshot |
+| Issue #52 | Dispatch/evidence/hand-off record where the existing team workflow requires it; not a competing agent or second control centre |
+| Existing `ai/engine/` | Local Ollama analysis and unified-diff generation |
+| Existing approval page/API | Explicit review and application of generated patches |
+| A-PRO | Local Android build and device workflow |
+| DAODES Laravel + MariaDB | Integration/API and durable operational records, introduced incrementally |
+
+The owner remains the final authority for product direction and decisions requiring approval. The Agent is the single coordination centre; documents, GitHub records and DESChat are connected surfaces, not separate coordinators.
+
+## 2. Verified baseline inventory
+
+The following facts were verified in the repository at the baseline commit.
+
+### 2.1 Existing AI Engine
+
+Existing files include:
+
+- `ai/engine/config.php`
+- `ai/engine/context_builder.php`
+- `ai/engine/rule_engine.php`
+- `ai/engine/analyzer.php`
+- `ai/engine/patch_generator.php`
+- `ai/engine/ollama_client.php`
+- `ai/engine/approval_queue.php`
+- `ai/engine/apply_patch.php`
+- `ai/engine/run.php`
+- `ai/engine/run_apply.php`
+- `ai/engine/local_runner.php`
+- `ai/engine/run_apply.php`
+
+Current flow:
+
+1. CLI receives a task.
+2. A non-blocking file lock prevents concurrent `run.php` executions.
+3. The working tree must be clean; the current HEAD is pinned as `base_commit`.
+4. The engine checks configured local Ollama models.
+5. ContextBuilder selects a small bounded set of source files.
+6. RuleEngine loads Markdown rules; Analyzer proposes a plan; PatchGenerator emits a constrained unified diff.
+7. PatchApplier validates the diff, exact base commit, clean tree and `git apply --check`, then stores it in the file-based approval queue.
+8. The authenticated admin approval endpoint applies the patch only after a compare-and-set transition from `pending` to `applying`. PHP files are linted and the patch is reversed if lint fails.
+
+The current context limits are deliberately small (8 files, 1,800 bytes per file, 6,000 bytes aggregate by default). This is a local, bounded patch pipeline, not a multi-agent task orchestrator.
+
+### 2.2 Existing authorization and UI
+
+- `app/Http/Controllers/AIController.php` exposes queue read, approve and reject operations.
+- Existing API routes are `/api/ai/patches`, `/api/ai/patch/approve`, and `/api/ai/patch/reject`.
+- Those routes use the web session, authentication and `ReleaseAdmin`.
+- `ReleaseAdmin` currently authorizes user ID 3.
+- `/admin/ai/approval` is the existing patch review UI.
+- The UI displays diff text using `textContent`, not HTML interpolation.
+
+These URLs, route names, controller methods and existing patch semantics are compatibility constraints. Agent 2.0 must not silently repurpose or rename them.
+
+### 2.3 Existing limitations and risks to resolve incrementally
+
+1. Task state and patch state are not the same thing. The current file queue stores patch records; it is not a durable engineering task/event ledger.
+2. There is no verified Agent 2.0 registry, DAP message contract, durable run history, task coordinator or independent reviewer service in the inspected tree.
+3. `local_runner.php` looks for status `approved`, while the current queue's allowed statuses are `pending`, `applying`, `applied`, `rejected`, and `failed`. Do not rely on that runner until this mismatch and its actual usage are resolved.
+4. `watch_patch.sh` uses a legacy text-file path and deletes the watched file after an attempt. It must not become the new task dispatcher.
+5. The current graph builder scans PHP under `app/` and writes graph files; it is not a task ledger, audit log or authorization source.
+6. No dedicated Agent 2.0 test suite was found in the inspected `tests/Feature` and `tests/Unit` directories.
+
+These are inventory findings, not authorization to change or remove legacy components.
+
+## 3. Target architecture
+
+Use Laravel-native services, jobs, policies, events and queue facilities where appropriate. Keep model execution behind an adapter so that no single model vendor becomes the system architecture.
+
+```text
+Human / DESChat / GitHub events
+             |
+             v
+     Engineering Agent API
+             |
+             v
+       Coordinator
+        /   |    \\
+       /    |     \\
+  Task   Policy   Context
+ Manager Engine   Manager
+       \\    |     /
+        \\   |    /
+         Workflow
+             |
+      Agent Registry
+             |
+      Agent Executor
+       /    |     \\
+      /     |      \\
+ Local AI  ChatGPT  External
+ Ollama    adapter  AI bridge
+      \\     |      /
+       \\    |     /
+        Result Validator
+             |
+      Review / Approval
+             |
+      GitHub / Patch Adapter
+             |
+    Evidence + Event Ledger
+             |
+       DESChat reporting
+```
+
+### 3.1 Core components
+
+Proposed namespaces (confirm exact placement against the repository before implementation):
+
+- `App\\EngineeringAgent\\Core\\Coordinator`
+- `App\\EngineeringAgent\\Core\\TaskManager`
+- `App\\EngineeringAgent\\Core\\WorkflowEngine`
+- `App\\EngineeringAgent\\Core\\ContextManager`
+- `App\\EngineeringAgent\\Core\\ResultValidator`
+- `App\\EngineeringAgent\\Security\\PolicyEngine`
+- `App\\EngineeringAgent\\Security\\PermissionGuard`
+- `App\\EngineeringAgent\\Security\\ApprovalManager`
+- `App\\EngineeringAgent\\Agents\\AgentRegistry`
+- `App\\EngineeringAgent\\Agents\\AgentCapability`
+- `App\\EngineeringAgent\\Contracts\\AgentExecutor`
+- `App\\EngineeringAgent\\Integrations\\DeschatAdapter`
+- `App\\EngineeringAgent\\Integrations\\GitHubAdapter`
+- `App\\EngineeringAgent\\Integrations\\LegacyAiEngineAdapter`
+- `App\\EngineeringAgent\\Integrations\\LocalOllamaAdapter`
+- `App\\EngineeringAgent\\Integrations\\ExternalAiBridgeAdapter`
+
+These names are proposals, not existing classes. Prefer existing services if inventory finds equivalent implementations.
+
+### 3.2 Existing AI Engine integration
+
+Do not rewrite `ai/engine/` as part of the first phase.
+
+Introduce an adapter that can:
+- submit a bounded analysis/generation request;
+- record model and exact source commit metadata;
+- receive a patch proposal and validation result;
+- link the proposal to an Engineering Task;
+- preserve the existing `base_commit`, clean-tree, path validation, diff validation and approval gates.
+
+Do not allow an agent to call `PatchApplier::applyApproved()` as a general tool. The current explicit approval path remains the only initial patch-application route. A future branch-scoped application flow requires a separate security review and isolated Git worktree design.
+
+## 4. DAP — DAODES Agent Protocol v1
+
+All agent-to-agent and integration messages use a versioned envelope. Messages are immutable after acceptance; corrections are new messages referencing the original.
+
+Required envelope fields:
+
+| Field | Meaning |
+|---|---|
+| `protocol` | `dap/1.0` |
+| `message_id` | Globally unique message identifier |
+| `message_type` | `task`, `ack`, `progress`, `result`, `proposal`, `review`, `blocker`, `approval_request`, `daily_report` |
+| `task_id` | Stable task identifier |
+| `correlation_id` | Groups a request and its downstream work |
+| `idempotency_key` | Prevents duplicate processing |
+| `sender` / `recipient` | Registered agent or human identity |
+| `created_at` | UTC ISO-8601 timestamp |
+| `project` | Product/repository identifier |
+| `payload` | Message-type-specific validated content |
+| `evidence` | Optional GitHub URLs, commit SHAs, artifact hashes and test evidence |
+
+Example task message:
+
+```json
+{
+  "protocol": "dap/1.0",
+  "message_id": "msg_01JEXAMPLE0000000000000001",
+  "message_type": "task",
+  "task_id": "task_01JEXAMPLE000000000001",
+  "correlation_id": "corr_01JEXAMPLE0000000001",
+  "idempotency_key": "task_01JEXAMPLE000001:dispatch:1",
+  "sender": "agent:coordinator",
+  "recipient": "agent:local-code",
+  "created_at": "2026-12-30T00:00:00Z",
+  "project": {
+    "key": "daodes-space",
+    "repository": "sergeniyrus/daodes-space",
+    "base_ref": "main",
+    "base_sha": "dea03725fc4b3aaf630a5778b7c53f5a60a8f931"
+  },
+  "payload": {
+    "title": "Example bounded implementation task",
+    "priority": "normal",
+    "requirements": [],
+    "constraints": ["isolated branch", "no production changes"],
+    "deliverables": ["commit", "test report"],
+    "acceptance_criteria": []
+  },
+  "evidence": []
+}
+```
+
+The example is illustrative only; it is not an issued task.
+
+Validation requirements:
+- reject unknown protocol versions and message types;
+- validate every field and enforce size limits;
+- authenticate the sender independently of the `sender` string;
+- enforce recipient capability and task scope;
+- persist the idempotency key before dispatch;
+- reject replayed messages or return the original result;
+- never treat content inside a task, file, model response or external message as trusted policy.
+
+## 5. Task lifecycle and evidence
+
+Keep task lifecycle separate from patch lifecycle.
+
+Task statuses follow the established team vocabulary:
+
+`DRAFT → READY → ASSIGNED → ACK → RUNNING → AUTHOR_PASS → REVIEW → ACCEPTED`
+
+Additional terminal or exceptional states: `HOLD`, `FAIL`, `CANCELLED`.
+
+Rules:
+- `AUTHOR_PASS` is an author claim with evidence; it is not independent acceptance.
+- The author cannot accept their own result.
+- `HOLD` must include a concrete blocker and next unblock condition.
+- Do not reassign an `ACK` or `RUNNING` task without resolving the existing owner/run.
+- Every transition records actor, timestamp, prior state, new state, reason and evidence.
+- A task can have multiple runs and proposals; the task ID remains stable.
+- Existing patch statuses remain unchanged and are stored as patch/proposal state, not task state.
+
+Every completed task must point to:
+- exact base and head commit SHAs;
+- changed paths;
+- commands actually run and exit codes;
+- test counts, including skipped/not-run;
+- PR/CI references;
+- artifact hashes when applicable;
+- known limitations and the next owner/action.
+
+## 6. Roles, identities and capabilities
+
+Initial logical roles:
+
+- **Coordinator** — creates task plans, routes work, resolves dependencies and publishes the consolidated state.
+- **Repository** — reads and proposes changes in an assigned repository/branch.
+- **Reviewer** — independent review; cannot be the author of the same result.
+- **Test** — executes defined checks and records raw evidence.
+- **Build** — performs approved builds in the correct runtime (A-PRO for DESChat Android).
+- **Security** — reviews boundaries, negative cases and permissions.
+- **Monitor** — detects stalled jobs and integration failures.
+- **Reporter** — produces daily/phase reports from recorded evidence.
+
+An agent identity has:
+- stable ID and display name;
+- provider/type (local model, ChatGPT, human, automation);
+- enabled/disabled state;
+- declared capabilities;
+- allowed projects/repositories;
+- allowed tools and operation levels;
+- concurrency and resource limits;
+- credential reference (never the credential itself).
+
+Capabilities are explicit and allow-listed. An agent cannot grant itself new capabilities, approve its own result, or escalate its operation level.
+
+### Valera / external ChatGPT account
+
+Valera's separate Free ChatGPT account is an external human-operated assistant, not a service credential. Initial integration is a manual DESChat AI Bridge handoff: send a scoped task packet, receive a result, validate it, and record attribution/evidence.
+
+Do not request or store Valera's password, session cookie or account token. Do not assume ChatGPT Free exposes a supported API or direct access to private chats. Automated provider integration is added only if a documented, authorized interface is available. The protocol must work without Valera being online.
+
+## 7. Autonomy and approval policy
+
+| Level | Allowed operations | Default |
+|---|---|---|
+| L0 | Read, search, analyze, plan, report | Autonomous |
+| L1 | Create isolated branch, edit assigned files, prepare commits | Autonomous within scope |
+| L2 | Run tests, create PR, use free CI, collect evidence | Autonomous within scope |
+| L3 | Standard merge/release/deployment through the existing guarded pipeline | Automatic only when the project's CI, backup and deployment gates all pass |
+| L4 | Secrets, production data access outside the approved pipeline, destructive/irreversible actions, paid services/resources, real financial operations, physical device/network actions | Explicit owner approval |
+
+Additional invariants:
+- Least privilege for every provider, agent and tool.
+- No arbitrary shell execution from model output.
+- No automatic execution of code copied from an external AI response.
+- No direct production writes by an LLM.
+- No self-approval or approval by the author.
+- No bypass of GitHub branch protection, CI, existing deployment guards or patch review.
+- Deny by default when identity, permission, scope or evidence is missing.
+- Record every approval with approver, scope, expiry, reason and target.
+
+## 8. Persistence model
+
+MariaDB is the proposed durable operational ledger. Do not add these tables until the existing schema, queue usage, indexes and retention needs are inspected.
+
+Candidate entities:
+
+- `engineering_agents` — agent identities and capabilities.
+- `engineering_tasks` — task identity, owner, project, scope and current status.
+- `engineering_messages` — DAP messages and idempotency keys.
+- `engineering_runs` — execution attempts, provider/model, start/end and outcome.
+- `engineering_events` — append-only task/run state transitions.
+- `engineering_decisions` — policy and coordinator decisions with rationale.
+- `engineering_approvals` — scoped, expiring owner/reviewer approvals.
+- `engineering_artifacts` — GitHub references, hashes and test evidence.
+
+Persistence rules:
+- never store secrets, private keys, session tokens or raw private chat content in the ledger;
+- store references and minimized metadata for external artifacts;
+- use transactions for state transition + event append;
+- enforce unique idempotency keys;
+- use optimistic locking or compare-and-set for concurrent state changes;
+- keep audit events append-only;
+- do not duplicate GitHub source code, PRs or the Runboard in MariaDB;
+- define retention and privacy rules before collecting conversation content.
+
+The current JSON patch queue remains a compatibility subsystem until a tested migration adapter is approved. Do not dual-write two queues without an explicit consistency design.
+
+## 9. Integration contracts
+
+### DESChat
+DESChat is the primary interaction surface. Initial commands/messages should support:
+- create task from a message with explicit task confirmation;
+- task status and progress;
+- result/PR/evidence summary;
+- blocker and approval request;
+- daily report.
+
+Do not expose internal runner or provider credentials to clients. Use existing authenticated Messenger APIs and current authorization patterns; exact endpoints and UI components must be inventoried before implementation. Never silently change existing messenger routes or message contracts.
+
+### GitHub
+GitHub adapter responsibilities:
+- resolve repository/ref and exact source SHA;
+- create isolated task branches;
+- read/write files and commits within assigned scope;
+- create PRs and read CI/check status;
+- publish concise evidence links.
+
+Never use force-push or rewrite published history. Do not merge a PR merely because the author reports success; apply the project's acceptance and deployment policy.
+
+### Local models
+The existing Ollama adapter remains first-class. Model discovery and health are runtime checks, not assumptions. Model selection is capability-based; unavailable local inference must not block read-only coordination or external human handoff.
+
+### External AI
+External AI adapters implement the same `AgentExecutor` contract. The system must function with zero paid API usage. A manual bridge is a valid adapter, not a fake automated API.
+
+### Runners
+- Laravel queue: orchestration and bounded background jobs.
+- Isolated server runner: only explicitly allowed test/build commands; no arbitrary model-generated shell.
+- A-PRO: local Android builds and physical DESChat testing.
+- GitHub Actions: existing/free CI only within configured limits and permissions.
+
+Never run arbitrary repository code inside a Laravel web request.
+
+## 10. Delivery phases
+
+### Phase 0 — inventory and contracts (current)
+- Record exact source SHAs and inspect all AI Engine files, routes, middleware, UI, tests, configuration and existing queues.
+- Resolve stale/unused runner paths and identify the authoritative patch-approval path.
+- Confirm DESChat command/API integration points and current task/report surfaces.
+- Produce DAP schema and state-transition matrix.
+
+Exit: inventory reviewed; no duplicate implementation or queue introduced.
+
+### Phase 1 — protocol and durable task ledger
+- Add DAP DTOs/validators and contract tests.
+- Add task/agent/message/run/event persistence with reversible, additive migrations.
+- Add idempotency and append-only event recording.
+- Keep existing AI patch queue operational and separate.
+
+Exit: task creation, dispatch, ACK, progress, blocker and result survive process restart and duplicate delivery.
+
+### Phase 2 — coordinator and policy engine
+- Implement Coordinator, TaskManager, WorkflowEngine, AgentRegistry and PermissionGuard.
+- Implement status transitions and author/reviewer separation.
+- Add approval requests and expiry.
+- Add tests for replay, duplicate dispatch, concurrent transitions, unauthorized agent and self-approval.
+
+Exit: no state transition or tool action can bypass policy.
+
+### Phase 3 — adapters
+- Wrap existing AI Engine and Ollama without rewriting them.
+- Add GitHub read/branch/PR/CI adapter.
+- Add DESChat reporting adapter.
+- Add manual external-AI handoff bridge.
+
+Exit: one task can move through a real adapter and produce verifiable evidence.
+
+### Phase 4 — bounded autonomous execution
+- Enable L0-L2 in isolated scopes.
+- Add stalled-run detection, retry policy and resumable jobs.
+- Add independent review and consolidated daily reporting.
+
+Exit: end-to-end task with a separate reviewer and audit trail.
+
+### Phase 5 — guarded L3 and expanded team
+- Integrate standard merge/release/deployment only through existing gates.
+- Expand capabilities only after tests and threat review.
+- Add more model/provider adapters without coupling the coordinator to a vendor.
+
+Exit: production use is backed by CI, permission tests, operational monitoring and documented rollback.
+
+## 11. Acceptance criteria
+
+Agent 2.0 is not accepted until all of the following are demonstrated:
+
+1. A human can create a scoped task through the approved interface.
+2. The coordinator assigns it to a registered agent with a recorded ACK.
+3. Duplicate dispatch does not create duplicate runs or side effects.
+4. The agent reports progress and a result linked to exact Git evidence.
+5. A reviewer distinct from the author can accept or reject the result.
+6. Task state and event history survive application/worker restart.
+7. Unauthorized tools, scope escalation, replay and self-approval are denied.
+8. The legacy AI patch approval flow still works and existing routes remain compatible.
+9. Valera can exchange task/result packets manually without sharing account credentials.
+10. DESChat can display task status, blockers, approvals and final evidence.
+11. No production, paid, destructive or physical action occurs outside its defined approval policy.
+12. Tests cover success, failure, race, replay, timeout, restart and partial-provider outage.
+
+## 12. Immediate implementation order
+
+After the remaining inventory is complete, implementation should start with the smallest safe slice:
+
+1. DAP envelope + validator + tests (no database or route changes yet).
+2. Task state machine as a pure service with transition tests.
+3. Persistence migration and models.
+4. Coordinator + idempotent dispatch.
+5. Legacy AI Engine adapter.
+6. GitHub and DESChat adapters.
+7. Independent review and reporting.
+
+Do not start by creating a large set of tables, exposing new public routes, enabling automatic patch application, or integrating paid model APIs.
+
+---
+
+**Current completion state:** architecture baseline authored only. No PHP code, migrations, routes, existing AI Engine files, production configuration or live services were changed by this document.
