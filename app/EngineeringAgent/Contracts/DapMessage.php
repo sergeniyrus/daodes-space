@@ -129,18 +129,18 @@ final readonly class DapMessage
             throw new InvalidArgumentException('Invalid DAP project key.');
         }
 
-        if (isset($project['repository'])) {
+        if (array_key_exists('repository', $project)) {
             $repository = self::stringField($project, 'repository', 200);
             if (!preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $repository)) {
                 throw new InvalidArgumentException('Invalid DAP repository name.');
             }
         }
 
-        if (isset($project['base_ref'])) {
+        if (array_key_exists('base_ref', $project)) {
             self::stringField($project, 'base_ref', 255);
         }
 
-        if (isset($project['base_sha'])) {
+        if (array_key_exists('base_sha', $project)) {
             $baseSha = self::stringField($project, 'base_sha', 64);
             if (!preg_match('/^[a-f0-9]{40,64}$/i', $baseSha)) {
                 throw new InvalidArgumentException('Invalid DAP base commit SHA.');
@@ -148,7 +148,7 @@ final readonly class DapMessage
         }
 
         $payload = self::objectField($data, 'payload');
-        $evidence = $data['evidence'] ?? [];
+        $evidence = array_key_exists('evidence', $data) ? $data['evidence'] : [];
         if (!is_array($evidence) || !array_is_list($evidence) || count($evidence) > 100) {
             throw new InvalidArgumentException('DAP evidence must be a list with at most 100 entries.');
         }
@@ -166,12 +166,12 @@ final readonly class DapMessage
             self::stringField($item, 'type', 32);
 
             foreach (['label' => 160, 'status' => 32] as $field => $maxLength) {
-                if (isset($item[$field])) {
+                if (array_key_exists($field, $item)) {
                     self::stringField($item, $field, $maxLength);
                 }
             }
 
-            if (isset($item['url'])) {
+            if (array_key_exists('url', $item)) {
                 $url = self::stringField($item, 'url', 2048);
                 if (filter_var($url, FILTER_VALIDATE_URL) === false || parse_url($url, PHP_URL_SCHEME) !== 'https') {
                     throw new InvalidArgumentException('DAP evidence URLs must use HTTPS.');
