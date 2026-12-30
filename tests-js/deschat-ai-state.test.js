@@ -35,7 +35,8 @@ test('DES AI accepts completion only after a submitted request', () => {
     const ignored = transitionDesChatAiState(state, { type: 'COMPLETE', value: 'unexpected' });
     assert.equal(ignored.status, 'idle');
 
-    const submitting = transitionDesChatAiState(state, { type: 'SUBMIT' });
+    const ready = transitionDesChatAiState(state, { type: 'SET_PROMPT', value: 'synthetic test prompt' });
+    const submitting = transitionDesChatAiState(ready, { type: 'SUBMIT' });
     const completed = transitionDesChatAiState(submitting, { type: 'COMPLETE', value: 'local demo' });
     assert.equal(completed.status, 'completed');
     assert.equal(completed.response, 'local demo');
