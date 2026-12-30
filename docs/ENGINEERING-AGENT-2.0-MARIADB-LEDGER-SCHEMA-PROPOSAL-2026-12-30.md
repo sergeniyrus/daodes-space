@@ -135,6 +135,7 @@ CREATE TABLE engineering_runs (
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY engineering_runs_task_number_unique (task_id, run_number),
+    UNIQUE KEY engineering_runs_id_task_unique (id, task_id),
     KEY engineering_runs_agent_status_lease_idx (agent_id, status, lease_expires_at),
     KEY engineering_runs_task_status_idx (task_id, status),
     CONSTRAINT engineering_runs_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
@@ -218,7 +219,12 @@ CREATE TABLE engineering_events (
     KEY engineering_events_task_type_sequence_idx (task_id, event_type, sequence),
     KEY engineering_events_run_idx (run_id),
     CONSTRAINT engineering_events_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
-    CONSTRAINT engineering_events_run_fk FOREIGN KEY (run_id) REFERENCES engineering_runs(id) ON DELETE RESTRICT,
+    CONSTRAINT engineering_events_run_task_fk FOREIGN KEY (run_id, task_id) REFERENCES engineering_runs(id, task_id) ON DELETE RESTRICT,
+    CONSTRAINT engineering_events_actor_principal_check CHECK (
+        (actor_type = 'agent' AND actor_agent_id IS NOT NULL AND actor_user_id IS NULL)
+        OR
+        (actor_type = 'user' AND actor_user_id IS NOT NULL AND actor_agent_id IS NULL)
+    ),
     CONSTRAINT engineering_events_actor_agent_fk FOREIGN KEY (actor_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_events_actor_user_fk FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -250,6 +256,11 @@ CREATE TABLE engineering_decisions (
     KEY engineering_decisions_policy_idx (policy_key, policy_version, outcome),
     CONSTRAINT engineering_decisions_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_decisions_event_fk FOREIGN KEY (task_id, event_sequence) REFERENCES engineering_events(task_id, sequence) ON DELETE RESTRICT,
+    CONSTRAINT engineering_decisions_actor_principal_check CHECK (
+        (actor_type = 'agent' AND actor_agent_id IS NOT NULL AND actor_user_id IS NULL)
+        OR
+        (actor_type = 'user' AND actor_user_id IS NOT NULL AND actor_agent_id IS NULL)
+    ),
     CONSTRAINT engineering_decisions_agent_fk FOREIGN KEY (actor_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_decisions_user_fk FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -280,6 +291,11 @@ CREATE TABLE engineering_approvals (
     KEY engineering_approvals_pending_expiry_idx (status, expires_at),
     KEY engineering_approvals_task_idx (task_id, status),
     KEY engineering_approvals_approver_idx (approver_user_id, status),
+    CONSTRAINT engineering_approvals_requester_principal_check CHECK (
+        (requested_by_type = 'agent' AND requested_by_agent_id IS NOT NULL AND requested_by_user_id IS NULL)
+        OR
+        (requested_by_type = 'user' AND requested_by_user_id IS NOT NULL AND requested_by_agent_id IS NULL)
+    ),
     CONSTRAINT engineering_approvals_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_approvals_request_agent_fk FOREIGN KEY (requested_by_agent_id) REFERENCES engineering_agents(id) ON DELETE RESTRICT,
     CONSTRAINT engineering_approvals_request_user_fk FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON DELETE RESTRICT,
@@ -310,7 +326,7 @@ CREATE TABLE engineering_artifacts (
     UNIQUE KEY engineering_artifacts_external_unique (provider_key, artifact_type, external_ref),
     KEY engineering_artifacts_task_type_idx (task_id, artifact_type, created_at),
     CONSTRAINT engineering_artifacts_task_fk FOREIGN KEY (task_id) REFERENCES engineering_tasks(id) ON DELETE RESTRICT,
-    CONSTRAINT engineering_artifacts_run_fk FOREIGN KEY (run_id) REFERENCES engineering_runs(id) ON DELETE RESTRICT
+    CONSTRAINT engineering_artifacts_run_task_fk FOREIGN KEY (run_id, task_id) REFERENCES engineering_runs(id, task_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
@@ -327,12 +343,13 @@ This proposal resolves the nullable-sender idempotency issue in the DDL, but the
 2. **Task assignment history:** assignment changes should be represented by immutable events/decisions. Current task columns are only the active projection.
 3. **Run active-slot uniqueness:** use agent-row locking and transactional count/claim. Validate status allow-list and lock ordering under MariaDB repeatable-read.
 4. **Task event sequence:** parent task row lock, increment, event insert, status/version update and outbox insert in one transaction.
-5. **Actor identity:** user/agent actor columns require exactly one principal; derive from authenticated server context, never request JSON.
-6. **Foreign-key target types:** verify `users.id` and `engineering_agents.id` unsigned width exactly before migration.
-7. **Index limits:** verify utf8mb4 index byte limits on deployed MariaDB configuration. Keep indexed strings ASCII/binary where possible.
-8. **JSON constraints:** JSON payloads require application schema validation and bounded sizes; do not rely on MariaDB JSON alias as full schema validation.
-9. **Timestamp policy:** set Laravel DB session timezone to UTC and test microsecond round-tripping.
-10. **Retention:** define archive/redaction policy for operational metadata without deleting the immutable event trail needed for audit. Never store sensitive content in the first place.
+5. **Actor identity:** event, decision and approval requester rows enforce exactly one user/agent principal with CHECK constraints; derive from authenticated server context, never request JSON. Confirm the deployed MariaDB version enforces these CHECK constraints.
+6. **Run/task consistency:** event and artifact composite foreign keys bind a referenced run to the same task, preventing a valid run ID from another task being attached accidentally.
+7. **Foreign-key target types:** verify `users.id` and `engineering_agents.id` unsigned width exactly before migration.
+8. **Index limits:** verify utf8mb4 index byte limits on deployed MariaDB configuration. Keep indexed strings ASCII/binary where possible.
+9. **JSON constraints:** JSON payloads require application schema validation and bounded sizes; do not rely on MariaDB JSON alias as full schema validation.
+10. **Timestamp policy:** set Laravel DB session timezone to UTC and test microsecond round-tripping.
+11. **Retention:** define archive/redaction policy for operational metadata without deleting the immutable event trail needed for audit. Never store sensitive content in the first place.
 
 ## 5. Transaction and lock protocol
 
@@ -430,6 +447,7 @@ Tests must run against the same MariaDB major/minor family as production, not SQ
 
 No migration/runtime implementation until:
 - [ ] principal normalization and all nullable-principal uniqueness issues are resolved;
+- [ ] actor-principal CHECK constraints and run/task composite foreign keys are verified on the exact MariaDB version;
 - [ ] exact MariaDB DDL, FK widths, collations, indexes and checks are reviewed;
 - [ ] lock order and active-run claim are proven by MariaDB integration tests;
 - [ ] outbox delivery and recovery semantics are approved;
