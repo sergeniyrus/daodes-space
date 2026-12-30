@@ -109,6 +109,8 @@ test('DES AI dialog exposes a description and locks editable fields during submi
     const source = readFileSync(new URL('../resources/js/chat/ai/index.js', import.meta.url), 'utf8');
 
     assert.match(source, /aria-describedby/);
+    assert.match(source, /close\.focus\(\{ preventScroll: true \}\)/);
+    assert.doesNotMatch(source, /prompt\.focus\(/);
     assert.match(source, /prompt\.disabled = isSubmitting/);
     assert.match(source, /context\.disabled = isSubmitting/);
     assert.match(source, /if \(event\.key !== 'Tab'\) return/);
