@@ -87,3 +87,29 @@ test('DES AI workspace is local-only and renders untrusted content as text', () 
     assert.doesNotMatch(source, /\bindexedDB\b/);
     assert.doesNotMatch(source, /\bfetch\s*\(/);
 });
+
+test('DES AI rejects stale completion after cancellation', () => {
+    const ready = transitionDesChatAiState(createInitialDesChatAiState(), {
+        type: 'SET_PROMPT',
+        value: 'synthetic test prompt',
+    });
+    const submitting = transitionDesChatAiState(ready, { type: 'SUBMIT' });
+    const cancelled = transitionDesChatAiState(submitting, { type: 'CANCEL' });
+    const staleCompletion = transitionDesChatAiState(cancelled, {
+        type: 'COMPLETE',
+        value: 'must not appear',
+    });
+
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(staleCompletion.status, 'cancelled');
+    assert.equal(staleCompletion.response, '');
+});
+
+test('DES AI dialog exposes a description and locks editable fields during submission', () => {
+    const source = readFileSync(new URL('../resources/js/chat/ai/index.js', import.meta.url), 'utf8');
+
+    assert.match(source, /aria-describedby/);
+    assert.match(source, /prompt\.disabled = isSubmitting/);
+    assert.match(source, /context\.disabled = isSubmitting/);
+    assert.match(source, /if \(event\.key !== 'Tab'\) return/);
+});
