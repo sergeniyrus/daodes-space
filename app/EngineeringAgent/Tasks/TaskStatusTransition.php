@@ -62,7 +62,8 @@ final class TaskStatusTransition
      * - blocker: required when entering HOLD
      * - reason: required when entering FAIL or reopening HOLD/FAIL
      * - evidence: non-empty list required for AUTHOR_PASS and ACCEPTED
-     * - author_id / reviewer_id: distinct identities required for ACCEPTED
+     * - actor_id / author_id: matching identities required for AUTHOR_PASS
+     * - actor_id / author_id / reviewer_id: authenticated reviewer distinct from author for ACCEPTED
      *
      * @throws DomainException
      */
@@ -94,20 +95,36 @@ final class TaskStatusTransition
             }
         }
 
-        if ($to === EngineeringTaskStatus::AUTHOR_PASS && self::emptyEvidence($context['evidence'] ?? null)) {
-            throw new DomainException('AUTHOR_PASS requires verifiable evidence.');
+        if ($to === EngineeringTaskStatus::AUTHOR_PASS) {
+            $actorId = $context['actor_id'] ?? null;
+            $authorId = $context['author_id'] ?? null;
+
+            if (
+                self::emptyString($actorId) ||
+                self::emptyString($authorId) ||
+                !hash_equals((string) $authorId, (string) $actorId)
+            ) {
+                throw new DomainException('AUTHOR_PASS must be submitted by the assigned author.');
+            }
+
+            if (self::emptyEvidence($context['evidence'] ?? null)) {
+                throw new DomainException('AUTHOR_PASS requires verifiable evidence.');
+            }
         }
 
         if ($to === EngineeringTaskStatus::ACCEPTED) {
+            $actorId = $context['actor_id'] ?? null;
             $authorId = $context['author_id'] ?? null;
             $reviewerId = $context['reviewer_id'] ?? null;
 
             if (
+                self::emptyString($actorId) ||
                 self::emptyString($authorId) ||
                 self::emptyString($reviewerId) ||
+                !hash_equals((string) $reviewerId, (string) $actorId) ||
                 hash_equals((string) $authorId, (string) $reviewerId)
             ) {
-                throw new DomainException('ACCEPTED requires a reviewer distinct from the author.');
+                throw new DomainException('ACCEPTED requires the authenticated reviewer, distinct from the author.');
             }
 
             if (self::emptyEvidence($context['evidence'] ?? null)) {
