@@ -92,7 +92,10 @@ class MessengerDevicePairingTest extends TestCase
 
         $accountSecret = $this->accountSecret;
         $accountPublic = $this->accountPublic;
-        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($accountSecret, $accountPublic);
+        // crypto_box_open needs the sender's ephemeral public key paired
+        // with the recipient's account secret key.
+        $serverPublicKey = base64_decode($seedChallenge->json('server_public_key'), true);
+        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($accountSecret, $serverPublicKey);
         $proof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_challenge'), true),
             base64_decode($seedChallenge->json('nonce'), true),
@@ -100,10 +103,15 @@ class MessengerDevicePairingTest extends TestCase
         );
         $this->assertNotFalse($proof);
         $this->assertSame(32, strlen($proof));
+        $deviceServerPublicKey = base64_decode($seedChallenge->json('device_server_public_key'), true);
+        $deviceRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
+            sodium_crypto_box_secretkey($newDevice),
+            $deviceServerPublicKey
+        );
         $deviceProof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_device_challenge'), true),
             base64_decode($seedChallenge->json('device_nonce'), true),
-            $newDevice
+            $deviceRecipientKeypair
         );
         $this->assertNotFalse($deviceProof);
         $this->assertSame(32, strlen($deviceProof));
@@ -198,10 +206,11 @@ class MessengerDevicePairingTest extends TestCase
             ->postJson("/api/messenger/v1/device-pairings/{$challenge}/seed-challenge")
             ->assertOk();
 
+        $serverPublicKey = base64_decode($seedChallenge->json('server_public_key'), true);
         $validSeedProof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_challenge'), true),
             base64_decode($seedChallenge->json('nonce'), true),
-            sodium_crypto_box_keypair_from_secretkey_and_publickey($this->accountSecret, $this->accountPublic)
+            sodium_crypto_box_keypair_from_secretkey_and_publickey($this->accountSecret, $serverPublicKey)
         );
         $this->assertNotFalse($validSeedProof);
         $wrongDeviceProof = base64_encode(random_bytes(32));
@@ -221,7 +230,10 @@ class MessengerDevicePairingTest extends TestCase
             'device_challenge_response' => base64_encode(sodium_crypto_box_open(
                 base64_decode($seedChallenge->json('encrypted_device_challenge'), true),
                 base64_decode($seedChallenge->json('device_nonce'), true),
-                $newDevice
+                sodium_crypto_box_keypair_from_secretkey_and_publickey(
+                    sodium_crypto_box_secretkey($newDevice),
+                    base64_decode($seedChallenge->json('device_server_public_key'), true)
+                )
             )),
             'account_public_key' => $user->profile->public_key,
             'device_public_key' => base64_encode(sodium_crypto_box_publickey($newDevice)),
