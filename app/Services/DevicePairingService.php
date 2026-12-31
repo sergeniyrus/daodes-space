@@ -250,8 +250,8 @@ class DevicePairingService
         $serverKeypair = sodium_crypto_box_keypair();
         $serverPublicKey = sodium_crypto_box_publickey($serverKeypair);
         $serverSecretKey = sodium_crypto_box_secretkey($serverKeypair);
-        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($serverSecretKey, $publicKey);
-        $encrypted = sodium_crypto_box($proof, $nonce, $recipientKeypair);
+        $senderKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($serverSecretKey, $serverPublicKey);
+        $encrypted = sodium_crypto_box($proof, $nonce, $senderKeypair);
 
         // Independently prove possession of the newly generated device key.
         $devicePublicKey = base64_decode((string) $record->new_device_public_key, true);
@@ -261,8 +261,8 @@ class DevicePairingService
         $deviceServerKeypair = sodium_crypto_box_keypair();
         $deviceServerPublicKey = sodium_crypto_box_publickey($deviceServerKeypair);
         $deviceServerSecretKey = sodium_crypto_box_secretkey($deviceServerKeypair);
-        $deviceRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($deviceServerSecretKey, $devicePublicKey);
-        $encryptedDeviceProof = sodium_crypto_box($deviceProof, $deviceNonce, $deviceRecipientKeypair);
+        $deviceSenderKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($deviceServerSecretKey, $deviceServerPublicKey);
+        $encryptedDeviceProof = sodium_crypto_box($deviceProof, $deviceNonce, $deviceSenderKeypair);
         $expiresAt = now()->addSeconds(self::PROOF_LIFETIME_SECONDS);
 
         DB::table('messenger_device_pairings')->where('id', $challenge)->update([
