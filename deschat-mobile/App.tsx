@@ -3856,8 +3856,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       setPendingBrowserPublicKey(null);
       setPendingBrowserDeviceId(null);
       setPendingQrApproved(false);
-      setQrSeedMnemonic('');
-      setQrSeedPassphrase('');
+      
+      
       scanLock.current = false;
       setScreen('chats');
     } catch (exception) {
@@ -3962,7 +3962,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false); setQrSeedMnemonic(''); setQrSeedPassphrase(''); scanLock.current = false; setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
+        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false);   scanLock.current = false; setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
         <View style={styles.card}>
           <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
           <Text style={styles.heading}>Подтвердить вход?</Text>
