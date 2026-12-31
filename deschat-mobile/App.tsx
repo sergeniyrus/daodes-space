@@ -194,7 +194,9 @@ import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
+  clearAccountSecret,
   loadAccessToken,
+  loadAccountSecret,
   loadDeviceIdentity,
   loadConversationSyncCursor,
   loadThemePreferences,
@@ -579,6 +581,20 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   ) => {
     setToken(activeToken);
     setUser(activeUser);
+    setAccountSecret(null);
+    if (activeUser.public_key && activeUser.seed_version === 2) {
+      const cachedSecret = await loadAccountSecret(activeUser.id);
+      if (cachedSecret) {
+        const restoredSecret = decodeBase64(cachedSecret);
+        const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
+        if (restoredSecret.length === nacl.secretbox.keyLength && restoredPublicKey === activeUser.public_key) {
+          setAccountSecret(restoredSecret);
+        } else {
+          restoredSecret.fill(0);
+          await clearAccountSecret(activeUser.id);
+        }
+      }
+    }
     const registeredDevices = await getDevices(activeToken);
     setDevices(registeredDevices);
     const activeDevices = registeredDevices.filter(item => !item.revoked_at);
@@ -757,6 +773,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       await saveAccessToken(result.access_token);
       const deviceReady = await activateSession(result.access_token, result.user, 'seed');
       if (deviceReady) {
+        await saveAccountSecret(result.user.id, encodeBase64(secret));
         setAccountSecret(secret.slice());
         setMnemonic('');
         setPassphrase('');
@@ -784,6 +801,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       // Local logout still completes when the network is unavailable.
     } finally {
       accountSecret?.fill(0);
+      if (user?.id) await clearAccountSecret(user.id);
       devicePrivateKey?.fill(0);
       chatKeys.forEach(key => key.fill(0));
       activeCall?.chatKey.fill(0);
@@ -834,6 +852,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       if (publicKey !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
       }
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       setUnlockMnemonic('');
       setUnlockPassphrase('');
@@ -932,6 +951,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
         restored_existing_device: Boolean(selectedDeviceId),
       });
       setDevicePrivateKey(privateKey.slice());
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       await loadChatList(token);
       setMnemonic('');
@@ -3630,7 +3650,23 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       if (!deviceId || !devicePrivateKey) {
         throw new Error('Сначала завершите настройку этого телефона как устройства DESChat.');
       }
-      secret = accountSecret ? accountSecret.slice() : deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+      if (accountSecret) {
+        secret = accountSecret.slice();
+      } else {
+        const cachedSecret = await loadAccountSecret(user.id);
+        if (cachedSecret) {
+          secret = decodeBase64(cachedSecret);
+        } else {
+          if (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()) {
+            throw new Error('Для старой установки требуется один раз разблокировать Seed v2 на этом телефоне. После сохранения ключа в защищённом хранилище следующие QR-входы будут подтверждаться без повторного ввода.');
+          }
+          secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+          await saveAccountSecret(user.id, encodeBase64(secret));
+          setAccountSecret(secret.slice());
+          setQrSeedMnemonic('');
+          setQrSeedPassphrase('');
+        }
+      }
       const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
       if (accountPublicKey !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
@@ -3888,16 +3924,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
-          <Text style={styles.bodyText}>Секрет Seed v2 будет зашифрован непосредственно для нового браузера. Он не передаётся серверу в открытом виде.</Text>
+          <Text style={styles.bodyText}>После подтверждения телефон автоматически передаст необходимые ключи браузеру в зашифрованном виде. Seed и секретная фраза не отправляются серверу.</Text>
           {!accountSecret ? (
             <>
-              <Text style={styles.fieldLabel}>24 слова Seed v2</Text>
+              <Text style={styles.muted}>Для старых установок, где ключ ещё не сохранён в защищённом хранилище, потребуется однократное локальное разблокирование. После этого QR-входы будут подтверждаться одним нажатием.</Text>
+              <Text style={styles.fieldLabel}>Однократное разблокирование Seed v2</Text>
               <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
               <Text style={styles.fieldLabel}>Секретная passphrase</Text>
               <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная фраза Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
             </>
           ) : (
-            <Text style={styles.muted}>Seed v2 разблокирован на этом телефоне. Можно безопасно продолжить без повторного ввода.</Text>
+            <Text style={styles.muted}>Ключ аккаунта доступен в защищённом хранилище этого телефона. Для входа достаточно подтвердить запрос.</Text>
           )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || (!accountSecret && (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()))}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
