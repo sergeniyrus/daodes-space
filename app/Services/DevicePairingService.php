@@ -457,6 +457,11 @@ class DevicePairingService
             409,
             'Подключение не подтверждено или срок действия QR-кода истёк.'
         );
+        abort_unless(
+            $this->authorizedDeviceIsActive($record),
+            403,
+            'Авторизованное устройство было отозвано. Создайте новый запрос с активного устройства.'
+        );
 
         return $record;
     }
