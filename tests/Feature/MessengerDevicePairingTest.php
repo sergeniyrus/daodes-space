@@ -156,6 +156,56 @@ class MessengerDevicePairingTest extends TestCase
         ])->assertStatus(409);
     }
 
+    public function test_seed_challenge_fails_if_authorized_browser_was_revoked_after_approval(): void
+    {
+        $user = $this->createSeedV2User();
+        $authorizedDevice = sodium_crypto_box_keypair();
+        $authorizedPublic = base64_encode(sodium_crypto_box_publickey($authorizedDevice));
+        $authorizedUuid = (string) Str::uuid();
+
+        DB::table('chat_devices')->insert([
+            'user_id' => $user->id,
+            'device_uuid' => $authorizedUuid,
+            'device_name' => 'Authorized Browser',
+            'public_key' => $authorizedPublic,
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $created = $this->actingAs($user)->postJson(route('messenger.device-pairings.create'), [
+            'device_id' => $authorizedUuid,
+            'device_public_key' => $authorizedPublic,
+        ])->assertOk();
+        $challenge = $created->json('challenge_id');
+        parse_str(parse_url($created->json('qr_payload'), PHP_URL_FRAGMENT), $qr);
+        $capability = $qr['cap'];
+
+        $newDevice = sodium_crypto_box_keypair();
+        $joined = $this->postJson("/api/messenger/v1/device-pairings/{$challenge}/join", [
+            'join_capability' => $capability,
+            'device_id' => (string) Str::uuid(),
+            'device_name' => 'New Phone',
+            'device_public_key' => base64_encode(sodium_crypto_box_publickey($newDevice)),
+            'client_nonce' => rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '='),
+        ])->assertOk();
+
+        $this->actingAs($user)->postJson(
+            route('messenger.device-pairings.approve', ['challenge' => $challenge]),
+            ['transcript_hash' => $joined->json('transcript_hash')]
+        )->assertOk();
+
+        DB::table('chat_devices')
+            ->where('user_id', $user->id)
+            ->where('device_uuid', $authorizedUuid)
+            ->update(['revoked_at' => now(), 'updated_at' => now()]);
+
+        $this->withHeader('X-Device-Pairing-Capability', $capability)
+            ->postJson("/api/messenger/v1/device-pairings/{$challenge}/seed-challenge")
+            ->assertStatus(403);
+    }
+
     public function test_pairing_rejects_wrong_transcript_and_both_invalid_possession_proofs(): void
     {
         $user = $this->createSeedV2User();
