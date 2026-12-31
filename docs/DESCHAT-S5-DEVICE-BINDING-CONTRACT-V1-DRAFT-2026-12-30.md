@@ -218,7 +218,7 @@ The authorized phone is already an authenticated, enrolled device. Approving a b
 - Clear the phone cache on explicit logout, account switch, device revocation or local device reset. Invalid, corrupt or mismatched cache entries fail closed and are deleted.
 - Legacy installations that predate this cache may require a clearly identified one-time local migration/unlock to populate it. This is a compatibility migration, not normal QR behavior; it MUST NOT recur after successful secure caching. Never prompt for Seed on the PC.
 
-This requirement does not authorize changing token issuance, Sanctum middleware, protected routes, or the legacy QR server relay. The separate volatile-relay requirement remains a security review/implementation gate.
+The original contract review did not authorize production changes. On 2026-12-31 the owner explicitly requested an isolated implementation candidate for the volatile relay and reverse browser-to-phone pairing. The candidate adds only a pairing-scoped token issuance after Seed/device proof; it does not alter existing token abilities, existing protected-route middleware, or global token semantics. Production rollout remains blocked on review and infrastructure verification.
 
 
 
@@ -297,14 +297,14 @@ S5-A remains independent. Client-side timings (including a successful homepage r
 
 ## Implementation checkpoint — 2026-12-31 (isolated candidate)
 
-Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231` (stacked on the DESChat Android UX branch; not merged or deployed).
+Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231` (stacked on the DESChat Android UX branch; not merged or deployed). Owner request authorizes implementation in this isolated branch only; it does not authorize production deployment or destructive legacy-data cleanup.
 
 ### Authorized phone → browser: volatile relay
 
 - `QrLoginController::approve()` no longer writes `encrypted_account_secret` or `account_secret_nonce` to MariaDB.
 - `QrVolatileRelay` uses a dedicated `qr_relay` Redis connection, refuses the connection unless `CONFIG GET save` is empty and `CONFIG GET appendonly` is `no`, and stores one JSON envelope with `SET NX EX 300`.
 - Browser retries read the same ciphertext during the short TTL. After local decrypt and successful device enrollment, the browser acknowledges the transfer and the relay key is deleted.
-- A migration removes the two durable ciphertext columns. Existing stored ciphertext is discarded; rollback restores empty columns only.
+- Legacy ciphertext/nonce columns remain for compatibility, but new controller code never writes them. No existing ciphertext rows are purged and no columns are dropped by this candidate. Any later cleanup requires separate explicit approval.
 - If the dedicated non-persistent Redis instance is unavailable or persistence is enabled, approval fails closed with HTTP 503. No fallback to MariaDB, file cache or the default Redis cache is allowed.
 - Deployment operations and required Redis settings are in `docs/deschat/QR-VOLATILE-RELAY-OPERATIONS.md`.
 
