@@ -9,7 +9,7 @@
 
 Define a versioned proof that a Messenger Sanctum access token is being used by the device whose separately enrolled signing key was bound to that token.
 
-This contract is additive. It does not redefine existing device encryption keys, Seed V2, QR login, or legacy Messenger authorization. It does not authorize a production rollout.
+This contract is additive. It preserves existing device encryption keys, Seed V2 derivation and legacy browser-login QR semantics. The separate new-mobile-device QR pairing proposal is documented in [DESCHAT-QR-NEW-DEVICE-PAIRING-V1-DRAFT-2026-12-31.md](DESCHAT-QR-NEW-DEVICE-PAIRING-V1-DRAFT-2026-12-31.md); it is not an implementation or a replacement for the legacy QR login flow. Neither document authorizes a production rollout.
 
 Out of scope:
 - S5-A HTTPS/root-cause diagnosis (independent workstream);
@@ -263,6 +263,7 @@ Please respond with approve / amend / reject and rationale for each item:
 | S5-B-D10 | Android storage | Supported Ed25519 generation/import/storage approach on actual target devices. |
 | S5-B-D11 | Audit/retention | Minimal event metadata and retention period without secrets or message content. |
 | S5-B-D12 | Rollout compatibility | Legacy-token and staged-client policy; no global enforcement. |
+| S5-B-D13 | Protected-request proof | **Proposed: Option A** — fresh Ed25519 signature on every explicitly PROTECT request, canonical request binding, timestamp and atomic one-time nonce replay prevention; mutation routes require route-level idempotency. See QR pairing draft §6. Joint approval required. |
 
 ## 12. Security and publication rules
 
@@ -272,4 +273,4 @@ S5-A remains independent. Client-side timings (including a successful homepage r
 
 ---
 
-**Current disposition:** S5-B Contract v1 is a review draft. It is not jointly agreed, does not authorize implementation or production changes, and must not be described as the final agreed binding contract.
+**Current disposition:** S5-B Contract v1 remains a review draft. D13 Option A and the separate new-device QR pairing protocol are proposals for joint decision, not approvals. No implementation or production changes are authorized by these documents.
