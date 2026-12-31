@@ -27,6 +27,16 @@ export default (env) => {
       path: path.join(projectRoot, 'build', 'rspack', platform),
       uniqueName: 'deschat-mobile',
     },
+    module: {
+      parser: {
+        javascript: {
+          // Metro tolerates optional RN/Expo exports and type-only re-exports
+          // used by these upstream packages; Rspack 2 defaults to hard errors.
+          exportsPresence: 'warn',
+          typeReexportsPresence: 'tolerant-no-check',
+        },
+      },
+    },
     plugins: [
       new ReanimatedPlugin({ unstable_disableTransform: true }),
       new ExpoPlugin({ entry, platform }),
