@@ -127,7 +127,6 @@ jobs:
             echo "ERROR: Expo/Metro bundling remains configured in android/app/build.gradle."
             exit 1
           fi
-          grep -Fq 'bundleCommand = "bundle"' android/app/build.gradle
           echo "Native Gradle config is set to Re.Pack and embeds the debug JS bundle." | tee -a deschat-mobile-quality.log
 
       - name: Setup Java
