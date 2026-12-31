@@ -29,17 +29,12 @@ concurrency:
 jobs:
   deschat-mobile:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: deschat-mobile
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
-          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -47,8 +42,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        id: install
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Upload generated npm lockfile for reproducible install
         uses: actions/upload-artifact@v4
@@ -169,19 +163,6 @@ jobs:
           BUNDLE="$(find android/app/build/generated/assets -type f -name index.android.bundle -size +0c -print -quit)"
           test -n "$BUNDLE"
           echo "Rspack bundle embedded for debug APK: $BUNDLE" | tee -a deschat-mobile-quality.log
-
-      - name: Commit npm lockfile synchronized by CI
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          set -euo pipefail
-          cd "$GITHUB_WORKSPACE"
-          if ! git diff --quiet -- deschat-mobile/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add deschat-mobile/package-lock.json
-            git commit -m "chore(deschat): sync npm lockfile for Rspack"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
 
       - name: Upload sanitized DESChat mobile test log
         if: always()
