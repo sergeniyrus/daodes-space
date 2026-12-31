@@ -66,8 +66,21 @@ The versioned API maps the existing web messenger controllers for contacts, conv
 The app must continue using the existing DESChat ciphertext, chat key epochs and key-envelope protocol. It must not create a parallel plaintext messaging system.
 
 
-Android CI uses the standalone Expo prebuild and assembles both debug and release-variant APKs. The Expo SDK 57 native target is Android API 36 / iOS 16.4; CI installs Android platform-tools, API 36 and build-tools 36.0.0. Store distribution still requires the production signing credentials.
+## Android build without Metro
 
-CI quality steps use pipefail so a failed TypeScript check, crypto test, Expo prebuild or Gradle build cannot be hidden by log piping.
+- JavaScript bundling uses Re.Pack + Rspack. Metro is not used by development scripts, CI bundle checks, or Android Gradle builds.
+- The Expo Config Plugin configures the native project; `react-native.config.js` registers Re.Pack's CLI commands.
+- `debuggableVariants = []` is enforced so the debug APK contains its JavaScript bundle. A normal React Native debug variant otherwise omits the bundle and expects a development bundler.
+- Installed APKs run from their embedded bundle and do not require a computer, Metro, or a Re.Pack development server.
+- `npm run start` starts the Re.Pack development server, not Metro. It is only needed for live development, never for testing a built APK.
 
-The mobile CI also records Expo SDK package compatibility diagnostics before running the native build.
+For an Android native project regeneration, run `npm run prebuild:android` and then `npx @callstack/repack-expo doctor`. Do not use `expo start`, `expo export`, `export:embed`, or Expo CLI release-run commands: Expo CLI 57 can invoke Metro eagerly on release paths.
+
+The Android Gradle build is run directly from `android/` so Re.Pack's registered Community CLI bundle command is used:
+
+```bash
+cd android
+./gradlew assembleDebug --no-daemon
+```
+
+CI runs type checks, crypto tests, Expo config/prebuild validation, Re.Pack native diagnostics, and an Android Rspack bundle smoke test. APK distribution remains a local A-PRO build; store distribution still requires production signing credentials.
