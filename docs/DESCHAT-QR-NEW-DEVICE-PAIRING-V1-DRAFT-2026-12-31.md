@@ -283,4 +283,21 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 **Additional owner decision (31.12.2026):** The authorized-phone-to-PC/browser flow must transfer the required chat-decryption keys automatically after explicit approval. The PC must not ask the user to re-enter Seed v2 or manually export/import files. The phone encrypts the minimum required key package to the PC's one-time ephemeral public key; the server may relay only transient ciphertext and must never see plaintext Seed, passphrase or account secret. The browser decrypts locally and holds the account secret only in memory for the active session; its device private key remains protected by the existing non-extractable WebCrypto AES-GCM wrapping key. The exact minimum key scope is a mandatory source-audit gate before implementation. This desktop-login decision is separate from new-mobile-device enrollment, where Seed v2 is entered locally on the new phone.
 
-**Current disposition:** architecture proposal only. The flow is not implemented, no production routes or tokens were changed, and the contract is not jointly approved. Do not claim QR device pairing or S5-B/D13 complete until the approval, isolated implementation, cross-client tests and physical acceptance gates pass.
+## 11. Implementation checkpoint — 31.12.2026
+
+An isolated Android client candidate now closes part of the existing authorized-phone → unauthenticated-PC/browser flow:
+
+- Branch: `fix/deschat-messenger-first-ux-20261231`
+- Candidate commit: `a0a70a8d4d92cfe19ff94decdf1c2fb5e17ac885`
+- Draft implementation PR: [#254](https://github.com/sergeniyrus/daodes-space/pull/254)
+- Changed source: `deschat-mobile/App.tsx` only.
+
+The QR approval handler now prepares the complete available key package before uploads: all available chat-key epochs, personal story keys and channel-story keys. It decrypts on the authorized phone, re-encrypts each key for the registered browser device public key, and uses the existing per-device chat/story sharing operations. Temporary plaintext key buffers are cleared. If an upload fails after earlier uploads succeeded, the UI reports the partial counts and retains the retry path; full success is reported only after every prepared item is uploaded. This removes the separate manual story/channel-story transfer step from this QR path.
+
+This is an author implementation candidate, **not yet typechecked or physically accepted after the latest commit**. The previously reported branch typecheck and crypto test PASS predate this change. No APK build, physical device test, production route, middleware, migration or token change has been performed for this checkpoint.
+
+**Legacy relay limitation remains:** the current phone-to-browser flow still uses `QrLoginController::approve()` and stores the encrypted account-secret envelope in the legacy `web_qr_login_challenges` row. The server does not receive plaintext Seed, passphrase or account secret, but this ciphertext is durably stored rather than using the proposed short-lived volatile pairing relay. This backend change remains outside PR #254 and must be reviewed separately before claiming the new pairing protocol complete.
+
+The reverse direction — authorized PC/browser displays QR and a fresh phone scans, is approved and restores Seed v2 locally — remains a separate DRAFT protocol and is not implemented by PR #254. S5-B/D13 and the complete bidirectional pairing contract remain unapproved.
+
+**Current disposition:** partial client implementation candidate only. Do not claim QR device pairing, the new-mobile enrollment flow, the transient relay, or S5-B/D13 complete until joint approval, cross-client tests and physical acceptance gates pass.
