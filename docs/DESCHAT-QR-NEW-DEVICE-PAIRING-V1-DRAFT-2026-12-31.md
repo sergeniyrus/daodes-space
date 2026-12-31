@@ -17,7 +17,7 @@ The direction is fixed by the product requirement:
 6. The server completes the approved device enrollment and issues a new session bound to the new device's signing key. The server sees public keys, non-secret pairing metadata and only the Seed-encrypted device-private-key backup ciphertext/nonce — never the Seed or derived account secret.
 7. Both sides mark the challenge consumed. Reuse, expiry, substitution and concurrent completion fail closed.
 
-The existing browser-login flow is a separate legacy flow: the browser displays a QR and an already-authorized phone scans it to approve the browser. It is not the new-mobile-device enrollment flow and must not be relabelled as such. The current mobile-generated QR scanned by a browser is also not the required new-device flow. Source audit confirms the legacy `QrLoginController::approve()` optionally accepts `encrypted_account_secret` and `account_secret_nonce`, then stores those ciphertext fields in `web_qr_login_challenges`; `complete()` returns that transfer payload to the browser. The new flow must not reuse this transfer path or write those fields.
+The authorized-phone-to-browser QR login is a separate required flow (section 4.5), while browser/desktop-to-new-phone enrollment remains sections 4.1–4.4. The current legacy browser QR flow already demonstrates the intended direction, but its implementation is not acceptable as the new security contract: `QrLoginController::approve()` optionally accepts `encrypted_account_secret` and `account_secret_nonce`, stores ciphertext in the durable `web_qr_login_challenges` row, and `complete()` returns it to the browser. Preserve compatibility only as explicitly classified legacy behavior; replace it with a short-lived, pairing-scoped ciphertext relay bound to the browser's ephemeral public key and transcript. Do not store plaintext Seed/account secret, and do not persist the new encrypted key envelope in that legacy database table.
 
 ## 2. Security boundaries and key roles
 
@@ -119,7 +119,25 @@ The existing `deschat-mobile/tests/seed-v2.test.ts` contains a test named `QR Se
 
 The web source `resources/js/crypto/seed-v2.js` documents the derived account secret as memory-only and never persisted/transmitted. The derivation returns the public key plus the 32-byte secret after BIP-39 validation and domain-separated HKDF derivation; callers must keep the secret volatile and must not serialize the returned object. JavaScript zeroization is best-effort because runtime copies and garbage collection cannot be fully controlled; minimize secret lifetime and never create unnecessary copies.
 
-### 4.5 Enroll and issue the new session
+### 4.5 Authorized phone → unauthenticated desktop/browser login with automatic key transfer
+
+This is a distinct, required direction of QR login. It is **not** the new-mobile-device enrollment flow in 4.1–4.4.
+
+1. An unauthenticated desktop/browser opens the DAODES login page and selects “Sign in with QR”.
+2. The browser creates a fresh, short-lived ephemeral encryption key pair and a separate device-signing key pair (or an explicitly approved browser device identity). It sends only public keys and non-secret challenge metadata to the pairing bootstrap and displays a QR containing the one-time pairing capability, challenge ID, origin, protocol version and browser public-key fingerprint.
+3. An already authorized phone scans the QR, validates HTTPS origin and expiry, displays the requesting browser/device details and account identity, and asks the user to approve this exact login.
+4. After explicit approval, the phone prepares the **minimum account key material required by the existing web messenger to decrypt the user's chats**. The initial compatibility target is the currently used Seed v2-derived 32-byte account X25519 secret, subject to source audit and key-scope review. The phone encrypts this key package locally to the browser's ephemeral public key using an authenticated, domain-separated envelope bound to pairing ID, origin, browser key fingerprint, account ID, protocol version, expiry and purpose. The Seed phrase and recovery passphrase are never included.
+5. The encrypted envelope is delivered to the browser through a short-lived, pairing-scoped relay. The relay sees ciphertext and routing metadata only. It must not persist the envelope in `web_qr_login_challenges`, logs, analytics or durable storage; expire it promptly and delete it on successful one-time retrieval or cancellation.
+6. The browser decrypts the envelope locally, keeps the received account key only in protected browser memory for the active session, verifies the account public-key fingerprint and completes the device-bound session proof. It must not write the raw account secret to localStorage, IndexedDB, cookies, service-worker caches, URLs or telemetry. Persistent browser-device support, if later required, needs a separate locally encrypted device-key backup and explicit recovery semantics.
+7. Only after both phone approval and successful browser key-possession/session proof does the server atomically consume the QR challenge and issue a session bound to the browser's device-signing key. A QR scan or approval alone never creates a full session.
+
+**Automatic means no manual Seed entry on the PC and no manual file export.** The authorized phone packages and encrypts the necessary keys automatically after the user approves the exact browser. The browser receives and decrypts them locally. Clear approval and cancellation remain mandatory.
+
+**Server storage invariant:** the server never receives the Seed, recovery passphrase or plaintext account secret. For browser login it may transiently relay only the encrypted key envelope, public keys and minimal pairing state. Prefer volatile TTL relay; never persist the envelope in the legacy QR database table. The envelope is bound to one browser ephemeral key and one pairing transcript.
+
+**Key-scope gate:** before implementation, audit every web messenger decryption path and determine whether the 32-byte Seed v2 account secret is truly the minimum required package or whether narrower per-chat/per-device keys can be wrapped instead. Transfer only the minimum keys needed for the approved session. If the account secret is required, the approval UI must explicitly state that the browser receives account-level cryptographic authority for its local session. Never silently broaden the transferred key scope.
+
+### 4.6 Enroll and issue the new session
 
 Only after explicit QR approval and successful local Seed v2 proof:
 
@@ -192,7 +210,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 - Pairing completion, device enrollment, token issuance and token-device binding must be one transaction or an equivalent recoverable protocol with no usable unbound token window.
 - A revoked/expired/cancelled challenge, revoked source device, revoked signing key or revoked token cannot complete pairing.
 - Store only hashes of join capabilities, Seed proof challenges and replay nonces where possible; never store the raw QR capability or plaintext Seed proof challenge after challenge creation.
-- Do not create a Seed/account-secret relay at all in this model. The server stores neither plaintext nor encrypted copies of the Seed, recovery passphrase or derived account secret. It may store the Seed-encrypted device-private-key backup ciphertext/nonce, public keys/fingerprints, hashes of join/proof challenges, and minimal sanitized device/session metadata.
+- For new-phone enrollment, do not relay Seed/account keys: Seed v2 is entered and derived locally on the new phone. For authorized-phone-to-browser login, allow only a short-lived encrypted envelope containing the minimum required web-session keys, bound to one ephemeral browser key; the relay sees ciphertext only and must not persist it durably. In both flows the server never stores plaintext Seed, recovery passphrase or account secret. It may store the separate Seed-encrypted device-private-key backup ciphertext/nonce for mobile enrollment, public keys/fingerprints, hashes of join/proof challenges, and minimal sanitized device/session metadata.
 - Enforce account/device ownership using server-side authenticated state, never client-supplied account identifiers.
 - Use constant-shape errors for unknown, expired, consumed and invalid challenge cases where revealing state would enable enumeration.
 - Rate-limit create/join/approve/seed-challenge/complete and cap outstanding challenges per device/account.
@@ -210,10 +228,13 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 7. Safety-code mismatch blocks approval and completion.
 8. User rejection/cancel/expiry destroys the pending capability; retry requires a fresh challenge and fresh device keypairs.
 9. Substitution of the approved device public keys, transcript fields or completion proof is rejected.
-10. Server inspection confirms that no Seed phrase, recovery passphrase, derived account secret or plaintext private key is present; no encrypted Seed/account-secret relay exists. Only the distinct Seed-encrypted device-private-key backup ciphertext and nonce may be stored.
+10. Server inspection confirms no Seed phrase, recovery passphrase, plaintext account secret or plaintext private key is present. For new-phone enrollment, only the distinct Seed-encrypted device-private-key backup ciphertext and nonce may be stored. For browser QR login, the only permitted key transfer is a short-lived encrypted minimum-key envelope in volatile relay storage, bound to one browser ephemeral key; it is deleted after retrieval/expiry and never written to durable QR rows.
 11. New phone derives the account public key locally from Seed v2 and the recovery passphrase; matching fingerprint succeeds and mismatch fails closed. The pairing-scoped encrypted random challenge proves possession without sending the account secret.
 12. Seed/passphrase/account secret never appear in request bodies, URL/query strings, QR payloads, local persistent storage, logs, analytics, crash reports or server-side records; only the Seed challenge ID, random proof response and public account key are sent for proof verification.
 13. Cancellation, timeout, app background/lock and derivation errors clear temporary secret buffers on a best-effort basis; no secret is retained after completion.
+14. Browser QR login automatically receives the approved minimum key package without manual Seed entry or file export; browser decryption succeeds only with the ephemeral private key for that exact pairing.
+15. Substituted browser public key, origin, purpose, account, challenge or transcript is rejected; copied ciphertext cannot be decrypted by another browser.
+16. Browser relay ciphertext is one-time, short-lived and absent from durable QR rows, logs, analytics and telemetry.
 14. Duplicate and concurrent approve/complete requests produce one stable result and no second token/device.
 15. Lost response after commit can be retried safely without creating another binding.
 16. Source-device revocation, signing-key revocation, token revocation and challenge expiry each prevent completion.
@@ -251,5 +272,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 ---
 
 **Selected owner model (31.12.2026):** In the new pairing flow, QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; that flow never stores the Seed, passphrase or derived account secret on the server in any form. It may store only the distinct Seed-encrypted device-private-key backup ciphertext and nonce. The Android source `deschat-mobile/src/seed.ts` and web source `resources/js/crypto/seed-v2.js` confirm the same Seed v2 derivation. Existing Laravel source confirms the canonical public key is `user_profiles.public_key` and device enrollment stores only the device public key plus encrypted private-key backup and nonce. The fingerprint source is confirmed; the QR-scoped session-binding and atomic-completion details still require joint review.
+
+**Additional owner decision (31.12.2026):** The authorized-phone-to-PC/browser flow must transfer the required chat-decryption keys automatically after explicit approval. The PC must not ask the user to re-enter Seed v2 or manually export/import files. The phone encrypts the minimum required key package to the PC's one-time ephemeral public key; the server may relay only transient ciphertext and must never see plaintext Seed, passphrase or account secret. The browser decrypts locally and holds the key only in protected session memory. The exact minimum key scope is a mandatory source-audit gate before implementation. This desktop-login decision is separate from new-mobile-device enrollment, where Seed v2 is entered locally on the new phone.
 
 **Current disposition:** architecture proposal only. The flow is not implemented, no production routes or tokens were changed, and the contract is not jointly approved. Do not claim QR device pairing or S5-B/D13 complete until the approval, isolated implementation, cross-client tests and physical acceptance gates pass.
