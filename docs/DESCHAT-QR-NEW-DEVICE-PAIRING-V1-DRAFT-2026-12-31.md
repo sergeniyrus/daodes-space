@@ -288,7 +288,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 An isolated Android client candidate now closes part of the existing authorized-phone → unauthenticated-PC/browser flow:
 
 - Branch: `fix/deschat-messenger-first-ux-20261231`
-- Candidate commit: `a0a70a8d4d92cfe19ff94decdf1c2fb5e17ac885`
+- Latest branch head: `c02a6db14e5ab8d6b041d4dfa4430469c0733c1e` (includes the automatic key-transfer change and a stable ref-backed native BackHandler registration)
 - Draft implementation PR: [#254](https://github.com/sergeniyrus/daodes-space/pull/254)
 - Changed source: `deschat-mobile/App.tsx` only.
 
