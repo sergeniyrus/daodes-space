@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\PostHogAnalytics;
+use App\Services\QrVolatileRelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ use Illuminate\Support\Str;
 class QrLoginController extends Controller
 {
     private const LIFETIME_SECONDS = 120;
+    private const APPROVED_LIFETIME_SECONDS = 300;
 
     public function create(Request $request): JsonResponse
     {
@@ -225,6 +227,7 @@ class QrLoginController extends Controller
             'account_secret_nonce' => ['required_with:encrypted_account_secret', 'nullable', 'string', 'regex:/^[A-Za-z0-9+\\/=]+$/', 'max:64'],
         ]);
 
+        $relayPayload = null;
         if (!empty($validated['encrypted_account_secret']) || !empty($validated['account_secret_nonce'])) {
             $ciphertext = base64_decode($validated['encrypted_account_secret'] ?? '', true);
             $nonce = base64_decode($validated['account_secret_nonce'] ?? '', true);
@@ -234,68 +237,97 @@ class QrLoginController extends Controller
                 422,
                 'Некорректный зашифрованный пакет Seed v2.'
             );
+            $relayPayload = [
+                'encrypted_account_secret' => $validated['encrypted_account_secret'],
+                'account_secret_nonce' => $validated['account_secret_nonce'],
+            ];
         }
 
         $user = $request->user();
-
         abort_unless($user instanceof User, 401);
 
-        $approved = DB::transaction(function () use ($challenge, $user, $validated) {
-            $record = DB::table('web_qr_login_challenges')
-                ->where('id', $challenge)
-                ->lockForUpdate()
-                ->first();
+        try {
+            $approved = DB::transaction(function () use ($challenge, $user, $relayPayload) {
+                $record = DB::table('web_qr_login_challenges')
+                    ->where('id', $challenge)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$record) {
-                return false;
-            }
+                if (!$record) {
+                    return false;
+                }
 
-            $sameApproval = in_array($record->status, ['approved', 'consumed'], true)
-                && (int) $record->approved_user_id === (int) $user->id
-                && !empty($record->encrypted_account_secret)
-                && !empty($record->account_secret_nonce)
-                && hash_equals((string) $record->encrypted_account_secret, (string) ($validated['encrypted_account_secret'] ?? ''))
-                && hash_equals((string) $record->account_secret_nonce, (string) ($validated['account_secret_nonce'] ?? ''));
+                if (in_array($record->status, ['approved', 'consumed'], true)
+                    && (int) $record->approved_user_id === (int) $user->id) {
+                    // A consumed challenge is never repopulated after the browser
+                    // acknowledged the relay. Approved retries are idempotent.
+                    if ($record->status === 'consumed') {
+                        return true;
+                    }
 
-            if ($sameApproval && (
-                ($record->status === 'approved' && now()->lessThan($record->expires_at))
-                || ($record->status === 'consumed' && $record->consumed_at && now()->diffInSeconds($record->consumed_at) <= 600)
-            )) {
+                    if ($record->browser_public_key) {
+                        if (!$relayPayload) {
+                            return false;
+                        }
+
+                        return app(QrVolatileRelay::class)->put($challenge, array_merge(
+                            $relayPayload,
+                            [
+                                'browser_public_key' => $record->browser_public_key,
+                                'browser_device_id' => $record->browser_device_id,
+                            ]
+                        ));
+                    }
+
+                    return !$relayPayload;
+                }
+
+                if ($record->status !== 'pending' || now()->greaterThanOrEqualTo($record->expires_at)) {
+                    return false;
+                }
+
+                if (!empty($record->browser_public_key)) {
+                    abort_unless(
+                        $relayPayload !== null && !empty($record->browser_device_id),
+                        422,
+                        'Для этого QR-запроса требуется зашифрованный пакет для конкретного браузера.'
+                    );
+                    abort_unless(
+                        $user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2,
+                        409,
+                        'Для безопасного подключения браузера сначала настройте Seed v2 на телефоне.'
+                    );
+
+                    $stored = app(QrVolatileRelay::class)->put($challenge, array_merge(
+                        $relayPayload,
+                        [
+                            'browser_public_key' => $record->browser_public_key,
+                            'browser_device_id' => $record->browser_device_id,
+                        ]
+                    ));
+                    if (!$stored) {
+                        return false;
+                    }
+                } elseif ($relayPayload !== null) {
+                    abort(409, 'QR-запрос не содержит ключ конкретного браузера.');
+                }
+
+                DB::table('web_qr_login_challenges')
+                    ->where('id', $challenge)
+                    ->update([
+                        'approved_user_id' => $user->id,
+                        'status' => 'approved',
+                        'expires_at' => now()->addSeconds(self::APPROVED_LIFETIME_SECONDS),
+                        'approved_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
                 return true;
-            }
-
-            if ($record->status !== 'pending' || now()->greaterThanOrEqualTo($record->expires_at)) {
-                return false;
-            }
-
-            if (!empty($record->browser_public_key)) {
-                abort_unless(
-                    !empty($validated['encrypted_account_secret']) && !empty($validated['account_secret_nonce']),
-                    422,
-                    'Для этого QR-запроса требуется зашифрованная передача Seed v2.'
-                );
-                abort_unless(
-                    $user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2,
-                    409,
-                    'Для безопасного подключения браузера сначала настройте Seed v2 на телефоне.'
-                );
-            } elseif (!empty($validated['encrypted_account_secret']) || !empty($validated['account_secret_nonce'])) {
-                abort(409, 'QR-запрос браузера не поддерживает передачу Seed v2.');
-            }
-
-            DB::table('web_qr_login_challenges')
-                ->where('id', $challenge)
-                ->update([
-                    'encrypted_account_secret' => $validated['encrypted_account_secret'] ?? null,
-                    'account_secret_nonce' => $validated['account_secret_nonce'] ?? null,
-                    'approved_user_id' => $user->id,
-                    'status' => 'approved',
-                    'approved_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-            return true;
-        });
+            });
+        } catch (\RuntimeException $exception) {
+            report($exception);
+            abort(503, 'Временный защищённый QR-канал недоступен. Попробуйте создать новый QR-код позже.');
+        }
 
         if (!$approved) {
             if ($request->expectsJson()) {
@@ -357,51 +389,70 @@ class QrLoginController extends Controller
 
     public function complete(Request $request, string $challenge): JsonResponse
     {
-        $user = DB::transaction(function () use ($request, $challenge) {
-            $record = DB::table('web_qr_login_challenges')
-                ->where('id', $challenge)
-                ->lockForUpdate()
-                ->first();
-
-            $isRetry = $record
-                && $record->status === 'consumed'
-                && $record->consumed_at !== null
-                && now()->diffInSeconds($record->consumed_at) <= 600;
-
-            if (
-                !$record
-                || !$this->hasValidBrowserKey($request, $record->browser_secret_hash)
-                || (!$isRetry && $record->status !== 'approved')
-                || (!$isRetry && now()->greaterThanOrEqualTo($record->expires_at))
-                || !$record->approved_user_id
-            ) {
-                return null;
-            }
-
-            $user = User::query()->find($record->approved_user_id);
-
-            if (!$user) {
-                return null;
-            }
-
-            // Allow the same browser secret to safely retry if the first
-            // response was lost after the challenge had already been consumed.
-            if (!$isRetry) {
-                DB::table('web_qr_login_challenges')
+        try {
+            $result = DB::transaction(function () use ($request, $challenge) {
+                $record = DB::table('web_qr_login_challenges')
                     ->where('id', $challenge)
-                    ->update([
-                        'status' => 'consumed',
-                        'consumed_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-            }
+                    ->lockForUpdate()
+                    ->first();
 
-            return $user;
-        });
+                $isRetry = $record
+                    && $record->status === 'consumed'
+                    && $record->consumed_at !== null
+                    && now()->diffInSeconds($record->consumed_at) <= 600;
 
-        if (!$user) {
+                if (
+                    !$record
+                    || !$this->hasValidBrowserKey($request, $record->browser_secret_hash)
+                    || (!$isRetry && $record->status !== 'approved')
+                    || (!$isRetry && now()->greaterThanOrEqualTo($record->expires_at))
+                    || !$record->approved_user_id
+                ) {
+                    return null;
+                }
+
+                $user = User::query()->find($record->approved_user_id);
+                if (!$user) {
+                    return null;
+                }
+
+                $transferPayload = [];
+                if ($record->browser_public_key) {
+                    // Read from volatile Redis while the challenge row is locked.
+                    // Keep it until the browser explicitly acknowledges successful
+                    // local decrypt + device enrollment, allowing safe HTTP retries.
+                    $transferPayload = app(QrVolatileRelay::class)->get($challenge);
+                    if (!$transferPayload) {
+                        return null;
+                    }
+                }
+
+                if (!$isRetry) {
+                    DB::table('web_qr_login_challenges')
+                        ->where('id', $challenge)
+                        ->update([
+                            'status' => 'consumed',
+                            'consumed_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                }
+
+                return ['user' => $user, 'transfer' => $transferPayload];
+            });
+        } catch (\RuntimeException $exception) {
+            report($exception);
+            return response()->json([
+                'message' => 'Временный защищённый QR-канал недоступен. Создайте новый QR-код.',
+            ], 503);
+        }
+
+        if (!$result) {
             return response()->json(['message' => 'Подтверждение не найдено, истекло или уже использовано.'], 410);
         }
+
+        /** @var User $user */
+        $user = $result['user'];
+        $transferPayload = $result['transfer'];
 
         $remember = (bool) DB::table('web_qr_login_challenges')
             ->where('id', $challenge)
@@ -415,19 +466,6 @@ class QrLoginController extends Controller
             'method' => 'qr',
             'source' => 'web',
         ]);
-
-        $transfer = DB::table('web_qr_login_challenges')
-            ->where('id', $challenge)
-            ->first(['encrypted_account_secret', 'account_secret_nonce', 'browser_public_key', 'browser_device_id']);
-
-        $transferPayload = $transfer?->encrypted_account_secret && $transfer?->account_secret_nonce
-            ? [
-                'encrypted_account_secret' => $transfer->encrypted_account_secret,
-                'account_secret_nonce' => $transfer->account_secret_nonce,
-                'browser_public_key' => $transfer->browser_public_key,
-                'browser_device_id' => $transfer->browser_device_id,
-            ]
-            : [];
 
         if ($user->profile?->public_key && (int) ($user->profile?->seed_version ?? 1) === 2) {
             return response()->json(array_merge([
@@ -446,4 +484,43 @@ class QrLoginController extends Controller
             'redirect' => route('auth.seed.setup'),
         ], $transferPayload));
     }
+
+    /**
+     * Remove the one-time relay only after the browser has decrypted the
+     * envelope locally and successfully registered its own device keys.
+     */
+    public function acknowledgeTransfer(Request $request, string $challenge): JsonResponse
+    {
+        $record = DB::table('web_qr_login_challenges')
+            ->where('id', $challenge)
+            ->first();
+
+        abort_unless(
+            $record
+            && $record->browser_public_key
+            && $record->browser_device_id
+            && $record->status === 'consumed'
+            && $this->hasValidBrowserKey($request, $record->browser_secret_hash),
+            404
+        );
+
+        $deviceEnrolled = DB::table('chat_devices')
+            ->where('user_id', $record->approved_user_id)
+            ->where('device_uuid', $record->browser_device_id)
+            ->where('public_key', $record->browser_public_key)
+            ->whereNull('revoked_at')
+            ->exists();
+
+        abort_unless($deviceEnrolled, 409, 'Сначала завершите регистрацию ключей этого браузера.');
+
+        try {
+            app(QrVolatileRelay::class)->acknowledge($challenge);
+        } catch (\RuntimeException $exception) {
+            report($exception);
+            return response()->json(['message' => 'Не удалось подтвердить очистку временного QR-пакета.'], 503);
+        }
+
+        return response()->json(['status' => 'acknowledged']);
+    }
+
 }

@@ -62,7 +62,26 @@ Route::post('login/qr/{challenge}/complete', [QrLoginController::class, 'complet
     ->middleware('throttle.route:10,1')
     ->name('login.qr.complete');
 
+Route::post('login/qr/{challenge}/transfer/ack', [QrLoginController::class, 'acknowledgeTransfer'])
+    ->whereUuid('challenge')
+    ->middleware('throttle.route:10,1')
+    ->name('login.qr.transfer.ack');
+
 Route::middleware('auth')->group(function () {
+    Route::post('messenger/device-pairings', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'create'])
+        ->middleware('throttle.route:5,1')
+        ->name('messenger.device-pairings.create');
+
+    Route::get('messenger/device-pairings/{challenge}', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'details'])
+        ->whereUuid('challenge')
+        ->middleware('throttle.route:30,1')
+        ->name('messenger.device-pairings.details');
+
+    Route::post('messenger/device-pairings/{challenge}/approve', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'approve'])
+        ->whereUuid('challenge')
+        ->middleware('throttle.route:10,1')
+        ->name('messenger.device-pairings.approve');
+
     Route::get('login/qr/{challenge}', [QrLoginController::class, 'confirm'])
         ->whereUuid('challenge')
         ->name('login.qr.confirm');

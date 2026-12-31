@@ -204,6 +204,17 @@ Route::prefix('messenger/v1')->name('api.messenger.v1.')->group(function () {
         ->middleware('throttle.route:10,1')->name('auth.seed.challenge');
     Route::post('/auth/seed/login', [\App\Http\Controllers\Api\Messenger\V1\AuthController::class, 'seedLogin'])
         ->middleware('throttle.route:10,1')->name('auth.seed.login');
+    // Public, single-purpose QR device-pairing bootstrap. The join capability
+    // cannot authenticate Messenger API requests or enumerate account data.
+    Route::post('/device-pairings/{challenge}/join', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'join'])
+        ->whereUuid('challenge')->middleware('throttle.route:10,1')->name('device-pairings.join');
+    Route::get('/device-pairings/{challenge}/status', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'status'])
+        ->whereUuid('challenge')->middleware('throttle.route:30,1')->name('device-pairings.status');
+    Route::post('/device-pairings/{challenge}/seed-challenge', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'seedChallenge'])
+        ->whereUuid('challenge')->middleware('throttle.route:5,1')->name('device-pairings.seed-challenge');
+    Route::post('/device-pairings/{challenge}/complete', [\App\Http\Controllers\Api\Messenger\V1\DevicePairingController::class, 'complete'])
+        ->whereUuid('challenge')->middleware('throttle.route:5,1')->name('device-pairings.complete');
+
 
     Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMessengerApiAbility::class])->group(function () {
         Route::get('/auth/qr/{challenge}', [\App\Http\Controllers\Auth\QrLoginController::class, 'details'])
