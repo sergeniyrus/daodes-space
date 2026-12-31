@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
+  Dimensions,
+  PanResponder,
   AppState,
   KeyboardAvoidingView,
   Linking,
@@ -215,6 +218,7 @@ type AppContentProps = {
   themePreferences: ThemePreferences;
   setThemePreferences: React.Dispatch<React.SetStateAction<ThemePreferences>>;
   systemColorScheme: 'light' | 'dark' | null;
+  backHandlerRef: React.MutableRefObject<() => boolean>;
 };
 
 type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
@@ -263,7 +267,7 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
-function AppContent({ themePreferences, setThemePreferences, systemColorScheme }: AppContentProps) {
+function AppContent({ themePreferences, setThemePreferences, systemColorScheme, backHandlerRef }: AppContentProps) {
   const insets = useSafeAreaInsets();
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
@@ -3702,6 +3706,50 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
+  const handleNativeBack = () => {
+    if (activeCall) return false;
+    if (storyViewer) { setStoryViewer(null); return true; }
+    if (videoNoteCameraOpen) { setVideoNoteCameraOpen(false); return true; }
+    if (storyCameraOpen) { setStoryCameraOpen(false); return true; }
+    if (directCallOpen) { setDirectCallOpen(false); return true; }
+    if (messageMenuFor) { setMessageMenuFor(null); return true; }
+    if (forwardingMessage) { setForwardingMessage(null); return true; }
+    if (reportingMessage) { setReportingMessage(null); return true; }
+    if (chatInfoOpen) { setChatInfoOpen(false); return true; }
+    if (emojiPickerOpen) { setEmojiPickerOpen(false); return true; }
+    if (attachmentMenuOpen) { setAttachmentMenuOpen(false); return true; }
+    if (meetingPanelOpen) { setMeetingPanelOpen(false); return true; }
+    if (pollComposer) { setPollComposer(false); return true; }
+    if (schedulePanelOpen) { setSchedulePanelOpen(false); return true; }
+    if (topicPanelOpen) { setTopicPanelOpen(false); return true; }
+    if (screen === 'conversation') {
+      setScreen('chats');
+      setSelectedConversation(null);
+      return true;
+    }
+    if (screen === 'register' || screen === 'seedLogin' || screen === 'qrLogin') {
+      setMobileQr(null);
+      setError('');
+      setScreen('login');
+      return true;
+    }
+    if (screen === 'confirmQr' || screen === 'scan' || screen === 'devices' || screen === 'notifications' || screen === 'moderation' || screen === 'keyRecovery') {
+      setScreen(screen === 'moderation' ? 'conversation' : 'chats');
+      return true;
+    }
+    if (screen === 'calls' || screen === 'contacts' || screen === 'stories' || screen === 'channelStories' || screen === 'settings') {
+      setScreen('chats');
+      return true;
+    }
+    return false;
+  };
+
+  backHandlerRef.current = handleNativeBack;
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleNativeBack);
+    return () => subscription.remove();
+  });
+
   if (activeCall) {
     return (
       <NativeGroupCallScreen
@@ -5376,7 +5424,22 @@ export default function App() {
     [colors, isDark],
   );
 
+  const backHandlerRef = useRef<() => boolean>(() => false);
+  const edgeBackResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponderCapture: (event, gesture) =>
+      event.nativeEvent.pageX >= Dimensions.get('window').width - 28 &&
+      gesture.dx < -24 &&
+      Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dx <= -64 && Math.abs(gesture.dy) < 72) {
+        backHandlerRef.current();
+      }
+    },
+  }), []);
+
   const appTree = (
+    <View style={{ flex: 1 }} {...edgeBackResponder.panHandlers}>
     <SafeAreaProvider>
       <KeyboardProvider>
       <PaperProvider theme={paperTheme}>
@@ -5388,11 +5451,13 @@ export default function App() {
             themePreferences={themePreferences}
             setThemePreferences={setThemePreferences}
             systemColorScheme={systemColorScheme === 'light' ? 'light' : systemColorScheme === 'dark' ? 'dark' : null}
+            backHandlerRef={backHandlerRef}
           />
         </SafeAreaView>
       </PaperProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
+    </View>
   );
 
   // Screen autocapture needs a navigation library; this app switches screens with state.
