@@ -392,7 +392,8 @@ class PrimaryAccountQrLoginTest extends TestCase
 
         $this->getJson('/profile/public-key')
             ->assertOk()
-            ->assertContent(json_encode($accountPublic));
+            ->assertJsonPath('public_key', $accountPublic)
+            ->assertJsonPath('seed_version', 2);
 
         $seedChallenge = $this->postJson('/setup-keys/challenge', [
             'public_key' => $accountPublic,
