@@ -1,4 +1,4 @@
-# DESChat — QR pairing of a new mobile device v1 (DRAFT)
+# DESChat — QR device pairing and desktop login v1 (DRAFT)
 
 **Date:** 2026-12-31  
 **Status:** DRAFT FOR JOINT REVIEW — not approved for implementation  
