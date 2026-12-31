@@ -42,6 +42,25 @@
             </div>
         </div>
     </section>
+    <section data-device-pairing style="padding:20px;border:1px solid #2563eb;border-radius:14px;margin:0 0 20px;background:rgba(37,99,235,.05);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+                <h2 style="font-size:19px;font-weight:700;margin:0 0 6px;">Добавить новое устройство по QR</h2>
+                <p style="margin:0;color:#6b7280;">Покажите QR на этом авторизованном устройстве. Новый DESChat отсканирует его, а вы сравните код безопасности и подтвердите подключение.</p>
+            </div>
+            <button type="button" data-pairing-create style="border:0;color:#fff;background:#2563eb;border-radius:9px;padding:11px 16px;cursor:pointer;">Добавить устройство</button>
+        </div>
+        <div data-pairing-panel hidden style="display:none;align-items:center;gap:20px;flex-wrap:wrap;margin-top:18px;">
+            <canvas data-pairing-canvas width="240" height="240" style="background:#fff;border-radius:10px;padding:8px;max-width:100%;"></canvas>
+            <div style="flex:1;min-width:240px;">
+                <p data-pairing-status role="status" aria-live="polite" style="color:#6b7280;">Ожидаем сканирования новым устройством…</p>
+                <p data-pairing-device style="font-weight:700;"></p>
+                <p data-pairing-code style="font-size:20px;font-weight:800;letter-spacing:.5px;line-height:1.6;"></p>
+                <p style="font-size:12px;color:#6b7280;">Сверьте все шесть слов с экраном нового телефона. Подтверждайте только если слова и имя устройства совпадают.</p>
+                <button type="button" data-pairing-approve disabled style="border:0;color:#fff;background:#0d9488;border-radius:8px;padding:10px 14px;cursor:pointer;">Коды совпадают — подтвердить</button>
+            </div>
+        </div>
+    </section>
         <p data-device-status role="status" aria-live="polite" style="min-height:24px;color:#6b7280;"></p>
         <button type="button" data-rotate-pending hidden style="margin:0 0 16px;border:1px solid #0d9488;color:#0d9488;background:transparent;border-radius:8px;padding:10px 14px;cursor:pointer;">Завершить ротацию ключей чатов</button>
 
