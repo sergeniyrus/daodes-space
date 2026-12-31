@@ -698,6 +698,41 @@ export async function closePoll(token: string, messageId: number): Promise<PollR
   });
 }
 
+export async function downloadEncryptedAttachmentToFile(
+  token: string,
+  chatId: number,
+  messageId: number,
+  attachmentId: number,
+): Promise<ExpoFile> {
+  const suffix = Math.random().toString(36).slice(2, 10);
+  const destination = new ExpoFile(Paths.cache, `deschat-encrypted-download-${Date.now()}-${suffix}.enc`);
+  const task = ExpoFile.createDownloadTask(
+    `${API_BASE}/conversations/${chatId}/messages/${messageId}/attachments/${attachmentId}`,
+    destination,
+    {
+      headers: {
+        Accept: 'application/octet-stream',
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  try {
+    const downloaded = await task.downloadAsync();
+    if (!downloaded || !downloaded.exists || downloaded.size <= 0) {
+      throw new Error('Сервер не передал файл полностью.');
+    }
+    return downloaded;
+  } catch (error) {
+    if (destination.exists) {
+      try { destination.delete(); } catch { /* Best-effort cleanup of partial encrypted download. */ }
+    }
+    throw error;
+  } finally {
+    task.release();
+  }
+}
+
 export async function downloadEncryptedAttachment(
   token: string,
   chatId: number,
