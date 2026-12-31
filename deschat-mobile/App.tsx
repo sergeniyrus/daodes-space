@@ -3831,9 +3831,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
 
   backHandlerRef.current = handleNativeBack;
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', handleNativeBack);
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => backHandlerRef.current());
     return () => subscription.remove();
-  });
+  }, [backHandlerRef]);
 
   if (activeCall) {
     return (
