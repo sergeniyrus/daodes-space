@@ -304,7 +304,7 @@ Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231`; 
 - `QrLoginController::approve()` writes the browser-targeted encrypted account-secret envelope only to the dedicated `qr_relay` Redis connection. It does not write ciphertext or nonce to MariaDB.
 - `QrVolatileRelay` requires empty RDB `save`, `appendonly=no`, Redis `role:master`, and zero replicas; it uses `SET NX EX 300`. Conflicting payloads are rejected. There is no fallback to SQL, file cache, queues or the normal Redis connection.
 - Browser completion can retry while the relay entry exists. The browser acknowledges only after local decrypt and registered-device enrollment; acknowledgement deletes the relay entry.
-- Migration `2026_12_31_000001_remove_durable_qr_secret_envelopes` drops the old durable ciphertext and nonce columns. Existing values in those columns are intentionally discarded; rollback restores empty columns only. This migration has not been run on production.
+- The legacy ciphertext/nonce columns remain for compatibility, but the new controller never writes them. Existing legacy rows are not purged or modified. Migration `2026_12_31_000002_create_messenger_device_pairings_table` adds only the new pairing-state table; it does not drop or rewrite existing tables. Any later legacy ciphertext purge/drop requires separate explicit approval.
 - Production must provision a separate loopback-only Redis instance on port 6380 with RDB/AOF disabled, no replicas, dedicated ACL credentials, and a verified no-swap policy. The application fails closed until Redis passes runtime checks.
 - Operational instructions: `docs/deschat/QR-VOLATILE-RELAY-OPERATIONS.md`.
 
@@ -319,7 +319,7 @@ Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231`; 
 
 ### Verification and security boundaries
 
-- Added tests cover volatile Redis persistence/replica rejection, relay lifecycle/acknowledgement, legacy ciphertext-column removal, reverse pairing, safety transcript validation, and both account-key and device-key possession proofs.
+- Added tests cover volatile Redis persistence/replica rejection, relay lifecycle/acknowledgement, legacy SQL-column non-use and null-envelope checks, reverse pairing, safety transcript validation, and both account-key and device-key possession proofs.
 - Tests have not yet been executed in this environment. No Actions run was started. PHP syntax/migration tests, PHP feature/unit tests, TypeScript and crypto checks, browser/mobile vector comparison, and physical device acceptance remain required.
 - This candidate does not implement S5-B/D13 Ed25519 token-to-device request proofs. Do not describe D13 or full device-bound session enforcement as complete.
 - No production Redis instance, `.env` secret, migration, route, database, or live session was changed. Do not deploy or merge before review and all acceptance gates pass.
