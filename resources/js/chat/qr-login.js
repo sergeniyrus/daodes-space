@@ -126,6 +126,11 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
             }
             status.textContent = 'Вход подтверждён. Регистрируем защищённое устройство браузера…';
             await enroll(result);
+            await api(`/login/qr/${encodeURIComponent(challengeId)}/transfer/ack`, {
+                method: 'POST',
+                headers: { 'X-QR-Browser-Key': browserKey },
+                body: JSON.stringify({}),
+            });
             stop();
             wipe();
             status.textContent = 'Браузер зарегистрирован. Перенаправляем…';
