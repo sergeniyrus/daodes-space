@@ -11,36 +11,59 @@ use Throwable;
  *
  * This service deliberately refuses ordinary Redis instances that have RDB or
  * AOF persistence enabled or are replicated. New transfer ciphertext is never
- * written to SQL, files, queues, logs or the default cache store. Legacy SQL
- * columns remain untouched for compatibility and are not written by this path.
+ * written to SQL, files, queues, logs or the default cache store.
  */
 class QrVolatileRelay
 {
     private const TTL_SECONDS = 300;
     private const KEY_PREFIX = 'daodes:qr-relay:v1:';
 
+    private function configValue(mixed $response, string $name): string
+    {
+        if (!is_array($response)) {
+            return '';
+        }
+
+        return (string) ($response[$name] ?? $response[1] ?? '');
+    }
+
     private function connection()
     {
         try {
             $redis = Redis::connection('qr_relay');
-            $save = $redis->command('CONFIG', ['GET', 'save']);
-            $appendOnly = $redis->command('CONFIG', ['GET', 'appendonly']);
+
+            // Check persistence first. Do not query replication on an instance
+            // that has already failed the no-persistence requirement.
+            $save = $this->configValue(
+                $redis->command('CONFIG', ['GET', 'save']),
+                'save'
+            );
+            $appendOnly = $this->configValue(
+                $redis->command('CONFIG', ['GET', 'appendonly']),
+                'appendonly'
+            );
+
+            if (trim($save) !== '' || strtolower(trim($appendOnly)) !== 'no') {
+                throw new RuntimeException('QR relay Redis must have RDB and AOF persistence disabled.');
+            }
+
             $replication = $redis->command('INFO', ['replication']);
-
-            $saveValue = is_array($save) ? (string) ($save['save'] ?? $save[1] ?? '') : '';
-            $appendValue = is_array($appendOnly) ? (string) ($appendOnly['appendonly'] ?? $appendOnly[1] ?? '') : '';
-
             $replicationText = is_string($replication) ? $replication : '';
-            $isStandaloneMaster = preg_match('/^role:master$/m', $replicationText) === 1
-                && preg_match('/^connected_slaves:0$/m', $replicationText) === 1;
 
-            if (trim($saveValue) !== '' || strtolower(trim($appendValue)) !== 'no' || !$isStandaloneMaster) {
-                throw new RuntimeException('QR relay Redis must be non-persistent and standalone with no replicas.');
+            $isMaster = preg_match('/^role:master$/m', $replicationText) === 1;
+            $hasNoReplicas = preg_match('/^connected_(?:slaves|replicas):0$/m', $replicationText) === 1;
+
+            if (!$isMaster || !$hasNoReplicas) {
+                throw new RuntimeException('QR relay Redis must be a standalone master with no replicas.');
             }
 
             return $redis;
         } catch (Throwable $exception) {
-            throw new RuntimeException('Volatile QR relay is unavailable or not configured as non-persistent Redis.', 0, $exception);
+            throw new RuntimeException(
+                'Volatile QR relay is unavailable or not configured as non-persistent Redis.',
+                0,
+                $exception
+            );
         }
     }
 
