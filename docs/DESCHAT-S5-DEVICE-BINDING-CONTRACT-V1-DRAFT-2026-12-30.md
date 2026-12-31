@@ -294,3 +294,31 @@ S5-A remains independent. Client-side timings (including a successful homepage r
 ---
 
 **Current disposition:** S5-B Contract v1 remains a review draft. D13 Option A and the separate new-device QR pairing protocol are proposals for joint decision, not approvals. No implementation or production changes are authorized by these documents.
+
+## Implementation checkpoint — 2026-12-31 (isolated candidate)
+
+Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231` (stacked on the DESChat Android UX branch; not merged or deployed).
+
+### Authorized phone → browser: volatile relay
+
+- `QrLoginController::approve()` no longer writes `encrypted_account_secret` or `account_secret_nonce` to MariaDB.
+- `QrVolatileRelay` uses a dedicated `qr_relay` Redis connection, refuses the connection unless `CONFIG GET save` is empty and `CONFIG GET appendonly` is `no`, and stores one JSON envelope with `SET NX EX 300`.
+- Browser retries read the same ciphertext during the short TTL. After local decrypt and successful device enrollment, the browser acknowledges the transfer and the relay key is deleted.
+- A migration removes the two durable ciphertext columns. Existing stored ciphertext is discarded; rollback restores empty columns only.
+- If the dedicated non-persistent Redis instance is unavailable or persistence is enabled, approval fails closed with HTTP 503. No fallback to MariaDB, file cache or the default Redis cache is allowed.
+- Deployment operations and required Redis settings are in `docs/deschat/QR-VOLATILE-RELAY-OPERATIONS.md`.
+
+### Authorized browser → new phone: pairing candidate
+
+- The authenticated browser must be an active registered `chat_devices` identity; it creates a 120-second QR containing only an opaque challenge ID, one-time join capability and expiry in the URL fragment.
+- The unauthenticated phone generates its own X25519 device key pair and random device UUID, joins once, and displays a six-word safety code derived locally from the complete pairing transcript. The browser independently calculates the same code and shows the new device identity before approval.
+- The new phone enters Seed v2 locally. The server encrypts a random proof challenge to the account public key and stores only its SHA-256 hash. The phone decrypts it locally and returns the proof; no mnemonic, passphrase or account secret is sent.
+- Device enrollment and Sanctum token issuance occur in one database transaction. Only the account-secret-encrypted device-private-key backup is stored in `chat_devices`; the new phone stores its private key and derived account secret in device-only secure storage.
+- The QR capability is single-purpose and is not a Messenger bearer token. Join, approval, proof and completion are state-checked and expiry-bound.
+
+### Remaining security gates
+
+- This candidate does **not** implement S5-B/D13 Ed25519 token-to-device request proofs. The new device pairing uses the existing X25519 Seed v2 proof and the transcript safety code; it must not be described as full D13 device-bound session enforcement.
+- The dedicated Redis instance has not been installed or verified on production. The application intentionally fails closed until the operator provisions a separate RAM-only Redis instance with RDB/AOF disabled.
+- Automated tests are authored but not yet executed in this environment. TypeScript/PHP checks, cross-client safety-code vector verification, two-Android physical testing and production rollout remain separate gates.
+- No production routes, database, Redis service, environment secrets or active user sessions were changed by this branch.
