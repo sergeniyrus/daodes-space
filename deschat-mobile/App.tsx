@@ -581,18 +581,23 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   ) => {
     setToken(activeToken);
     setUser(activeUser);
+    accountSecret?.fill(0);
     setAccountSecret(null);
     if (activeUser.public_key && activeUser.seed_version === 2) {
-      const cachedSecret = await loadAccountSecret(activeUser.id);
-      if (cachedSecret) {
-        const restoredSecret = decodeBase64(cachedSecret);
-        const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
-        if (restoredSecret.length === nacl.secretbox.keyLength && restoredPublicKey === activeUser.public_key) {
-          setAccountSecret(restoredSecret);
-        } else {
-          restoredSecret.fill(0);
-          await clearAccountSecret(activeUser.id);
+      try {
+        const cachedSecret = await loadAccountSecret(activeUser.id);
+        if (cachedSecret) {
+          const restoredSecret = decodeBase64(cachedSecret);
+          const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
+          if (restoredSecret.length === nacl.secretbox.keyLength && restoredPublicKey === activeUser.public_key) {
+            setAccountSecret(restoredSecret);
+          } else {
+            restoredSecret.fill(0);
+            await clearAccountSecret(activeUser.id);
+          }
         }
+      } catch {
+        await clearAccountSecret(activeUser.id);
       }
     }
     const registeredDevices = await getDevices(activeToken);
@@ -3133,6 +3138,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       if (encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
       }
+      void saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       setDeviceSeedMnemonic('');
       setDeviceSeedPassphrase('');
