@@ -126,14 +126,27 @@ jobs:
       - name: Validate Metro-free Rspack native integration
         run: |
           set -euo pipefail
-          npx @callstack/repack-expo doctor 2>&1 | tee -a deschat-mobile-quality.log
+          npx expo config --type prebuild --json > /tmp/deschat-expo-config.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const config = JSON.parse(fs.readFileSync('/tmp/deschat-expo-config.json', 'utf8'));
+          const plugins = (config.plugins || []).map((plugin) => Array.isArray(plugin) ? plugin[0] : plugin);
+          if (!plugins.includes('@callstack/repack-expo')) throw new Error('Re.Pack Expo config plugin is missing.');
+          if (config.updates?.enabled !== false) throw new Error('Expo Updates must be disabled for this native build.');
+          if (config.android?.package !== 'space.daodes.chat') throw new Error('Unexpected Android application ID.');
+          const gradle = fs.readFileSync('android/gradle.properties', 'utf8');
+          if (!/^newArchEnabled=true$/m.test(gradle)) throw new Error('React Native New Architecture must be enabled.');
+          if (!/^hermesEnabled=true$/m.test(gradle)) throw new Error('Hermes must be enabled.');
+          console.log('Resolved Expo config: Re.Pack plugin, Updates disabled, New Architecture and Hermes verified.');
+          NODE
           test -s android/app/build.gradle
-          grep -Eq 'debuggableVariants[[:space:]]*=[[:space:]]*\\[[[:space:]]*\\]' android/app/build.gradle
-          if grep -Fq 'bundleCommand = "export:embed"' android/app/build.gradle || grep -Fq '@expo/cli' android/app/build.gradle; then
-            echo "ERROR: Expo/Metro bundling remains configured in android/app/build.gradle."
+          grep -nE 'debuggableVariants|bundleCommand|cliFile' android/app/build.gradle | tee -a deschat-mobile-quality.log
+          grep -Fq 'debuggableVariants = []' android/app/build.gradle
+          if grep -Fq 'export:embed' android/app/build.gradle || grep -Fq '@expo/cli' android/app/build.gradle; then
+            echo "ERROR: Expo CLI/Metro bundling remains configured in android/app/build.gradle."
             exit 1
           fi
-          echo "Native Gradle config is set to Re.Pack and embeds the debug JS bundle." | tee -a deschat-mobile-quality.log
+          echo "Native Gradle config is Metro-free and bundles the debug JS." | tee -a deschat-mobile-quality.log
 
       - name: Setup Java
         uses: actions/setup-java@v4
