@@ -75,6 +75,15 @@ class QrVolatileRelayTest extends TestCase
         (new QrVolatileRelay())->put('challenge-1', ['ciphertext' => 'opaque']);
     }
 
+    public function test_put_fails_closed_when_aof_persistence_is_enabled(): void
+    {
+        $redis = $this->redisMock(['save' => ''], ['appendonly' => 'yes'], 1, 0);
+        Redis::shouldReceive('connection')->once()->with('qr_relay')->andReturn($redis);
+
+        $this->expectException(RuntimeException::class);
+        (new QrVolatileRelay())->put('challenge-aof', ['ciphertext' => 'opaque']);
+    }
+
     public function test_put_fails_closed_when_redis_is_a_replica(): void
     {
         $redis = Mockery::mock();
