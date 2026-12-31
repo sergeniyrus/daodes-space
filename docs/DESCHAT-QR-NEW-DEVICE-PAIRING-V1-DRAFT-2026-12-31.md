@@ -135,9 +135,9 @@ The following names describe operations, not existing routes:
 | Operation | Caller | Purpose |
 |---|---|---|
 | POST device-pairing/challenges | authorized device | Create challenge and obtain QR payload |
-| GET device-pairing/challenges/{id} | authorized device | Poll pending receiver metadata/state |
+| GET device-pairing/challenges/{id} | authorized device | Poll pending new-device metadata/state |
 | POST device-pairing/challenges/{id}/join | new phone, unauthenticated | Claim challenge with new device public keys |
-| POST device-pairing/challenges/{id}/approve | authorized device | Approve exact receiver and safety-code transcript |
+| POST device-pairing/challenges/{id}/approve | authorized device | Approve exact new device and safety-code transcript |
 | POST device-pairing/challenges/{id}/complete | new phone | Enroll device and atomically issue bound session |
 | POST device-pairing/challenges/{id}/cancel | authorized device | Cancel and destroy pending challenge state |
 
@@ -179,7 +179,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 ## 7. Persistence, atomicity and privacy invariants
 
 - Challenge, new-device claim, approval, device enrollment, token binding and challenge consumption must have explicit monotonic states.
-- Only one receiver may join a challenge; only one approval and one completion can succeed.
+- Only one new device may join a challenge; only one approval and one completion can succeed.
 - Pairing completion, device enrollment, token issuance and token-device binding must be one transaction or an equivalent recoverable protocol with no usable unbound token window.
 - A revoked/expired/cancelled challenge, revoked source device, revoked signing key or revoked token cannot complete pairing.
 - Store only hashes of join capabilities and replay nonces where possible; never store the raw QR capability after challenge creation.
@@ -196,7 +196,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 2. Legacy mobile-generated QR/browser-scanned login is not mistaken for new-device pairing.
 3. Wrong origin, HTTP URL, unknown host, malformed version, oversized payload and expired QR are rejected locally.
 4. Copied QR without explicit approval cannot obtain a session.
-5. Two receivers race for one challenge: at most one joins; no receiver substitution after join.
+5. Two new devices race for one challenge: at most one joins; no device substitution after join.
 6. Wrong join capability, wrong challenge, wrong account, wrong source device or substituted new-device public key is rejected.
 7. Safety-code mismatch blocks approval and completion.
 8. User rejection/cancel/expiry destroys the pending capability; retry requires a fresh challenge and fresh device keypairs.
@@ -240,6 +240,6 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 ---
 
-**Selected owner model (31.12.2026):** QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; the server stores neither Seed nor passphrase nor derived secret in plaintext, and no encrypted Seed/key-envelope relay is used. The existing source implementation `resources/js/crypto/seed-v2.js` documents `deriveAccountKeyPair()` as memory-only and never persisted/transmitted. The fingerprint and session-binding details still require source-backed contract review.
+**Selected owner model (31.12.2026):** QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; the server does not store the Seed, passphrase or derived secret in any form (neither plaintext nor encrypted relay). The existing source implementation `resources/js/crypto/seed-v2.js` documents `deriveAccountKeyPair()` as memory-only and never persisted/transmitted. The fingerprint and session-binding details still require source-backed contract review.
 
 **Current disposition:** architecture proposal only. The flow is not implemented, no production routes or tokens were changed, and the contract is not jointly approved. Do not claim QR device pairing or S5-B/D13 complete until the approval, isolated implementation, cross-client tests and physical acceptance gates pass.
