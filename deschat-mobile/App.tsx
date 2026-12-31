@@ -195,6 +195,7 @@ import { createStyles } from './src/styles';
 import {
   clearAccessToken,
   clearAccountSecret,
+  clearDeviceIdentity,
   loadAccessToken,
   loadAccountSecret,
   loadDeviceIdentity,
@@ -582,6 +583,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     if (user?.id && user.id !== activeUser.id) {
       accountSecret?.fill(0);
       await clearAccountSecret(user.id);
+      await clearDeviceIdentity();
     }
     setToken(activeToken);
     setUser(activeUser);
@@ -620,9 +622,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
 
     const savedIdentity = await loadDeviceIdentity();
     if (savedIdentity) {
-      const registered = registeredDevices.find(item =>
-        item.device_uuid === savedIdentity.deviceId && !item.revoked_at,
+      const savedDeviceRecord = registeredDevices.find(item =>
+        item.device_uuid === savedIdentity.deviceId,
       );
+      const registered = savedDeviceRecord && !savedDeviceRecord.revoked_at
+        ? savedDeviceRecord
+        : undefined;
       if (registered) {
         const privateKey = decodeBase64(savedIdentity.privateKey);
         const derivedPublicKey = encodeBase64(nacl.scalarMult.base(privateKey));
@@ -638,8 +643,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           return true;
         }
         privateKey.fill(0);
-      } else {
+        await clearDeviceIdentity();
         await clearAccountSecret(activeUser.id);
+      } else {
+        await clearDeviceIdentity();
+        if (savedDeviceRecord?.revoked_at) {
+          await clearAccountSecret(activeUser.id);
+        }
       }
     }
 
