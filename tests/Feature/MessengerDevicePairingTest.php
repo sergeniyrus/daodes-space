@@ -95,7 +95,7 @@ class MessengerDevicePairingTest extends TestCase
         // crypto_box_open needs the sender's ephemeral public key paired
         // with the recipient's account secret key.
         $serverPublicKey = base64_decode($seedChallenge->json('server_public_key'), true);
-        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($accountSecret, $serverPublicKey);
+        $recipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey($accountSecret, $accountPublic);
         $proof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_challenge'), true),
             base64_decode($seedChallenge->json('nonce'), true),
@@ -106,7 +106,7 @@ class MessengerDevicePairingTest extends TestCase
         $deviceServerPublicKey = base64_decode($seedChallenge->json('device_server_public_key'), true);
         $deviceRecipientKeypair = sodium_crypto_box_keypair_from_secretkey_and_publickey(
             sodium_crypto_box_secretkey($newDevice),
-            $deviceServerPublicKey
+            sodium_crypto_box_publickey($newDevice)
         );
         $deviceProof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_device_challenge'), true),
@@ -210,7 +210,7 @@ class MessengerDevicePairingTest extends TestCase
         $validSeedProof = sodium_crypto_box_open(
             base64_decode($seedChallenge->json('encrypted_challenge'), true),
             base64_decode($seedChallenge->json('nonce'), true),
-            sodium_crypto_box_keypair_from_secretkey_and_publickey($this->accountSecret, $serverPublicKey)
+            sodium_crypto_box_keypair_from_secretkey_and_publickey($this->accountSecret, $this->accountPublic)
         );
         $this->assertNotFalse($validSeedProof);
         $wrongDeviceProof = base64_encode(random_bytes(32));
@@ -232,7 +232,7 @@ class MessengerDevicePairingTest extends TestCase
                 base64_decode($seedChallenge->json('device_nonce'), true),
                 sodium_crypto_box_keypair_from_secretkey_and_publickey(
                     sodium_crypto_box_secretkey($newDevice),
-                    base64_decode($seedChallenge->json('device_server_public_key'), true)
+                    sodium_crypto_box_publickey($newDevice)
                 )
             )),
             'account_public_key' => $user->profile->public_key,
