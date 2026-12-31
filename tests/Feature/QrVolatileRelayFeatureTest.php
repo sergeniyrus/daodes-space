@@ -99,13 +99,8 @@ class QrVolatileRelayFeatureTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'acknowledged');
 
-        $this->assertTrue(Schema::hasColumn('web_qr_login_challenges', 'encrypted_account_secret'));
-        $this->assertTrue(Schema::hasColumn('web_qr_login_challenges', 'account_secret_nonce'));
-        $this->assertDatabaseHas('web_qr_login_challenges', [
-            'id' => $challenge,
-            'encrypted_account_secret' => null,
-            'account_secret_nonce' => null,
-        ]);
+        $this->assertFalse(Schema::hasColumn('web_qr_login_challenges', 'encrypted_account_secret'));
+        $this->assertFalse(Schema::hasColumn('web_qr_login_challenges', 'account_secret_nonce'));
         $this->assertDatabaseHas('web_qr_login_challenges', [
             'id' => $challenge,
             'status' => 'consumed',
