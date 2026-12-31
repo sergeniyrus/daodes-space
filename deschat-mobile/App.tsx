@@ -4476,7 +4476,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <View style={styles.chatHeaderAvatar}><Text style={styles.chatHeaderAvatarText}>{selectedConversation.name.slice(0, 1).toUpperCase()}</Text></View>
           <Pressable style={styles.chatHeaderIdentity} onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}>
             <Text style={styles.chatTitle} numberOfLines={1}>{selectedConversation.name}</Text>
-            <Text style={styles.chatHeaderSubtitle}>{selectedConversation.type === 'personal' ? 'Личный чат' : selectedConversation.type === 'group' ? 'Групповой чат' : 'Канал'} · {selectedConversation.participants.length} участников</Text>
           </Pressable>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chatHeaderTools}>
             {selectedConversation.type === 'channel' ? (
@@ -4506,6 +4505,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             }}><Text style={styles.chatHeaderAction}>▦</Text></Pressable>
             <Pressable style={styles.chatHeaderTool} onPress={refreshMessages}><Text style={styles.chatHeaderAction}>↻</Text></Pressable>
           </ScrollView>
+        </View>
+        <View style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface }}>
+          <Text style={{ color: colors.accent, fontSize: 10, fontWeight: '900', letterSpacing: 0.6 }}>{selectedConversation.type === 'personal' ? 'ЛИЧНЫЙ ЧАТ' : selectedConversation.type === 'group' ? 'ГРУППА' : 'КАНАЛ'}</Text>
+          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>{selectedConversation.participants.length} участников</Text>
+          <Pressable onPress={() => void openChatInfo()} accessibilityRole="button" accessibilityLabel="Открыть список участников" style={{ marginLeft: 'auto', paddingVertical: 5 }}>
+            <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '700' }}>Участники · Информация</Text>
+          </Pressable>
         </View>
         {pinnedMessages.length ? (
           <View style={{ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 7 }}>
