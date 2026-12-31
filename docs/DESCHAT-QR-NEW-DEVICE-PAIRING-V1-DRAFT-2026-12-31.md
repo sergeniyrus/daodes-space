@@ -7,7 +7,7 @@
 
 ## 1. Required user journey
 
-The direction is fixed by the product requirement:
+The new-mobile enrollment direction is fixed by the product requirement:
 
 1. An **already authorized device** (desktop/browser, PC or phone) opens “Add device” and displays a QR code.
 2. A **fresh, unauthenticated DESChat mobile app** scans that QR code.
@@ -275,7 +275,7 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 ---
 
-**Selected owner model (31.12.2026):** In the new pairing flow, QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; that flow never stores the Seed, passphrase or derived account secret on the server in any form. It may store only the distinct Seed-encrypted device-private-key backup ciphertext and nonce. The Android source `deschat-mobile/src/seed.ts` and web source `resources/js/crypto/seed-v2.js` confirm the same Seed v2 derivation. Existing Laravel source confirms the canonical public key is `user_profiles.public_key` and device enrollment stores only the device public key plus encrypted private-key backup and nonce. The fingerprint source is confirmed; the QR-scoped session-binding and atomic-completion details still require joint review.
+**Selected owner model (31.12.2026):** In the new pairing flow, QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; that flow never stores the Seed, passphrase or derived account secret on the server in any form. It may store only the distinct Seed-encrypted device-private-key backup ciphertext and nonce. The Android source `deschat-mobile/src/seed.ts` and web source `resources/js/crypto/seed-v2.js` confirm the same Seed v2 derivation. The web QR client `resources/js/chat/qr-login.js` already performs automatic encrypted account-key handoff to a browser ephemeral key; the required change is to remove durable ciphertext storage and bind the relay to the new pairing transcript. Existing Laravel source confirms the canonical public key is `user_profiles.public_key` and device enrollment stores only the device public key plus encrypted private-key backup and nonce. The fingerprint source is confirmed; QR-scoped session-binding, key-scope and atomic-completion details still require joint review.
 
 **Additional owner decision (31.12.2026):** The authorized-phone-to-PC/browser flow must transfer the required chat-decryption keys automatically after explicit approval. The PC must not ask the user to re-enter Seed v2 or manually export/import files. The phone encrypts the minimum required key package to the PC's one-time ephemeral public key; the server may relay only transient ciphertext and must never see plaintext Seed, passphrase or account secret. The browser decrypts locally and holds the key only in protected session memory. The exact minimum key scope is a mandatory source-audit gate before implementation. This desktop-login decision is separate from new-mobile-device enrollment, where Seed v2 is entered locally on the new phone.
 
