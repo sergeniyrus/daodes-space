@@ -117,6 +117,27 @@ jobs:
           set -o pipefail
           CI=1 npx expo prebuild --platform android 2>&1 | tee -a deschat-mobile-quality.log
 
+      - name: Validate Metro-free Rspack native integration
+        run: |
+          set -euo pipefail
+          npx repack-expo doctor 2>&1 | tee -a deschat-mobile-quality.log
+          test -s android/app/build.gradle
+          grep -Eq 'debuggableVariants[[:space:]]*=[[:space:]]*\\[[[:space:]]*\\]' android/app/build.gradle
+          if grep -Eq 'bundleCommand[[:space:]]*=[[:space:]]*["'"'"']export:embed|resolve.*@expo/cli' android/app/build.gradle; then
+            echo "ERROR: Expo/Metro bundling remains configured in android/app/build.gradle."
+            exit 1
+          fi
+          grep -Eq 'bundleCommand[[:space:]]*=[[:space:]]*["'"'"']bundle' android/app/build.gradle
+          echo "Native Gradle config is set to Re.Pack and embeds the debug JS bundle." | tee -a deschat-mobile-quality.log
+
+      - name: Build Android JavaScript bundle with Rspack (no Metro)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/deschat-assets
+          npm run bundle:android 2>&1 | tee -a deschat-mobile-quality.log
+          test -s /tmp/deschat-index.android.bundle
+          echo "Rspack Android bundle generated successfully." | tee -a deschat-mobile-quality.log
+
       - name: Upload sanitized DESChat mobile test log
         if: always()
         uses: actions/upload-artifact@v4
