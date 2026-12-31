@@ -285,16 +285,18 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 ## 11. Implementation checkpoint — 31.12.2026
 
-An isolated Android client candidate now closes part of the existing authorized-phone → unauthenticated-PC/browser flow:
+An isolated Android client candidate now closes additional parts of the existing authorized-phone → unauthenticated-PC/browser flow:
 
 - Branch: `fix/deschat-messenger-first-ux-20261231`
-- Latest branch head: `c02a6db14e5ab8d6b041d4dfa4430469c0733c1e` (includes the automatic key-transfer change and a stable ref-backed native BackHandler registration)
+- Latest branch head: `d3ab31748662ac09ddb2a977b48ebddedafa9548`
 - Draft implementation PR: [#254](https://github.com/sergeniyrus/daodes-space/pull/254)
-- Changed source: `deschat-mobile/App.tsx` only.
+- Changed source for this candidate: `deschat-mobile/App.tsx` and `deschat-mobile/src/storage.ts`.
 
-The QR approval handler now prepares the complete available key package before uploads: all available chat-key epochs, personal story keys and channel-story keys. It decrypts on the authorized phone, re-encrypts each key for the registered browser device public key, and uses the existing per-device chat/story sharing operations. Temporary plaintext key buffers are cleared. If an upload fails after earlier uploads succeeded, the UI reports the partial counts and retains the retry path; full success is reported only after every prepared item is uploaded. This removes the separate manual story/channel-story transfer step from this QR path.
+The QR approval handler prepares the complete available key package before uploads: all available chat-key epochs, personal story keys and channel-story keys. It decrypts on the authorized phone, re-encrypts each key for the registered browser device public key, and uses the existing per-device chat/story sharing operations. Temporary plaintext key buffers are cleared. If an upload fails after earlier uploads succeeded, the UI reports the partial counts and retains the retry path; full success is reported only after every prepared item is uploaded.
 
-This is an author implementation candidate, **not yet typechecked or physically accepted after the latest commit**. The previously reported branch typecheck and crypto test PASS predate this change. No APK build, physical device test, production route, middleware, migration or token change has been performed for this checkpoint.
+**New one-tap approval behavior:** after a successful local Seed v2 verification during initial device setup, Seed login, or explicit local unlock, the Android client stores only the derived 32-byte account secret in OS-backed, device-only SecureStore. It never stores the mnemonic or recovery passphrase. On session restoration, the client validates the cached secret length and verifies its derived account public-key fingerprint against the authenticated profile before restoring it. QR approval then needs only scan + explicit confirmation, including after a cold process restart. Logout clears the cache. A legacy installation that predates this cache may need one explicit local unlock to populate it; subsequent QR approvals must not ask again. A corrupt or mismatched cache is deleted and cannot authorize the transfer.
+
+This is an author implementation candidate, **not yet typechecked or physically accepted after the latest commit**. Previous branch typecheck and crypto-test PASS predate these secure-cache changes. No APK build, physical device test, production route, middleware, migration or token change has been performed for this checkpoint.
 
 **Legacy relay limitation remains:** the current phone-to-browser flow still uses `QrLoginController::approve()` and stores the encrypted account-secret envelope in the legacy `web_qr_login_challenges` row. The server does not receive plaintext Seed, passphrase or account secret, but this ciphertext is durably stored rather than using the proposed short-lived volatile pairing relay. This backend change remains outside PR #254 and must be reviewed separately before claiming the new pairing protocol complete.
 
