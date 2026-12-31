@@ -588,16 +588,25 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
         const cachedSecret = await loadAccountSecret(activeUser.id);
         if (cachedSecret) {
           const restoredSecret = decodeBase64(cachedSecret);
-          const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
-          if (restoredSecret.length === nacl.secretbox.keyLength && restoredPublicKey === activeUser.public_key) {
-            setAccountSecret(restoredSecret);
-          } else {
+          if (restoredSecret.length !== nacl.secretbox.keyLength) {
             restoredSecret.fill(0);
             await clearAccountSecret(activeUser.id);
+          } else {
+            const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
+            if (restoredPublicKey === activeUser.public_key) {
+              setAccountSecret(restoredSecret);
+            } else {
+              restoredSecret.fill(0);
+              await clearAccountSecret(activeUser.id);
+            }
           }
         }
       } catch {
-        await clearAccountSecret(activeUser.id);
+        try {
+          await clearAccountSecret(activeUser.id);
+        } catch {
+          // A corrupt cache must not invalidate an otherwise valid login session.
+        }
       }
     }
     const registeredDevices = await getDevices(activeToken);
