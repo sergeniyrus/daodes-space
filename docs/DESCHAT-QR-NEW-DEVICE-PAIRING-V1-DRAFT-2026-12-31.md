@@ -17,7 +17,7 @@ The direction is fixed by the product requirement:
 6. The server completes the approved device enrollment and issues a new session bound to the new device's signing key. The server sees only public keys and non-secret pairing metadata.
 7. Both sides mark the challenge consumed. Reuse, expiry, substitution and concurrent completion fail closed.
 
-The existing browser-login flow is a separate legacy flow: the browser displays a QR and an already-authorized phone scans it to approve the browser. It is not the new-mobile-device enrollment flow and must not be relabelled as such. The current mobile-generated QR scanned by a browser is also not the required new-device flow.
+The existing browser-login flow is a separate legacy flow: the browser displays a QR and an already-authorized phone scans it to approve the browser. It is not the new-mobile-device enrollment flow and must not be relabelled as such. The current mobile-generated QR scanned by a browser is also not the required new-device flow. Source audit confirms the legacy `QrLoginController::approve()` optionally accepts `encrypted_account_secret` and `account_secret_nonce`, then stores those ciphertext fields in `web_qr_login_challenges`; `complete()` returns that transfer payload to the browser. The new flow must not reuse this transfer path or write those fields.
 
 ## 2. Security boundaries and key roles
 
@@ -94,7 +94,7 @@ Both devices calculate the same short authentication string from a domain-separa
 
 The safety code is an out-of-band MITM check, not a substitute for cryptographic authentication, expiry or server-side replay protection.
 
-### 4.4 Local Seed v2 recovery on the new phone — no transfer
+### 4.4 Local Seed v2 recovery and proof on the new phone — no transfer
 
 Seed v2 is **not** transferred from the authorized device and is never included in the QR payload, pairing transcript, API request, server database, logs, analytics, crash reports or telemetry.
 
@@ -104,27 +104,33 @@ After the authorized device has approved the exact new-device pairing, the new p
 2. validates the mnemonic checksum and passphrase policy locally;
 3. runs the existing Seed v2 derivation locally: BIP-39 PBKDF2-HMAC-SHA512 followed by the domain-separated HKDF-SHA256 derivation for `account-box-x25519:v1`;
 4. keeps the derived 32-byte account secret in volatile memory only; it must not be written to AsyncStorage, SQLite, files, backups, logs or crash reports;
-5. compares the locally derived account public-key fingerprint with the fingerprint bound to the approved account/pairing transcript and shown by the authorized device. A mismatch aborts recovery and pairing completion;
-6. continues device enrollment only after the user confirms the fingerprint match.
+5. compares the locally derived account public key/fingerprint with the account key bound to the approved pairing. The current source of truth is `user_profiles.public_key` with `seed_version = 2`; `AuthController::seedChallenge()` and `DeviceController::challenge()` already require an exact match. A mismatch aborts pairing;
+6. requests a one-time Seed proof challenge through a **pairing-scoped bootstrap operation** available only after the QR challenge is APPROVED. The server encrypts a fresh random challenge to the submitted account public key using the existing NaCl box proof pattern and returns ciphertext, nonce and server public key;
+7. decrypts the challenge locally using the Seed-derived account secret and returns only the random challenge response, challenge ID and public account key. The mnemonic, passphrase and 32-byte account secret are never transmitted;
+8. confirms the proof and proceeds to final device enrollment only after the server verifies the response against the account's stored public key and the still-active approved QR pairing.
 
-The authorized device does not need to possess, export or re-enter the Seed. Its role is to approve the new device and display/confirm the account fingerprint. The new phone's Seed entry is independent local recovery, not a network transfer.
+The authorized device does not need to possess, export or re-enter the Seed. Its role is to approve the exact new device and display the account public-key fingerprint. The new phone's Seed entry is independent local recovery, not a network transfer.
 
-The existing source implementation `resources/js/crypto/seed-v2.js` documents the derived account secret as memory-only and explicitly says it must never be persisted or transmitted. The code audit confirmed `deriveAccountKeyPair(phrase, passphrase)` returns the public key plus the 32-byte secret after BIP-39 validation and domain-separated HKDF derivation; the caller must keep the secret volatile and must not serialize the returned object. This proposal preserves that invariant. JavaScript zeroization is best-effort because runtime copies and garbage collection cannot be fully controlled; minimize secret lifetime and never create unnecessary copies.
+**Existing source evidence:** `DeviceController::challenge()` already checks the submitted public key against `user_profiles.public_key`, creates a random challenge, encrypts it to that public key with NaCl box and stores only the random challenge/public key in a five-minute cache. `DeviceController::enroll()` consumes the one-time proof and stores the device public key plus `encrypted_private_key` and nonce. The new pairing flow should reuse the cryptographic proof semantics, but it must not call these current authenticated routes from an unauthenticated client or issue a general token early. A narrowly scoped pairing bootstrap operation must bind the proof to the QR challenge and enforce atomic single use.
 
-**Important distinction:** QR approval authorizes the device/session; Seed v2 restores the account's cryptographic identity and E2EE capability. Neither replaces the other. The server may retain public keys/fingerprints and non-secret device/session metadata needed for authorization, but it must never retain the mnemonic, recovery passphrase, derived secret or any plaintext private key.
+The existing source implementation `resources/js/crypto/seed-v2.js` documents the derived account secret as memory-only and explicitly says it must never be persisted or transmitted. The code audit confirmed `deriveAccountKeyPair(phrase, passphrase)` returns the public key plus the 32-byte secret after BIP-39 validation and domain-separated HKDF derivation; the caller must keep the secret volatile and must not serialize the returned object. JavaScript zeroization is best-effort because runtime copies and garbage collection cannot be fully controlled; minimize secret lifetime and never create unnecessary copies.
+
+**Important distinction:** QR approval authorizes the new device/session; Seed v2 proof confirms that the new phone can restore the account's cryptographic identity and E2EE capability. Both gates are required before the new device receives a full session. The server may store public keys/fingerprints, a short-lived random proof challenge, and the new device's **Seed-encrypted private-key backup ciphertext** plus nonce. It must never store the mnemonic, recovery passphrase, derived account secret or any plaintext private key.
 
 ### 4.5 Enroll and issue the new session
 
-Only after explicit QR approval and successful local Seed v2 recovery/fingerprint verification:
+Only after explicit QR approval and successful local Seed v2 proof:
 
-1. the new phone generates its own long-lived device keys locally and prepares only the public keys plus any separately approved encrypted device-key backup required by the existing device-enrollment contract;
-2. it submits the new device public keys, device metadata and new Ed25519 public key through the approved pairing completion protocol; no Seed phrase, passphrase or derived account secret is included;
-3. the server atomically verifies the approved pairing state, proof of possession of the new Ed25519 signing key, account binding established by the source device, device uniqueness, key lengths and non-revocation;
-4. the server creates the device record and a new `messenger:access` token, and binds that token to the new device's Ed25519 signing-key version;
+1. the new phone generates its own long-lived device keys locally and encrypts the device private key under the existing Seed v2-derived account secret using the already established device-backup format;
+2. it submits the new device public key, encrypted private-key backup ciphertext, nonce, account public key, one-time Seed challenge ID/response and new Ed25519 public key through the pairing completion protocol; no Seed phrase, passphrase or derived account secret is included;
+3. the server atomically verifies the QR pairing is APPROVED and unexpired, the Seed challenge is valid and unconsumed, the submitted account public key equals `user_profiles.public_key`, the device key lengths are valid, and the new Ed25519 key proof is valid;
+4. in the same transaction, the server consumes both challenges, creates the `chat_devices` record with `public_key`, `encrypted_private_key` and `nonce`, creates a new `messenger:access` token, and binds that token to the new device's Ed25519 signing-key version;
 5. the token is returned only to the new phone over the authenticated pairing completion channel;
 6. the new phone stores only the session token and approved protected device-key material locally, completes normal session setup, and opens the chat list.
 
-A pairing bootstrap credential, if needed by implementation, must be narrowly scoped to this one challenge and these exact completion operations. It must not be a general Messenger bearer token. No full session is issued at QR scan or JOINED state.
+The encrypted device private-key backup is **not** the Seed and is not an account-secret envelope. It is ciphertext created locally under the existing Seed v2-derived key; the server stores ciphertext and nonce only. The new pairing protocol must not write `encrypted_account_secret` or `account_secret_nonce` to `web_qr_login_challenges`.
+
+A pairing bootstrap credential, if needed by implementation, must be narrowly scoped to this one challenge and these exact seed-proof/completion operations. It must not be a general Messenger bearer token. No full session is issued at QR scan, JOINED or APPROVED state.
 
 The final endpoint/DTO design is intentionally not frozen here. It must be added as a versioned route family only after joint approval and source audit; do not overload the legacy `/auth/qr/mobile` or `/auth/qr/{challenge}/approve` semantics.
 
@@ -138,7 +144,8 @@ The following names describe operations, not existing routes:
 | GET device-pairing/challenges/{id} | authorized device | Poll pending new-device metadata/state |
 | POST device-pairing/challenges/{id}/join | new phone, unauthenticated | Claim challenge with new device public keys |
 | POST device-pairing/challenges/{id}/approve | authorized device | Approve exact new device and safety-code transcript |
-| POST device-pairing/challenges/{id}/complete | new phone | Enroll device and atomically issue bound session |
+| POST device-pairing/challenges/{id}/seed-challenge | new phone, approved pairing only | Issue a one-time encrypted Seed proof challenge bound to this pairing |
+| POST device-pairing/challenges/{id}/complete | new phone | Verify Seed proof, enroll device and atomically issue bound session |
 | POST device-pairing/challenges/{id}/cancel | authorized device | Cancel and destroy pending challenge state |
 
 Exact route names, HTTP methods, request schemas, middleware classification and rate limits require the S5-B-D06 review. The route inventory in PR #246 remains read-only and is not an allow-list.
@@ -201,9 +208,9 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 7. Safety-code mismatch blocks approval and completion.
 8. User rejection/cancel/expiry destroys the pending capability; retry requires a fresh challenge and fresh device keypairs.
 9. Substitution of the approved device public keys, transcript fields or completion proof is rejected.
-10. Server inspection confirms that no Seed phrase, recovery passphrase, derived account secret or plaintext private key is present; no encrypted Seed/key-envelope relay exists.
-11. New phone derives the account public key locally from Seed v2 and the recovery passphrase; matching fingerprint succeeds and mismatch fails closed.
-12. Seed/passphrase never appear in request bodies, URL/query strings, QR payloads, local persistent storage, logs, analytics, crash reports or server-side records.
+10. Server inspection confirms that no Seed phrase, recovery passphrase, derived account secret or plaintext private key is present; no encrypted Seed/account-secret relay exists. Only the distinct Seed-encrypted device-private-key backup ciphertext and nonce may be stored.
+11. New phone derives the account public key locally from Seed v2 and the recovery passphrase; matching fingerprint succeeds and mismatch fails closed. The pairing-scoped encrypted random challenge proves possession without sending the account secret.
+12. Seed/passphrase/account secret never appear in request bodies, URL/query strings, QR payloads, local persistent storage, logs, analytics, crash reports or server-side records; the random proof response and public key are the only Seed-proof fields sent.
 13. Cancellation, timeout, app background/lock and derivation errors clear temporary secret buffers on a best-effort basis; no secret is retained after completion.
 14. Duplicate and concurrent approve/complete requests produce one stable result and no second token/device.
 15. Lost response after commit can be retried safely without creating another binding.
@@ -230,8 +237,8 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 - Confirm D13 Option A and the exact canonical request framing.
 - Confirm whether the 120-second QR lifetime and six-word safety code are acceptable.
-- Confirm the new-phone-only Seed v2 recovery UX and exact fingerprint comparison/confirmation semantics, including the authoritative source of the account public-key fingerprint.
-- Confirm the existing account authorization/session contract permits QR-approved device enrollment while Seed v2 remains strictly local-only; source-device approval must be the sole pairing authorization and Seed must not be used as a server credential.
+- Confirm the new-phone-only Seed v2 recovery UX and exact fingerprint comparison/confirmation semantics. Current source evidence points to `user_profiles.public_key` with `seed_version = 2`; confirm this remains the canonical account-key record.
+- Confirm the pairing-scoped Seed proof bootstrap and atomic QR+Seed+device+token completion contract. The source device's QR approval and the new phone's Seed proof are separate required gates; Seed itself is never a server credential.
 - Confirm the protected storage policy for the new device's own keys, separately from the memory-only Seed-derived account secret.
 - Confirm the exact bootstrap route classification and how a new token is atomically bound at completion.
 - Confirm the Android secure-storage implementation for Ed25519 on the actual Huawei target.
@@ -240,6 +247,6 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 
 ---
 
-**Selected owner model (31.12.2026):** QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; the server does not store the Seed, passphrase or derived secret in any form (neither plaintext nor encrypted relay). The existing source implementation `resources/js/crypto/seed-v2.js` documents `deriveAccountKeyPair()` as memory-only and never persisted/transmitted. The fingerprint and session-binding details still require source-backed contract review.
+**Selected owner model (31.12.2026):** QR confirms/authorizes the new device; Seed v2 (24-word mnemonic + recovery passphrase) restores the account keys locally on the new phone; the server does not store the Seed, passphrase or derived secret in any form (neither plaintext nor encrypted relay). The existing source implementation `resources/js/crypto/seed-v2.js` documents `deriveAccountKeyPair()` as memory-only and never persisted/transmitted. Existing Laravel source confirms the canonical public key is read from the user's profile and that device enrollment stores only the device public key plus encrypted private-key backup and nonce. The fingerprint and session-binding details still require source-backed contract review.
 
 **Current disposition:** architecture proposal only. The flow is not implemented, no production routes or tokens were changed, and the contract is not jointly approved. Do not claim QR device pairing or S5-B/D13 complete until the approval, isolated implementation, cross-client tests and physical acceptance gates pass.
