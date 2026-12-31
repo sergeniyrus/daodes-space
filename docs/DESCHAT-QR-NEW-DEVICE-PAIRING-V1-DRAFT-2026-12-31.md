@@ -321,8 +321,8 @@ Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231` (
 ### Authorized browser → new phone: pairing candidate
 
 - The authenticated browser must be an active registered `chat_devices` identity; it creates a 120-second QR containing only an opaque challenge ID, one-time join capability and expiry in the URL fragment.
-- The unauthenticated phone generates its own X25519 device key pair and random device UUID, joins once, and displays a six-word safety code derived locally from the complete pairing transcript. The browser independently calculates the same code and shows the new device identity before approval.
-- The new phone enters Seed v2 locally. The server encrypts a random proof challenge to the account public key and stores only its SHA-256 hash. The phone decrypts it locally and returns the proof; no mnemonic, passphrase or account secret is sent.
+- The unauthenticated phone generates its own X25519 device key pair and random device UUID, joins once, and displays a six-word safety code derived locally from the complete pairing transcript. The browser independently calculates the same code and shows the new device identity before approval. The QR is valid for 120 seconds to join; after join and approval the server grants a five-minute completion window.
+- The new phone enters Seed v2 locally. The server encrypts independent random proof challenges to both the account public key and the new device public key, and stores only their SHA-256 hashes for 120 seconds. The phone decrypts each challenge locally and returns both proofs; no mnemonic, passphrase or account secret is sent.
 - Device enrollment and Sanctum token issuance occur in one database transaction. Only the account-secret-encrypted device-private-key backup is stored in `chat_devices`; the new phone stores its private key and derived account secret in device-only secure storage.
 - The QR capability is single-purpose and is not a Messenger bearer token. Join, approval, proof and completion are state-checked and expiry-bound.
 
