@@ -153,6 +153,18 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
                 expired((error.message || 'Сервер отклонил вход.') + ' Создайте новый QR-код.');
                 return true;
             }
+            if ([409, 422, 423].includes(error.status)) {
+                expired(
+                    'Вход подтверждён, но защищённое устройство браузера не зарегистрировано: '
+                    + (error.message || 'сервер отклонил регистрацию ключей.')
+                    + ' Создайте новый QR-код после устранения причины.'
+                );
+                return true;
+            }
+            if (error.status === 419) {
+                expired('Сессия безопасности браузера изменилась. Обновите страницу входа и повторите QR-подключение.');
+                return true;
+            }
             status.textContent = (error.message || 'Не удалось завершить подключение.') + ' Повторяем…';
             return false;
         }
