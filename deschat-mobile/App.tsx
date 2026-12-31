@@ -3670,22 +3670,38 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       } else {
         const cachedSecret = await loadAccountSecret(user.id);
         if (cachedSecret) {
-          secret = decodeBase64(cachedSecret);
-        } else {
-          if (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()) {
-            throw new Error('Для старой установки требуется один раз разблокировать Seed v2 на этом телефоне. После сохранения ключа в защищённом хранилище следующие QR-входы будут подтверждаться без повторного ввода.');
+          try {
+            const restoredSecret = decodeBase64(cachedSecret);
+            if (
+              restoredSecret.length === nacl.secretbox.keyLength
+              && encodeBase64(nacl.scalarMult.base(restoredSecret)) === user.public_key
+            ) {
+              secret = restoredSecret;
+            } else {
+              restoredSecret.fill(0);
+              await clearAccountSecret(user.id);
+            }
+          } catch {
+            await clearAccountSecret(user.id);
           }
-          secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
-          await saveAccountSecret(user.id, encodeBase64(secret));
-          setAccountSecret(secret.slice());
-          setQrSeedMnemonic('');
-          setQrSeedPassphrase('');
         }
       }
-      const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
-      if (accountPublicKey !== user.public_key) {
+      if (!secret) {
+        if (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()) {
+          throw new Error('Для старой установки требуется один раз разблокировать Seed v2 на этом телефоне. После сохранения ключа в защищённом хранилище следующие QR-входы будут подтверждаться без повторного ввода.');
+        }
+        secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+      }
+      if (
+        secret.length !== nacl.secretbox.keyLength
+        || encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key
+      ) {
         throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
       }
+      await saveAccountSecret(user.id, encodeBase64(secret));
+      setAccountSecret(secret.slice());
+      setQrSeedMnemonic('');
+      setQrSeedPassphrase('');
 
       if (!pendingQrApproved) {
         const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
