@@ -5427,8 +5427,8 @@ export default function App() {
   const backHandlerRef = useRef<() => boolean>(() => false);
   const edgeBackResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponderCapture: (event, gesture) =>
-      event.nativeEvent.pageX >= Dimensions.get('window').width - 28 &&
+    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+      gesture.x0 >= Dimensions.get('window').width - 28 &&
       gesture.dx < -24 &&
       Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
     onPanResponderRelease: (_event, gesture) => {
