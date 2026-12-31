@@ -202,6 +202,7 @@ import {
   loadConversationSyncCursor,
   loadThemePreferences,
   saveAccessToken,
+  saveAccountSecret,
   saveDeviceIdentity,
   saveConversationSyncCursor,
   clearConversationSyncCursor,
