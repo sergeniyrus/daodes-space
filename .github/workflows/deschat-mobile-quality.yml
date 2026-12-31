@@ -158,7 +158,7 @@ jobs:
           echo "Rspack bundle embedded for debug APK: $BUNDLE" | tee -a deschat-mobile-quality.log
 
       - name: Commit npm lockfile synchronized by CI
-        if: always() && steps.install.outcome == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
           if ! git diff --quiet -- deschat-mobile/package-lock.json; then
