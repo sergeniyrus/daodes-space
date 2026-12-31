@@ -448,8 +448,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   const [pendingBrowserPublicKey, setPendingBrowserPublicKey] = useState<string | null>(null);
   const [pendingBrowserDeviceId, setPendingBrowserDeviceId] = useState<string | null>(null);
   const [pendingQrApproved, setPendingQrApproved] = useState(false);
-  const [qrSeedMnemonic, setQrSeedMnemonic] = useState('');
-  const [qrSeedPassphrase, setQrSeedPassphrase] = useState('');
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -3664,8 +3662,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       setPendingBrowserPublicKey(details.browser_public_key);
       setPendingBrowserDeviceId(details.browser_device_id);
       setPendingQrApproved(false);
-      setQrSeedMnemonic('');
-      setQrSeedPassphrase('');
       openedConfirmation = true;
       setScreen('confirmQr');
     } catch (exception) {
@@ -3710,10 +3706,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
         }
       }
       if (!secret) {
-        if (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()) {
-          throw new Error('Для старой установки требуется один раз разблокировать Seed v2 на этом телефоне. После сохранения ключа в защищённом хранилище следующие QR-входы будут подтверждаться без повторного ввода.');
-        }
-        secret = deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
+        throw new Error('На этом телефоне нет сохранённого ключа аккаунта. QR-подтверждение не запрашивает Seed. Сначала выполните отдельный вход по Seed v2 и завершите настройку устройства, затем повторите QR-подключение.');
       }
       if (
         secret.length !== nacl.secretbox.keyLength
@@ -3723,8 +3716,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       }
       await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
-      setQrSeedMnemonic('');
-      setQrSeedPassphrase('');
 
       if (!pendingQrApproved) {
         const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
@@ -3979,19 +3970,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
           <Text style={styles.bodyText}>После подтверждения телефон автоматически передаст необходимые ключи браузеру в зашифрованном виде. Seed и секретная фраза не отправляются серверу.</Text>
-          {!accountSecret ? (
-            <>
-              <Text style={styles.muted}>Для старых установок, где ключ ещё не сохранён в защищённом хранилище, потребуется однократное локальное разблокирование. После этого QR-входы будут подтверждаться одним нажатием.</Text>
-              <Text style={styles.fieldLabel}>Однократное разблокирование Seed v2</Text>
-              <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
-              <Text style={styles.fieldLabel}>Секретная passphrase</Text>
-              <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная фраза Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
-            </>
-          ) : (
-            <Text style={styles.muted}>Ключ аккаунта доступен в защищённом хранилище этого телефона. Для входа достаточно подтвердить запрос.</Text>
-          )}
+            <Text style={styles.muted}>Ключ аккаунта берётся только из защищённого хранилища этого телефона. Seed и секретная фраза в QR-подтверждении не запрашиваются.</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || (!accountSecret && (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()))}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
         </View>
       </View>
     );
