@@ -472,7 +472,7 @@ class QrLoginController extends Controller
                 'status' => 'authenticated',
                 'user_id' => (int) $user->id,
                 'redirect' => route('workspace.index'),
-            ], $transferPayload));
+            ], $transferPayload))->header('X-CSRF-TOKEN', csrf_token());
         }
 
         $intended = $request->session()->pull('url.intended', route('home'));
@@ -482,7 +482,7 @@ class QrLoginController extends Controller
             'status' => 'authenticated',
             'user_id' => (int) $user->id,
             'redirect' => route('auth.seed.setup'),
-        ], $transferPayload));
+        ], $transferPayload))->header('X-CSRF-TOKEN', csrf_token());
     }
 
     /**
