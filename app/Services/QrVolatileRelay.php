@@ -48,10 +48,36 @@ class QrVolatileRelay
             }
 
             $replication = $redis->command('INFO', ['replication']);
-            $replicationText = is_string($replication) ? $replication : '';
+            if (is_array($replication)) {
+                $replicationLines = [];
+                foreach ($replication as $name => $value) {
+                    if (is_string($name) && !is_array($value) && !is_object($value)) {
+                        $replicationLines[] = trim($name) . ':' . trim((string) $value);
+                    }
+                }
+                $replicationText = implode("\n", $replicationLines);
+            } else {
+                $replicationText = is_string($replication) ? $replication : '';
+            }
 
-            $isMaster = preg_match('/^role:master$/m', $replicationText) === 1;
-            $hasNoReplicas = preg_match('/^connected_(?:slaves|replicas):0$/m', $replicationText) === 1;
+            // Redis INFO commonly uses CRLF. Normalize line endings before
+            // parsing so the carriage return cannot defeat end-of-line checks.
+            $replicationLines = preg_split('/\r\n|\r|\n/', $replicationText) ?: [];
+            $replicationValues = [];
+            foreach ($replicationLines as $line) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, ':')) {
+                    continue;
+                }
+                [$name, $value] = explode(':', $line, 2);
+                $replicationValues[trim($name)] = trim($value);
+            }
+
+            $isMaster = ($replicationValues['role'] ?? null) === 'master';
+            $replicaCount = $replicationValues['connected_slaves']
+                ?? $replicationValues['connected_replicas']
+                ?? null;
+            $hasNoReplicas = $replicaCount !== null && (string) $replicaCount === '0';
 
             if (!$isMaster || !$hasNoReplicas) {
                 throw new RuntimeException('QR relay Redis must be a standalone master with no replicas.');
