@@ -235,10 +235,10 @@ class MessengerDevicePairingTest extends TestCase
         ]);
     }
 
-    public function test_legacy_qr_secret_envelope_columns_are_preserved_for_compatibility(): void
+    public function test_legacy_qr_secret_envelope_columns_are_removed_from_durable_storage(): void
     {
-        $this->assertTrue(Schema::hasColumn('web_qr_login_challenges', 'encrypted_account_secret'));
-        $this->assertTrue(Schema::hasColumn('web_qr_login_challenges', 'account_secret_nonce'));
+        $this->assertFalse(Schema::hasColumn('web_qr_login_challenges', 'encrypted_account_secret'));
+        $this->assertFalse(Schema::hasColumn('web_qr_login_challenges', 'account_secret_nonce'));
     }
 
     private function createSeedV2User(): User
