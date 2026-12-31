@@ -3130,7 +3130,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     }
   };
 
-  const handleUnlockDeviceManagement = () => {
+  const handleUnlockDeviceManagement = async () => {
     if (!user) return;
     let secret: Uint8Array | null = null;
     try {
@@ -3138,7 +3138,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       if (encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
       }
-      void saveAccountSecret(user.id, encodeBase64(secret));
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       setDeviceSeedMnemonic('');
       setDeviceSeedPassphrase('');
