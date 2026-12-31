@@ -13,7 +13,6 @@
     "prebuild:android": "expo prebuild --platform android",
     "doctor": "npx expo-doctor",
     "doctor:repack": "npx @callstack/repack-expo doctor",
-    "bundle:android": "mkdir -p /tmp/deschat-assets && react-native bundle --platform android --dev false --entry-file node_modules/expo/AppEntry.js --bundle-output /tmp/deschat-index.android.bundle --assets-dest /tmp/deschat-assets",
     "typecheck": "tsc --noEmit",
     "test:crypto": "tsx --test tests/*.test.ts"
   },
