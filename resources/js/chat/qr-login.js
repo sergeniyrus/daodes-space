@@ -12,7 +12,7 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
     const remember = document.querySelector('input[name="remember"]');
     if (!start || !panel || !box || !status) return;
 
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    let csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     let timer = null, challengeId = null, browserKey = null, qrKeys = null, deviceKeys = null, deviceId = null, retryAt = 0, completedResult = null;
 
     const stop = () => { if (timer) clearTimeout(timer); timer = null; };
@@ -43,6 +43,12 @@ import { storeDevicePrivateKey } from './device-key-storage.js';
                 ...headers,
             },
         });
+        const refreshedCsrf = response.headers.get('X-CSRF-TOKEN');
+        if (refreshedCsrf) {
+            csrf = refreshedCsrf;
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            if (csrfMeta) csrfMeta.content = refreshedCsrf;
+        }
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             const error = new Error(data.message || data.error || `HTTP ${response.status}`);
