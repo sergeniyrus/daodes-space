@@ -3624,6 +3624,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     setError('');
     let secret: Uint8Array | null = null;
     let transferredChats = 0;
+    let transferredStories = 0;
+    let transferredChannelStories = 0;
     try {
       if (!deviceId || !devicePrivateKey) {
         throw new Error('Сначала завершите настройку этого телефона как устройства DESChat.');
@@ -3750,6 +3752,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       }
       for (const item of preparedStories) {
         await shareStoryKeyToDevice(token, deviceId, item.storyId, browserDevice.device_uuid, item.encryptedKey, item.nonce);
+        transferredStories += 1;
       }
       for (const item of preparedChannelStories) {
         await shareChannelStoryKeyToDevice(
@@ -3761,11 +3764,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           item.encryptedKey,
           item.nonce,
         );
+        transferredChannelStories += 1;
       }
 
       setAccountSecret(secret.slice());
       setNotice(
-        `Браузер подключён. Переданы ключи ${transferredChats} чатов, ${preparedStories.length} историй и ${preparedChannelStories.length} историй каналов. Телефон остаётся активным.`,
+        `Браузер подключён. Переданы ключи ${transferredChats} чатов, ${transferredStories} историй и ${transferredChannelStories} историй каналов. Телефон остаётся активным.`,
       );
       setPendingChallenge(null);
       setPendingBrowserPublicKey(null);
@@ -3776,7 +3780,11 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       scanLock.current = false;
       setScreen('chats');
     } catch (exception) {
-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.');
+      const message = exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.';
+      const partial = transferredChats + transferredStories + transferredChannelStories;
+      setError(partial > 0
+        ? `${message} Уже передано: ${transferredChats} чатов, ${transferredStories} историй и ${transferredChannelStories} историй каналов. Повторите передачу для завершения.`
+        : message);
     } finally {
       secret?.fill(0);
       setBusy(false);
