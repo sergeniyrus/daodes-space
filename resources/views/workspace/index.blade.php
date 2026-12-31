@@ -36,7 +36,7 @@
 .workspace-card p{font-size:13px;line-height:1.55;color:#aebcda;margin:0}
 .workspace-card-arrow{font-size:22px;color:#e4c66e}
 .workspace-card .workspace-status{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#e4c66e;font-weight:800}
-.workspace-card-icon img.workspace-product-image{display:block;width:100%;height:100%;object-fit:cover;border-radius:17px}
+.workspace-card-icon img.workspace-product-image{display:block;width:100%;height:100%;object-fit:contain;border-radius:17px}
 .workspace-grid.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
 .workspace-card.secondary{min-height:176px}
 .workspace-card.secondary .workspace-card-icon{width:52px;height:52px;font-size:26px}
@@ -119,7 +119,7 @@
         <a class="workspace-card secondary" href="{{ route('organizations.manage', ['organization' => 2]) }}">
             <div class="workspace-card-top">
                 <div class="workspace-card-icon">
-                    <img src="{{ asset('images/org/2/elk-i-igolki-logo.png') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
+                    <img src="{{ asset('images/workspace/YI-logo.jpg') }}" alt="Ёлки Иголки" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
                 </div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
@@ -131,7 +131,7 @@
 
         <a class="workspace-card secondary" href="{{ str_contains(strtolower(request()->userAgent() ?? ''), 'android') ? 'intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end' : route('workspace.ecosystem') }}">
             <div class="workspace-card-top">
-                <div class="workspace-card-icon">🧮</div>
+                <div class="workspace-card-icon"><img class="workspace-product-image" src="{{ asset('images/workspace/calk-logog.png') }}" alt="Калькулятор рецептов"></div>
                 <span class="workspace-card-arrow" aria-hidden="true">↗</span>
             </div>
             <div>

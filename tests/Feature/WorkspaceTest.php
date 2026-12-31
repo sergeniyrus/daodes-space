@@ -41,6 +41,8 @@ class WorkspaceTest extends TestCase
             ->assertSee('DAODES . SPACE')
             ->assertSee('Ёлки Иголки')
             ->assertSee('Калькулятор рецептов')
+            ->assertSee('/images/workspace/YI-logo.jpg')
+            ->assertSee('/images/workspace/calk-logog.png')
             ->assertSee('/img/home/3.webp')
             ->assertSee('/img/home/2.webp')
             ->assertSee('/images/daodes-ecosystem-icon.svg');
