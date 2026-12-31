@@ -50,7 +50,7 @@ class QrVolatileRelayTest extends TestCase
         ]));
     }
 
-    public function test_put_rejects_conflicting_replay_payload(): void
+    public function test_put_is_idempotent_for_same_replay_payload(): void
     {
         $payload = [
             'encrypted_account_secret' => base64_encode(random_bytes(48)),
@@ -60,7 +60,7 @@ class QrVolatileRelayTest extends TestCase
         ];
         $redis = $this->redisMock();
         $redis->shouldReceive('command')->withArgs(fn ($command, $arguments) => $command === 'SET' && is_array($arguments))->andReturn(false);
-        $redis->shouldReceive('get')->once()->andReturn(json_encode($payload, JSON_THROW_ON_ERROR));
+        $redis->shouldReceive('get')->once()->andReturn(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         Redis::shouldReceive('connection')->once()->with('qr_relay')->andReturn($redis);
 
         $this->assertTrue((new QrVolatileRelay())->put('challenge-1', $payload));
