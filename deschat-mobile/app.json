@@ -2,7 +2,7 @@
   "expo": {
     "name": "DAODES DESChat",
     "slug": "daodes-chat",
-    "version": "1.0.24",
+    "version": "1.0.26",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "daodeschat",
@@ -10,7 +10,7 @@
     "android": {
       "package": "space.daodes.chat",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 24,
+      "versionCode": 26,
       "adaptiveIcon": {
         "foregroundImage": "./assets/DESChat-logo.png",
         "backgroundColor": "#10131C"
@@ -28,6 +28,8 @@
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
+      "@callstack/repack-expo",
+      "./plugins/withDeschatBundledDebug",
       "expo-secure-store",
       [
         "expo-camera",
@@ -83,6 +85,9 @@
       ],
       "expo-localization"
     ],
+    "updates": {
+      "enabled": false
+    },
     "extra": {
       "apiUrl": "https://daodes.space/api/messenger/v1"
     },
