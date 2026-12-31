@@ -831,7 +831,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       // Local logout still completes when the network is unavailable.
     } finally {
       accountSecret?.fill(0);
-      if (user?.id) await clearAccountSecret(user.id);
+      if (user?.id) {
+        try {
+          await clearAccountSecret(user.id);
+        } catch {
+          // Local logout must still clear in-memory secrets and the session token.
+        }
+      }
       devicePrivateKey?.fill(0);
       chatKeys.forEach(key => key.fill(0));
       activeCall?.chatKey.fill(0);
