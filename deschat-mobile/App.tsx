@@ -92,6 +92,10 @@ import {
   getPinnedMessages,
   getPollResults,
   getQrLoginDetails,
+  joinDevicePairing,
+  getDevicePairingStatus,
+  requestDevicePairingSeedChallenge,
+  completeDevicePairing,
   getShareableChats,
   getScheduledMessages,
   getStories,
@@ -155,6 +159,7 @@ import {
   type DeviceRecoveryStatus,
   type MessengerUser,
   type MobileQrChallenge,
+  type DevicePairingState,
   type MessengerNotification,
   type MessengerCallHistoryItem,
   type MessengerStory,
@@ -184,7 +189,7 @@ import { deriveAccountSecret } from './src/seed';
 import { localizedError, translateMediaType, translateReportReason, translateReportStatus, translateMeetingResponse, translateScheduledStatus, decodeMessageForDisplay, mergeMessagesPreservingHistory, type UiMessage } from './src/presentation';
 import { generateNewSeed } from './src/seed-generation';
 import { addMessengerPushTokenListener, getMessengerDevicePushToken } from './src/push';
-import { parseBrowserLoginQr } from './src/qr';
+import { calculateDevicePairingSafetyCode, parseBrowserLoginQr, parseDevicePairingQr, type DevicePairingQr } from './src/qr';
 import { MainTabBar } from './src/components/MainTabBar';
 import StoryViewer from './src/components/StoryViewer';
 import { NativeGroupCallScreen } from './src/components/NativeGroupCallScreen';
@@ -218,6 +223,14 @@ import {
 
 import { createDESPaperTheme } from './src/paper-theme';
 
+type PendingDevicePairing = {
+  challengeId: string;
+  deviceId: string;
+  devicePublicKey: string;
+  state: DevicePairingState;
+  safetyCode: string;
+};
+
 type AppContentProps = {
   themePreferences: ThemePreferences;
   setThemePreferences: React.Dispatch<React.SetStateAction<ThemePreferences>>;
@@ -225,7 +238,7 @@ type AppContentProps = {
   backHandlerRef: React.MutableRefObject<() => boolean>;
 };
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'devicePairing' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -448,6 +461,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   const [pendingBrowserPublicKey, setPendingBrowserPublicKey] = useState<string | null>(null);
   const [pendingBrowserDeviceId, setPendingBrowserDeviceId] = useState<string | null>(null);
   const [pendingQrApproved, setPendingQrApproved] = useState(false);
+  const [devicePairing, setDevicePairing] = useState<PendingDevicePairing | null>(null);
+  const [pairingCodeConfirmed, setPairingCodeConfirmed] = useState(false);
+  const [pairingSeedReady, setPairingSeedReady] = useState(false);
+  const pairingContextRef = useRef<{ challengeId: string; joinCapability: string; deviceId: string; devicePublicKey: string; devicePrivateKey: Uint8Array } | null>(null);
+  const pairingSeedMnemonicRef = useRef('');
+  const pairingSeedPassphraseRef = useRef('');
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -3635,11 +3654,80 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   };
 
   const handleBarcode = async ({ data }: { data: string }) => {
-    if (scanLock.current || !token) return;
+    if (scanLock.current) return;
+
+    const pairingQr = parseDevicePairingQr(data);
+    if (pairingQr) {
+      if (token) {
+        setError('Новое устройство должно быть не авторизовано. Сначала выйдите из аккаунта на этом телефоне и отсканируйте QR ещё раз.');
+        return;
+      }
+      scanLock.current = true;
+      setBusy(true);
+      setError('');
+      let generatedPrivateKey: Uint8Array | null = null;
+      let openedPairing = false;
+      try {
+        const devicePair = createDeviceKeyPair();
+        generatedPrivateKey = devicePair.privateKey;
+        const deviceId = createDeviceUuid();
+        const clientNonce = encodeBase64(nacl.randomBytes(16))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/g, '');
+        const joined = await joinDevicePairing(
+          pairingQr.challengeId,
+          pairingQr.joinCapability,
+          deviceId,
+          'DAODES DESChat · ' + (Platform.OS === 'android' ? 'Android' : 'Mobile'),
+          encodeBase64(devicePair.publicKey),
+          clientNonce,
+        );
+        if (!joined.device || !joined.authorized_device || !joined.origin || !joined.join_nonce || !joined.account_public_key) {
+          throw new Error('Сервер не вернул полный транскрипт подключения. Создайте новый QR-код.');
+        }
+        const safetyCode = calculateDevicePairingSafetyCode({
+          origin: joined.origin,
+          challenge_id: joined.challenge_id,
+          join_nonce: joined.join_nonce,
+          authorized_device: joined.authorized_device,
+          device: joined.device,
+        });
+        const devicePublicKey = encodeBase64(devicePair.publicKey);
+        pairingContextRef.current = {
+          challengeId: pairingQr.challengeId,
+          joinCapability: pairingQr.joinCapability,
+          deviceId,
+          devicePublicKey,
+          devicePrivateKey: devicePair.privateKey,
+        };
+        pairingSeedMnemonicRef.current = '';
+        pairingSeedPassphraseRef.current = '';
+        setDevicePairing({ challengeId: pairingQr.challengeId, deviceId, devicePublicKey, state: joined, safetyCode });
+        setPairingSeedReady(false);
+        setPairingCodeConfirmed(false);
+        openedPairing = true;
+        setScreen('devicePairing');
+      } catch (exception) {
+        generatedPrivateKey?.fill(0);
+        pairingContextRef.current = null;
+        scanLock.current = false;
+        setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить новое устройство.');
+      } finally {
+        setBusy(false);
+        if (!openedPairing) scanLock.current = false;
+      }
+      return;
+    }
+
+    if (!token) {
+      setError('Этот QR-код не является запросом добавления устройства. Для входа используйте Seed v2 или пароль.');
+      return;
+    }
 
     const challengeId = parseBrowserLoginQr(data);
     if (!challengeId) {
-      setError('QR-код не распознан. Нужен HTTPS-код входа с daodes.space/login/qr/…');
+      setError('QR-код не распознан. Нужен QR-код DAODES для входа в браузер или добавления нового телефона.');
       return;
     }
 
@@ -3872,8 +3960,121 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     }
   };
 
+  const handleCompleteDevicePairing = async () => {
+    const pairing = devicePairing;
+    const pairingContext = pairingContextRef.current;
+    if (!pairing || !pairingContext) return;
+    if (!pairingCodeConfirmed) {
+      setError('Сначала сравните все шесть слов с экраном авторизованного устройства.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    let accountSecretBytes: Uint8Array | null = null;
+    let proof: Uint8Array | null = null;
+    let deviceProof: Uint8Array | null = null;
+    try {
+      if (!pairingSeedMnemonicRef.current.trim() || !pairingSeedPassphraseRef.current.trim()) {
+        throw new Error('Введите Seed v2 и passphrase на этом телефоне.');
+      }
+      const latest = await getDevicePairingStatus(pairingContext.challengeId, pairingContext.joinCapability);
+      if (latest.status === 'expired' || latest.status === 'cancelled') {
+        throw new Error('QR-запрос истёк или отменён. Создайте новый QR на авторизованном компьютере.');
+      }
+      if (latest.status === 'completed') {
+        pairingContext.devicePrivateKey.fill(0);
+        pairingContextRef.current = null;
+        setDevicePairing(null);
+        pairingSeedMnemonicRef.current = '';
+        pairingSeedPassphraseRef.current = '';
+        setPairingSeedReady(false);
+        setPairingCodeConfirmed(false);
+        scanLock.current = false;
+        setScreen('login');
+        throw new Error('Устройство уже зарегистрировано. Войдите в аккаунт обычным способом — ключи сохранены на этом телефоне.');
+      }
+      if (latest.status !== 'approved') {
+        throw new Error('Ожидается подтверждение на авторизованном компьютере. Сверьте код и нажмите «Подтвердить» там.');
+      }
+      if (
+        !latest.device
+        || latest.device.device_id !== pairingContext.deviceId
+        || latest.device.device_public_key !== pairingContext.devicePublicKey
+        || latest.transcript_hash !== pairing.state.transcript_hash
+        || !latest.account_public_key
+      ) {
+        throw new Error('Параметры подключения изменились. Отмените запрос и отсканируйте новый QR-код.');
+      }
+
+      accountSecretBytes = deriveAccountSecret(pairingSeedMnemonicRef.current, pairingSeedPassphraseRef.current);
+      const accountPublicKey = encodeBase64(nacl.scalarMult.base(accountSecretBytes));
+      if (accountPublicKey !== latest.account_public_key) {
+        throw new Error('Seed v2 не соответствует публичному ключу аккаунта, который показан в QR-подключении.');
+      }
+
+      const seedChallenge = await requestDevicePairingSeedChallenge(pairingContext.challengeId, pairingContext.joinCapability);
+      proof = openSeedChallenge(seedChallenge, accountSecretBytes);
+      deviceProof = nacl.box.open(
+        decodeBase64(seedChallenge.encrypted_device_challenge),
+        decodeBase64(seedChallenge.device_nonce),
+        decodeBase64(seedChallenge.device_server_public_key),
+        pairingContext.devicePrivateKey,
+      ) ?? null;
+      if (!deviceProof || deviceProof.length !== nacl.secretbox.keyLength) {
+        throw new Error('Не удалось подтвердить владение ключом нового устройства.');
+      }
+      const backup = encryptDeviceBackup(pairingContext.devicePrivateKey, accountSecretBytes);
+
+      // Persist only protected device/account secrets before the one-time server
+      // completion. If the HTTP response is lost, a normal login can restore
+      // this identity after the server has committed the device enrollment.
+      await saveDeviceIdentity(pairingContext.deviceId, encodeBase64(pairingContext.devicePrivateKey));
+      if (!latest.account_user_id) throw new Error('Сервер не вернул идентификатор аккаунта для защищённого сохранения ключа.');
+      await saveAccountSecret(latest.account_user_id, encodeBase64(accountSecretBytes));
+      const completed = await completeDevicePairing(pairingContext.challengeId, {
+        join_capability: pairingContext.joinCapability,
+        challenge_response: encodeBase64(proof),
+        device_challenge_response: encodeBase64(deviceProof),
+        account_public_key: accountPublicKey,
+        device_public_key: pairingContext.devicePublicKey,
+        encrypted_private_key: backup.encrypted,
+        nonce: backup.nonce,
+      });
+      await saveAccessToken(completed.access_token);
+      pairingContext.devicePrivateKey.fill(0);
+      pairingContextRef.current = null;
+      setDevicePairing(null);
+      pairingSeedMnemonicRef.current = '';
+      pairingSeedPassphraseRef.current = '';
+      setPairingSeedReady(false);
+      setPairingCodeConfirmed(false);
+      scanLock.current = false;
+      await activateSession(completed.access_token, completed.user, 'qr');
+    } catch (exception) {
+      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось завершить добавление устройства.');
+    } finally {
+      accountSecretBytes?.fill(0);
+      proof?.fill(0);
+      deviceProof?.fill(0);
+      setBusy(false);
+    }
+  };
+
   const handleNativeBack = () => {
     if (activeCall) return false;
+    if (screen === 'devicePairing') {
+      pairingContextRef.current?.devicePrivateKey.fill(0);
+      pairingContextRef.current = null;
+      setDevicePairing(null);
+      pairingSeedMnemonicRef.current = '';
+      pairingSeedPassphraseRef.current = '';
+      setPairingSeedReady(false);
+      setPairingCodeConfirmed(false);
+      scanLock.current = false;
+      setScreen(user ? 'chats' : 'login');
+      return true;
+    }
     if (storyViewer) { setStoryViewer(null); return true; }
     if (videoNoteCameraOpen) { setVideoNoteCameraOpen(false); return true; }
     if (storyCameraOpen) { setStoryCameraOpen(false); return true; }
@@ -3900,7 +4101,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       return true;
     }
     if (screen === 'confirmQr' || screen === 'scan' || screen === 'devices' || screen === 'notifications' || screen === 'moderation' || screen === 'keyRecovery') {
-      setScreen(screen === 'moderation' ? 'conversation' : 'chats');
+      setScreen(screen === 'moderation' ? 'conversation' : screen === 'scan' && !user ? 'login' : 'chats');
       return true;
     }
     if (screen === 'calls' || screen === 'contacts' || screen === 'stories' || screen === 'channelStories' || screen === 'settings') {
@@ -3959,6 +4160,50 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     return <View style={styles.center}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.muted}>Подготавливаем защищённое подключение…</Text></View>;
   }
 
+  if (screen === 'devicePairing' && devicePairing) {
+    return (
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
+          <Pressable disabled={busy} onPress={() => {
+            pairingContextRef.current?.devicePrivateKey.fill(0);
+            pairingContextRef.current = null;
+            setDevicePairing(null);
+            pairingSeedMnemonicRef.current = '';
+            pairingSeedPassphraseRef.current = '';
+            setPairingSeedReady(false);
+            setPairingCodeConfirmed(false);
+            scanLock.current = false;
+            setScreen(user ? 'chats' : 'login');
+          }}><Text style={styles.backText}>‹ Отмена подключения</Text></Pressable>
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>ДОБАВЛЕНИЕ НОВОГО УСТРОЙСТВА</Text>
+            <Text style={styles.heading}>Сверьте код безопасности</Text>
+            <Text style={styles.bodyText}>Авторизованное устройство: {devicePairing.state.authorized_device?.device_name || 'DAODES browser'} ({devicePairing.state.authorized_device?.device_id || '—'})</Text>
+            <Text style={styles.bodyText}>На авторизованном компьютере должен отображаться тот же набор из шести слов. Если слова или имя устройства отличаются — отмените подключение.</Text>
+            <Text selectable style={{ color: colors.accent, fontSize: 20, fontWeight: '900', lineHeight: 32, textAlign: 'center', marginVertical: 16 }}>{devicePairing.safetyCode}</Text>
+            <Pressable onPress={() => setPairingCodeConfirmed(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
+              <Text style={styles.backText}>{pairingCodeConfirmed ? '☑' : '□'}</Text>
+              <Text style={styles.bodyText}>Шесть слов совпадают с авторизованным устройством.</Text>
+            </Pressable>
+            <Text style={styles.fieldLabel}>24 слова Seed v2</Text>
+            <TextInput defaultValue="" onChangeText={value => { pairingSeedMnemonicRef.current = value; setPairingSeedReady(Boolean(value.trim() && pairingSeedPassphraseRef.current.trim())); }} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
+            <Text style={styles.fieldLabel}>Секретная passphrase Seed v2</Text>
+            <TextInput defaultValue="" onChangeText={value => { pairingSeedPassphraseRef.current = value; setPairingSeedReady(Boolean(pairingSeedMnemonicRef.current.trim() && value.trim())); }} placeholder="Введите секретную фразу" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
+            <Text style={styles.authHint}>Seed и passphrase используются только локально на этом телефоне. Сервер получает только криптографическое подтверждение и зашифрованную резервную копию ключа нового устройства.</Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Pressable
+              style={[styles.primaryButton, busy || !pairingCodeConfirmed || !pairingSeedReady ? styles.disabledButton : null]}
+              onPress={handleCompleteDevicePairing}
+              disabled={busy || !pairingCodeConfirmed || !pairingSeedReady}
+            >
+              {busy ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.primaryButtonText}>Подтвердить Seed v2 и добавить устройство</Text>}
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
@@ -3981,9 +4226,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
   if (screen === 'scan') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable onPress={() => setScreen('chats')} style={styles.backButton}><Text style={styles.backText}>‹ Назад</Text></Pressable>
-        <Text style={styles.heading}>Подтверждение входа</Text>
-        <Text style={styles.muted}>Наведите камеру на QR-код на компьютере.</Text>
+        <Pressable onPress={() => setScreen(user ? 'chats' : 'login')} style={styles.backButton}><Text style={styles.backText}>‹ Назад</Text></Pressable>
+        <Text style={styles.heading}>Сканирование QR-кода</Text>
+        <Text style={styles.muted}>Наведите камеру на QR-код добавления нового телефона или входа в браузер.</Text>
         {cameraPermission?.granted ? (
           <View style={styles.cameraFrame}>
             <CameraView
@@ -5545,6 +5790,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           </Pressable>
           <Pressable style={styles.secondaryButton} onPress={handleStartMobileQrLogin} disabled={busy}>
             <Text style={styles.secondaryButtonText}>Войти через QR-код</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={() => { setError(''); setScreen('scan'); if (!cameraPermission?.granted) requestCameraPermission(); }} disabled={busy}>
+            <Text style={styles.secondaryButtonText}>Добавить новое устройство по QR</Text>
           </Pressable>
           <Pressable style={styles.secondaryButton} onPress={() => { setError(''); setScreen('register'); }} disabled={busy}>
             <Text style={styles.secondaryButtonText}>Создать аккаунт</Text>

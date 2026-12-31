@@ -184,6 +184,9 @@ export type DeviceChallenge = {
   encrypted_challenge: string;
   nonce: string;
   server_public_key: string;
+  encrypted_device_challenge: string;
+  device_nonce: string;
+  device_server_public_key: string;
   expires_in: number;
 };
 
@@ -1491,5 +1494,107 @@ export async function getDeviceRecoveryStatus(token: string, deviceId: string): 
   return request<DeviceRecoveryStatus>('/devices/recovery-status', {
     token,
     headers: { 'X-DAODES-DEVICE-ID': deviceId },
+  });
+}
+
+
+export type DevicePairingState = {
+  status: 'created' | 'joined' | 'approved' | 'completed' | 'expired' | 'cancelled';
+  challenge_id: string;
+  expires_at: string;
+  origin?: string;
+  join_nonce?: string;
+  account_public_key?: string;
+  account_user_id?: number;
+  transcript_hash?: string;
+  authorized_device?: {
+    device_id: string;
+    device_name: string;
+    device_public_key: string;
+  };
+  device?: {
+    device_id: string;
+    device_name: string;
+    device_public_key: string;
+    client_nonce: string;
+  };
+};
+
+export type DevicePairingSeedChallenge = {
+  status: 'success';
+  challenge_id: string;
+  encrypted_challenge: string;
+  nonce: string;
+  server_public_key: string;
+  encrypted_device_challenge: string;
+  device_nonce: string;
+  device_server_public_key: string;
+  expires_in: number;
+};
+
+export type DevicePairingCompleteResponse = {
+  status: 'authenticated';
+  token_type: 'Bearer';
+  access_token: string;
+  device_id: string;
+  device_public_key: string;
+  user: MessengerUser;
+};
+
+export async function joinDevicePairing(
+  challengeId: string,
+  joinCapability: string,
+  deviceId: string,
+  deviceName: string,
+  devicePublicKey: string,
+  clientNonce: string,
+): Promise<DevicePairingState> {
+  return request<DevicePairingState>('/device-pairings/' + challengeId + '/join', {
+    method: 'POST',
+    body: {
+      join_capability: joinCapability,
+      device_id: deviceId,
+      device_name: deviceName,
+      device_public_key: devicePublicKey,
+      client_nonce: clientNonce,
+    },
+  });
+}
+
+export async function getDevicePairingStatus(
+  challengeId: string,
+  joinCapability: string,
+): Promise<DevicePairingState> {
+  return request<DevicePairingState>('/device-pairings/' + challengeId + '/status', {
+    headers: { 'X-Device-Pairing-Capability': joinCapability },
+  });
+}
+
+export async function requestDevicePairingSeedChallenge(
+  challengeId: string,
+  joinCapability: string,
+): Promise<DevicePairingSeedChallenge> {
+  return request<DevicePairingSeedChallenge>('/device-pairings/' + challengeId + '/seed-challenge', {
+    method: 'POST',
+    headers: { 'X-Device-Pairing-Capability': joinCapability },
+    body: {},
+  });
+}
+
+export async function completeDevicePairing(
+  challengeId: string,
+  payload: {
+    join_capability: string;
+    challenge_response: string;
+    device_challenge_response: string;
+    account_public_key: string;
+    device_public_key: string;
+    encrypted_private_key: string;
+    nonce: string;
+  },
+): Promise<DevicePairingCompleteResponse> {
+  return request<DevicePairingCompleteResponse>('/device-pairings/' + challengeId + '/complete', {
+    method: 'POST',
+    body: payload,
   });
 }

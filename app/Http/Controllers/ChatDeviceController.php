@@ -406,7 +406,7 @@ class ChatDeviceController extends Controller
                 ->where('id', $target->id)->where('user_id', $userId)->whereNull('revoked_at')->exists();
             abort_unless($sourceStillActive && $targetStillActive, 409, 'Одно из устройств было отозвано.');
 
-            $availableEpochs = DB::table('chat_device_keys')
+            $availableDeviceEpochs = DB::table('chat_device_keys')
                 ->where('chat_id', $chatId)
                 ->where('user_id', $userId)
                 ->where('device_id', $source->id)
@@ -414,18 +414,32 @@ class ChatDeviceController extends Controller
                 ->map(fn ($epoch) => (int) $epoch)
                 ->all();
 
-            if (DB::table('chat_member_keys')->where('chat_id', $chatId)->where('user_id', $userId)->exists()) {
-                $availableEpochs[] = 1;
-            }
+            $availableDeviceEpochs = array_values(array_unique($availableDeviceEpochs));
+            sort($availableDeviceEpochs);
+            $hasLegacyAccountEpoch = DB::table('chat_member_keys')
+                ->where('chat_id', $chatId)
+                ->where('user_id', $userId)
+                ->exists();
 
-            $availableEpochs = array_values(array_unique($availableEpochs));
-            sort($availableEpochs);
             $submittedEpochs = $epochs->map(fn ($epoch) => (int) $epoch)->all();
             sort($submittedEpochs);
-            abort_unless($availableEpochs === $submittedEpochs, 409, 'Набор версий ключей изменился. Обновите страницу устройств и повторите передачу.');
+            $deviceScopedSubmittedEpochs = $submittedEpochs;
+            if ($hasLegacyAccountEpoch && !in_array(1, $availableDeviceEpochs, true)) {
+                $deviceScopedSubmittedEpochs = array_values(array_filter(
+                    $deviceScopedSubmittedEpochs,
+                    fn ($epoch) => $epoch !== 1
+                ));
+            }
+            abort_unless(
+                $availableDeviceEpochs === $deviceScopedSubmittedEpochs,
+                409,
+                'Набор версий ключей изменился. Обновите страницу устройств и повторите передачу.'
+            );
 
             $currentEpoch = (int) (DB::table('chat_key_epochs')->where('chat_id', $chatId)->value('current_epoch') ?: 1);
-            abort_unless(in_array($currentEpoch, $submittedEpochs, true), 409, 'Не передан ключ текущей версии чата.');
+            $currentEpochAvailable = in_array($currentEpoch, $submittedEpochs, true)
+                || ($currentEpoch === 1 && $hasLegacyAccountEpoch && !in_array(1, $availableDeviceEpochs, true));
+            abort_unless($currentEpochAvailable, 409, 'Не передан ключ текущей версии чата.');
 
             foreach ($submitted as $keyData) {
                 DB::table('chat_device_keys')->updateOrInsert(
