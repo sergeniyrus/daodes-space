@@ -16,6 +16,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/deschat-messenger-first-ux-20261231
     paths:
       - 'deschat-mobile/**'
       - '.github/workflows/deschat-mobile-quality.yml'
