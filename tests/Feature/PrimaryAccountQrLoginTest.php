@@ -356,7 +356,7 @@ class PrimaryAccountQrLoginTest extends TestCase
         $redis = Mockery::mock();
         $redis->shouldReceive('command')->times(3)->with('CONFIG', ['GET', 'save'])->andReturn(['save' => '']);
         $redis->shouldReceive('command')->times(3)->with('CONFIG', ['GET', 'appendonly'])->andReturn(['appendonly' => 'no']);
-        $redis->shouldReceive('command')->times(3)->with('INFO', ['replication'])->andReturn("# Replication\\r\\nrole:master\\r\\nconnected_slaves:0\\r\\n");
+        $redis->shouldReceive('command')->times(3)->with('INFO', ['replication'])->andReturn("# Replication\r\nrole:master\r\nconnected_slaves:0\r\n");
         $redis->shouldReceive('command')->once()->withArgs(fn ($command, $arguments) =>
             $command === 'SET'
             && $arguments[0] === 'daodes:qr-relay:v1:' . $challenge
