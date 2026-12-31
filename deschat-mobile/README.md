@@ -74,7 +74,7 @@ The app must continue using the existing DESChat ciphertext, chat key epochs and
 - Installed APKs run from their embedded bundle and do not require a computer, Metro, or a Re.Pack development server.
 - `npm run start` starts the Re.Pack development server, not Metro. It is only needed for live development, never for testing a built APK.
 
-For an Android native project regeneration, run `npm run prebuild:android` and then `npx @callstack/repack-expo doctor`. Do not use `expo start`, `expo export`, `export:embed`, or Expo CLI release-run commands: Expo CLI 57 can invoke Metro eagerly on release paths.
+For an Android native project regeneration, run `npm run prebuild:android`. This app has a dynamic `app.config.js` for optional PostHog environment values, which the Re.Pack doctor intentionally refuses to evaluate; CI therefore validates the resolved Expo config and generated Gradle integration directly. Do not use `expo start`, `expo export`, `export:embed`, or Expo CLI release-run commands: Expo CLI 57 can invoke Metro eagerly on release paths.
 
 The Android Gradle build is run directly from `android/` so Re.Pack's registered Community CLI bundle command is used:
 
