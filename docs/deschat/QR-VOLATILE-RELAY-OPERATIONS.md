@@ -54,7 +54,7 @@ Alternatively use `QR_RELAY_REDIS_URL` with the equivalent dedicated endpoint an
 - The browser reads the same ciphertext on retry while the challenge remains valid.
 - After browser-local decrypt and successful device enrollment, the browser calls the acknowledgement endpoint; the relay value is deleted.
 - If Redis is unavailable, persistence is enabled, the value expires, or the payload is missing, the flow fails closed and the user must create a new QR.
-- MariaDB stores only challenge metadata, browser public key/device UUID, account approval identity and state for all new requests. The legacy ciphertext/nonce columns remain for compatibility, but this code path never writes them. Existing legacy rows are not purged or modified by this change; any future cleanup/drop requires a separately reviewed and explicitly approved migration. Pre-upgrade approved QR challenges that depended on the old SQL envelope must be recreated because the new controller intentionally does not read ciphertext from those legacy columns.
+- MariaDB stores only challenge metadata, browser public key/device UUID, account approval identity and state for new requests. Migration `2026_12_31_000001_remove_durable_qr_secret_envelopes` deliberately drops the legacy `encrypted_account_secret` and `account_secret_nonce` columns; ciphertext held in those columns is irreversibly discarded. Its rollback recreates the columns empty and cannot restore discarded ciphertext. Pre-upgrade approved QR challenges that depended on the old SQL envelope must be recreated because the new controller intentionally does not read ciphertext from those legacy columns.
 
 ## Deployment gate
 
@@ -63,4 +63,5 @@ Do not deploy the migration or enable this QR flow in production until:
 2. the Laravel application can connect using the dedicated ACL user;
 3. restart testing confirms all relay values disappear;
 4. automated relay and browser QR tests pass;
-5. legacy QR challenge re-creation behavior is verified; no destructive legacy-data migration is included.
+5. legacy QR challenge re-creation behavior is verified;
+6. the destructive migration is reviewed against the target database and explicitly approved before execution; it permanently discards any legacy ciphertext/nonce values.
