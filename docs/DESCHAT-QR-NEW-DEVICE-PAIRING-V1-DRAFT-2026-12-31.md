@@ -230,28 +230,29 @@ Option B (short-lived bearer tokens plus refresh proof) is not selected because 
 5. Two new devices race for one challenge: at most one joins; no device substitution after join.
 6. Wrong join capability, wrong challenge, wrong account, wrong source device or substituted new-device public key is rejected.
 7. Safety-code mismatch blocks approval and completion.
-8. User rejection/cancel/expiry destroys the pending capability; retry requires a fresh challenge and fresh device keypairs.
-9. Substitution of the approved device public keys, transcript fields or completion proof is rejected.
-10. Server inspection confirms no Seed phrase, recovery passphrase, plaintext account secret or plaintext private key is present. For new-phone enrollment, only the distinct Seed-encrypted device-private-key backup ciphertext and nonce may be stored. For browser QR login, the only permitted key transfer is a short-lived encrypted minimum-key envelope in volatile relay storage, bound to one browser ephemeral key; it is deleted after retrieval/expiry and never written to durable QR rows.
-11. New phone derives the account public key locally from Seed v2 and the recovery passphrase; matching fingerprint succeeds and mismatch fails closed. The pairing-scoped encrypted random challenge proves possession without sending the account secret.
-12. Seed mnemonic and recovery passphrase never appear in request bodies, URL/query strings, QR payloads, any local persistent storage, logs, analytics, crash reports or server-side records. The derived account secret never appears in request bodies except as authenticated ciphertext to the exact browser ephemeral public key; it may be persisted only in OS-backed device-only secure storage on the already authorized source phone, never in ordinary app storage or on the browser. Only the Seed challenge ID, random proof response and public account key are sent for proof verification.
-13. Cancellation, timeout, app background/lock and derivation errors clear temporary secret buffers on a best-effort basis; no secret is retained after completion.
-14. Browser QR login automatically receives the approved minimum key package without manual Seed entry or file export; browser decryption succeeds only with the ephemeral private key for that exact pairing.
-15. Substituted browser public key, origin, purpose, account, challenge or transcript is rejected; copied ciphertext cannot be decrypted by another browser.
-16. Browser relay ciphertext is one-time, short-lived and absent from durable QR rows, logs, analytics and telemetry.
-17. Browser's account secret is never persisted; browser device private key is stored only under the existing non-extractable device-local WebCrypto wrapping key.
-14. Browser QR login automatically receives the approved minimum key package without manual Seed entry or file export; browser decryption succeeds only with the ephemeral private key for that exact pairing.
-15. Substituted browser public key, origin, purpose, account, challenge or transcript is rejected; copied ciphertext cannot be decrypted by another browser.
-16. Browser relay ciphertext is one-time, short-lived and absent from durable QR rows, logs, analytics and telemetry.
-14. Duplicate and concurrent approve/complete requests produce one stable result and no second token/device.
-15. Lost response after commit can be retried safely without creating another binding.
-16. Source-device revocation, signing-key revocation, token revocation and challenge expiry each prevent completion.
-17. New token is bound to the new device's Ed25519 key; bearer-only request to a PROTECT route is denied.
-18. Signed request with altered token, method, path, query, body digest, timestamp or nonce is denied.
-19. Replayed signed request, including concurrent replay, is denied.
-20. Legacy and bootstrap routes preserve their individually approved behavior; logout and recovery cannot be deadlocked.
-21. Android and Go pass the same canonical-byte, signature and negative golden vectors.
-22. Actual target Android devices pass key generation, protected storage, process restart, cancellation and memory-lifetime checks.
+8. User rejection, cancellation, timeout, app background/lock and derivation errors clear temporary secret buffers on a best-effort basis; retry requires a fresh challenge and fresh device keypairs.
+9. Substitution of approved device public keys, transcript fields or completion proof is rejected.
+10. Server inspection confirms no Seed phrase, recovery passphrase, plaintext account secret or plaintext private key is present in server records, logs, analytics or telemetry.
+11. New phone derives the account public key locally from Seed v2 and the recovery passphrase; matching fingerprint succeeds and mismatch fails closed.
+12. Seed mnemonic and recovery passphrase never appear in request bodies, URL/query strings, QR payloads, local persistent storage, logs, analytics, crash reports or server-side records. The derived account secret may be persisted only in OS-backed device-only secure storage on the already authorized source phone; it must never be stored in ordinary app storage or on the browser.
+13. For browser QR login, the account-secret envelope is ciphertext addressed to the exact browser ephemeral public key; the server cannot decrypt it and another browser cannot use it.
+14. Browser QR login automatically receives the approved minimum key package without manual Seed entry on the PC, manual Seed re-entry on a provisioned phone, or file export; browser decryption succeeds only with the ephemeral private key for that exact pairing.
+15. A provisioned source phone cold-starts/restarts the app, restores the protected account-secret cache, validates its length and account public-key fingerprint, and completes QR approval with one explicit confirmation and no Seed/passphrase prompt.
+16. A legacy installation with no cache can populate it only through one explicit local migration/unlock; subsequent QR approvals must not request Seed again.
+17. Corrupt, malformed, wrong-length or account-mismatched cached secrets are rejected, cleared and never used to approve or encrypt a browser login.
+18. The phone cache is cleared on logout, account switch, local device reset and detection that the source device has been revoked or its local device identity no longer matches.
+19. Browser account secret is held in memory only and cleared after setup/session use; it is never persisted in localStorage, IndexedDB, cookies, service-worker caches, URLs or telemetry.
+20. Browser device private key is persisted only as ciphertext protected by the existing non-extractable device-local WebCrypto AES-GCM wrapping key.
+21. Browser relay ciphertext is one-time, short-lived, pairing-scoped and absent from durable QR rows, logs, analytics and telemetry.
+22. Duplicate and concurrent approve/complete requests produce one stable result and no second token/device.
+23. Lost response after commit can be retried safely without creating another binding or reusing a consumed challenge.
+24. Source-device revocation, signing-key revocation, token revocation and challenge expiry each prevent completion.
+25. New token is bound to the new device's Ed25519 key; bearer-only request to a PROTECT route is denied.
+26. Signed request with altered token, method, path, query, body digest, timestamp or nonce is denied.
+27. Replayed signed request, including concurrent replay, is denied.
+28. Legacy and bootstrap routes preserve their individually approved behavior; logout and recovery cannot be deadlocked.
+29. Android and Go pass the same canonical-byte, signature and negative golden vectors.
+30. Actual target Android devices pass key generation, protected storage, process restart, cancellation and memory-lifetime checks.
 
 ## 9. Compatibility and rollout gates
 
