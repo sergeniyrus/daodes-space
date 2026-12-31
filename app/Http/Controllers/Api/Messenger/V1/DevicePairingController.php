@@ -37,14 +37,14 @@ class DevicePairingController extends Controller
             'client_nonce' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{22}$/'],
         ]);
 
-        return response()->json($service->join($challenge, $validated));
+        return response()->json($this->service->join($challenge, $validated));
     }
 
     public function status(Request $request, string $challenge): JsonResponse
     {
         $capability = (string) $request->header('X-Device-Pairing-Capability', '');
 
-        return response()->json($service->status($challenge, $capability));
+        return response()->json($this->service->status($challenge, $capability));
     }
 
     public function details(Request $request, string $challenge): JsonResponse
@@ -52,7 +52,7 @@ class DevicePairingController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return response()->json($service->details($user, $challenge));
+        return response()->json($this->service->details($user, $challenge));
     }
 
     public function approve(Request $request, string $challenge): JsonResponse
@@ -64,14 +64,14 @@ class DevicePairingController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return response()->json($service->approve($user, $challenge, $validated['transcript_hash']));
+        return response()->json($this->service->approve($user, $challenge, $validated['transcript_hash']));
     }
 
     public function seedChallenge(Request $request, string $challenge): JsonResponse
     {
         $capability = (string) $request->header('X-Device-Pairing-Capability', '');
 
-        return response()->json($service->seedChallenge($challenge, $capability));
+        return response()->json($this->service->seedChallenge($challenge, $capability));
     }
 
     public function complete(Request $request, string $challenge): JsonResponse
@@ -86,6 +86,6 @@ class DevicePairingController extends Controller
             'nonce' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/=]+$/', 'max:128'],
         ]);
 
-        return response()->json($service->complete($challenge, $validated), 201);
+        return response()->json($this->service->complete($challenge, $validated), 201);
     }
 }
