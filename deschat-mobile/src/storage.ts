@@ -7,6 +7,32 @@ import {
 
 const ACCESS_TOKEN_KEY = 'deschat.access-token.v1';
 
+const ACCOUNT_SECRET_PREFIX = 'deschat.account-secret.v1';
+
+function accountSecretKey(userId: number): string {
+  return `${ACCOUNT_SECRET_PREFIX}.${userId}`;
+}
+
+/**
+ * Store only the Seed-derived 32-byte account secret, never the mnemonic or
+ * recovery passphrase. SecureStore protects this device-only value with the
+ * platform secure-storage facilities so an authorized device can approve
+ * browser QR logins after an app/process restart.
+ */
+export async function loadAccountSecret(userId: number): Promise<string | null> {
+  return SecureStore.getItemAsync(accountSecretKey(userId));
+}
+
+export async function saveAccountSecret(userId: number, accountSecretBase64: string): Promise<void> {
+  await SecureStore.setItemAsync(accountSecretKey(userId), accountSecretBase64, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
+}
+
+export async function clearAccountSecret(userId: number): Promise<void> {
+  await SecureStore.deleteItemAsync(accountSecretKey(userId));
+}
+
 export async function loadAccessToken(): Promise<string | null> {
   return SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
 }

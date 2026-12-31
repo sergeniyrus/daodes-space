@@ -40,6 +40,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/deschat-messenger-first-ux-20261231
   workflow_dispatch:
 
 concurrency:
@@ -114,6 +115,18 @@ jobs:
           php -l config/broadcasting.php
           php -l routes/channels.php
 
+      - name: S5 PHP syntax checks
+        if: github.event.pull_request.head.ref == 'feat/deschat-s5-qr-volatile-relay-pairing-20261231'
+        run: |
+          php -l app/Http/Controllers/Api/Messenger/V1/DevicePairingController.php
+          php -l app/Services/DevicePairingService.php
+          php -l app/Services/QrVolatileRelay.php
+          php -l database/migrations/2026_12_31_000001_remove_durable_qr_secret_envelopes.php
+          php -l database/migrations/2026_12_31_000002_create_messenger_device_pairings_table.php
+          php -l tests/Feature/MessengerDevicePairingTest.php
+          php -l tests/Feature/QrVolatileRelayFeatureTest.php
+          php -l tests/Unit/QrVolatileRelayTest.php
+
       - name: Verify versioned Messenger routes
         run: php artisan route:list --path=api/messenger/v1 --except-vendor > /dev/null
 
@@ -179,6 +192,20 @@ jobs:
         run: |
           set -o pipefail
           php artisan test tests/Feature/PrimaryAccountQrLoginTest.php 2>&1 | tee -a build/test-reports/messenger-tests.log
+
+      - name: S5 QR pairing and volatile relay tests
+        if: github.event.pull_request.head.ref == 'feat/deschat-s5-qr-volatile-relay-pairing-20261231'
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          set -o pipefail
+          php artisan test \
+            tests/Feature/MessengerDeviceEnrollmentTest.php \
+            tests/Feature/MessengerSeedLoginTest.php \
+            tests/Feature/MessengerDevicePairingTest.php \
+            tests/Feature/QrVolatileRelayFeatureTest.php \
+            tests/Unit/QrVolatileRelayTest.php \
+            --stop-on-failure 2>&1 | tee -a build/test-reports/messenger-tests.log
 
       - name: Upload sanitized messenger test log
         if: always()

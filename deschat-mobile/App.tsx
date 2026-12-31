@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
+  Dimensions,
+  PanResponder,
   AppState,
   KeyboardAvoidingView,
   Linking,
@@ -37,7 +40,6 @@ import { useSharedValue, withTiming } from 'react-native-reanimated';
 import Pusher from 'pusher-js';
 import nacl from 'tweetnacl';
 import QRCode from 'react-native-qrcode-svg';
-import { SvgXml } from 'react-native-svg';
 import {
   acceptContactRequest,
   approveQrLogin,
@@ -192,11 +194,15 @@ import NativeMediaMessage from './src/components/NativeMediaMessage';
 import { createStyles } from './src/styles';
 import {
   clearAccessToken,
+  clearAccountSecret,
+  clearDeviceIdentity,
   loadAccessToken,
+  loadAccountSecret,
   loadDeviceIdentity,
   loadConversationSyncCursor,
   loadThemePreferences,
   saveAccessToken,
+  saveAccountSecret,
   saveDeviceIdentity,
   saveConversationSyncCursor,
   clearConversationSyncCursor,
@@ -216,33 +222,10 @@ type AppContentProps = {
   themePreferences: ThemePreferences;
   setThemePreferences: React.Dispatch<React.SetStateAction<ThemePreferences>>;
   systemColorScheme: 'light' | 'dark' | null;
+  backHandlerRef: React.MutableRefObject<() => boolean>;
 };
 
-type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'workspace' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
-
-const DAODES_ECOSYSTEM_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs>
-<linearGradient id="daodes-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06132d"/><stop offset=".55" stop-color="#10134a"/><stop offset="1" stop-color="#260b49"/></linearGradient>
-<linearGradient id="daodes-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00d9ff"/><stop offset=".52" stop-color="#657dff"/><stop offset="1" stop-color="#c34bff"/></linearGradient>
-<radialGradient id="daodes-earth"><stop stop-color="#1459a8"/><stop offset=".7" stop-color="#0b2a68"/><stop offset="1" stop-color="#071737"/></radialGradient>
-</defs>
-<rect width="512" height="512" rx="82" fill="url(#daodes-bg)"/>
-<g fill="#bdeaff" opacity=".8"><circle cx="70" cy="76" r="3"/><circle cx="434" cy="85" r="3"/><circle cx="450" cy="300" r="2.5"/><circle cx="64" cy="352" r="2.5"/><circle cx="390" cy="420" r="2"/></g>
-<circle cx="256" cy="226" r="142" fill="url(#daodes-earth)" stroke="#2b9dff" stroke-width="3"/>
-<path d="M142 166l33-34 40 7 15 34-28 25-35-9zm96-67 34 9 14 29-19 20-30-13zm61 61 47 7 29 36-19 27-43-13-18-31zM155 251l41-20 35 17 10 38-35 29-39-22zm99 28 41-17 36 22 8 38-34 22-38-25z" fill="#1d78bd" opacity=".58"/>
-<path d="M98 226c55-105 260-144 329-14M86 277c81 90 272 90 344-6M128 120c-15 119 240 255 280 126" fill="none" stroke="url(#daodes-edge)" stroke-width="4"/>
-<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#27dfff" stroke-width="3" transform="rotate(-27 256 226)"/>
-<ellipse cx="256" cy="226" rx="205" ry="76" fill="none" stroke="#9c65ff" stroke-width="3" transform="rotate(32 256 226)"/>
-<path d="M201 159h75c48 0 82 30 82 72s-34 73-82 73h-75z" fill="url(#daodes-edge)" stroke="#baf8ff" stroke-width="5"/>
-<path d="M232 190v82h42c29 0 49-17 49-41s-20-41-49-41z" fill="#07142e"/>
-<g transform="translate(78 104) rotate(-12)"><rect width="82" height="82" rx="23" fill="#173cba" stroke="#61ddff" stroke-width="4"/><path d="M19 24q0-9 10-9h27q10 0 10 10v17q0 10-10 10H42L29 64V52h-1q-9 0-9-10z" fill="#fff"/><circle cx="34" cy="34" r="3.5" fill="#2453ca"/><circle cx="45" cy="34" r="3.5" fill="#2453ca"/><circle cx="56" cy="34" r="3.5" fill="#2453ca"/></g>
-<g transform="translate(353 110) rotate(10)"><rect width="82" height="82" rx="23" fill="#a75b08" stroke="#ffd36c" stroke-width="4"/><path d="M17 29h49v31H17zM23 22h42v8H23z" fill="#fff5df"/><path d="M48 43h16v10H48z" fill="#d78a23"/></g>
-<g transform="translate(348 288) rotate(-9)"><rect width="82" height="82" rx="23" fill="#007d80" stroke="#5dffda" stroke-width="4"/><path d="M24 24l16-9 16 9-16 9zm-1 5 16 9v20l-16-9zm35 0L42 38v20l16-9z" fill="none" stroke="#effffb" stroke-width="5" stroke-linejoin="round"/></g>
-<path d="M70 404q186 42 372 0v108H70z" fill="#07142f" opacity=".94"/>
-<text x="256" y="435" fill="#fff" font-family="Arial,sans-serif" font-size="32" font-weight="800" text-anchor="middle" letter-spacing="1.3">DAODES . SPACE</text>
-<text x="256" y="466" fill="#80dcff" font-family="Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="3">ВСЯ ЭКОСИСТЕМА</text>
-<rect x="12" y="12" width="488" height="488" rx="82" fill="none" stroke="url(#daodes-edge)" stroke-width="5"/>
-</svg>`;
+type Screen = 'login' | 'register' | 'seedLogin' | 'qrLogin' | 'setup' | 'unlockSeed' | 'chats' | 'calls' | 'contacts' | 'conversation' | 'scan' | 'confirmQr' | 'devices' | 'notifications' | 'stories' | 'channelStories' | 'moderation' | 'keyRecovery' | 'settings';
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
   { label: 'Часто', emojis: ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','🙂','🙃','😉','😍','🥰','😘','😎','🤔','🤗','😭','😡','🥳','🤝','🙏','👏','👍','👎','❤️','🧡','💛','💚','💙','💜','🔥','✨','🎉','💯'] },
@@ -288,7 +271,7 @@ async function cleanupTemporaryPlaintextFiles() {
   }
 }
 
-function AppContent({ themePreferences, setThemePreferences, systemColorScheme }: AppContentProps) {
+function AppContent({ themePreferences, setThemePreferences, systemColorScheme, backHandlerRef }: AppContentProps) {
   const insets = useSafeAreaInsets();
   const colors = useMemo(() => resolveThemeColors(themePreferences, systemColorScheme), [themePreferences, systemColorScheme]);
   const styles = useMemo(() => createStyles(colors, themePreferences), [colors, themePreferences]);
@@ -465,8 +448,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   const [pendingBrowserPublicKey, setPendingBrowserPublicKey] = useState<string | null>(null);
   const [pendingBrowserDeviceId, setPendingBrowserDeviceId] = useState<string | null>(null);
   const [pendingQrApproved, setPendingQrApproved] = useState(false);
-  const [qrSeedMnemonic, setQrSeedMnemonic] = useState('');
-  const [qrSeedPassphrase, setQrSeedPassphrase] = useState('');
   const [busy, setBusy] = useState(true);
   const [pollingInterval, setPollingInterval] = useState(4000);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -598,8 +579,41 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     activeUser: MessengerUser,
     signedInWith?: 'password' | 'seed' | 'qr' | 'registration',
   ) => {
+    if (user?.id && user.id !== activeUser.id) {
+      accountSecret?.fill(0);
+      await clearAccountSecret(user.id);
+      await clearDeviceIdentity();
+    }
     setToken(activeToken);
     setUser(activeUser);
+    accountSecret?.fill(0);
+    setAccountSecret(null);
+    if (activeUser.public_key && activeUser.seed_version === 2) {
+      try {
+        const cachedSecret = await loadAccountSecret(activeUser.id);
+        if (cachedSecret) {
+          const restoredSecret = decodeBase64(cachedSecret);
+          if (restoredSecret.length !== nacl.secretbox.keyLength) {
+            restoredSecret.fill(0);
+            await clearAccountSecret(activeUser.id);
+          } else {
+            const restoredPublicKey = encodeBase64(nacl.scalarMult.base(restoredSecret));
+            if (restoredPublicKey === activeUser.public_key) {
+              setAccountSecret(restoredSecret);
+            } else {
+              restoredSecret.fill(0);
+              await clearAccountSecret(activeUser.id);
+            }
+          }
+        }
+      } catch {
+        try {
+          await clearAccountSecret(activeUser.id);
+        } catch {
+          // A corrupt cache must not invalidate an otherwise valid login session.
+        }
+      }
+    }
     const registeredDevices = await getDevices(activeToken);
     setDevices(registeredDevices);
     const activeDevices = registeredDevices.filter(item => !item.revoked_at);
@@ -607,9 +621,12 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
 
     const savedIdentity = await loadDeviceIdentity();
     if (savedIdentity) {
-      const registered = registeredDevices.find(item =>
-        item.device_uuid === savedIdentity.deviceId && !item.revoked_at,
+      const savedDeviceRecord = registeredDevices.find(item =>
+        item.device_uuid === savedIdentity.deviceId,
       );
+      const registered = savedDeviceRecord && !savedDeviceRecord.revoked_at
+        ? savedDeviceRecord
+        : undefined;
       if (registered) {
         const privateKey = decodeBase64(savedIdentity.privateKey);
         const derivedPublicKey = encodeBase64(nacl.scalarMult.base(privateKey));
@@ -617,7 +634,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           setDeviceId(savedIdentity.deviceId);
           setDevicePrivateKey(privateKey);
           await loadChatList(activeToken);
-          setScreen('workspace');
+          setScreen('chats');
           posthog?.identify(String(activeUser.id));
           // Session restore passes no method, so it is not counted as a sign-in.
           if (signedInWith === 'registration') posthog?.capture('signed_up');
@@ -625,6 +642,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           return true;
         }
         privateKey.fill(0);
+        await clearDeviceIdentity();
+        await clearAccountSecret(activeUser.id);
+      } else {
+        await clearDeviceIdentity();
+        if (savedDeviceRecord?.revoked_at) {
+          await clearAccountSecret(activeUser.id);
+        }
       }
     }
 
@@ -776,6 +800,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       });
       authenticated = true;
       await saveAccessToken(result.access_token);
+      await saveAccountSecret(result.user.id, encodeBase64(secret));
       const deviceReady = await activateSession(result.access_token, result.user, 'seed');
       if (deviceReady) {
         setAccountSecret(secret.slice());
@@ -805,6 +830,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       // Local logout still completes when the network is unavailable.
     } finally {
       accountSecret?.fill(0);
+      if (user?.id) {
+        try {
+          await clearAccountSecret(user.id);
+        } catch {
+          // Local logout must still clear in-memory secrets and the session token.
+        }
+      }
       devicePrivateKey?.fill(0);
       chatKeys.forEach(key => key.fill(0));
       activeCall?.chatKey.fill(0);
@@ -855,6 +887,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       if (publicKey !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
       }
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       setUnlockMnemonic('');
       setUnlockPassphrase('');
@@ -953,12 +986,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
         restored_existing_device: Boolean(selectedDeviceId),
       });
       setDevicePrivateKey(privateKey.slice());
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       await loadChatList(token);
       setMnemonic('');
       setPassphrase('');
       setCurrentPassword('');
-      setScreen('workspace');
+      setScreen('chats');
     } catch (exception) {
       privateKey?.fill(0);
       secret?.fill(0);
@@ -3126,7 +3160,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     }
   };
 
-  const handleUnlockDeviceManagement = () => {
+  const handleUnlockDeviceManagement = async () => {
     if (!user) return;
     let secret: Uint8Array | null = null;
     try {
@@ -3134,6 +3168,7 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       if (encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key) {
         throw new Error('Seed v2 не совпадает с публичным ключом аккаунта.');
       }
+      await saveAccountSecret(user.id, encodeBase64(secret));
       setAccountSecret(secret.slice());
       setDeviceSeedMnemonic('');
       setDeviceSeedPassphrase('');
@@ -3627,8 +3662,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       setPendingBrowserPublicKey(details.browser_public_key);
       setPendingBrowserDeviceId(details.browser_device_id);
       setPendingQrApproved(false);
-      setQrSeedMnemonic('');
-      setQrSeedPassphrase('');
       openedConfirmation = true;
       setScreen('confirmQr');
     } catch (exception) {
@@ -3645,15 +3678,44 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     setError('');
     let secret: Uint8Array | null = null;
     let transferredChats = 0;
+    let transferredStories = 0;
+    let transferredChannelStories = 0;
     try {
       if (!deviceId || !devicePrivateKey) {
         throw new Error('Сначала завершите настройку этого телефона как устройства DESChat.');
       }
-      secret = accountSecret ? accountSecret.slice() : deriveAccountSecret(qrSeedMnemonic, qrSeedPassphrase);
-      const accountPublicKey = encodeBase64(nacl.scalarMult.base(secret));
-      if (accountPublicKey !== user.public_key) {
+      if (accountSecret) {
+        secret = accountSecret.slice();
+      } else {
+        const cachedSecret = await loadAccountSecret(user.id);
+        if (cachedSecret) {
+          try {
+            const restoredSecret = decodeBase64(cachedSecret);
+            if (
+              restoredSecret.length === nacl.secretbox.keyLength
+              && encodeBase64(nacl.scalarMult.base(restoredSecret)) === user.public_key
+            ) {
+              secret = restoredSecret;
+            } else {
+              restoredSecret.fill(0);
+              await clearAccountSecret(user.id);
+            }
+          } catch {
+            await clearAccountSecret(user.id);
+          }
+        }
+      }
+      if (!secret) {
+        throw new Error('На этом телефоне нет сохранённого ключа аккаунта. QR-подтверждение не запрашивает Seed. Сначала выполните отдельный вход по Seed v2 и завершите настройку устройства, затем повторите QR-подключение.');
+      }
+      if (
+        secret.length !== nacl.secretbox.keyLength
+        || encodeBase64(nacl.scalarMult.base(secret)) !== user.public_key
+      ) {
         throw new Error('Seed v2 не совпадает с публичным ключом текущего аккаунта.');
       }
+      await saveAccountSecret(user.id, encodeBase64(secret));
+      setAccountSecret(secret.slice());
 
       if (!pendingQrApproved) {
         const browserPublicKey = decodeBase64(pendingBrowserPublicKey);
@@ -3685,47 +3747,174 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
       }
 
       const shareableChats = await getShareableChats(token, deviceId);
+      const preparedChats: Array<{
+        chatId: number;
+        encryptedDeviceKeys: Array<{ key_epoch: number; encrypted_key: string; nonce: string }>;
+      }> = [];
+
       for (const chat of shareableChats) {
         const keyData = await getChatKey(token, chat.id, deviceId);
-        const envelopes = keyData.key_epochs || [];
+        const envelopes = keyData.key_epochs?.length ? keyData.key_epochs : [{
+          key_epoch: keyData.key_epoch,
+          encrypted_key: keyData.encrypted_key,
+          nonce: keyData.nonce,
+          initiator_public_key: keyData.initiator_public_key,
+          key_scope: keyData.key_scope,
+        }];
         const chatKeysByEpoch = decryptChatKeyEnvelopes(envelopes, devicePrivateKey, secret);
         try {
-          const encryptedDeviceKeys = [];
-          for (const envelope of envelopes) {
-            const chatKey = chatKeysByEpoch.get(Number(envelope.key_epoch) || 1);
-            if (!chatKey) continue;
+          if (chatKeysByEpoch.size !== envelopes.length) {
+            throw new Error(`Не все версии ключей чата «${chat.name}» доступны на этом телефоне. Передача на ПК отменена до отправки.`);
+          }
+          const encryptedDeviceKeys = envelopes.map(envelope => {
+            const keyEpoch = Number(envelope.key_epoch) || 1;
+            const chatKey = chatKeysByEpoch.get(keyEpoch);
+            if (!chatKey) throw new Error(`Не найден ключ версии ${keyEpoch} чата «${chat.name}».`);
             const encrypted = encryptChatKeyForDevice(chatKey, browserDevice.public_key, devicePrivateKey);
-            encryptedDeviceKeys.push({
-              key_epoch: Number(envelope.key_epoch) || 1,
+            return {
+              key_epoch: keyEpoch,
               encrypted_key: encrypted.encrypted_key,
               nonce: encrypted.nonce,
-            });
-          }
-          if (!encryptedDeviceKeys.length) continue;
-          await shareDeviceChatKeys(token, deviceId, browserDevice.id, chat.id, encryptedDeviceKeys);
-          transferredChats += 1;
+            };
+          });
+          preparedChats.push({ chatId: chat.id, encryptedDeviceKeys });
         } finally {
           chatKeysByEpoch.forEach(key => key.fill(0));
         }
       }
 
+      const preparedStories: Array<{ storyId: number; encryptedKey: string; nonce: string }> = [];
+      const preparedChannelStories: Array<{ chatId: number; storyId: number; encryptedKey: string; nonce: string }> = [];
+
+      for (const story of await getStories(token, deviceId)) {
+        const envelope = await getStoryKey(token, deviceId, story.id);
+        const key = nacl.box.open(
+          decodeBase64(envelope.encrypted_key),
+          decodeBase64(envelope.nonce),
+          decodeBase64(envelope.sender_public_key),
+          devicePrivateKey,
+        );
+        if (!key) throw new Error(`Не удалось расшифровать ключ истории «${story.author_name}». Передача на ПК отменена до отправки.`);
+        try {
+          const wrapped = encryptChatKeyForDevice(key, browserDevice.public_key, devicePrivateKey);
+          preparedStories.push({ storyId: story.id, encryptedKey: wrapped.encrypted_key, nonce: wrapped.nonce });
+        } finally {
+          key.fill(0);
+        }
+      }
+
+      for (const channel of conversations.filter(item => item.type === 'channel')) {
+        for (const story of await getChannelStories(token, deviceId, channel.id)) {
+          const envelope = await getChannelStoryKey(token, deviceId, channel.id, story.id);
+          const key = nacl.box.open(
+            decodeBase64(envelope.encrypted_key),
+            decodeBase64(envelope.nonce),
+            decodeBase64(envelope.sender_public_key),
+            devicePrivateKey,
+          );
+          if (!key) throw new Error(`Не удалось расшифровать ключ истории канала «${channel.name}». Передача на ПК отменена до отправки.`);
+          try {
+            const wrapped = encryptChatKeyForDevice(key, browserDevice.public_key, devicePrivateKey);
+            preparedChannelStories.push({
+              chatId: channel.id,
+              storyId: story.id,
+              encryptedKey: wrapped.encrypted_key,
+              nonce: wrapped.nonce,
+            });
+          } finally {
+            key.fill(0);
+          }
+        }
+      }
+
+      for (const item of preparedChats) {
+        await shareDeviceChatKeys(token, deviceId, browserDevice.id, item.chatId, item.encryptedDeviceKeys);
+        transferredChats += 1;
+      }
+      for (const item of preparedStories) {
+        await shareStoryKeyToDevice(token, deviceId, item.storyId, browserDevice.device_uuid, item.encryptedKey, item.nonce);
+        transferredStories += 1;
+      }
+      for (const item of preparedChannelStories) {
+        await shareChannelStoryKeyToDevice(
+          token,
+          deviceId,
+          item.chatId,
+          item.storyId,
+          browserDevice.device_uuid,
+          item.encryptedKey,
+          item.nonce,
+        );
+        transferredChannelStories += 1;
+      }
+
       setAccountSecret(secret.slice());
-      setNotice(`Браузер подключён. Переданы ключи ${transferredChats} чатов. Телефон остаётся активным.`);
+      setNotice(
+        `Браузер подключён. Переданы ключи ${transferredChats} чатов, ${transferredStories} историй и ${transferredChannelStories} историй каналов. Телефон остаётся активным.`,
+      );
       setPendingChallenge(null);
       setPendingBrowserPublicKey(null);
       setPendingBrowserDeviceId(null);
       setPendingQrApproved(false);
-      setQrSeedMnemonic('');
-      setQrSeedPassphrase('');
+      
+      
       scanLock.current = false;
       setScreen('chats');
     } catch (exception) {
-      setError(exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.');
+      const message = exception instanceof Error ? localizedError(exception.message) : 'Не удалось подключить браузер.';
+      const partial = transferredChats + transferredStories + transferredChannelStories;
+      setError(partial > 0
+        ? `${message} Уже передано: ${transferredChats} чатов, ${transferredStories} историй и ${transferredChannelStories} историй каналов. Повторите передачу для завершения.`
+        : message);
     } finally {
       secret?.fill(0);
       setBusy(false);
     }
   };
+
+  const handleNativeBack = () => {
+    if (activeCall) return false;
+    if (storyViewer) { setStoryViewer(null); return true; }
+    if (videoNoteCameraOpen) { setVideoNoteCameraOpen(false); return true; }
+    if (storyCameraOpen) { setStoryCameraOpen(false); return true; }
+    if (directCallOpen) { setDirectCallOpen(false); return true; }
+    if (messageMenuFor) { setMessageMenuFor(null); return true; }
+    if (forwardingMessage) { setForwardingMessage(null); return true; }
+    if (reportingMessage) { setReportingMessage(null); return true; }
+    if (chatInfoOpen) { setChatInfoOpen(false); return true; }
+    if (emojiPickerOpen) { setEmojiPickerOpen(false); return true; }
+    if (attachmentMenuOpen) { setAttachmentMenuOpen(false); return true; }
+    if (meetingPanelOpen) { setMeetingPanelOpen(false); return true; }
+    if (pollComposer) { setPollComposer(false); return true; }
+    if (schedulePanelOpen) { setSchedulePanelOpen(false); return true; }
+    if (topicPanelOpen) { setTopicPanelOpen(false); return true; }
+    if (screen === 'conversation') {
+      setScreen('chats');
+      setSelectedConversation(null);
+      return true;
+    }
+    if (screen === 'register' || screen === 'seedLogin' || screen === 'qrLogin') {
+      setMobileQr(null);
+      setError('');
+      setScreen('login');
+      return true;
+    }
+    if (screen === 'confirmQr' || screen === 'scan' || screen === 'devices' || screen === 'notifications' || screen === 'moderation' || screen === 'keyRecovery') {
+      setScreen(screen === 'moderation' ? 'conversation' : 'chats');
+      return true;
+    }
+    if (screen === 'calls' || screen === 'contacts' || screen === 'stories' || screen === 'channelStories' || screen === 'settings') {
+      setScreen('chats');
+      return true;
+    }
+    return false;
+  };
+
+  backHandlerRef.current = handleNativeBack;
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => backHandlerRef.current());
+    return () => subscription.remove();
+  }, [backHandlerRef]);
 
   if (activeCall) {
     return (
@@ -3773,26 +3962,17 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
   if (screen === 'confirmQr') {
     return (
       <View style={styles.scanScreen}>
-        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false); setQrSeedMnemonic(''); setQrSeedPassphrase(''); scanLock.current = false; setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
+        <Pressable disabled={busy || pendingQrApproved} onPress={() => { setPendingChallenge(null); setPendingBrowserPublicKey(null); setPendingBrowserDeviceId(null); setPendingQrApproved(false);   scanLock.current = false; setScreen('chats'); }} style={styles.backButton}><Text style={styles.backText}>‹ Отмена</Text></Pressable>
         <View style={styles.card}>
           <Text style={styles.eyebrow}>ЗАПРОС НА ВХОД</Text>
           <Text style={styles.heading}>Подтвердить вход?</Text>
           <Text style={styles.bodyText}>Компьютер запрашивает вход в ваш аккаунт DAODES.</Text>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Устройство</Text><Text style={styles.metaValue}>{pendingBrowserName}</Text></View>
           <View style={styles.metaRow}><Text style={styles.metaLabel}>Срок действия</Text><Text style={styles.metaValue}>{pendingExpiresAt ? new Date(pendingExpiresAt.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU') : 'Ограничен'}</Text></View>
-          <Text style={styles.bodyText}>Секрет Seed v2 будет зашифрован непосредственно для нового браузера. Он не передаётся серверу в открытом виде.</Text>
-          {!accountSecret ? (
-            <>
-              <Text style={styles.fieldLabel}>24 слова Seed v2</Text>
-              <TextInput value={qrSeedMnemonic} onChangeText={setQrSeedMnemonic} placeholder="Введите 24 слова через пробел" placeholderTextColor={colors.muted} multiline autoCapitalize="none" autoCorrect={false} style={[styles.input, styles.multiline]} editable={!busy} />
-              <Text style={styles.fieldLabel}>Секретная passphrase</Text>
-              <TextInput value={qrSeedPassphrase} onChangeText={setQrSeedPassphrase} placeholder="Секретная фраза Seed v2" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} editable={!busy} />
-            </>
-          ) : (
-            <Text style={styles.muted}>Seed v2 разблокирован на этом телефоне. Можно безопасно продолжить без повторного ввода.</Text>
-          )}
+          <Text style={styles.bodyText}>После подтверждения телефон автоматически передаст необходимые ключи браузеру в зашифрованном виде. Seed и секретная фраза не отправляются серверу.</Text>
+            <Text style={styles.muted}>Ключ аккаунта берётся только из защищённого хранилища этого телефона. Seed и секретная фраза в QR-подтверждении не запрашиваются.</Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy || (!accountSecret && (!qrSeedMnemonic.trim() || !qrSeedPassphrase.trim()))}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
+          <Pressable style={styles.primaryButton} onPress={handleApproveQr} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Подключаем…' : pendingQrApproved ? 'Повторить передачу ключей' : 'Подтвердить и подключить браузер'}</Text></Pressable>
         </View>
       </View>
     );
@@ -4501,7 +4681,6 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <View style={styles.chatHeaderAvatar}><Text style={styles.chatHeaderAvatarText}>{selectedConversation.name.slice(0, 1).toUpperCase()}</Text></View>
           <Pressable style={styles.chatHeaderIdentity} onPress={() => chatInfoOpen ? setChatInfoOpen(false) : void openChatInfo()}>
             <Text style={styles.chatTitle} numberOfLines={1}>{selectedConversation.name}</Text>
-            <Text style={styles.chatHeaderSubtitle}>{selectedConversation.type === 'personal' ? 'Личный чат' : selectedConversation.type === 'group' ? 'Групповой чат' : 'Канал'} · {selectedConversation.participants.length} участников</Text>
           </Pressable>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chatHeaderTools}>
             {selectedConversation.type === 'channel' ? (
@@ -4531,6 +4710,13 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
             }}><Text style={styles.chatHeaderAction}>▦</Text></Pressable>
             <Pressable style={styles.chatHeaderTool} onPress={refreshMessages}><Text style={styles.chatHeaderAction}>↻</Text></Pressable>
           </ScrollView>
+        </View>
+        <View style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface }}>
+          <Text style={{ color: colors.accent, fontSize: 10, fontWeight: '900', letterSpacing: 0.6 }}>{selectedConversation.type === 'personal' ? 'ЛИЧНЫЙ ЧАТ' : selectedConversation.type === 'group' ? 'ГРУППА' : 'КАНАЛ'}</Text>
+          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>{selectedConversation.participants.length} участников</Text>
+          <Pressable onPress={() => void openChatInfo()} accessibilityRole="button" accessibilityLabel="Открыть список участников" style={{ marginLeft: 'auto', paddingVertical: 5 }}>
+            <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '700' }}>Участники · Информация</Text>
+          </Pressable>
         </View>
         {pinnedMessages.length ? (
           <View style={{ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 7 }}>
@@ -5184,102 +5370,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
     );
   }
 
-  if (screen === 'workspace' && user) {
-    const workspaceCard = (title: string, description: string, symbol: string, onPress: () => void, primary = false) => (
-      <Pressable
-        key={title}
-        onPress={onPress}
-        style={{
-          width: '100%',
-          padding: 18,
-          marginBottom: 12,
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: primary ? '#46c9ff' : colors.border,
-          backgroundColor: primary ? '#10284b' : colors.surface,
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={title}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{
-            width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: primary ? '#153d69' : colors.surfaceRaised,
-            marginRight: 14,
-          }}>
-            {symbol === 'deschat' ? (
-              <Image source={require('./assets/DESChat-logo.png')} style={{ width: 54, height: 54 }} resizeMode="contain" />
-            ) : symbol === 'daodes' ? (
-              <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={54} height={54} />
-            ) : (
-              <Text style={{ fontSize: 29, color: colors.text }}>{symbol}</Text>
-            )}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
-            <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{description}</Text>
-          </View>
-          <Text style={{ color: colors.accent, fontSize: 22, marginLeft: 8 }}>›</Text>
-        </View>
-      </Pressable>
-    );
-
-    return (
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 22, paddingBottom: 36 }}>
-        <View style={{ marginBottom: 22 }}>
-          <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>DAODES · YOUR DIGITAL SPACE</Text>
-          <Text style={{ color: colors.text, fontSize: 30, fontWeight: '900', marginTop: 7 }}>Рабочий стол</Text>
-          <Text style={{ color: colors.muted, fontSize: 13, marginTop: 5 }}>Здравствуйте, {user.name}. Выберите приложение.</Text>
-        </View>
-
-        <Pressable
-          onPress={() => { void Linking.openURL('https://daodes.space/ecosystem'); }}
-          style={{
-            padding: 22, marginBottom: 18, borderRadius: 24, borderWidth: 1,
-            borderColor: '#4c8fff', backgroundColor: '#101b3b',
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Открыть DAODES SPACE — вся экосистема"
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <SvgXml xml={DAODES_ECOSYSTEM_ICON} width={88} height={88} />
-            <View style={{ flex: 1, marginLeft: 16 }}>
-              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', letterSpacing: 0.2 }}>DAODES . SPACE</Text>
-              <Text style={{ color: '#c5d5f5', fontSize: 18, fontWeight: '800', marginTop: 7 }}>Вся экосистема</Text>
-              <Text style={{ color: '#aebfdf', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Общение · Блокчейн · Кошелёк · Бизнес-приложения</Text>
-            </View>
-          </View>
-          <Text style={{ color: '#79dcff', fontSize: 13, fontWeight: '800', marginTop: 14 }}>Открыть каталог на daodes.space  ↗</Text>
-        </Pressable>
-
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 12 }}>Основные направления</Text>
-        {workspaceCard('DESChat', 'Первый пользовательский продукт · защищённые сообщения, звонки и сообщества.', 'deschat', () => setScreen('chats'), true)}
-        {workspaceCard('DAODES Blockchain + Wallet', 'Кошелёк и доступные финансовые инструменты DAODES.', '◈', () => { void Linking.openURL('https://daodes.space/wallet'); })}
-        {workspaceCard('DAODES . SPACE — Вся экосистема', 'Единый каталог продуктов, сервисов и направлений.', 'daodes', () => { void Linking.openURL('https://daodes.space/ecosystem'); })}
-
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 }}>Продукты и инструменты</Text>
-        {workspaceCard('Ёлки Иголки', 'Управление организацией, меню, заказами и экранами заведения.', '🌲', () => { void Linking.openURL('https://daodes.space/organizations/2/manage'); })}
-        {workspaceCard('Калькулятор рецептов', 'Android MVP · технологические карты и локальный пересчёт ингредиентов.', '🧮', () => {
-          void Linking.openURL('intent://launch#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=recipe.calculator;end').catch(() => {
-            Alert.alert('Калькулятор рецептов', 'Установите приложение «Калькулятор рецептов» на это устройство Android.');
-          });
-        })}
-
-        <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 8 }}>
-          Сервисы используют отдельные права доступа. DESChat продолжает работать независимо от доступности блокчейна. Локальные рецепты остаются на устройстве до появления согласованной синхронизации.
-        </Text>
-        <Pressable onPress={() => { void handleLogout(); }} style={{ alignSelf: 'flex-start', marginTop: 18, paddingVertical: 8 }}>
-          <Text style={{ color: colors.muted, fontSize: 13 }}>Выйти из аккаунта</Text>
-        </Pressable>
-      </ScrollView>
-    );
-  }
-
   if (screen === 'chats' && user) {
     return (
       <View style={styles.container}>
         <View style={styles.compactTopBar}>
-          <Pressable style={styles.headerIconButton} onPress={() => setScreen('workspace')} accessibilityLabel="Рабочий стол DAODES"><Text style={styles.headerIconText}>⌂</Text></Pressable>
           <View style={styles.compactBrandMark}><Image source={require('./assets/DESChat-logo.png')} style={styles.compactBrandImage} resizeMode="contain" /></View>
           <View style={styles.compactBrandCopy}>
             <Text style={styles.compactBrand}>DESChat</Text>
@@ -5452,6 +5546,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme }
           <Pressable style={styles.secondaryButton} onPress={handleStartMobileQrLogin} disabled={busy}>
             <Text style={styles.secondaryButtonText}>Войти через QR-код</Text>
           </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={() => { setError(''); setScreen('register'); }} disabled={busy}>
+            <Text style={styles.secondaryButtonText}>Создать аккаунт</Text>
+          </Pressable>
         </View>
         <Text style={styles.footer}>Ключи устройства и токен хранятся в защищённом хранилище Android.</Text>
       </View>
@@ -5484,7 +5581,22 @@ export default function App() {
     [colors, isDark],
   );
 
+  const backHandlerRef = useRef<() => boolean>(() => false);
+  const edgeBackResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+      gesture.x0 >= Dimensions.get('window').width - 28 &&
+      gesture.dx < -24 &&
+      Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dx <= -64 && Math.abs(gesture.dy) < 72) {
+        backHandlerRef.current();
+      }
+    },
+  }), []);
+
   const appTree = (
+    <View style={{ flex: 1 }} {...edgeBackResponder.panHandlers}>
     <SafeAreaProvider>
       <KeyboardProvider>
       <PaperProvider theme={paperTheme}>
@@ -5496,11 +5608,13 @@ export default function App() {
             themePreferences={themePreferences}
             setThemePreferences={setThemePreferences}
             systemColorScheme={systemColorScheme === 'light' ? 'light' : systemColorScheme === 'dark' ? 'dark' : null}
+            backHandlerRef={backHandlerRef}
           />
         </SafeAreaView>
       </PaperProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
+    </View>
   );
 
   // Screen autocapture needs a navigation library; this app switches screens with state.
