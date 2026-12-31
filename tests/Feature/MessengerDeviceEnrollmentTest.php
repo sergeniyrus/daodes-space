@@ -289,6 +289,93 @@ class MessengerDeviceEnrollmentTest extends TestCase
             ->assertJsonCount(0, 'chats');
     }
 
+    public function test_browser_can_share_device_scoped_epochs_without_seed_unlock_for_legacy_account_epoch(): void
+    {
+        $user = $this->createUser();
+        $sourceUuid = (string) Str::uuid();
+        $targetUuid = (string) Str::uuid();
+        $sourcePublic = base64_encode(random_bytes(32));
+        $targetPublic = base64_encode(random_bytes(32));
+        $sourceId = (int) DB::table('chat_devices')->insertGetId([
+            'user_id' => $user->id,
+            'device_uuid' => $sourceUuid,
+            'device_name' => 'Authorized browser',
+            'public_key' => $sourcePublic,
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $targetId = (int) DB::table('chat_devices')->insertGetId([
+            'user_id' => $user->id,
+            'device_uuid' => $targetUuid,
+            'device_name' => 'New phone',
+            'public_key' => $targetPublic,
+            'encrypted_private_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $chat = Chat::create([
+            'name' => 'Legacy account epoch sharing',
+            'type' => 'group',
+            'initiator_id' => $user->id,
+        ]);
+        $chat->users()->attach($user->id, ['role' => 'owner']);
+
+        DB::table('chat_member_keys')->insert([
+            'chat_id' => $chat->id,
+            'user_id' => $user->id,
+            'encrypted_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('chat_key_epochs')->insert([
+            'chat_id' => $chat->id,
+            'current_epoch' => 2,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('chat_device_keys')->insert([
+            'chat_id' => $chat->id,
+            'user_id' => $user->id,
+            'device_id' => $sourceId,
+            'key_epoch' => 2,
+            'encrypted_key' => base64_encode(random_bytes(48)),
+            'nonce' => base64_encode(random_bytes(24)),
+            'sender_public_key' => $sourcePublic,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->withHeader('X-DAODES-DEVICE-ID', $sourceUuid)
+            ->postJson("/messenger/devices/{$targetId}/chat-keys", [
+                'chat_id' => $chat->id,
+                'encrypted_device_keys' => [[
+                    'key_epoch' => 2,
+                    'encrypted_key' => base64_encode(random_bytes(48)),
+                    'nonce' => base64_encode(random_bytes(24)),
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('envelopes_saved', 1);
+
+        $this->assertDatabaseHas('chat_device_keys', [
+            'chat_id' => $chat->id,
+            'user_id' => $user->id,
+            'device_id' => $targetId,
+            'key_epoch' => 2,
+        ]);
+        $this->assertDatabaseMissing('chat_device_keys', [
+            'chat_id' => $chat->id,
+            'device_id' => $targetId,
+            'key_epoch' => 1,
+        ]);
+    }
+
     private function devicePayload(): array
     {
         return [

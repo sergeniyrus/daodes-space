@@ -168,6 +168,17 @@ return [
             'database' => env('REDIS_CACHE_DB', '1'),
         ],
 
+        // Dedicated in-memory-only instance for one-time QR ciphertext.
+        // The relay refuses connections with RDB/AOF persistence enabled.
+        'qr_relay' => [
+            'url' => env('QR_RELAY_REDIS_URL'),
+            'host' => env('QR_RELAY_REDIS_HOST', '127.0.0.1'),
+            'username' => env('QR_RELAY_REDIS_USERNAME'),
+            'password' => env('QR_RELAY_REDIS_PASSWORD'),
+            'port' => env('QR_RELAY_REDIS_PORT', '6380'),
+            'database' => env('QR_RELAY_REDIS_DB', '0'),
+        ],
+
     ],
 
 ];
