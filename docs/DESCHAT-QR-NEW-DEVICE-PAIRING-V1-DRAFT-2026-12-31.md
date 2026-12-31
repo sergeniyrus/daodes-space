@@ -314,7 +314,7 @@ Implementation candidate: `feat/deschat-s5-qr-volatile-relay-pairing-20261231` (
 - `QrLoginController::approve()` no longer writes `encrypted_account_secret` or `account_secret_nonce` to MariaDB.
 - `QrVolatileRelay` uses a dedicated `qr_relay` Redis connection, refuses the connection unless `CONFIG GET save` is empty and `CONFIG GET appendonly` is `no`, and stores one JSON envelope with `SET NX EX 300`.
 - Browser retries read the same ciphertext during the short TTL. After local decrypt and successful device enrollment, the browser acknowledges the transfer and the relay key is deleted.
-- A migration removes the two durable ciphertext columns. Existing stored ciphertext is discarded; rollback restores empty columns only.
+- The legacy ciphertext/nonce columns remain for compatibility, but the new controller never writes them. This change does not purge legacy rows or drop columns; any later cleanup requires a separately reviewed and explicitly approved migration.
 - If the dedicated non-persistent Redis instance is unavailable or persistence is enabled, approval fails closed with HTTP 503. No fallback to MariaDB, file cache or the default Redis cache is allowed.
 - Deployment operations and required Redis settings are in `docs/deschat/QR-VOLATILE-RELAY-OPERATIONS.md`.
 
