@@ -579,6 +579,10 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
     activeUser: MessengerUser,
     signedInWith?: 'password' | 'seed' | 'qr' | 'registration',
   ) => {
+    if (user?.id && user.id !== activeUser.id) {
+      accountSecret?.fill(0);
+      await clearAccountSecret(user.id);
+    }
     setToken(activeToken);
     setUser(activeUser);
     accountSecret?.fill(0);
@@ -634,6 +638,8 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
           return true;
         }
         privateKey.fill(0);
+      } else {
+        await clearAccountSecret(activeUser.id);
       }
     }
 
@@ -785,9 +791,9 @@ function AppContent({ themePreferences, setThemePreferences, systemColorScheme, 
       });
       authenticated = true;
       await saveAccessToken(result.access_token);
+      await saveAccountSecret(result.user.id, encodeBase64(secret));
       const deviceReady = await activateSession(result.access_token, result.user, 'seed');
       if (deviceReady) {
-        await saveAccountSecret(result.user.id, encodeBase64(secret));
         setAccountSecret(secret.slice());
         setMnemonic('');
         setPassphrase('');
