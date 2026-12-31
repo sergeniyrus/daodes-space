@@ -54,7 +54,7 @@ Alternatively use `QR_RELAY_REDIS_URL` with the equivalent dedicated endpoint an
 - The browser reads the same ciphertext on retry while the challenge remains valid.
 - After browser-local decrypt and successful device enrollment, the browser calls the acknowledgement endpoint; the relay value is deleted.
 - If Redis is unavailable, persistence is enabled, the value expires, or the payload is missing, the flow fails closed and the user must create a new QR.
-- MariaDB stores only challenge metadata, browser public key/device UUID, account approval identity and state for all new requests. Migration `2026_12_31_000001_remove_durable_qr_secret_envelopes` drops the legacy ciphertext/nonce columns; any existing encrypted envelopes in those columns are intentionally discarded. Rollback restores empty columns only and cannot recover deleted ciphertext.
+- MariaDB stores only challenge metadata, browser public key/device UUID, account approval identity and state for all new requests. The legacy ciphertext/nonce columns remain for compatibility, but this code path never writes them. Existing legacy rows are not purged or modified by this change; any future cleanup/drop requires a separately reviewed and explicitly approved migration. Pre-upgrade approved QR challenges that depended on the old SQL envelope must be recreated because the new controller intentionally does not read ciphertext from those legacy columns.
 
 ## Deployment gate
 
@@ -63,4 +63,4 @@ Do not deploy the migration or enable this QR flow in production until:
 2. the Laravel application can connect using the dedicated ACL user;
 3. restart testing confirms all relay values disappear;
 4. automated relay and browser QR tests pass;
-5. the migration's intentional deletion of legacy ciphertext is reviewed against the current challenge retention policy.
+5. legacy QR challenge re-creation behavior is verified; no destructive legacy-data migration is included.
