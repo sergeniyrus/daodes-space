@@ -50,5 +50,8 @@ test('primary login QR provisions a separate browser device and transfers Seed v
     assert.match(source, /messengerDeviceId_/);
     assert.match(source, /let result = completedResult/);
     assert.match(source, /completedResult = result/);
+    assert.match(source, /\[409, 422, 423\]\.includes\(error\.status\)/);
+    assert.match(source, /error\.status === 419/);
+    assert.match(source, /защищённое устройство браузера не зарегистрировано/);
     assert.doesNotMatch(source, /localStorage\.setItem\([^\n]*(?:mnemonic|passphrase|accountSecret)/i);
 });
