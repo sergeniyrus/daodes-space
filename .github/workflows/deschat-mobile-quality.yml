@@ -130,13 +130,27 @@ jobs:
           grep -Eq 'bundleCommand[[:space:]]*=[[:space:]]*"bundle"' android/app/build.gradle
           echo "Native Gradle config is set to Re.Pack and embeds the debug JS bundle." | tee -a deschat-mobile-quality.log
 
-      - name: Build Android JavaScript bundle with Rspack (no Metro)
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 toolchain
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Run the actual Gradle debug-bundle task with Rspack (no APK)
         run: |
           set -euo pipefail
-          mkdir -p /tmp/deschat-assets
-          npm run bundle:android 2>&1 | tee -a deschat-mobile-quality.log
-          test -s /tmp/deschat-index.android.bundle
-          echo "Rspack Android bundle generated successfully." | tee -a deschat-mobile-quality.log
+          cd android
+          ./gradlew :app:createBundleDebugJsAndAssets --no-daemon
+          cd ..
+          BUNDLE="$(find android/app/build/generated/assets -type f -name index.android.bundle -size +0c -print -quit)"
+          test -n "$BUNDLE"
+          echo "Rspack bundle embedded for debug APK: $BUNDLE" | tee -a deschat-mobile-quality.log
 
       - name: Upload sanitized DESChat mobile test log
         if: always()
