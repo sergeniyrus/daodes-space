@@ -206,6 +206,22 @@ A shared vector package must contain positive and negative fixtures, including e
 
 **OPEN:** Android platform/API support and chosen secure storage implementation must be confirmed against the project's actual minSdk and target devices; do not assume all Android Keystore providers support Ed25519 private-key generation.
 
+## 8.1 Authorized-source account-secret cache for one-tap QR approval
+
+The authorized phone is already an authenticated, enrolled device. Approving a browser login MUST be a confirmation action, not a second Seed-login ceremony.
+
+- After the user has locally verified Seed v2 during initial device enrollment or an explicit recovery/unlock, the phone MAY persist only the derived 32-byte account secret in OS-backed, device-only secure storage (Android Keystore-backed Expo SecureStore or an equivalently reviewed platform facility).
+- The mnemonic and recovery passphrase MUST NEVER be persisted by this cache. The account secret MUST NOT be written to ordinary preferences, files, SQLite, logs, analytics, crash reports, clipboard or backup/export paths.
+- On session restoration, the phone loads the protected value, validates its length and derives the account public key locally; it may use the value only if the fingerprint exactly matches the authenticated account profile.
+- The normal authorized-phone → browser QR flow MUST work after a cold app/process restart without asking for Seed or passphrase. The user scans, reviews the browser identity and taps **Confirm**; the phone automatically prepares and encrypts the approved key package.
+- The browser receives the account-secret envelope only as one-time ciphertext bound to its ephemeral public key, and holds the decrypted account secret in memory only. Browser persistence remains prohibited.
+- Clear the phone cache on explicit logout, account switch, device revocation or local device reset. Invalid, corrupt or mismatched cache entries fail closed and are deleted.
+- Legacy installations that predate this cache may require a clearly identified one-time local migration/unlock to populate it. This is a compatibility migration, not normal QR behavior; it MUST NOT recur after successful secure caching. Never prompt for Seed on the PC.
+
+This requirement does not authorize changing token issuance, Sanctum middleware, protected routes, or the legacy QR server relay. The separate volatile-relay requirement remains a security review/implementation gate.
+
+
+
 ## 9. Acceptance criteria
 
 S5-B is ready for implementation review only when all of the following are true:
@@ -213,6 +229,9 @@ S5-B is ready for implementation review only when all of the following are true:
 - [ ] Both teams approve key separation and the Ed25519 enrollment/rotation/recovery/revocation lifecycle.
 - [ ] Exact canonical bytes and signature encoding are frozen in a versioned vector appendix.
 - [ ] Android and Go pass the same positive/negative golden vectors.
+- [ ] An authorized phone restores its device-only account-secret cache after a cold app/process restart, validates the account public-key fingerprint and approves browser QR login without Seed/passphrase re-entry.
+- [ ] The phone never persists the Seed mnemonic or recovery passphrase; cache is device-only and is cleared on logout/account switch/device revocation/reset.
+- [ ] A missing/corrupt/mismatched cache fails closed; only legacy cache migration may require one explicit local unlock, and that unlock is not repeated after successful persistence.
 - [ ] All four token issuance paths have explicit compatible bind sequencing.
 - [ ] Exact protected route/method allow-list and legacy behavior are approved.
 - [ ] MariaDB schema and concurrency/uniqueness/lock-order review is complete.
@@ -264,6 +283,7 @@ Please respond with approve / amend / reject and rationale for each item:
 | S5-B-D11 | Audit/retention | Minimal event metadata and retention period without secrets or message content. |
 | S5-B-D12 | Rollout compatibility | Legacy-token and staged-client policy; no global enforcement. |
 | S5-B-D13 | Protected-request proof | **Proposed: Option A** — fresh Ed25519 signature on every explicitly PROTECT request, canonical request binding, timestamp and atomic one-time nonce replay prevention; mutation routes require route-level idempotency. See QR pairing draft §6. Joint approval required. |
+| S5-B-D14 | Authorized-phone QR unlock | **Required product behavior:** an already authorized phone restores its derived account secret from OS-backed device-only secure storage and approves browser QR login with one confirmation, including after process restart. No routine Seed/passphrase prompt; only one-time legacy-cache migration may require local unlock. No mnemonic/passphrase persistence. |
 
 ## 12. Security and publication rules
 
