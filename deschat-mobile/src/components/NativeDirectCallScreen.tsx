@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { AudioSession } from '@livekit/react-native';
+import * as Notifications from 'expo-notifications';
 import {
   RTCPeerConnection,
   RTCIceCandidate,
@@ -83,6 +84,7 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
   const processingSignals = useRef(false);
   const answering = useRef(false);
   const onCloseRef = useRef(onClose);
+  const notifiedIncomingCallId = useRef<number | null>(null);
 
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
@@ -337,6 +339,19 @@ export default function NativeDirectCallScreen({ token, chatId, peerName, chatKe
             callRef.current = response.call;
             setCall(response.call);
             setVideoCall(response.call.call_type === 'video');
+            if (notifiedIncomingCallId.current !== response.call.id) {
+              notifiedIncomingCallId.current = response.call.id;
+              void Notifications.scheduleNotificationAsync({
+                content: {
+                  title: response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок',
+                  body: `Вам звонит ${peerName} · DAODES DESChat`,
+                  data: { event: 'call.incoming', call_id: String(response.call.id), chat_id: String(chatId), call_type: response.call.call_type },
+                  sound: 'default',
+                  priority: Notifications.AndroidNotificationPriority.MAX,
+                },
+                trigger: null,
+              }).catch(error => console.warn('DESChat incoming call alert failed:', error));
+            }
             setStatus(response.call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок');
           }
         }

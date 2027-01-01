@@ -35,6 +35,21 @@ export function initChatCalls(config, crypto) {
     let videoSender = null;
     let screenTrack = null;
 
+    const incomingRingtone = new Audio('/sounds/notification.mp3');
+    incomingRingtone.loop = true;
+    incomingRingtone.preload = 'auto';
+    incomingRingtone.volume = 0.85;
+    const stopIncomingRingtone = () => {
+        incomingRingtone.pause();
+        incomingRingtone.currentTime = 0;
+    };
+    const startIncomingRingtone = () => {
+        incomingRingtone.currentTime = 0;
+        incomingRingtone.play().catch(error => {
+            console.warn('[ChatCall] Incoming ringtone playback was blocked by the browser:', error);
+        });
+    };
+
     const encode = value => {
         const nonce = window.nacl.randomBytes(window.nacl.secretbox.nonceLength);
         const bytes = new TextEncoder().encode(JSON.stringify(value));
@@ -103,6 +118,7 @@ export function initChatCalls(config, crypto) {
     };
 
     const finish = message => {
+        stopIncomingRingtone();
         closeMedia();
         call = null;
         lastSignalId = 0;
@@ -244,6 +260,7 @@ export function initChatCalls(config, crypto) {
                 if (data.call && !call) {
                     call = data.call;
                     if (!call.is_caller) {
+                        startIncomingRingtone();
                         title.textContent = call.call_type === 'video' ? 'Входящий видеозвонок' : 'Входящий аудиозвонок';
                         status.textContent = 'Вам звонят…';
                         acceptButton.hidden = false;
@@ -318,6 +335,7 @@ export function initChatCalls(config, crypto) {
 
     const accept = async () => {
         if (!call || call.is_caller) return;
+        stopIncomingRingtone();
         acceptButton.disabled = true;
         try {
             await createPeer(call.call_type === 'video');
